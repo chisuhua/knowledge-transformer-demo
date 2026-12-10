@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://design-compiler.local/schema/common.schema.json",
+  "title": "设计编译器 · 公共定义",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^(ADR|DSN|EXT|SH|V|N|R|A|C|D|T|O|E|S|M|F)-[0-9]{3}$"
+    },
+    "confidence": {
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "risk": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "choiceStatus": {
+      "enum": [
+        "pending",
+        "user_chosen",
+        "defaulted"
+      ]
+    },
+    "reqKind": {
+      "enum": [
+        "functional",
+        "quality",
+        "constraint"
+      ]
+    },
+    "driverKind": {
+      "enum": [
+        "quality",
+        "constraint",
+        "change_vector"
+      ]
+    },
+    "impact": {
+      "enum": [
+        "satisfied",
+        "neutral",
+        "violated"
+      ]
+    },
+    "adrStatus": {
+      "enum": [
+        "proposed",
+        "accepted",
+        "superseded"
+      ]
+    },
+    "approvedBy": {
+      "enum": [
+        "human",
+        "self"
+      ]
+    },
+    "elemKind": {
+      "enum": [
+        "container",
+        "component",
+        "interface",
+        "data",
+        "deployment"
+      ]
+    },
+    "envelope": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "schema_version",
+        "producer",
+        "created_at"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "schema_version": {
+          "type": "string",
+          "const": "1.0"
+        },
+        "producer": {
+          "type": "object",
+          "required": [
+            "role",
+            "instance",
+            "model",
+            "prompt_hash"
+          ],
+          "properties": {
+            "role": {
+              "type": "string"
+            },
+            "instance": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            },
+            "prompt_hash": {
+              "type": "string",
+              "minLength": 8
+            }
+          }
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "artifact_id",
+              "hash"
+            ],
+            "properties": {
+              "artifact_id": {
+                "type": "string"
+              },
+              "hash": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "validation": {
+          "type": "object"
+        }
+      }
+    },
+    "strength": {
+      "enum": [
+        "hard",
+        "soft"
+      ]
+    },
+    "origin": {
+      "enum": [
+        "stated",
+        "proxy_stated",
+        "inferred"
+      ]
+    }
+  }
+}

@@ -1,0 +1,202 @@
+{
+  "id": "SPEC-001",
+  "type": "Spec",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "specifier",
+    "instance": "specifier-1",
+    "model": "tier:strong",
+    "prompt_hash": "sha256:f439053f"
+  },
+  "inputs": [],
+  "created_at": "2026-12-10T09:57:53.949846+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:70be2a533312e3c3"
+  },
+  "requirement_id": "REQ-SET-001",
+  "voices": [
+    {
+      "id": "V-001",
+      "text": "二十分钟要出两百单",
+      "span": [
+        17,
+        26
+      ],
+      "source": "SH-001"
+    },
+    {
+      "id": "V-002",
+      "text": "收银机一到高峰就卡",
+      "span": [
+        29,
+        38
+      ],
+      "source": "SH-001"
+    },
+    {
+      "id": "V-003",
+      "text": "队员喊单靠吼",
+      "span": [
+        39,
+        45
+      ],
+      "source": "SH-001"
+    },
+    {
+      "id": "V-004",
+      "text": "断网的时候也得能继续卖，不能停",
+      "span": [
+        46,
+        61
+      ],
+      "source": "SH-001"
+    },
+    {
+      "id": "V-005",
+      "text": "库存不能超卖，卖超了要赔钱",
+      "span": [
+        62,
+        75
+      ],
+      "source": "SH-001"
+    },
+    {
+      "id": "V-006",
+      "text": "小票必须能开电子发票",
+      "span": [
+        76,
+        86
+      ],
+      "source": "SH-001"
+    }
+  ],
+  "needs": [
+    {
+      "id": "N-001",
+      "statement": "高峰期下单不卡顿",
+      "inference_basis": "V-001 + V-002 量与卡顿",
+      "confidence": "high",
+      "falsifier": "若实际峰值远低于两百单，性能目标可下调",
+      "refines": [
+        "R-001"
+      ]
+    },
+    {
+      "id": "N-002",
+      "statement": "出单有序，不靠口头传递",
+      "inference_basis": "V-003 喊单靠吼",
+      "confidence": "high",
+      "falsifier": "若后厨只看总量不看顺序，可简化",
+      "refines": [
+        "R-004"
+      ]
+    },
+    {
+      "id": "N-003",
+      "statement": "断网时仍能完成交易",
+      "inference_basis": "V-004 明确不能停",
+      "confidence": "high",
+      "falsifier": "若店主接受断网挂单，则可用性要求下降",
+      "refines": [
+        "R-002"
+      ]
+    },
+    {
+      "id": "N-004",
+      "statement": "绝不超卖",
+      "inference_basis": "V-005 赔钱",
+      "confidence": "high",
+      "falsifier": "若商品可无限补货，超卖代价消失",
+      "refines": [
+        "R-003"
+      ]
+    },
+    {
+      "id": "N-005",
+      "statement": "顾客等待时间在可接受范围",
+      "inference_basis": "由高峰排队推断，顾客未参与访谈",
+      "confidence": "medium",
+      "falsifier": "若顾客对等待不敏感，吞吐目标可放宽",
+      "refines": [
+        "R-001"
+      ]
+    }
+  ],
+  "reqs": [
+    {
+      "id": "R-001",
+      "statement": "二十分钟两百单下 P99 下单响应不超过 800ms",
+      "kind": "quality",
+      "strength": "hard",
+      "acceptance": [
+        "压测 200 单/20 分钟",
+        "P99 ≤ 800ms"
+      ]
+    },
+    {
+      "id": "R-002",
+      "statement": "断网时本地下单与出票可用",
+      "kind": "constraint",
+      "strength": "hard",
+      "acceptance": [
+        "拔网线仍可完成下单",
+        "恢复后自动对账"
+      ]
+    },
+    {
+      "id": "R-003",
+      "statement": "库存扣减不产生超卖",
+      "kind": "constraint",
+      "strength": "hard",
+      "acceptance": [
+        "并发压测下超卖数为 0",
+        "断网期间按预分配额度售卖"
+      ]
+    },
+    {
+      "id": "R-004",
+      "statement": "出单按序展示给后厨",
+      "kind": "functional",
+      "strength": "soft",
+      "acceptance": [
+        "后厨屏按下单序排列",
+        "乱序率低于 1%"
+      ]
+    },
+    {
+      "id": "R-005",
+      "statement": "电子发票符合税务要求",
+      "kind": "constraint",
+      "strength": "hard",
+      "acceptance": [
+        "发票要素齐全",
+        "可查验"
+      ]
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "A-001",
+      "statement": "断网时长通常不超过 30 分钟",
+      "basis": "店主未给出时长",
+      "risk": "medium",
+      "invalid_impact": "长时间断网需扩大本地额度或停售"
+    },
+    {
+      "id": "A-002",
+      "statement": "单店库存品类不超过 200",
+      "basis": "由小型门店推断",
+      "risk": "low",
+      "invalid_impact": "品类过多时预分配额度难以覆盖"
+    }
+  ],
+  "goal": "高峰二十分钟两百单不卡，断网也能卖，且绝不超卖。",
+  "out_of_scope": [
+    "跨店调拨",
+    "会员体系",
+    "线上点单"
+  ],
+  "conflicts": [],
+  "must_ask": []
+}

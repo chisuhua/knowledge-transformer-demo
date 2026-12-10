@@ -1,0 +1,1081 @@
+{
+  "version": "1.0",
+  "schema_version": "1.7",
+  "project": "独居老人用药提醒",
+  "goal": "让独居老人不漏服降压药，子女能确认，且老人不觉得被监视。",
+  "out_of_scope": [
+    "服药时间明细展示",
+    "远程改药量",
+    "视频监护"
+  ],
+  "raw_requirement": "我妈七十八了，一个人住，降压药老是忘。我想弄个东西提醒她，最好我也能看到她吃没吃。她耳朵背，声音小了听不见。别让她觉得被监视，她会不高兴。药不能停，这个没得商量。她自己说过：别老盯着我，我自己知道。",
+  "nodes": [
+    {
+      "id": "SH-001",
+      "type": "SH",
+      "role": "服用者（独居老人）",
+      "can_express": true,
+      "is_beneficiary": true
+    },
+    {
+      "id": "SH-002",
+      "type": "SH",
+      "role": "配置者（子女）",
+      "can_express": true,
+      "is_beneficiary": false
+    },
+    {
+      "id": "V-001",
+      "type": "VOICE",
+      "text": "降压药老是忘",
+      "span": [
+        12,
+        18
+      ],
+      "source": "SH-002",
+      "attributed_to": "SH-002"
+    },
+    {
+      "id": "V-002",
+      "type": "VOICE",
+      "text": "最好我也能看到她吃没吃",
+      "span": [
+        29,
+        40
+      ],
+      "source": "SH-002",
+      "attributed_to": "SH-002"
+    },
+    {
+      "id": "V-003",
+      "type": "VOICE",
+      "text": "她耳朵背，声音小了听不见",
+      "span": [
+        41,
+        53
+      ],
+      "source": "SH-002",
+      "attributed_to": "SH-002"
+    },
+    {
+      "id": "V-004",
+      "type": "VOICE",
+      "text": "别让她觉得被监视，她会不高兴",
+      "span": [
+        54,
+        68
+      ],
+      "source": "SH-002",
+      "attributed_to": "SH-002"
+    },
+    {
+      "id": "V-005",
+      "type": "VOICE",
+      "text": "药不能停，这个没得商量",
+      "span": [
+        69,
+        80
+      ],
+      "source": "SH-002",
+      "attributed_to": "SH-002"
+    },
+    {
+      "id": "V-006",
+      "type": "VOICE",
+      "text": "别老盯着我，我自己知道",
+      "span": [
+        87,
+        98
+      ],
+      "source": "SH-001",
+      "attributed_to": "SH-001"
+    },
+    {
+      "id": "N-001",
+      "type": "NEED",
+      "statement": "服药时间到了能被可靠地提醒到",
+      "inference_basis": "V-001 忘药 + V-003 听力衰退",
+      "confidence": "high",
+      "falsifier": "若老人其实记得住，只是不愿吃，提醒无效",
+      "subject": "SH-001",
+      "origin": "proxy_stated"
+    },
+    {
+      "id": "N-002",
+      "type": "NEED",
+      "statement": "子女能确认药是否已服",
+      "inference_basis": "V-002 明确要看结果",
+      "confidence": "high",
+      "falsifier": "若子女接受每周电话问一次，则不需要实时可见",
+      "subject": "SH-002",
+      "origin": "stated"
+    },
+    {
+      "id": "N-003",
+      "type": "NEED",
+      "statement": "老人不感到被监视",
+      "inference_basis": "V-004 + V-006 双方都提到",
+      "confidence": "high",
+      "falsifier": "若老人反过来希望被关注，则此约束反转",
+      "subject": "SH-001",
+      "origin": "stated"
+    },
+    {
+      "id": "N-004",
+      "type": "NEED",
+      "statement": "老人无需学习复杂操作即可完成确认",
+      "inference_basis": "由七十八岁独居推断，未明说",
+      "confidence": "medium",
+      "falsifier": "若老人已熟练使用智能手机，可放宽交互",
+      "subject": "SH-001",
+      "origin": "inferred"
+    },
+    {
+      "id": "R-001",
+      "type": "REQ",
+      "statement": "提醒在听力衰退条件下仍可被感知",
+      "kind": "quality",
+      "strength": "hard",
+      "acceptance": [
+        "提醒音量可调至 85dB 以上",
+        "同时提供振动或灯光提示"
+      ]
+    },
+    {
+      "id": "R-002",
+      "type": "REQ",
+      "statement": "服药确认状态可被子女查看",
+      "kind": "functional",
+      "strength": "hard",
+      "acceptance": [
+        "子女端可查看当日服药状态",
+        "状态延迟不超过 5 分钟"
+      ]
+    },
+    {
+      "id": "R-003",
+      "type": "REQ",
+      "statement": "提醒措辞中性，不呈现监视语义",
+      "kind": "functional",
+      "strength": "soft",
+      "acceptance": [
+        "文案不含监控/打卡/上报等词",
+        "老人端不显示子女查看记录"
+      ]
+    },
+    {
+      "id": "R-004",
+      "type": "REQ",
+      "statement": "服药提醒不可被永久关闭",
+      "kind": "constraint",
+      "strength": "hard",
+      "acceptance": [
+        "无永久关闭入口",
+        "单次延后不超过 30 分钟"
+      ]
+    },
+    {
+      "id": "A-001",
+      "type": "ASSUME",
+      "statement": "家中有稳定供电与网络",
+      "basis": "子女描述未提及断电断网",
+      "risk": "medium",
+      "invalid_impact": "断网时子女端不可见，需本地缓存补传"
+    },
+    {
+      "id": "A-002",
+      "type": "ASSUME",
+      "statement": "老人愿意使用一个实体物件",
+      "basis": "由不喜被监视推断",
+      "risk": "high",
+      "invalid_impact": "若干脆拒绝任何设备，整个方案不成立"
+    },
+    {
+      "id": "EXT-001",
+      "type": "EXT",
+      "statement": "降压药需长期规律服用，不可自行停药",
+      "citation": "药品说明书与医嘱",
+      "authority": "医疗",
+      "non_negotiable": true
+    },
+    {
+      "id": "D-001",
+      "type": "DRIVER",
+      "kind": "quality",
+      "metric": "提醒被感知成功率",
+      "target": "≥ 99%",
+      "weight": 0.3,
+      "source_ref": "R-001",
+      "measurement": {
+        "method": "老人实测抽样 30 次",
+        "verifiable": true,
+        "proxy": ""
+      }
+    },
+    {
+      "id": "D-002",
+      "type": "DRIVER",
+      "kind": "quality",
+      "metric": "子女端状态延迟",
+      "target": "≤ 5 分钟",
+      "weight": 0.2,
+      "source_ref": "R-002",
+      "measurement": {
+        "method": "端到端计时",
+        "verifiable": true,
+        "proxy": ""
+      }
+    },
+    {
+      "id": "D-003",
+      "type": "DRIVER",
+      "kind": "constraint",
+      "metric": "可永久关闭提醒的入口数",
+      "target": "= 0",
+      "weight": 0.3,
+      "source_ref": "R-004",
+      "measurement": {
+        "method": "界面遍历核查",
+        "verifiable": true,
+        "proxy": ""
+      }
+    },
+    {
+      "id": "D-004",
+      "type": "DRIVER",
+      "kind": "quality",
+      "metric": "老人主观被监视感",
+      "target": "无负面反馈",
+      "weight": 0.2,
+      "source_ref": "R-003",
+      "measurement": {
+        "method": "老人访谈抽样",
+        "verifiable": false,
+        "proxy": "由老人主观反馈代替客观指标"
+      }
+    },
+    {
+      "id": "C-001",
+      "type": "CHOICE",
+      "question": "要不要让子女看到「几点吃的」这个明细？",
+      "options": [
+        {
+          "option_id": "a",
+          "label": "只看吃没吃",
+          "difference": "信息最少，监视感最低",
+          "consequence": "老人更容易接受；代价是子女无法判断是否延迟服药",
+          "impact": [
+            {
+              "req_id": "R-003",
+              "effect": "support",
+              "why": "不暴露时间明细"
+            }
+          ]
+        },
+        {
+          "option_id": "b",
+          "label": "看得到具体时间",
+          "difference": "子女更放心，但老人会觉得被盯",
+          "consequence": "可判断延迟；代价是触发 N-003",
+          "impact": [
+            {
+              "req_id": "R-003",
+              "effect": "undermine",
+              "why": "时间明细即监视语义"
+            }
+          ]
+        }
+      ],
+      "deadline_stage": "GATE1",
+      "default_if_silent": "a",
+      "status": "user_chosen",
+      "chosen": "a",
+      "recommendation": {
+        "option": "a",
+        "reason": "V-004 与 V-006 双方都反对监视感，且吃没吃已满足 V-002",
+        "flip_condition": "若医生要求按时间窗服药，则必须改推 b"
+      },
+      "decider": "SH-002",
+      "beneficiary": "SH-001",
+      "proxy_note": "替母亲决定：依据她本人「别老盯着我」的原话，取信息最少方案",
+      "info_snapshot_hash": "sha256:00000000"
+    },
+    {
+      "id": "C-002",
+      "type": "CHOICE",
+      "question": "确认动作用什么？",
+      "options": [
+        {
+          "option_id": "a",
+          "label": "开药盒即视为已服",
+          "difference": "零学习成本，但开盒不等于吃下",
+          "consequence": "老人无需操作；代价是可能误判",
+          "impact": [
+            {
+              "req_id": "R-002",
+              "effect": "support",
+              "why": "自动产生状态"
+            }
+          ]
+        },
+        {
+          "option_id": "b",
+          "label": "按一下确认键",
+          "difference": "更准确，但要老人学会一个动作",
+          "consequence": "状态可信；代价是与 N-004 冲突",
+          "impact": [
+            {
+              "req_id": "R-002",
+              "effect": "support",
+              "why": "显式确认"
+            }
+          ]
+        }
+      ],
+      "deadline_stage": "GATE1",
+      "default_if_silent": "a",
+      "status": "user_chosen",
+      "chosen": "a",
+      "recommendation": {
+        "option": "a",
+        "reason": "N-004 指出老人不宜学新操作，开盒是既有动作",
+        "flip_condition": "若发现老人常开盒不吃，改推 b"
+      },
+      "decider": "SH-002",
+      "beneficiary": "SH-001",
+      "proxy_note": "替母亲决定：取她已有的动作，不新增学习负担",
+      "info_snapshot_hash": "sha256:00000000"
+    },
+    {
+      "id": "O-001",
+      "type": "OPTION",
+      "instance": "arch-a",
+      "style": "手机定时提醒 + 手动确认",
+      "decomposition": [
+        "app",
+        "timer",
+        "confirm"
+      ],
+      "mechanisms": [
+        "系统闹钟",
+        "按钮确认"
+      ],
+      "costs": [
+        "老人需操作手机"
+      ]
+    },
+    {
+      "id": "O-002",
+      "type": "OPTION",
+      "instance": "arch-b",
+      "style": "智能药盒 + 家庭状态同步",
+      "decomposition": [
+        "pillbox",
+        "sensor",
+        "sync",
+        "family-view"
+      ],
+      "mechanisms": [
+        "开盖传感",
+        "状态补传"
+      ],
+      "costs": [
+        "硬件成本"
+      ]
+    },
+    {
+      "id": "O-003",
+      "type": "OPTION",
+      "instance": "arch-c",
+      "style": "云端用药管理 App",
+      "decomposition": [
+        "cloud",
+        "app",
+        "notify"
+      ],
+      "mechanisms": [
+        "远程配置",
+        "云端记录"
+      ],
+      "costs": [
+        "老人学习成本高",
+        "数据外传"
+      ]
+    },
+    {
+      "id": "ADR-001",
+      "type": "ADR",
+      "status": "accepted",
+      "context": "独居老人降压药提醒；听力衰退；老人明确反对监视感；医嘱不可停药",
+      "decision": "采用智能药盒 + 家庭状态同步（O-002），开盖即确认，子女端只显示吃没吃",
+      "consequences": {
+        "positive": [
+          "老人零学习成本",
+          "提醒不可永久关闭，符合医嘱"
+        ],
+        "negative": [
+          "开盖不等于服下，存在误判",
+          "硬件需要供电与联网，断电时状态不可见",
+          "被监视感只能靠老人主观反馈判断，无法客观度量"
+        ],
+        "tensions_resolved": [
+          "T-001"
+        ]
+      },
+      "approved_by": "human"
+    },
+    {
+      "id": "DSN-001",
+      "type": "DESIGN",
+      "adr_ref": "ADR-001",
+      "approach": "药盒本地判定开盖并落状态，提醒器独立供电；同步模块把状态补传给子女端；子女端只渲染布尔状态。",
+      "decomposition": [
+        {
+          "element_id": "E-001",
+          "name": "pillbox",
+          "kind": "container",
+          "responsibility": "药盒本体与分格",
+          "rationale": "实体物件是老人已有认知，不引入新界面"
+        },
+        {
+          "element_id": "E-002",
+          "name": "lid-sensor",
+          "kind": "component",
+          "responsibility": "检测开盖并生成服药事件",
+          "rationale": "用既有动作代替新动作，是满足 N-004 的唯一低成本路径"
+        },
+        {
+          "element_id": "E-003",
+          "name": "alerter",
+          "kind": "component",
+          "responsibility": "到点发声发光，不可永久关闭",
+          "rationale": "提醒必须独立于同步链路，否则断网即失效"
+        },
+        {
+          "element_id": "E-004",
+          "name": "sync",
+          "kind": "component",
+          "responsibility": "状态缓存与补传",
+          "rationale": "断网是常态假设，状态必须先落本地"
+        },
+        {
+          "element_id": "E-005",
+          "name": "family-view",
+          "kind": "component",
+          "responsibility": "子女端只读状态",
+          "rationale": "只显示布尔值是从设计上消除监视语义，而非靠文案"
+        },
+        {
+          "element_id": "E-006",
+          "name": "regimen",
+          "kind": "data",
+          "responsibility": "服药方案与药品说明",
+          "rationale": "医嘱是外部权威输入，必须与用户可改配置隔离"
+        }
+      ],
+      "interfaces": [
+        {
+          "id": "E-004",
+          "provider": "E-002",
+          "consumer": "E-005",
+          "purpose": "传递服药状态",
+          "operations": [
+            {
+              "name": "push",
+              "input": "taken_bool",
+              "output": "ack"
+            }
+          ]
+        }
+      ],
+      "data_flow": [
+        {
+          "from": "E-002",
+          "to": "E-004",
+          "payload": "开盖事件",
+          "mode": "事件"
+        }
+      ],
+      "design_invariants": [
+        "alerter 不依赖网络",
+        "regimen 只能由医嘱来源更新",
+        "子女端不得渲染时间明细"
+      ],
+      "mitigations": [
+        {
+          "consequence": "开盖不等于服下",
+          "how": "药盒分格按次预装，开对应格才计为已服，降低误判"
+        },
+        {
+          "consequence": "断电时状态不可见",
+          "how": "本地缓存事件，恢复后补传，子女端标注数据延迟"
+        },
+        {
+          "consequence": "被监视感无法客观度量",
+          "how": "提供老人一键反馈入口，按月汇总给子女"
+        }
+      ],
+      "rejected_structures": [
+        {
+          "shape": "子女端展示服药时间轴",
+          "reason": "与 C-001 已定的信息最少原则冲突"
+        }
+      ]
+    },
+    {
+      "id": "E-001",
+      "type": "ELEM",
+      "name": "pillbox",
+      "kind": "container",
+      "responsibility": "药盒本体与分格",
+      "source_reqs": [
+        "R-001"
+      ]
+    },
+    {
+      "id": "E-002",
+      "type": "ELEM",
+      "name": "lid-sensor",
+      "kind": "component",
+      "responsibility": "检测开盖生成事件",
+      "source_reqs": [
+        "R-002"
+      ]
+    },
+    {
+      "id": "E-003",
+      "type": "ELEM",
+      "name": "alerter",
+      "kind": "component",
+      "responsibility": "到点提醒不可永久关闭",
+      "source_reqs": [
+        "R-001",
+        "R-004"
+      ]
+    },
+    {
+      "id": "E-004",
+      "type": "ELEM",
+      "name": "sync",
+      "kind": "component",
+      "responsibility": "状态缓存与补传",
+      "source_reqs": [
+        "R-002"
+      ]
+    },
+    {
+      "id": "E-005",
+      "type": "ELEM",
+      "name": "family-view",
+      "kind": "component",
+      "responsibility": "子女端只读状态",
+      "source_reqs": [
+        "R-002",
+        "R-003"
+      ]
+    },
+    {
+      "id": "E-006",
+      "type": "ELEM",
+      "name": "regimen",
+      "kind": "data",
+      "responsibility": "服药方案与药品说明",
+      "source_reqs": [
+        "R-004"
+      ],
+      "provenance": {
+        "source": "药品说明书与医嘱",
+        "license": "不适用（事实性医嘱）",
+        "review": "由子女核对医生处方"
+      }
+    },
+    {
+      "id": "S-001",
+      "type": "SCENARIO",
+      "trigger": "到服药时间",
+      "steps": [
+        {
+          "from": "alerter",
+          "to": "老人",
+          "action": "发声发光"
+        },
+        {
+          "from": "老人",
+          "to": "lid-sensor",
+          "action": "开对应格"
+        }
+      ],
+      "drivers_covered": [
+        "D-001",
+        "D-003"
+      ]
+    },
+    {
+      "id": "S-002",
+      "type": "SCENARIO",
+      "trigger": "子女查看",
+      "steps": [
+        {
+          "from": "family-view",
+          "to": "sync",
+          "action": "拉取当日状态"
+        }
+      ],
+      "drivers_covered": [
+        "D-002"
+      ]
+    },
+    {
+      "id": "M-001",
+      "type": "MS",
+      "deliverable": "可靠提醒与开盖确认",
+      "depends_on": [],
+      "verifies_reqs": [
+        "R-001",
+        "R-004"
+      ],
+      "exit_criteria": "30 次实测感知率 ≥99%，无永久关闭入口"
+    },
+    {
+      "id": "M-002",
+      "type": "MS",
+      "deliverable": "家庭状态同步",
+      "depends_on": [
+        "M-001"
+      ],
+      "verifies_reqs": [
+        "R-002",
+        "R-003"
+      ],
+      "exit_criteria": "状态延迟 ≤5 分钟，子女端无时间明细"
+    },
+    {
+      "id": "T-001",
+      "type": "TENSION",
+      "a": "D-002",
+      "b": "D-004",
+      "nature": "子女要可见与老人不要监视感直接对立",
+      "disposition": "只暴露布尔状态，牺牲时间明细换取接受度"
+    }
+  ],
+  "edges": [
+    {
+      "from": "EXT-001",
+      "to": "D-003",
+      "type": "obligates"
+    },
+    {
+      "from": "V-001",
+      "to": "N-001",
+      "type": "expresses"
+    },
+    {
+      "from": "V-003",
+      "to": "N-001",
+      "type": "expresses"
+    },
+    {
+      "from": "V-002",
+      "to": "N-002",
+      "type": "expresses"
+    },
+    {
+      "from": "V-004",
+      "to": "N-003",
+      "type": "expresses"
+    },
+    {
+      "from": "V-006",
+      "to": "N-003",
+      "type": "expresses"
+    },
+    {
+      "from": "N-001",
+      "to": "R-001",
+      "type": "refines"
+    },
+    {
+      "from": "N-002",
+      "to": "R-002",
+      "type": "refines"
+    },
+    {
+      "from": "N-003",
+      "to": "R-003",
+      "type": "refines"
+    },
+    {
+      "from": "N-004",
+      "to": "R-002",
+      "type": "refines"
+    },
+    {
+      "from": "R-001",
+      "to": "D-001",
+      "type": "derives"
+    },
+    {
+      "from": "R-002",
+      "to": "D-002",
+      "type": "derives"
+    },
+    {
+      "from": "R-004",
+      "to": "D-003",
+      "type": "derives"
+    },
+    {
+      "from": "R-003",
+      "to": "D-004",
+      "type": "derives"
+    },
+    {
+      "from": "A-001",
+      "to": "D-002",
+      "type": "conditions"
+    },
+    {
+      "from": "D-002",
+      "to": "T-001",
+      "type": "tensions"
+    },
+    {
+      "from": "D-004",
+      "to": "T-001",
+      "type": "tensions"
+    },
+    {
+      "from": "C-001",
+      "to": "D-004",
+      "type": "constrains"
+    },
+    {
+      "from": "C-002",
+      "to": "D-002",
+      "type": "constrains"
+    },
+    {
+      "from": "O-001",
+      "to": "N-001",
+      "type": "serves",
+      "how": "由该方案核心机制支撑"
+    },
+    {
+      "from": "O-001",
+      "to": "N-002",
+      "type": "serves",
+      "how": "由该方案核心机制支撑"
+    },
+    {
+      "from": "O-002",
+      "to": "N-001",
+      "type": "serves",
+      "how": "由该方案核心机制支撑"
+    },
+    {
+      "from": "O-002",
+      "to": "N-002",
+      "type": "serves",
+      "how": "由该方案核心机制支撑"
+    },
+    {
+      "from": "O-002",
+      "to": "N-003",
+      "type": "serves",
+      "how": "由该方案核心机制支撑"
+    },
+    {
+      "from": "O-002",
+      "to": "N-004",
+      "type": "serves",
+      "how": "由该方案核心机制支撑"
+    },
+    {
+      "from": "O-003",
+      "to": "N-001",
+      "type": "serves",
+      "how": "由该方案核心机制支撑"
+    },
+    {
+      "from": "O-003",
+      "to": "N-002",
+      "type": "serves",
+      "how": "由该方案核心机制支撑"
+    },
+    {
+      "from": "D-001",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "neutral"
+    },
+    {
+      "from": "D-002",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-003",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "violated"
+    },
+    {
+      "from": "D-004",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "neutral"
+    },
+    {
+      "from": "D-001",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-002",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-003",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-004",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "neutral"
+    },
+    {
+      "from": "D-001",
+      "to": "O-003",
+      "type": "assesses",
+      "impact": "neutral"
+    },
+    {
+      "from": "D-002",
+      "to": "O-003",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-003",
+      "to": "O-003",
+      "type": "assesses",
+      "impact": "violated"
+    },
+    {
+      "from": "D-004",
+      "to": "O-003",
+      "type": "assesses",
+      "impact": "violated"
+    },
+    {
+      "from": "O-002",
+      "to": "ADR-001",
+      "type": "selected_as"
+    },
+    {
+      "from": "O-001",
+      "to": "ADR-001",
+      "type": "rejected_in",
+      "note": "需老人操作手机，与 N-004 冲突"
+    },
+    {
+      "from": "O-003",
+      "to": "ADR-001",
+      "type": "rejected_in",
+      "note": "学习成本高且数据外传"
+    },
+    {
+      "from": "ADR-001",
+      "to": "DSN-001",
+      "type": "specifies"
+    },
+    {
+      "from": "E-001",
+      "to": "E-002",
+      "type": "composes"
+    },
+    {
+      "from": "E-001",
+      "to": "E-003",
+      "type": "composes"
+    },
+    {
+      "from": "E-002",
+      "to": "E-004",
+      "type": "depends_on"
+    },
+    {
+      "from": "E-005",
+      "to": "E-004",
+      "type": "depends_on"
+    },
+    {
+      "from": "E-003",
+      "to": "E-006",
+      "type": "depends_on"
+    },
+    {
+      "from": "E-002",
+      "to": "E-004",
+      "type": "exposes"
+    },
+    {
+      "from": "E-005",
+      "to": "E-004",
+      "type": "consumes"
+    },
+    {
+      "from": "S-001",
+      "to": "E-003",
+      "type": "traverses"
+    },
+    {
+      "from": "S-002",
+      "to": "E-005",
+      "type": "traverses"
+    },
+    {
+      "from": "ADR-001",
+      "to": "M-001",
+      "type": "drives"
+    },
+    {
+      "from": "ADR-001",
+      "to": "M-002",
+      "type": "drives"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-001",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-002",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-003",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-004",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-005",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-006",
+      "type": "justifies"
+    },
+    {
+      "from": "M-001",
+      "to": "R-001",
+      "type": "verifies"
+    },
+    {
+      "from": "M-001",
+      "to": "R-004",
+      "type": "verifies"
+    },
+    {
+      "from": "M-002",
+      "to": "R-002",
+      "type": "verifies"
+    },
+    {
+      "from": "M-002",
+      "to": "R-003",
+      "type": "verifies"
+    },
+    {
+      "from": "O-001",
+      "to": "D-001",
+      "type": "claims",
+      "impact": "neutral"
+    },
+    {
+      "from": "O-001",
+      "to": "D-002",
+      "type": "claims",
+      "impact": "satisfied"
+    },
+    {
+      "from": "O-002",
+      "to": "D-001",
+      "type": "claims",
+      "impact": "satisfied"
+    },
+    {
+      "from": "O-002",
+      "to": "D-003",
+      "type": "claims",
+      "impact": "satisfied"
+    },
+    {
+      "from": "O-003",
+      "to": "D-002",
+      "type": "claims",
+      "impact": "satisfied"
+    },
+    {
+      "from": "O-003",
+      "to": "D-004",
+      "type": "claims",
+      "impact": "neutral"
+    },
+    {
+      "from": "E-001",
+      "to": "R-001",
+      "type": "realizes"
+    },
+    {
+      "from": "E-002",
+      "to": "R-002",
+      "type": "realizes"
+    },
+    {
+      "from": "E-003",
+      "to": "R-001",
+      "type": "realizes"
+    },
+    {
+      "from": "E-003",
+      "to": "R-004",
+      "type": "realizes"
+    },
+    {
+      "from": "E-004",
+      "to": "R-002",
+      "type": "realizes"
+    },
+    {
+      "from": "E-005",
+      "to": "R-002",
+      "type": "realizes"
+    },
+    {
+      "from": "E-005",
+      "to": "R-003",
+      "type": "realizes"
+    },
+    {
+      "from": "E-006",
+      "to": "R-004",
+      "type": "realizes"
+    }
+  ]
+}

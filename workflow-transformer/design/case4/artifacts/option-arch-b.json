@@ -1,0 +1,69 @@
+{
+  "id": "O-002",
+  "type": "Option",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "architect",
+    "instance": "architect-1",
+    "model": "tier:diverse",
+    "prompt_hash": "sha256:f2e40fc1"
+  },
+  "inputs": [
+    {
+      "artifact_id": "IB-001",
+      "hash": "sha256:3c52981729dc5e2e"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:53.950370+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:70be2a533312e3c3"
+  },
+  "instance": "arch-b",
+  "style": "本地优先 + 库存预分配",
+  "decomposition": [
+    "pos",
+    "local-store",
+    "quota",
+    "reconcile"
+  ],
+  "mechanisms": [
+    "额度预分配",
+    "恢复对账"
+  ],
+  "costs": [
+    "额度用尽需停售"
+  ],
+  "claims": [
+    {
+      "driver_id": "D-001",
+      "impact": "satisfied"
+    },
+    {
+      "driver_id": "D-003",
+      "impact": "satisfied"
+    }
+  ],
+  "serves": [
+    {
+      "need_id": "N-001",
+      "how": "由方案机制直接支撑"
+    },
+    {
+      "need_id": "N-002",
+      "how": "由方案机制直接支撑"
+    },
+    {
+      "need_id": "N-003",
+      "how": "由方案机制直接支撑"
+    },
+    {
+      "need_id": "N-004",
+      "how": "由方案机制直接支撑"
+    },
+    {
+      "need_id": "N-005",
+      "how": "由方案机制直接支撑"
+    }
+  ]
+}

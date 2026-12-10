@@ -1,0 +1,56 @@
+{
+  "id": "O-003",
+  "type": "Option",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "architect",
+    "instance": "architect-1",
+    "model": "tier:diverse",
+    "prompt_hash": "sha256:f2e40fc1"
+  },
+  "inputs": [
+    {
+      "artifact_id": "IB-001",
+      "hash": "sha256:297b3190d6444150"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:41.942909+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:c74b9be3c0f75f3d"
+  },
+  "instance": "arch-c",
+  "style": "云 API 分类",
+  "decomposition": [
+    "csv-parser",
+    "cloud-api",
+    "report"
+  ],
+  "mechanisms": [
+    "批量上传 + 返回标签"
+  ],
+  "costs": [
+    "违反零出站",
+    "按月调用计费"
+  ],
+  "claims": [
+    {
+      "driver_id": "D-001",
+      "impact": "satisfied"
+    }
+  ],
+  "serves": [
+    {
+      "need_id": "N-001",
+      "how": "由方案机制直接支撑"
+    },
+    {
+      "need_id": "N-002",
+      "how": "由方案机制直接支撑"
+    },
+    {
+      "need_id": "N-004",
+      "how": "由方案机制直接支撑"
+    }
+  ]
+}

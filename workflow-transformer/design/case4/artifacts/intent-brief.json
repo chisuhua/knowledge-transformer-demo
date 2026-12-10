@@ -1,0 +1,132 @@
+{
+  "id": "IB-001",
+  "type": "IntentBrief",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "kernel",
+    "instance": "kernel-1",
+    "model": "tier:medium",
+    "prompt_hash": "sha256:6923dd1b"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DS-001",
+      "hash": "sha256:bbcfc50532307e61"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:53.950227+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:70be2a533312e3c3"
+  },
+  "entries": [
+    {
+      "driver_id": "D-001",
+      "metric": "P99 下单响应",
+      "target": "≤ 800ms",
+      "weight": 0.3,
+      "strength": "hard",
+      "req": {
+        "id": "R-001",
+        "statement": "二十分钟两百单下 P99 下单响应不超过 800ms"
+      },
+      "needs": [
+        {
+          "id": "N-001",
+          "statement": "高峰期下单不卡顿",
+          "confidence": "high",
+          "falsifier": "若实际峰值远低于两百单，性能目标可下调"
+        },
+        {
+          "id": "N-005",
+          "statement": "顾客等待时间在可接受范围",
+          "confidence": "medium",
+          "falsifier": "若顾客对等待不敏感，吞吐目标可放宽"
+        }
+      ]
+    },
+    {
+      "driver_id": "D-002",
+      "metric": "断网可完成交易",
+      "target": "= 是",
+      "weight": 0.25,
+      "strength": "hard",
+      "req": {
+        "id": "R-002",
+        "statement": "断网时本地下单与出票可用"
+      },
+      "needs": [
+        {
+          "id": "N-003",
+          "statement": "断网时仍能完成交易",
+          "confidence": "high",
+          "falsifier": "若店主接受断网挂单，则可用性要求下降"
+        }
+      ]
+    },
+    {
+      "driver_id": "D-003",
+      "metric": "超卖笔数",
+      "target": "= 0",
+      "weight": 0.3,
+      "strength": "hard",
+      "req": {
+        "id": "R-003",
+        "statement": "库存扣减不产生超卖"
+      },
+      "needs": [
+        {
+          "id": "N-004",
+          "statement": "绝不超卖",
+          "confidence": "high",
+          "falsifier": "若商品可无限补货，超卖代价消失"
+        }
+      ]
+    },
+    {
+      "driver_id": "D-004",
+      "metric": "出单乱序率",
+      "target": "< 1%",
+      "weight": 0.1,
+      "strength": "soft",
+      "req": {
+        "id": "R-004",
+        "statement": "出单按序展示给后厨"
+      },
+      "needs": [
+        {
+          "id": "N-002",
+          "statement": "出单有序，不靠口头传递",
+          "confidence": "high",
+          "falsifier": "若后厨只看总量不看顺序，可简化"
+        }
+      ]
+    },
+    {
+      "driver_id": "D-005",
+      "metric": "发票合规",
+      "target": "= 合规",
+      "weight": 0.05,
+      "strength": "hard",
+      "req": {
+        "id": "R-005",
+        "statement": "电子发票符合税务要求"
+      }
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "A-001",
+      "statement": "断网时长通常不超过 30 分钟",
+      "risk": "medium",
+      "invalid_impact": "长时间断网需扩大本地额度或停售"
+    },
+    {
+      "id": "A-002",
+      "statement": "单店库存品类不超过 200",
+      "risk": "low",
+      "invalid_impact": "品类过多时预分配额度难以覆盖"
+    }
+  ],
+  "blind_spots": []
+}

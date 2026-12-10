@@ -1,0 +1,57 @@
+{
+  "id": "ADR-SET-001",
+  "type": "ADR",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DM-001",
+      "hash": "sha256:4dfba195e38d2641"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:53.950851+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:70be2a533312e3c3"
+  },
+  "adrs": [
+    {
+      "id": "ADR-001",
+      "status": "accepted",
+      "context": "单店高峰 200 单/20 分钟；断网不能停；绝不超卖；发票须合规",
+      "relaxes": [],
+      "decision": "采用本地优先 + 库存预分配（O-002），断网按额度售卖，恢复后对账",
+      "alternatives": [
+        {
+          "option_id": "O-001",
+          "rejected_reason": "断网即停，违反 R-002"
+        },
+        {
+          "option_id": "O-003",
+          "rejected_reason": "事后对账无法阻止超卖"
+        }
+      ],
+      "consequences": {
+        "positive": [
+          "断网可继续营业",
+          "额度内数学上不可能超卖",
+          "下单走本地，P99 可控"
+        ],
+        "negative": [
+          "额度用尽会提前停售，损失部分营收",
+          "额度分配需要预测，配错就浪费或不够",
+          "对账逻辑复杂，恢复期存在短暂不一致窗口"
+        ],
+        "tensions_resolved": [
+          "T-001"
+        ]
+      },
+      "approved_by": "human"
+    }
+  ]
+}

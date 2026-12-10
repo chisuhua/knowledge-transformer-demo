@@ -1,0 +1,180 @@
+{
+  "id": "IB-001",
+  "type": "IntentBrief",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "kernel",
+    "instance": "kernel-1",
+    "model": "tier:medium",
+    "prompt_hash": "sha256:6923dd1b"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DS-001",
+      "hash": "sha256:187894c2b606ea70"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:46.027152+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:a9ffd9b1cd0e298a"
+  },
+  "entries": [
+    {
+      "driver_id": "D-001",
+      "metric": "单次会话时长上限",
+      "target": "≤ 15 分钟且强制",
+      "weight": 0.25,
+      "strength": "hard",
+      "req": {
+        "id": "R-001",
+        "statement": "单次会话满 15 分钟后立即结束，且应用内无法解除"
+      },
+      "needs": [
+        {
+          "id": "N-004",
+          "statement": "使用时长到点即止，且孩子无法绕过",
+          "confidence": "high",
+          "falsifier": "若家长可接受超时几分钟收尾，锁定机制可弱化"
+        }
+      ]
+    },
+    {
+      "driver_id": "D-002",
+      "metric": "内容记录含可核验出处比例",
+      "target": "= 100%",
+      "weight": 0.25,
+      "strength": "hard",
+      "req": {
+        "id": "R-002",
+        "statement": "每个字的字形、读音与来源在内容包中可核验"
+      },
+      "needs": [
+        {
+          "id": "N-003",
+          "statement": "家长不在场时仍信任所教内容正确",
+          "confidence": "high",
+          "falsifier": "若家长会逐轮陪同，内容可核验性降为偏好"
+        }
+      ]
+    },
+    {
+      "driver_id": "D-003",
+      "metric": "无文字引导下完成一轮的比例",
+      "target": "≥ 90%",
+      "weight": 0.2,
+      "strength": "hard",
+      "req": {
+        "id": "R-003",
+        "statement": "主流程不依赖文字理解，仅用图形与语音引导"
+      },
+      "needs": [
+        {
+          "id": "N-002",
+          "statement": "孩子在家长不在场时能独立完成一轮使用",
+          "confidence": "high",
+          "falsifier": "如果实际仍需家长在旁共玩，交互简化程度可大幅放宽"
+        }
+      ]
+    },
+    {
+      "driver_id": "D-004",
+      "metric": "7 日后抽样再认正确率",
+      "target": "≥ 70%",
+      "weight": 0.1,
+      "strength": "soft",
+      "req": {
+        "id": "R-007",
+        "statement": "间隔复习后仍能再认所学字"
+      },
+      "needs": [
+        {
+          "id": "N-001",
+          "statement": "在有限时长内建立字音与字形的稳定对应，而不是随机点按",
+          "confidence": "medium",
+          "falsifier": "如果家长只是想要一个安静的陪伴工具，效果就不重要"
+        }
+      ]
+    },
+    {
+      "driver_id": "D-005",
+      "metric": "运行期外部请求数",
+      "target": "= 0",
+      "weight": 0.15,
+      "strength": "hard",
+      "req": {
+        "id": "R-005",
+        "statement": "运行期不产生任何外部网络请求"
+      },
+      "needs": [
+        {
+          "id": "N-006",
+          "statement": "孩子的使用数据不出这台设备",
+          "confidence": "high",
+          "falsifier": "若家长愿为进度备份接受云同步，则该约束转为偏好"
+        }
+      ]
+    },
+    {
+      "driver_id": "D-006",
+      "metric": "内容难度可分档数",
+      "target": "≥ 2 档",
+      "weight": 0.05,
+      "strength": "soft",
+      "req": {
+        "id": "R-006",
+        "statement": "内容按难度分层且可切换"
+      },
+      "needs": [
+        {
+          "id": "N-007",
+          "statement": "内容难度要匹配年龄，不能因太难造成挫败",
+          "confidence": "medium",
+          "falsifier": "如果家长自己会挑内容，则内置分层不必要"
+        }
+      ]
+    },
+    {
+      "driver_id": "D-007",
+      "metric": "儿童个人信息收集范围",
+      "target": "零收集，含设备标识上报",
+      "weight": 0.0,
+      "strength": "hard",
+      "req": {
+        "id": "EXT-001",
+        "statement": "儿童个人信息处理须符合相关保护规定，不得收集可关联设备的标识"
+      },
+      "external": {
+        "id": "EXT-001",
+        "statement": "儿童个人信息处理须符合相关保护规定，不得收集可关联设备的标识",
+        "citation": "儿童个人信息保护相关规定"
+      }
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "A-001",
+      "statement": "平板由家长管理安装与权限，孩子无管理员权限",
+      "risk": "medium",
+      "invalid_impact": "时长锁定可被重装绕过，R-001 失效"
+    },
+    {
+      "id": "A-002",
+      "statement": "每天使用一次，不需要跨天累计学习量",
+      "risk": "low",
+      "invalid_impact": "需要周视图与累计计划，家长视图重做"
+    },
+    {
+      "id": "A-003",
+      "statement": "家长接受由内置内容决定学什么",
+      "risk": "high",
+      "invalid_impact": "需要导入管线与来源审核，O-001 完全不可行"
+    }
+  ],
+  "blind_spots": [
+    {
+      "need_id": "N-005",
+      "reason": "未派生任何 DRIVER，需求未被量化为设计约束"
+    }
+  ]
+}

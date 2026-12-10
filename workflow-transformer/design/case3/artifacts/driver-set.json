@@ -1,0 +1,75 @@
+{
+  "id": "DS-001",
+  "type": "DriverSet",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "driver",
+    "instance": "driver-1",
+    "model": "tier:medium",
+    "prompt_hash": "sha256:b4def821"
+  },
+  "inputs": [
+    {
+      "artifact_id": "SPEC-001",
+      "hash": "sha256:80e8ea8a0f215582"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:50.010324+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:5822c191aa4368d4"
+  },
+  "drivers": [
+    {
+      "id": "D-001",
+      "kind": "quality",
+      "metric": "提醒被感知成功率",
+      "target": "≥ 99%",
+      "weight": 0.3,
+      "source_ref": "R-001"
+    },
+    {
+      "id": "D-002",
+      "kind": "quality",
+      "metric": "子女端状态延迟",
+      "target": "≤ 5 分钟",
+      "weight": 0.2,
+      "source_ref": "R-002"
+    },
+    {
+      "id": "D-003",
+      "kind": "constraint",
+      "metric": "可永久关闭提醒的入口数",
+      "target": "= 0",
+      "weight": 0.3,
+      "source_ref": "R-004"
+    },
+    {
+      "id": "D-004",
+      "kind": "quality",
+      "metric": "老人主观被监视感",
+      "target": "无负面反馈",
+      "weight": 0.2,
+      "source_ref": "R-003"
+    }
+  ],
+  "tensions": [
+    {
+      "id": "T-001",
+      "a": "D-002",
+      "b": "D-004",
+      "nature": "子女要可见与老人不要监视感直接对立",
+      "disposition": "只暴露布尔状态，牺牲时间明细换取接受度"
+    }
+  ],
+  "rejected_drivers": [
+    {
+      "id": "A-001",
+      "reason": "断网时子女端不可见，需本地缓存补传"
+    },
+    {
+      "id": "A-002",
+      "reason": "若干脆拒绝任何设备，整个方案不成立"
+    }
+  ]
+}

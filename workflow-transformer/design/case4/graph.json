@@ -1,0 +1,1194 @@
+{
+  "version": "1.0",
+  "schema_version": "1.7",
+  "project": "门店高峰点单",
+  "goal": "高峰二十分钟两百单不卡，断网也能卖，且绝不超卖。",
+  "out_of_scope": [
+    "跨店调拨",
+    "会员体系",
+    "线上点单"
+  ],
+  "raw_requirement": "我们店中午十一点半到十二点半最忙，二十分钟要出两百单。现在收银机一到高峰就卡，队员喊单靠吼。断网的时候也得能继续卖，不能停。库存不能超卖，卖超了要赔钱。小票必须能开电子发票。",
+  "nodes": [
+    {
+      "id": "SH-001",
+      "type": "SH",
+      "role": "店主（决策与承担损失）",
+      "can_express": true,
+      "is_beneficiary": true
+    },
+    {
+      "id": "SH-002",
+      "type": "SH",
+      "role": "收银员（执行）",
+      "can_express": true,
+      "is_beneficiary": false
+    },
+    {
+      "id": "SH-003",
+      "type": "SH",
+      "role": "顾客（承受等待）",
+      "can_express": false,
+      "is_beneficiary": true
+    },
+    {
+      "id": "V-001",
+      "type": "VOICE",
+      "text": "二十分钟要出两百单",
+      "span": [
+        17,
+        26
+      ],
+      "source": "SH-001",
+      "attributed_to": "SH-001"
+    },
+    {
+      "id": "V-002",
+      "type": "VOICE",
+      "text": "收银机一到高峰就卡",
+      "span": [
+        29,
+        38
+      ],
+      "source": "SH-001",
+      "attributed_to": "SH-001"
+    },
+    {
+      "id": "V-003",
+      "type": "VOICE",
+      "text": "队员喊单靠吼",
+      "span": [
+        39,
+        45
+      ],
+      "source": "SH-001",
+      "attributed_to": "SH-001"
+    },
+    {
+      "id": "V-004",
+      "type": "VOICE",
+      "text": "断网的时候也得能继续卖，不能停",
+      "span": [
+        46,
+        61
+      ],
+      "source": "SH-001",
+      "attributed_to": "SH-001"
+    },
+    {
+      "id": "V-005",
+      "type": "VOICE",
+      "text": "库存不能超卖，卖超了要赔钱",
+      "span": [
+        62,
+        75
+      ],
+      "source": "SH-001",
+      "attributed_to": "SH-001"
+    },
+    {
+      "id": "V-006",
+      "type": "VOICE",
+      "text": "小票必须能开电子发票",
+      "span": [
+        76,
+        86
+      ],
+      "source": "SH-001",
+      "attributed_to": "SH-001"
+    },
+    {
+      "id": "N-001",
+      "type": "NEED",
+      "statement": "高峰期下单不卡顿",
+      "inference_basis": "V-001 + V-002 量与卡顿",
+      "confidence": "high",
+      "falsifier": "若实际峰值远低于两百单，性能目标可下调",
+      "subject": "SH-001",
+      "origin": "stated"
+    },
+    {
+      "id": "N-002",
+      "type": "NEED",
+      "statement": "出单有序，不靠口头传递",
+      "inference_basis": "V-003 喊单靠吼",
+      "confidence": "high",
+      "falsifier": "若后厨只看总量不看顺序，可简化",
+      "subject": "SH-002",
+      "origin": "proxy_stated"
+    },
+    {
+      "id": "N-003",
+      "type": "NEED",
+      "statement": "断网时仍能完成交易",
+      "inference_basis": "V-004 明确不能停",
+      "confidence": "high",
+      "falsifier": "若店主接受断网挂单，则可用性要求下降",
+      "subject": "SH-001",
+      "origin": "stated"
+    },
+    {
+      "id": "N-004",
+      "type": "NEED",
+      "statement": "绝不超卖",
+      "inference_basis": "V-005 赔钱",
+      "confidence": "high",
+      "falsifier": "若商品可无限补货，超卖代价消失",
+      "subject": "SH-001",
+      "origin": "stated"
+    },
+    {
+      "id": "N-005",
+      "type": "NEED",
+      "statement": "顾客等待时间在可接受范围",
+      "inference_basis": "由高峰排队推断，顾客未参与访谈",
+      "confidence": "medium",
+      "falsifier": "若顾客对等待不敏感，吞吐目标可放宽",
+      "subject": "SH-003",
+      "origin": "inferred"
+    },
+    {
+      "id": "R-001",
+      "type": "REQ",
+      "statement": "二十分钟两百单下 P99 下单响应不超过 800ms",
+      "kind": "quality",
+      "strength": "hard",
+      "acceptance": [
+        "压测 200 单/20 分钟",
+        "P99 ≤ 800ms"
+      ]
+    },
+    {
+      "id": "R-002",
+      "type": "REQ",
+      "statement": "断网时本地下单与出票可用",
+      "kind": "constraint",
+      "strength": "hard",
+      "acceptance": [
+        "拔网线仍可完成下单",
+        "恢复后自动对账"
+      ]
+    },
+    {
+      "id": "R-003",
+      "type": "REQ",
+      "statement": "库存扣减不产生超卖",
+      "kind": "constraint",
+      "strength": "hard",
+      "acceptance": [
+        "并发压测下超卖数为 0",
+        "断网期间按预分配额度售卖"
+      ]
+    },
+    {
+      "id": "R-004",
+      "type": "REQ",
+      "statement": "出单按序展示给后厨",
+      "kind": "functional",
+      "strength": "soft",
+      "acceptance": [
+        "后厨屏按下单序排列",
+        "乱序率低于 1%"
+      ]
+    },
+    {
+      "id": "R-005",
+      "type": "REQ",
+      "statement": "电子发票符合税务要求",
+      "kind": "constraint",
+      "strength": "hard",
+      "acceptance": [
+        "发票要素齐全",
+        "可查验"
+      ]
+    },
+    {
+      "id": "A-001",
+      "type": "ASSUME",
+      "statement": "断网时长通常不超过 30 分钟",
+      "basis": "店主未给出时长",
+      "risk": "medium",
+      "invalid_impact": "长时间断网需扩大本地额度或停售"
+    },
+    {
+      "id": "A-002",
+      "type": "ASSUME",
+      "statement": "单店库存品类不超过 200",
+      "basis": "由小型门店推断",
+      "risk": "low",
+      "invalid_impact": "品类过多时预分配额度难以覆盖"
+    },
+    {
+      "id": "EXT-001",
+      "type": "EXT",
+      "statement": "电子发票须符合税务开票规范",
+      "citation": "税务电子发票规范",
+      "authority": "税务",
+      "non_negotiable": true
+    },
+    {
+      "id": "D-001",
+      "type": "DRIVER",
+      "kind": "quality",
+      "metric": "P99 下单响应",
+      "target": "≤ 800ms",
+      "weight": 0.3,
+      "source_ref": "R-001",
+      "measurement": {
+        "method": "200 单/20 分钟压测",
+        "verifiable": true,
+        "proxy": ""
+      }
+    },
+    {
+      "id": "D-002",
+      "type": "DRIVER",
+      "kind": "constraint",
+      "metric": "断网可完成交易",
+      "target": "= 是",
+      "weight": 0.25,
+      "source_ref": "R-002",
+      "measurement": {
+        "method": "断网演练",
+        "verifiable": true,
+        "proxy": ""
+      }
+    },
+    {
+      "id": "D-003",
+      "type": "DRIVER",
+      "kind": "constraint",
+      "metric": "超卖笔数",
+      "target": "= 0",
+      "weight": 0.3,
+      "source_ref": "R-003",
+      "measurement": {
+        "method": "并发压测 + 对账",
+        "verifiable": true,
+        "proxy": ""
+      }
+    },
+    {
+      "id": "D-004",
+      "type": "DRIVER",
+      "kind": "quality",
+      "metric": "出单乱序率",
+      "target": "< 1%",
+      "weight": 0.1,
+      "source_ref": "R-004",
+      "measurement": {
+        "method": "后厨屏抽样",
+        "verifiable": true,
+        "proxy": ""
+      }
+    },
+    {
+      "id": "D-005",
+      "type": "DRIVER",
+      "kind": "constraint",
+      "metric": "发票合规",
+      "target": "= 合规",
+      "weight": 0.05,
+      "source_ref": "R-005",
+      "measurement": {
+        "method": "开票要素核查",
+        "verifiable": true,
+        "proxy": ""
+      }
+    },
+    {
+      "id": "T-001",
+      "type": "TENSION",
+      "a": "D-002",
+      "b": "D-003",
+      "nature": "断网仍要卖与绝不超卖在分布式下直接对立",
+      "disposition": "断网期间按预分配额度售卖，把一致性局部化，额度用尽即停售该品"
+    },
+    {
+      "id": "C-001",
+      "type": "CHOICE",
+      "question": "断网时卖超了怎么办？",
+      "options": [
+        {
+          "option_id": "a",
+          "label": "按预分配额度卖，额度用尽停售",
+          "difference": "绝不超卖，但可能少卖",
+          "consequence": "零赔付风险；代价是断网时部分商品提前停售",
+          "impact": [
+            {
+              "req_id": "R-003",
+              "effect": "support",
+              "why": "额度内不可能超卖"
+            }
+          ]
+        },
+        {
+          "option_id": "b",
+          "label": "先卖后对账，超了再赔",
+          "difference": "不少卖，但可能赔钱",
+          "consequence": "营收最大化；代价是直接违反不超卖",
+          "impact": [
+            {
+              "req_id": "R-003",
+              "effect": "undermine",
+              "why": "事后对账无法阻止超卖"
+            }
+          ]
+        }
+      ],
+      "deadline_stage": "GATE1",
+      "default_if_silent": "a",
+      "status": "user_chosen",
+      "chosen": "a",
+      "recommendation": {
+        "option": "a",
+        "reason": "V-005 明确赔钱不可接受，R-003 是硬约束",
+        "flip_condition": "若商品可即时补货，b 的代价消失"
+      },
+      "decider": "SH-001",
+      "beneficiary": "SH-001",
+      "proxy_note": "",
+      "info_snapshot_hash": "sha256:00000000"
+    },
+    {
+      "id": "C-002",
+      "type": "CHOICE",
+      "question": "后厨怎么看出单？",
+      "options": [
+        {
+          "option_id": "a",
+          "label": "后厨屏按序显示",
+          "difference": "不靠吼，但要加一块屏",
+          "consequence": "乱序率低；代价是硬件投入",
+          "impact": [
+            {
+              "req_id": "R-004",
+              "effect": "support",
+              "why": "顺序由系统保证"
+            }
+          ]
+        },
+        {
+          "option_id": "b",
+          "label": "打印小票传递",
+          "difference": "零硬件，但高峰会堆纸",
+          "consequence": "成本低；代价是乱序率上升",
+          "impact": [
+            {
+              "req_id": "R-004",
+              "effect": "undermine",
+              "why": "纸质传递易乱序"
+            }
+          ]
+        }
+      ],
+      "deadline_stage": "GATE2",
+      "default_if_silent": "a",
+      "status": "user_chosen",
+      "chosen": "a",
+      "recommendation": {
+        "option": "a",
+        "reason": "V-003 的痛点正是口头传递，屏显直接消除",
+        "flip_condition": "若后厨空间放不下屏，改推 b 并加编号"
+      },
+      "decider": "SH-001",
+      "beneficiary": "SH-002",
+      "proxy_note": "替收银与后厨决定：依据喊单痛点，取系统排序",
+      "info_snapshot_hash": "sha256:00000000"
+    },
+    {
+      "id": "O-001",
+      "type": "OPTION",
+      "instance": "arch-a",
+      "style": "中心强一致库存",
+      "decomposition": [
+        "pos",
+        "central-db"
+      ],
+      "mechanisms": [
+        "单点事务",
+        "实时扣减"
+      ],
+      "costs": [
+        "断网即停"
+      ]
+    },
+    {
+      "id": "O-002",
+      "type": "OPTION",
+      "instance": "arch-b",
+      "style": "本地优先 + 库存预分配",
+      "decomposition": [
+        "pos",
+        "local-store",
+        "quota",
+        "reconcile"
+      ],
+      "mechanisms": [
+        "额度预分配",
+        "恢复对账"
+      ],
+      "costs": [
+        "额度用尽需停售"
+      ]
+    },
+    {
+      "id": "O-003",
+      "type": "OPTION",
+      "instance": "arch-c",
+      "style": "本地优先 + 事后对账",
+      "decomposition": [
+        "pos",
+        "local-store",
+        "reconcile"
+      ],
+      "mechanisms": [
+        "先卖后对"
+      ],
+      "costs": [
+        "可能超卖"
+      ]
+    },
+    {
+      "id": "ADR-001",
+      "type": "ADR",
+      "status": "accepted",
+      "context": "单店高峰 200 单/20 分钟；断网不能停；绝不超卖；发票须合规",
+      "decision": "采用本地优先 + 库存预分配（O-002），断网按额度售卖，恢复后对账",
+      "consequences": {
+        "positive": [
+          "断网可继续营业",
+          "额度内数学上不可能超卖",
+          "下单走本地，P99 可控"
+        ],
+        "negative": [
+          "额度用尽会提前停售，损失部分营收",
+          "额度分配需要预测，配错就浪费或不够",
+          "对账逻辑复杂，恢复期存在短暂不一致窗口"
+        ],
+        "tensions_resolved": [
+          "T-001"
+        ]
+      },
+      "approved_by": "human"
+    },
+    {
+      "id": "DSN-001",
+      "type": "DESIGN",
+      "adr_ref": "ADR-001",
+      "approach": "POS 本地事务先落单，库存按额度分片；断网只消耗本地额度；恢复后对账并回收未用额度；后厨屏读本地序。",
+      "decomposition": [
+        {
+          "element_id": "E-001",
+          "name": "pos",
+          "kind": "container",
+          "responsibility": "本地下单与出票",
+          "rationale": "下单路径必须完全本地，否则 P99 受网络支配"
+        },
+        {
+          "element_id": "E-002",
+          "name": "local-store",
+          "kind": "component",
+          "responsibility": "本地事务与库存扣减",
+          "rationale": "把一致性收敛到单机事务，是同时满足断网与不超卖的唯一办法"
+        },
+        {
+          "element_id": "E-003",
+          "name": "quota",
+          "kind": "component",
+          "responsibility": "额度预分配与回收",
+          "rationale": "额度是把全局约束转成局部约束的载体，必须独立可审计"
+        },
+        {
+          "element_id": "E-004",
+          "name": "reconcile",
+          "kind": "component",
+          "responsibility": "恢复后对账",
+          "rationale": "不一致窗口必须显式存在且可观测，不能假装没有"
+        },
+        {
+          "element_id": "E-005",
+          "name": "kitchen-screen",
+          "kind": "component",
+          "responsibility": "按序显示出单",
+          "rationale": "顺序由系统保证才能消除喊单"
+        },
+        {
+          "element_id": "E-006",
+          "name": "invoice",
+          "kind": "component",
+          "responsibility": "电子发票开具",
+          "rationale": "合规要求来自外部，必须独立模块便于按规范变更"
+        }
+      ],
+      "interfaces": [
+        {
+          "id": "E-002",
+          "provider": "E-002",
+          "consumer": "E-001",
+          "purpose": "本地扣减库存",
+          "operations": [
+            {
+              "name": "deduct",
+              "input": "sku, qty",
+              "output": "ok|quota_exhausted"
+            }
+          ]
+        }
+      ],
+      "data_flow": [
+        {
+          "from": "E-003",
+          "to": "E-002",
+          "payload": "额度分片",
+          "mode": "预分配"
+        },
+        {
+          "from": "E-004",
+          "to": "E-003",
+          "payload": "未用额度回收",
+          "mode": "对账"
+        }
+      ],
+      "design_invariants": [
+        "本地额度之和不得超过总库存",
+        "下单路径不得同步等待网络",
+        "对账窗口必须对店主可见"
+      ],
+      "mitigations": [
+        {
+          "consequence": "额度用尽提前停售",
+          "how": "按历史销量分档预分配，并对低销品设最小保底额度"
+        },
+        {
+          "consequence": "额度分配需要预测",
+          "how": "提供按上周同日销量的默认分配，店主可一键调整"
+        },
+        {
+          "consequence": "恢复期短暂不一致",
+          "how": "对账期间界面标注同步中，并禁止跨店调拨"
+        }
+      ],
+      "rejected_structures": [
+        {
+          "shape": "断网时全局加锁等待恢复",
+          "reason": "直接违反 R-002 不能停"
+        },
+        {
+          "shape": "用最终一致替代额度",
+          "reason": "无法阻止超卖，违反 R-003"
+        }
+      ]
+    },
+    {
+      "id": "E-001",
+      "type": "ELEM",
+      "name": "pos",
+      "kind": "container",
+      "responsibility": "本地下单与出票",
+      "source_reqs": [
+        "R-001",
+        "R-002"
+      ]
+    },
+    {
+      "id": "E-002",
+      "type": "ELEM",
+      "name": "local-store",
+      "kind": "component",
+      "responsibility": "本地事务与扣减",
+      "source_reqs": [
+        "R-003"
+      ]
+    },
+    {
+      "id": "E-003",
+      "type": "ELEM",
+      "name": "quota",
+      "kind": "component",
+      "responsibility": "额度预分配与回收",
+      "source_reqs": [
+        "R-003"
+      ]
+    },
+    {
+      "id": "E-004",
+      "type": "ELEM",
+      "name": "reconcile",
+      "kind": "component",
+      "responsibility": "恢复后对账",
+      "source_reqs": [
+        "R-002",
+        "R-003"
+      ]
+    },
+    {
+      "id": "E-005",
+      "type": "ELEM",
+      "name": "kitchen-screen",
+      "kind": "component",
+      "responsibility": "按序显示出单",
+      "source_reqs": [
+        "R-004"
+      ]
+    },
+    {
+      "id": "E-006",
+      "type": "ELEM",
+      "name": "invoice",
+      "kind": "component",
+      "responsibility": "电子发票开具",
+      "source_reqs": [
+        "R-005"
+      ],
+      "provenance": {
+        "source": "税务电子发票规范",
+        "license": "规范文本",
+        "review": "按规范版本核对要素"
+      }
+    },
+    {
+      "id": "S-001",
+      "type": "SCENARIO",
+      "trigger": "高峰下单",
+      "steps": [
+        {
+          "from": "收银员",
+          "to": "pos",
+          "action": "提交订单"
+        },
+        {
+          "from": "pos",
+          "to": "local-store",
+          "action": "本地扣减"
+        }
+      ],
+      "drivers_covered": [
+        "D-001",
+        "D-003"
+      ]
+    },
+    {
+      "id": "S-002",
+      "type": "SCENARIO",
+      "trigger": "断网续卖",
+      "steps": [
+        {
+          "from": "pos",
+          "to": "quota",
+          "action": "消耗本地额度"
+        }
+      ],
+      "drivers_covered": [
+        "D-002",
+        "D-003"
+      ]
+    },
+    {
+      "id": "M-001",
+      "type": "MS",
+      "deliverable": "本地下单与额度扣减",
+      "depends_on": [],
+      "verifies_reqs": [
+        "R-001",
+        "R-003"
+      ],
+      "exit_criteria": "压测 P99 ≤800ms 且超卖为 0"
+    },
+    {
+      "id": "M-002",
+      "type": "MS",
+      "deliverable": "断网续卖与对账",
+      "depends_on": [
+        "M-001"
+      ],
+      "verifies_reqs": [
+        "R-002"
+      ],
+      "exit_criteria": "断网演练可完成交易并对账平"
+    },
+    {
+      "id": "M-003",
+      "type": "MS",
+      "deliverable": "后厨屏与发票",
+      "depends_on": [
+        "M-001"
+      ],
+      "verifies_reqs": [
+        "R-004",
+        "R-005"
+      ],
+      "exit_criteria": "乱序率 <1%，发票要素齐全"
+    }
+  ],
+  "edges": [
+    {
+      "from": "EXT-001",
+      "to": "D-005",
+      "type": "obligates"
+    },
+    {
+      "from": "V-001",
+      "to": "N-001",
+      "type": "expresses"
+    },
+    {
+      "from": "V-002",
+      "to": "N-001",
+      "type": "expresses"
+    },
+    {
+      "from": "V-003",
+      "to": "N-002",
+      "type": "expresses"
+    },
+    {
+      "from": "V-004",
+      "to": "N-003",
+      "type": "expresses"
+    },
+    {
+      "from": "V-005",
+      "to": "N-004",
+      "type": "expresses"
+    },
+    {
+      "from": "N-001",
+      "to": "R-001",
+      "type": "refines"
+    },
+    {
+      "from": "N-002",
+      "to": "R-004",
+      "type": "refines"
+    },
+    {
+      "from": "N-003",
+      "to": "R-002",
+      "type": "refines"
+    },
+    {
+      "from": "N-004",
+      "to": "R-003",
+      "type": "refines"
+    },
+    {
+      "from": "N-005",
+      "to": "R-001",
+      "type": "refines"
+    },
+    {
+      "from": "R-001",
+      "to": "D-001",
+      "type": "derives"
+    },
+    {
+      "from": "R-002",
+      "to": "D-002",
+      "type": "derives"
+    },
+    {
+      "from": "R-003",
+      "to": "D-003",
+      "type": "derives"
+    },
+    {
+      "from": "R-004",
+      "to": "D-004",
+      "type": "derives"
+    },
+    {
+      "from": "R-005",
+      "to": "D-005",
+      "type": "derives"
+    },
+    {
+      "from": "A-001",
+      "to": "D-002",
+      "type": "conditions"
+    },
+    {
+      "from": "D-002",
+      "to": "T-001",
+      "type": "tensions"
+    },
+    {
+      "from": "D-003",
+      "to": "T-001",
+      "type": "tensions"
+    },
+    {
+      "from": "C-001",
+      "to": "D-003",
+      "type": "constrains"
+    },
+    {
+      "from": "C-002",
+      "to": "D-004",
+      "type": "constrains"
+    },
+    {
+      "from": "O-001",
+      "to": "N-001",
+      "type": "serves",
+      "how": "由该方案核心机制支撑"
+    },
+    {
+      "from": "O-001",
+      "to": "N-004",
+      "type": "serves",
+      "how": "由该方案核心机制支撑"
+    },
+    {
+      "from": "O-002",
+      "to": "N-001",
+      "type": "serves",
+      "how": "由该方案核心机制支撑"
+    },
+    {
+      "from": "O-002",
+      "to": "N-002",
+      "type": "serves",
+      "how": "由该方案核心机制支撑"
+    },
+    {
+      "from": "O-002",
+      "to": "N-003",
+      "type": "serves",
+      "how": "由该方案核心机制支撑"
+    },
+    {
+      "from": "O-002",
+      "to": "N-004",
+      "type": "serves",
+      "how": "由该方案核心机制支撑"
+    },
+    {
+      "from": "O-002",
+      "to": "N-005",
+      "type": "serves",
+      "how": "由该方案核心机制支撑"
+    },
+    {
+      "from": "O-003",
+      "to": "N-001",
+      "type": "serves",
+      "how": "由该方案核心机制支撑"
+    },
+    {
+      "from": "O-003",
+      "to": "N-003",
+      "type": "serves",
+      "how": "由该方案核心机制支撑"
+    },
+    {
+      "from": "O-003",
+      "to": "N-005",
+      "type": "serves",
+      "how": "由该方案核心机制支撑"
+    },
+    {
+      "from": "D-001",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-002",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "violated"
+    },
+    {
+      "from": "D-003",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-004",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-005",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-001",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-002",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-003",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-004",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-005",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-001",
+      "to": "O-003",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-002",
+      "to": "O-003",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-003",
+      "to": "O-003",
+      "type": "assesses",
+      "impact": "violated"
+    },
+    {
+      "from": "D-004",
+      "to": "O-003",
+      "type": "assesses",
+      "impact": "neutral"
+    },
+    {
+      "from": "D-005",
+      "to": "O-003",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "O-002",
+      "to": "ADR-001",
+      "type": "selected_as"
+    },
+    {
+      "from": "O-001",
+      "to": "ADR-001",
+      "type": "rejected_in",
+      "note": "断网即停，违反 R-002"
+    },
+    {
+      "from": "O-003",
+      "to": "ADR-001",
+      "type": "rejected_in",
+      "note": "事后对账无法阻止超卖"
+    },
+    {
+      "from": "ADR-001",
+      "to": "DSN-001",
+      "type": "specifies"
+    },
+    {
+      "from": "E-001",
+      "to": "E-002",
+      "type": "composes"
+    },
+    {
+      "from": "E-001",
+      "to": "E-006",
+      "type": "composes"
+    },
+    {
+      "from": "E-002",
+      "to": "E-003",
+      "type": "depends_on"
+    },
+    {
+      "from": "E-004",
+      "to": "E-003",
+      "type": "depends_on"
+    },
+    {
+      "from": "E-005",
+      "to": "E-002",
+      "type": "depends_on"
+    },
+    {
+      "from": "E-002",
+      "to": "E-002",
+      "type": "exposes"
+    },
+    {
+      "from": "E-001",
+      "to": "E-002",
+      "type": "consumes"
+    },
+    {
+      "from": "S-001",
+      "to": "E-001",
+      "type": "traverses"
+    },
+    {
+      "from": "S-002",
+      "to": "E-003",
+      "type": "traverses"
+    },
+    {
+      "from": "ADR-001",
+      "to": "M-001",
+      "type": "drives"
+    },
+    {
+      "from": "ADR-001",
+      "to": "M-002",
+      "type": "drives"
+    },
+    {
+      "from": "ADR-001",
+      "to": "M-003",
+      "type": "drives"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-001",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-002",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-003",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-004",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-005",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-006",
+      "type": "justifies"
+    },
+    {
+      "from": "M-001",
+      "to": "R-001",
+      "type": "verifies"
+    },
+    {
+      "from": "M-001",
+      "to": "R-003",
+      "type": "verifies"
+    },
+    {
+      "from": "M-002",
+      "to": "R-002",
+      "type": "verifies"
+    },
+    {
+      "from": "M-003",
+      "to": "R-004",
+      "type": "verifies"
+    },
+    {
+      "from": "M-003",
+      "to": "R-005",
+      "type": "verifies"
+    },
+    {
+      "from": "O-001",
+      "to": "D-001",
+      "type": "claims",
+      "impact": "satisfied"
+    },
+    {
+      "from": "O-001",
+      "to": "D-003",
+      "type": "claims",
+      "impact": "satisfied"
+    },
+    {
+      "from": "O-002",
+      "to": "D-001",
+      "type": "claims",
+      "impact": "satisfied"
+    },
+    {
+      "from": "O-002",
+      "to": "D-003",
+      "type": "claims",
+      "impact": "satisfied"
+    },
+    {
+      "from": "O-003",
+      "to": "D-001",
+      "type": "claims",
+      "impact": "satisfied"
+    },
+    {
+      "from": "O-003",
+      "to": "D-002",
+      "type": "claims",
+      "impact": "satisfied"
+    },
+    {
+      "from": "E-001",
+      "to": "R-001",
+      "type": "realizes"
+    },
+    {
+      "from": "E-001",
+      "to": "R-002",
+      "type": "realizes"
+    },
+    {
+      "from": "E-002",
+      "to": "R-003",
+      "type": "realizes"
+    },
+    {
+      "from": "E-003",
+      "to": "R-003",
+      "type": "realizes"
+    },
+    {
+      "from": "E-004",
+      "to": "R-002",
+      "type": "realizes"
+    },
+    {
+      "from": "E-004",
+      "to": "R-003",
+      "type": "realizes"
+    },
+    {
+      "from": "E-005",
+      "to": "R-004",
+      "type": "realizes"
+    },
+    {
+      "from": "E-006",
+      "to": "R-005",
+      "type": "realizes"
+    }
+  ]
+}

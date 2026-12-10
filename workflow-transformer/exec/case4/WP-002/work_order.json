@@ -1,0 +1,58 @@
+{
+  "wo_version": "1.0",
+  "wp_id": "WP-002",
+  "element_id": "E-002",
+  "deliverable": "本地事务与扣减",
+  "author": "planner",
+  "design_hash": "sha256:70be2a533312e3c3",
+  "plan_hash": "sha256:b00ebb7060d069dc",
+  "criteria": [
+    {
+      "req_id": "R-003",
+      "criterion": "并发压测下超卖数为 0",
+      "level": "hard",
+      "verification": {
+        "method": "并发压测 + 对账",
+        "steps": "并发压测 + 对账",
+        "expected": "并发压测下超卖数为 0",
+        "executable": true
+      }
+    },
+    {
+      "req_id": "R-003",
+      "criterion": "断网期间按预分配额度售卖",
+      "level": "hard",
+      "verification": {
+        "method": "并发压测 + 对账",
+        "steps": "并发压测 + 对账",
+        "expected": "断网期间按预分配额度售卖",
+        "executable": true
+      }
+    }
+  ],
+  "context": {
+    "design_invariants": [
+      "本地额度之和不得超过总库存",
+      "下单路径不得同步等待网络",
+      "对账窗口必须对店主可见"
+    ],
+    "interfaces": [],
+    "adr_decisions": [
+      "采用本地优先 + 库存预分配（O-002），断网按额度售卖，恢复后对账"
+    ]
+  },
+  "preconditions": [
+    {
+      "wp_id": "WP-003",
+      "required_state": "VERIFIED"
+    }
+  ],
+  "effort": {
+    "optimistic": 2.8,
+    "likely": 4.0,
+    "pessimistic": 6.4,
+    "method": "analogy"
+  },
+  "criteria_hash": "sha256:ac24946059920072",
+  "wo_hash": "sha256:ad70530d70097d41"
+}

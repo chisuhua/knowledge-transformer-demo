@@ -1,0 +1,50 @@
+{
+  "id": "WB-001",
+  "type": "WorkBreakdown",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "ARCH-001",
+      "hash": "sha256:1c185df1355c9368"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:50.011156+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:5822c191aa4368d4"
+  },
+  "milestones": [
+    {
+      "id": "M-001",
+      "deliverable": "可靠提醒与开盖确认",
+      "depends_on": [],
+      "verifies_reqs": [
+        "R-001",
+        "R-004"
+      ],
+      "exit_criteria": "30 次实测感知率 ≥99%，无永久关闭入口"
+    },
+    {
+      "id": "M-002",
+      "deliverable": "家庭状态同步",
+      "depends_on": [
+        "M-001"
+      ],
+      "verifies_reqs": [
+        "R-002",
+        "R-003"
+      ],
+      "exit_criteria": "状态延迟 ≤5 分钟，子女端无时间明细"
+    }
+  ],
+  "critical_path": [
+    "M-001",
+    "M-002"
+  ]
+}

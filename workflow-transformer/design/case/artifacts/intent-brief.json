@@ -1,0 +1,140 @@
+{
+  "id": "IB-001",
+  "type": "IntentBrief",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "kernel",
+    "instance": "kernel-1",
+    "model": "tier:medium",
+    "prompt_hash": "sha256:6923dd1b"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DS-001",
+      "hash": "sha256:a1d72b60247bb30e"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:41.942712+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:c74b9be3c0f75f3d"
+  },
+  "entries": [
+    {
+      "driver_id": "D-001",
+      "metric": "分类准确率（人工抽检 200 条）",
+      "target": "≥ 85%",
+      "weight": 0.3,
+      "strength": "hard",
+      "req": {
+        "id": "R-002",
+        "statement": "直接解析微信与支付宝导出的 CSV 并自动归类"
+      },
+      "needs": [
+        {
+          "id": "N-002",
+          "statement": "从导出的账单自动完成归类，不需要逐笔录入",
+          "confidence": "high",
+          "falsifier": "如果用户导出的账单本身已带分类字段，就不需要推断"
+        }
+      ]
+    },
+    {
+      "driver_id": "D-002",
+      "metric": "运行期出站连接数",
+      "target": "= 0",
+      "weight": 0.3,
+      "strength": "hard",
+      "req": {
+        "id": "R-004",
+        "statement": "运行期不产生任何出站网络连接"
+      },
+      "needs": [
+        {
+          "id": "N-004",
+          "statement": "账单数据全程留在本机",
+          "confidence": "high",
+          "falsifier": "如果用户其实接受大厂云服务处理，这条不成立"
+        }
+      ]
+    },
+    {
+      "driver_id": "D-003",
+      "metric": "单月 2000 条处理耗时",
+      "target": "≤ 30s",
+      "weight": 0.15,
+      "strength": "hard",
+      "req": {
+        "id": "R-002",
+        "statement": "直接解析微信与支付宝导出的 CSV 并自动归类"
+      },
+      "needs": [
+        {
+          "id": "N-002",
+          "statement": "从导出的账单自动完成归类，不需要逐笔录入",
+          "confidence": "high",
+          "falsifier": "如果用户导出的账单本身已带分类字段，就不需要推断"
+        }
+      ]
+    },
+    {
+      "driver_id": "D-004",
+      "metric": "单条纠正所需点击次数",
+      "target": "≤ 2",
+      "weight": 0.15,
+      "strength": "soft",
+      "req": {
+        "id": "R-003",
+        "statement": "分类结果可逐条纠正，并记住同一商户的纠正结果"
+      },
+      "needs": [
+        {
+          "id": "N-003",
+          "statement": "纠正分类错误的成本极低，否则会放弃使用",
+          "confidence": "medium",
+          "falsifier": "如果用户愿意每月花十分钟集中核对，这条可以放松"
+        }
+      ]
+    },
+    {
+      "driver_id": "D-005",
+      "metric": "首次生成月报的配置步骤",
+      "target": "≤ 3 步",
+      "weight": 0.1,
+      "strength": "hard",
+      "req": {
+        "id": "R-001",
+        "statement": "生成月度分类汇总，类别固定为 8 类"
+      },
+      "needs": [
+        {
+          "id": "N-001",
+          "statement": "月底要看到按类别汇总的支出结构，而不是一屏流水",
+          "confidence": "high",
+          "falsifier": "如果用户其实想查某一笔具体支出，那需要的是检索而不是汇总"
+        }
+      ]
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "A-001",
+      "statement": "单月流水不超过 2000 条",
+      "risk": "low",
+      "invalid_impact": "全量内存处理失效，需要流式解析与分页"
+    },
+    {
+      "id": "A-002",
+      "statement": "主数据源只有微信与支付宝两种 CSV",
+      "risk": "medium",
+      "invalid_impact": "银行流水格式差异大，解析层需要重写"
+    },
+    {
+      "id": "A-003",
+      "statement": "用户能接受 85% 左右准确率配轻量纠正",
+      "risk": "high",
+      "invalid_impact": "若要求 95% 以上，规则引擎不可行，必须上本地模型"
+    }
+  ],
+  "blind_spots": []
+}

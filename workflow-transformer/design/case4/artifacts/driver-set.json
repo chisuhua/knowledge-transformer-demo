@@ -1,0 +1,83 @@
+{
+  "id": "DS-001",
+  "type": "DriverSet",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "driver",
+    "instance": "driver-1",
+    "model": "tier:medium",
+    "prompt_hash": "sha256:b4def821"
+  },
+  "inputs": [
+    {
+      "artifact_id": "SPEC-001",
+      "hash": "sha256:ecf031ee851db058"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:53.950065+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:70be2a533312e3c3"
+  },
+  "drivers": [
+    {
+      "id": "D-001",
+      "kind": "quality",
+      "metric": "P99 下单响应",
+      "target": "≤ 800ms",
+      "weight": 0.3,
+      "source_ref": "R-001"
+    },
+    {
+      "id": "D-002",
+      "kind": "constraint",
+      "metric": "断网可完成交易",
+      "target": "= 是",
+      "weight": 0.25,
+      "source_ref": "R-002"
+    },
+    {
+      "id": "D-003",
+      "kind": "constraint",
+      "metric": "超卖笔数",
+      "target": "= 0",
+      "weight": 0.3,
+      "source_ref": "R-003"
+    },
+    {
+      "id": "D-004",
+      "kind": "quality",
+      "metric": "出单乱序率",
+      "target": "< 1%",
+      "weight": 0.1,
+      "source_ref": "R-004"
+    },
+    {
+      "id": "D-005",
+      "kind": "constraint",
+      "metric": "发票合规",
+      "target": "= 合规",
+      "weight": 0.05,
+      "source_ref": "R-005"
+    }
+  ],
+  "tensions": [
+    {
+      "id": "T-001",
+      "a": "D-002",
+      "b": "D-003",
+      "nature": "断网仍要卖与绝不超卖在分布式下直接对立",
+      "disposition": "断网期间按预分配额度售卖，把一致性局部化，额度用尽即停售该品"
+    }
+  ],
+  "rejected_drivers": [
+    {
+      "id": "A-001",
+      "reason": "长时间断网需扩大本地额度或停售"
+    },
+    {
+      "id": "A-002",
+      "reason": "品类过多时预分配额度难以覆盖"
+    }
+  ]
+}

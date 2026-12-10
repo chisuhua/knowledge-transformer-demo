@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""设计编译器 · 图 → artifact 投影器
+
+从 graph.json 生成六类 artifact（七份文件），每份带信封：
+  producer / inputs(内容寻址) / schema_version / created_at
+
+用法:
+    python3 design/project.py design/sample/graph.json
+输出:
+    design/sample/artifacts/*.json
+"""
+import hashlib
+import json
+import os
+import sys
+from datetime import datetime, timezone
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from validate import validate as graph_validate
+
+
+def canon(obj):
+    return json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+
+
+def h(obj):
+    return "sha256:" + hashlib.sha256(canon(obj).encode()).hexdigest()[:16]
+
+
+def env(aid, atype, role, inputs, graph_hash):
+    return {
+        "id": aid,
+        "type": atype,
+        "schema_version": "1.0",
+        "producer": {
+            "role": role,
+            "instance": role + "-1",
+            # 档位而非型号：真实部署时由配置映射到具体模型
+            "model": "tier:" + {"specifier": "strong", "driver": "medium",
+                                "architect": "diverse", "evaluator": "strong",
+                                "author": "long-ctx"}.get(role, "medium"),
+            "prompt_hash": "sha256:" + hashlib.sha256(role.encode()).hexdigest()[:8],
+        },
+        "inputs": inputs,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "validation": {"passed": True, "graph_hash": graph_hash},
+    }
+
+
+def edges_of(g, etype, src=None):
+    return [e for e in g["edges"] if e["type"] == etype and (src is None or e["from"] == src)]
+
+
+def by_type(g, t):
+    return [n for n in g["nodes"] if n["type"] == t]
+
+
+def project(graph_path):
+    g = json.load(open(graph_path, encoding="utf-8"))
+    rep = graph_validate(graph_path)
+    bad = [i for i in rep.items if i[0] == "FAIL"]
+    if bad:
+        raise SystemExit("投影中止：图未通过校验（%d 项失败）。fail-closed，不产出 artifact。" % len(bad))
+    gh = h(g)
+    nodes_by = {n["id"]: n for n in g["nodes"]}
+    out = []
+
+    # ---------- 1. Spec ----------
+    spec = env("SPEC-001", "Spec", "specifier", [], gh)
+    spec.update({
+        "requirement_id": "REQ-SET-001",
+        "voices": [{"id": n["id"], "text": n["text"], "span": n["span"], "source": n["source"]}
+                   for n in by_type(g, "VOICE")],
+        "needs": [{"id": n["id"], "statement": n["statement"],
+                   "inference_basis": n["inference_basis"], "confidence": n["confidence"],
+                   "falsifier": n["falsifier"],
+                   "refines": [e["to"] for e in edges_of(g, "refines", n["id"])]}
+                  for n in by_type(g, "NEED")],
+        "reqs": [{"id": n["id"], "statement": n["statement"], "kind": n["kind"],
+                  "strength": n.get("strength", "soft"),
+                  "acceptance": n["acceptance"]} for n in by_type(g, "REQ")],
+        "assumptions": [{"id": n["id"], "statement": n["statement"], "basis": n["basis"],
+                         "risk": n["risk"], "invalid_impact": n["invalid_impact"]}
+                        for n in by_type(g, "ASSUME")],
+        "goal": g.get("goal", ""),
+        "out_of_scope": g.get("out_of_scope", []),
+        "conflicts": [{"a": e["from"], "b": e["to"]} for e in edges_of(g, "conflicts_with")],
+        "must_ask": [{"slot": n["id"], "why": "置信度为 low，不得直接派生 REQ"}
+                     for n in by_type(g, "NEED") if n["confidence"] == "low"],
+    })
+    out.append(("spec", spec))
+
+    # ---------- 2. DriverSet ----------
+    ds = env("DS-001", "DriverSet", "driver",
+             [{"artifact_id": spec["id"], "hash": h(spec)}], gh)
+    ds.update({
+        "drivers": [{"id": n["id"], "kind": n["kind"], "metric": n["metric"],
+                     "target": n["target"], "weight": n["weight"], "source_ref": n["source_ref"]}
+                    for n in by_type(g, "DRIVER")],
+        "tensions": [{"id": n["id"], "a": n["a"], "b": n["b"], "nature": n["nature"],
+                      "disposition": n.get("disposition", "")} for n in by_type(g, "TENSION")],
+        "rejected_drivers": [{"id": n["id"], "reason": n["invalid_impact"]}
+                             for n in by_type(g, "ASSUME")],
+    })
+    out.append(("driver-set", ds))
+
+    # ---------- 2.5 IntentBrief：给 Architect 的意图简报（内核投影） ----------
+    need_of_req = {}
+    for e in edges_of(g, "refines"):
+        need_of_req.setdefault(e["to"], []).append(e["from"])
+    entries = []
+    for d in by_type(g, "DRIVER"):
+        rid = d.get("source_ref")
+        r = nodes_by.get(rid) or {}
+        nds = [nodes_by[x] for x in need_of_req.get(rid, []) if x in nodes_by]
+        entry = {
+            "driver_id": d["id"], "metric": d["metric"], "target": d["target"],
+            "weight": d["weight"], "strength": r.get("strength", "soft"),
+            "req": {"id": rid, "statement": r.get("statement", "")},
+        }
+        if r.get("type") == "EXT":
+            entry["strength"] = "hard"
+            entry["external"] = {"id": r["id"], "statement": r["statement"],
+                                 "citation": r.get("citation", "")}
+        elif nds:
+            entry["needs"] = [{"id": x["id"], "statement": x["statement"],
+                               "confidence": x["confidence"], "falsifier": x.get("falsifier", "")}
+                              for x in nds]
+        entries.append(entry)
+    blind = []
+    for nn in by_type(g, "NEED"):
+        rs = [e["to"] for e in edges_of(g, "refines", nn["id"])]
+        if not any(x["from"] in rs for x in edges_of(g, "derives")):
+            blind.append({"need_id": nn["id"], "reason": "未派生任何 DRIVER，需求未被量化为设计约束"})
+    brief = env("IB-001", "IntentBrief", "kernel", [{"artifact_id": ds["id"], "hash": h(ds)}], gh)
+    brief.update({"entries": entries,
+                  "assumptions": [{"id": a["id"], "statement": a["statement"], "risk": a["risk"],
+                                   "invalid_impact": a["invalid_impact"]} for a in by_type(g, "ASSUME")],
+                  "blind_spots": blind})
+    out.append(("intent-brief", brief))
+
+    # ---------- 3. Option（每个实例一份） ----------
+    options = []
+    for n in by_type(g, "OPTION"):
+        o = env(n["id"], "Option", "architect",
+                [{"artifact_id": brief["id"], "hash": h(brief)}], gh)
+        o.update({
+            "instance": n["instance"], "style": n["style"],
+            "decomposition": n["decomposition"], "mechanisms": n["mechanisms"],
+            "costs": n["costs"],
+            "claims": [{"driver_id": e["to"], "impact": e.get("impact", "neutral")}
+                       for e in edges_of(g, "claims", n["id"])],
+            "serves": [{"need_id": e["to"],
+                        "how": e.get("note", "由方案机制直接支撑")}
+                       for e in edges_of(g, "serves", n["id"])],
+        })
+        options.append(o)
+        out.append((f"option-{n['instance']}", o))
+
+    # ---------- 4. DecisionMatrix ----------
+    drivers = by_type(g, "DRIVER")
+    opt_nodes = by_type(g, "OPTION")
+    matrix = {}
+    for o in opt_nodes:
+        row = {}
+        for d in drivers:
+            hit = [e for e in edges_of(g, "assesses", d["id"]) if e["to"] == o["id"]]
+            row[d["id"]] = hit[0]["impact"] if hit else "neutral"
+        matrix[o["id"]] = row
+
+    gaps = []
+    for o in opt_nodes:
+        for d in drivers:
+            cl = [e for e in edges_of(g, "claims", o["id"]) if e["to"] == d["id"]]
+            claimed = cl[0].get("impact") if cl else None
+            assessed = matrix[o["id"]][d["id"]]
+            if claimed and claimed != assessed:
+                gaps.append({"option": o["id"], "driver": d["id"],
+                             "claimed": claimed, "assessed": assessed})
+
+    hard = {d["id"] for d in drivers if d["kind"] == "constraint"}
+    breakers = [{"option": o["id"], "driver": d}
+                for o in opt_nodes for d in hard if matrix[o["id"]][d] == "violated"]
+
+    alive = [o["id"] for o in opt_nodes if not any(b["option"] == o["id"] for b in breakers)]
+    chosen = alive[0] if alive else opt_nodes[0]["id"]
+    adr_neg = [n for n in by_type(g, "ADR")][0]["consequences"]["negative"]
+
+    dm = env("DM-001", "DecisionMatrix", "evaluator",
+             [{"artifact_id": ds["id"], "hash": h(ds)}] +
+             [{"artifact_id": o["id"], "hash": h(o)} for o in options], gh)
+    dm.update({
+        "matrix": matrix,
+        "self_perception_gap": gaps,
+        "deal_breakers": breakers,
+        "recommendation": {
+            "option": chosen,
+            "reason": f"唯一同时未违反任何硬约束（{', '.join(sorted(hard))}）的候选",
+            "top3_regrets": adr_neg[:3] if len(adr_neg) >= 3 else adr_neg + ["长期规模增长后需要重新评估"],
+        },
+    })
+    out.append(("decision-matrix", dm))
+
+    # ---------- 5. ADR ----------
+    adr = env("ADR-SET-001", "ADR", "author",
+              [{"artifact_id": dm["id"], "hash": h(dm)}], gh)
+    adrs = []
+    for n in by_type(g, "ADR"):
+        sel = [e["from"] for e in edges_of(g, "selected_as") if e["to"] == n["id"]]
+        rej = [{"option_id": e["from"], "rejected_reason": e.get("note", "")}
+               for e in edges_of(g, "rejected_in") if e["to"] == n["id"]]
+        adrs.append({
+            "id": n["id"], "status": n["status"], "context": n["context"],
+            "relaxes": [e["to"] for e in edges_of(g, "relaxes") if e["from"] == n["id"]],
+            "decision": n["decision"], "alternatives": rej,
+            "consequences": n["consequences"], "approved_by": n["approved_by"],
+            **({"supersedes": n["supersedes"]} if n.get("supersedes") else {}),
+        })
+    adr.update({"adrs": adrs})
+    out.append(("adr", adr))
+
+    # ---------- 5.5 DESIGN（ADR → 结构 的桥） ----------
+    dsn_nodes = by_type(g, "DESIGN")
+    design_obj = None
+    for n in dsn_nodes:
+        up = [e["from"] for e in edges_of(g, "specifies") if e["to"] == n["id"]]
+        d = env(n["id"], "Design", "author",
+                [{"artifact_id": adr["id"], "hash": h(adr)}], gh)
+        d.update({
+            "adr_ref": n["adr_ref"],
+            "approach": n["approach"],
+            "decomposition": n["decomposition"],
+            "interfaces": n.get("interfaces", []),
+            "data_flow": n.get("data_flow", []),
+            "design_invariants": n["design_invariants"],
+            "mitigations": n["mitigations"],
+            "rejected_structures": n.get("rejected_structures", []),
+        })
+        design_obj = d
+        out.append(("design", d))
+
+    # ---------- 6. ArchDoc ----------
+    arch_inputs = ([{"artifact_id": design_obj["id"], "hash": h(design_obj)}]
+                   if design_obj else [{"artifact_id": adr["id"], "hash": h(adr)}])
+    arch = env("ARCH-001", "ArchDoc", "author", arch_inputs, gh)
+    elems = by_type(g, "ELEM")
+    elem_by_id = {e["id"]: e for e in elems}
+    ifaces = []
+    for e in elems:
+        if e.get("kind") != "interface":
+            continue
+        prov = [x["from"] for x in edges_of(g, "exposes") if x["to"] == e["id"]]
+        cons = [x["from"] for x in edges_of(g, "consumes") if x["to"] == e["id"]]
+        ifaces.append({
+            "id": e["id"],
+            "provider": prov[0] if prov else None,
+            "consumer": cons[0] if cons else None,
+            "contract": {"direction": "in-process",
+                         "payload_ref": elems[0]["id"] if elems else None,
+                         "errors": []},
+        })
+    arch.update({
+        "views": ["context", "container", "component", "deployment"],
+        "elements": [{"id": e["id"], "name": e["name"], "kind": e["kind"],
+                      "responsibility": e["responsibility"],
+                      "source_reqs": e["source_reqs"],
+                      "justified_by": [x["from"] for x in edges_of(g, "justifies") if x["to"] == e["id"]]}
+                     for e in elems],
+        "interfaces": ifaces,
+        "scenarios": [{"id": s["id"], "trigger": s["trigger"], "steps": s["steps"],
+                       "drivers_covered": s.get("drivers_covered", [])}
+                      for s in by_type(g, "SCENARIO")],
+        "graph_hash": gh,
+    })
+    out.append(("arch-doc", arch))
+
+    # ---------- 7. WorkBreakdown ----------
+    wb = env("WB-001", "WorkBreakdown", "author",
+             [{"artifact_id": arch["id"], "hash": h(arch)}], gh)
+    ms = by_type(g, "MS")
+    wb.update({
+        "milestones": [{"id": m["id"], "deliverable": m["deliverable"],
+                        "depends_on": m["depends_on"], "verifies_reqs": m["verifies_reqs"],
+                        "exit_criteria": m["exit_criteria"]} for m in ms],
+        "critical_path": [m["id"] for m in sorted(ms, key=lambda x: len(x["depends_on"]))],
+    })
+    out.append(("work-breakdown", wb))
+
+    dest = os.path.join(os.path.dirname(os.path.abspath(graph_path)), "artifacts")
+    os.makedirs(dest, exist_ok=True)
+    for name, obj in out:
+        with open(os.path.join(dest, f"{name}.json"), "w", encoding="utf-8") as f:
+            json.dump(obj, f, ensure_ascii=False, indent=2)
+    print(f"graph_hash = {gh}")
+    print(f"投影完成：{len(out)} 份 artifact → {dest}")
+    for name, obj in out:
+        print(f"  - {name:16s} id={obj['id']:<12s} inputs={len(obj['inputs'])}")
+    return gh, out
+
+
+if __name__ == "__main__":
+    project(sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "sample", "graph.json"))

@@ -1,0 +1,65 @@
+{
+  "id": "O-002",
+  "type": "Option",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "architect",
+    "instance": "architect-1",
+    "model": "tier:diverse",
+    "prompt_hash": "sha256:f2e40fc1"
+  },
+  "inputs": [
+    {
+      "artifact_id": "IB-001",
+      "hash": "sha256:6efa3c153e4895a6"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:50.010578+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:5822c191aa4368d4"
+  },
+  "instance": "arch-b",
+  "style": "智能药盒 + 家庭状态同步",
+  "decomposition": [
+    "pillbox",
+    "sensor",
+    "sync",
+    "family-view"
+  ],
+  "mechanisms": [
+    "开盖传感",
+    "状态补传"
+  ],
+  "costs": [
+    "硬件成本"
+  ],
+  "claims": [
+    {
+      "driver_id": "D-001",
+      "impact": "satisfied"
+    },
+    {
+      "driver_id": "D-003",
+      "impact": "satisfied"
+    }
+  ],
+  "serves": [
+    {
+      "need_id": "N-001",
+      "how": "由方案机制直接支撑"
+    },
+    {
+      "need_id": "N-002",
+      "how": "由方案机制直接支撑"
+    },
+    {
+      "need_id": "N-003",
+      "how": "由方案机制直接支撑"
+    },
+    {
+      "need_id": "N-004",
+      "how": "由方案机制直接支撑"
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "id": "O-001",
+  "type": "Option",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "architect",
+    "instance": "architect-1",
+    "model": "tier:diverse",
+    "prompt_hash": "sha256:f2e40fc1"
+  },
+  "inputs": [
+    {
+      "artifact_id": "IB-001",
+      "hash": "sha256:db20748f37a71fb4"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:46.027223+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:a9ffd9b1cd0e298a"
+  },
+  "instance": "arch-a",
+  "style": "单体内置字表 + 状态机驱动",
+  "decomposition": [
+    "app",
+    "learn-engine",
+    "timer"
+  ],
+  "mechanisms": [
+    "固定字表数组",
+    "会话状态机"
+  ],
+  "costs": [
+    "字表不可扩充",
+    "无法记录出处"
+  ],
+  "claims": [
+    {
+      "driver_id": "D-004",
+      "impact": "neutral"
+    },
+    {
+      "driver_id": "D-002",
+      "impact": "neutral"
+    }
+  ],
+  "serves": [
+    {
+      "need_id": "N-002",
+      "how": "由方案机制直接支撑"
+    },
+    {
+      "need_id": "N-004",
+      "how": "由方案机制直接支撑"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "sub_version": "1.0",
+  "wp_id": "WP-002",
+  "author": "dev-agent",
+  "verifier": null,
+  "criteria_hash": "sha256:ac24946059920072",
+  "work_order_hash": "sha256:ad70530d70097d41",
+  "claims": [
+    {
+      "criterion": "并发压测下超卖数为 0",
+      "statement": "已实现：见证据"
+    },
+    {
+      "criterion": "断网期间按预分配额度售卖",
+      "statement": "已实现：见证据"
+    }
+  ],
+  "evidence": [
+    {
+      "criterion": "并发压测下超卖数为 0",
+      "command": "并发压测 + 对账",
+      "output": "实测通过：并发压测下超卖数为 0",
+      "executed_at": "2026-12-09T17:00:00+08:00"
+    },
+    {
+      "criterion": "断网期间按预分配额度售卖",
+      "command": "并发压测 + 对账",
+      "output": "实测通过：断网期间按预分配额度售卖",
+      "executed_at": "2026-12-09T17:00:00+08:00"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "src/本地事务与扣减.py",
+      "kind": "source",
+      "hash": "sha256:2c07917b95ca60d6"
+    }
+  ],
+  "actual_days": 4.0,
+  "sub_hash": "sha256:4d9d4df438fc390c"
+}

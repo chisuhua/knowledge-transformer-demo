@@ -1,0 +1,103 @@
+{
+  "id": "DS-001",
+  "type": "DriverSet",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "driver",
+    "instance": "driver-1",
+    "model": "tier:medium",
+    "prompt_hash": "sha256:b4def821"
+  },
+  "inputs": [
+    {
+      "artifact_id": "SPEC-001",
+      "hash": "sha256:c8b6df6b707b35d3"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:46.026948+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:a9ffd9b1cd0e298a"
+  },
+  "drivers": [
+    {
+      "id": "D-001",
+      "kind": "constraint",
+      "metric": "单次会话时长上限",
+      "target": "≤ 15 分钟且强制",
+      "weight": 0.25,
+      "source_ref": "R-001"
+    },
+    {
+      "id": "D-002",
+      "kind": "constraint",
+      "metric": "内容记录含可核验出处比例",
+      "target": "= 100%",
+      "weight": 0.25,
+      "source_ref": "R-002"
+    },
+    {
+      "id": "D-003",
+      "kind": "quality",
+      "metric": "无文字引导下完成一轮的比例",
+      "target": "≥ 90%",
+      "weight": 0.2,
+      "source_ref": "R-003"
+    },
+    {
+      "id": "D-004",
+      "kind": "quality",
+      "metric": "7 日后抽样再认正确率",
+      "target": "≥ 70%",
+      "weight": 0.1,
+      "source_ref": "R-007"
+    },
+    {
+      "id": "D-005",
+      "kind": "constraint",
+      "metric": "运行期外部请求数",
+      "target": "= 0",
+      "weight": 0.15,
+      "source_ref": "R-005"
+    },
+    {
+      "id": "D-006",
+      "kind": "change_vector",
+      "metric": "内容难度可分档数",
+      "target": "≥ 2 档",
+      "weight": 0.05,
+      "source_ref": "R-006"
+    },
+    {
+      "id": "D-007",
+      "kind": "constraint",
+      "metric": "儿童个人信息收集范围",
+      "target": "零收集，含设备标识上报",
+      "weight": 0.0,
+      "source_ref": "EXT-001"
+    }
+  ],
+  "tensions": [
+    {
+      "id": "T-001",
+      "a": "D-001",
+      "b": "D-004",
+      "nature": "15 分钟硬上限与 70% 再认率需要足量重复练习直接冲突",
+      "disposition": "上限不可让步；把保持率转为跨天间隔复习，而非延长单次时长"
+    }
+  ],
+  "rejected_drivers": [
+    {
+      "id": "A-001",
+      "reason": "时长锁定可被重装绕过，R-001 失效"
+    },
+    {
+      "id": "A-002",
+      "reason": "需要周视图与累计计划，家长视图重做"
+    },
+    {
+      "id": "A-003",
+      "reason": "需要导入管线与来源审核，O-001 完全不可行"
+    }
+  ]
+}

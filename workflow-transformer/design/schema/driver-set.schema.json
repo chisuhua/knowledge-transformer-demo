@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://design-compiler.local/schema/driver-set.schema.json",
+  "title": "DriverSet · 驱动因子集",
+  "allOf": [
+    {
+      "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/envelope"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "drivers",
+    "tensions",
+    "rejected_drivers"
+  ],
+  "properties": {
+    "drivers": {
+      "type": "array",
+      "minItems": 1
+    },
+    "tensions": {
+      "type": "array"
+    },
+    "rejected_drivers": {
+      "type": "array"
+    }
+  }
+}

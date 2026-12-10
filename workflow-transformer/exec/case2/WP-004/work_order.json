@@ -1,0 +1,58 @@
+{
+  "wo_version": "1.0",
+  "wp_id": "WP-004",
+  "element_id": "E-004",
+  "deliverable": "计时与强制结束",
+  "author": "planner",
+  "design_hash": "sha256:a9ffd9b1cd0e298a",
+  "plan_hash": "sha256:8892ca5d5b8537d3",
+  "criteria": [
+    {
+      "req_id": "R-001",
+      "criterion": "满 15 分钟会话终止",
+      "level": "hard",
+      "verification": {
+        "method": "会话计时日志核查",
+        "steps": "会话计时日志核查",
+        "expected": "满 15 分钟会话终止",
+        "executable": true
+      }
+    },
+    {
+      "req_id": "R-001",
+      "criterion": "终止后需家长侧操作才能再次开始",
+      "level": "hard",
+      "verification": {
+        "method": "会话计时日志核查",
+        "steps": "会话计时日志核查",
+        "expected": "终止后需家长侧操作才能再次开始",
+        "executable": true
+      }
+    }
+  ],
+  "context": {
+    "design_invariants": [
+      "session-guard 不可被应用内任何路径绕过",
+      "内容包为只读，运行期不改写",
+      "不生成或保存任何可关联到设备的标识"
+    ],
+    "interfaces": [],
+    "adr_decisions": [
+      "采用内容包化 + 间隔复习调度（O-002），内容包内置并携带出处字段，进度仅存本机"
+    ]
+  },
+  "preconditions": [
+    {
+      "wp_id": "WP-001",
+      "required_state": "VERIFIED"
+    }
+  ],
+  "effort": {
+    "optimistic": 3.5,
+    "likely": 5.0,
+    "pessimistic": 8.0,
+    "method": "analogy"
+  },
+  "criteria_hash": "sha256:f9f1acfadab7e33f",
+  "wo_hash": "sha256:a37b6a3b20082550"
+}

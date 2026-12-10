@@ -1,0 +1,416 @@
+{
+  "plan_version": "1.0",
+  "design_hash": "sha256:70be2a533312e3c3",
+  "horizon_days": 57,
+  "work_packages": [
+    {
+      "id": "WP-001",
+      "name": "pos",
+      "element_id": "E-001",
+      "deliverable": "本地下单与出票",
+      "depends_on": [],
+      "completion": [
+        {
+          "req_id": "R-001",
+          "criterion": "压测 200 单/20 分钟"
+        },
+        {
+          "req_id": "R-002",
+          "criterion": "拔网线仍可完成下单"
+        }
+      ],
+      "consumes": [
+        {
+          "capacity_id": "CAP-001",
+          "days": 3.5
+        }
+      ],
+      "no_risk_reason": "范围小且无外部依赖，暂不单独登记风险"
+    },
+    {
+      "id": "WP-002",
+      "name": "local-store",
+      "element_id": "E-002",
+      "deliverable": "本地事务与扣减",
+      "depends_on": [
+        "WP-003"
+      ],
+      "completion": [
+        {
+          "req_id": "R-003",
+          "criterion": "并发压测下超卖数为 0"
+        }
+      ],
+      "consumes": [
+        {
+          "capacity_id": "CAP-001",
+          "days": 4.0
+        }
+      ],
+      "no_risk_reason": "范围小且无外部依赖，暂不单独登记风险"
+    },
+    {
+      "id": "WP-003",
+      "name": "quota",
+      "element_id": "E-003",
+      "deliverable": "额度预分配与回收",
+      "depends_on": [],
+      "completion": [
+        {
+          "req_id": "R-003",
+          "criterion": "并发压测下超卖数为 0"
+        }
+      ],
+      "consumes": [
+        {
+          "capacity_id": "CAP-001",
+          "days": 4.5
+        }
+      ],
+      "no_risk_reason": "范围小且无外部依赖，暂不单独登记风险"
+    },
+    {
+      "id": "WP-004",
+      "name": "reconcile",
+      "element_id": "E-004",
+      "deliverable": "恢复后对账",
+      "depends_on": [
+        "WP-003"
+      ],
+      "completion": [
+        {
+          "req_id": "R-002",
+          "criterion": "拔网线仍可完成下单"
+        },
+        {
+          "req_id": "R-003",
+          "criterion": "并发压测下超卖数为 0"
+        }
+      ],
+      "consumes": [
+        {
+          "capacity_id": "CAP-001",
+          "days": 5.0
+        }
+      ],
+      "no_risk_reason": "范围小且无外部依赖，暂不单独登记风险"
+    },
+    {
+      "id": "WP-005",
+      "name": "kitchen-screen",
+      "element_id": "E-005",
+      "deliverable": "按序显示出单",
+      "depends_on": [
+        "WP-002"
+      ],
+      "completion": [
+        {
+          "req_id": "R-004",
+          "criterion": "后厨屏按下单序排列"
+        }
+      ],
+      "consumes": [
+        {
+          "capacity_id": "CAP-001",
+          "days": 5.5
+        }
+      ]
+    },
+    {
+      "id": "WP-006",
+      "name": "invoice",
+      "element_id": "E-006",
+      "deliverable": "电子发票开具",
+      "depends_on": [],
+      "completion": [
+        {
+          "req_id": "R-005",
+          "criterion": "发票要素齐全"
+        }
+      ],
+      "consumes": [
+        {
+          "capacity_id": "CAP-001",
+          "days": 6.0
+        }
+      ]
+    }
+  ],
+  "efforts": [
+    {
+      "id": "EF-001",
+      "wp_id": "WP-001",
+      "optimistic": 2.4,
+      "likely": 3.5,
+      "pessimistic": 5.6,
+      "method": "analogy",
+      "confidence": "medium"
+    },
+    {
+      "id": "EF-002",
+      "wp_id": "WP-002",
+      "optimistic": 2.8,
+      "likely": 4.0,
+      "pessimistic": 6.4,
+      "method": "analogy",
+      "confidence": "medium"
+    },
+    {
+      "id": "EF-003",
+      "wp_id": "WP-003",
+      "optimistic": 3.1,
+      "likely": 4.5,
+      "pessimistic": 7.2,
+      "method": "analogy",
+      "confidence": "medium"
+    },
+    {
+      "id": "EF-004",
+      "wp_id": "WP-004",
+      "optimistic": 3.5,
+      "likely": 5.0,
+      "pessimistic": 8.0,
+      "method": "analogy",
+      "confidence": "medium"
+    },
+    {
+      "id": "EF-005",
+      "wp_id": "WP-005",
+      "optimistic": 3.8,
+      "likely": 5.5,
+      "pessimistic": 8.8,
+      "method": "analogy",
+      "confidence": "medium"
+    },
+    {
+      "id": "EF-006",
+      "wp_id": "WP-006",
+      "optimistic": 4.2,
+      "likely": 6.0,
+      "pessimistic": 9.6,
+      "method": "analogy",
+      "confidence": "medium"
+    }
+  ],
+  "capacities": [
+    {
+      "id": "CAP-001",
+      "role": "dev",
+      "available_days": 42.8
+    }
+  ],
+  "risks": [
+    {
+      "id": "RSK-001",
+      "description": "该包估算误差最大",
+      "trigger": "首次实现超出悲观值",
+      "impact": "整体工期顺延",
+      "mitigation": "提前一周做技术验证",
+      "affects": [
+        "WP-006"
+      ]
+    }
+  ],
+  "milestones": [
+    {
+      "id": "MS-001",
+      "ref": "M-001",
+      "requires": [],
+      "criteria": "压测 P99 ≤800ms 且超卖为 0"
+    },
+    {
+      "id": "MS-002",
+      "ref": "M-002",
+      "requires": [],
+      "criteria": "断网演练可完成交易并对账平"
+    },
+    {
+      "id": "MS-003",
+      "ref": "M-003",
+      "requires": [],
+      "criteria": "乱序率 <1%，发票要素齐全"
+    }
+  ],
+  "as_is": [
+    {
+      "id": "AS-001",
+      "subject": "现有实现",
+      "state": "无对应实现",
+      "evidence": "仓库中无相关模块",
+      "as_of": "2026-12-09"
+    }
+  ],
+  "verifications": [
+    {
+      "wp_id": "WP-001",
+      "req_id": "R-001",
+      "criterion": "压测 200 单/20 分钟",
+      "level": "hard",
+      "method": "200 单/20 分钟压测",
+      "steps": "200 单/20 分钟压测",
+      "expected": "压测 200 单/20 分钟",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-001",
+      "req_id": "R-001",
+      "criterion": "P99 ≤ 800ms",
+      "level": "hard",
+      "method": "200 单/20 分钟压测",
+      "steps": "200 单/20 分钟压测",
+      "expected": "P99 ≤ 800ms",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-001",
+      "req_id": "R-002",
+      "criterion": "拔网线仍可完成下单",
+      "level": "hard",
+      "method": "断网演练",
+      "steps": "断网演练",
+      "expected": "拔网线仍可完成下单",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-001",
+      "req_id": "R-002",
+      "criterion": "恢复后自动对账",
+      "level": "hard",
+      "method": "断网演练",
+      "steps": "断网演练",
+      "expected": "恢复后自动对账",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-002",
+      "req_id": "R-003",
+      "criterion": "并发压测下超卖数为 0",
+      "level": "hard",
+      "method": "并发压测 + 对账",
+      "steps": "并发压测 + 对账",
+      "expected": "并发压测下超卖数为 0",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-002",
+      "req_id": "R-003",
+      "criterion": "断网期间按预分配额度售卖",
+      "level": "hard",
+      "method": "并发压测 + 对账",
+      "steps": "并发压测 + 对账",
+      "expected": "断网期间按预分配额度售卖",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-003",
+      "req_id": "R-003",
+      "criterion": "并发压测下超卖数为 0",
+      "level": "hard",
+      "method": "并发压测 + 对账",
+      "steps": "并发压测 + 对账",
+      "expected": "并发压测下超卖数为 0",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-003",
+      "req_id": "R-003",
+      "criterion": "断网期间按预分配额度售卖",
+      "level": "hard",
+      "method": "并发压测 + 对账",
+      "steps": "并发压测 + 对账",
+      "expected": "断网期间按预分配额度售卖",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-004",
+      "req_id": "R-002",
+      "criterion": "拔网线仍可完成下单",
+      "level": "hard",
+      "method": "断网演练",
+      "steps": "断网演练",
+      "expected": "拔网线仍可完成下单",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-004",
+      "req_id": "R-002",
+      "criterion": "恢复后自动对账",
+      "level": "hard",
+      "method": "断网演练",
+      "steps": "断网演练",
+      "expected": "恢复后自动对账",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-004",
+      "req_id": "R-003",
+      "criterion": "并发压测下超卖数为 0",
+      "level": "hard",
+      "method": "并发压测 + 对账",
+      "steps": "并发压测 + 对账",
+      "expected": "并发压测下超卖数为 0",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-004",
+      "req_id": "R-003",
+      "criterion": "断网期间按预分配额度售卖",
+      "level": "hard",
+      "method": "并发压测 + 对账",
+      "steps": "并发压测 + 对账",
+      "expected": "断网期间按预分配额度售卖",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-005",
+      "req_id": "R-004",
+      "criterion": "后厨屏按下单序排列",
+      "level": "soft",
+      "method": "后厨屏抽样",
+      "steps": "后厨屏抽样",
+      "expected": "后厨屏按下单序排列",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-005",
+      "req_id": "R-004",
+      "criterion": "乱序率低于 1%",
+      "level": "soft",
+      "method": "后厨屏抽样",
+      "steps": "后厨屏抽样",
+      "expected": "乱序率低于 1%",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-006",
+      "req_id": "R-005",
+      "criterion": "发票要素齐全",
+      "level": "hard",
+      "method": "开票要素核查",
+      "steps": "开票要素核查",
+      "expected": "发票要素齐全",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-006",
+      "req_id": "R-005",
+      "criterion": "可查验",
+      "level": "hard",
+      "method": "开票要素核查",
+      "steps": "开票要素核查",
+      "expected": "可查验",
+      "executable": true
+    }
+  ],
+  "critical_path": {
+    "derived": true,
+    "computed_from": "sha256:70be2a533312e3c3",
+    "path": [
+      "WP-003",
+      "WP-002",
+      "WP-005"
+    ],
+    "duration": 14.6833
+  },
+  "plan_hash": "sha256:b00ebb7060d069dc"
+}

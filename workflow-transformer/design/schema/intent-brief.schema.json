@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://design-compiler.local/schema/intent-brief.schema.json",
+  "title": "IntentBrief · 架构师意图简报",
+  "allOf": [
+    {
+      "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/envelope"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "entries",
+    "assumptions",
+    "blind_spots"
+  ],
+  "properties": {
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "driver_id",
+          "metric",
+          "target",
+          "weight",
+          "strength",
+          "req"
+        ],
+        "properties": {
+          "driver_id": {
+            "type": "string"
+          },
+          "metric": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "weight": {
+            "type": "number"
+          },
+          "strength": {
+            "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/strength"
+          },
+          "req": {
+            "type": "object",
+            "required": [
+              "id",
+              "statement"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "statement": {
+                "type": "string"
+              }
+            }
+          },
+          "external": {
+            "type": "object",
+            "required": [
+              "id",
+              "statement",
+              "citation"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "statement": {
+                "type": "string"
+              },
+              "citation": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "statement"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "statement": {
+                  "type": "string"
+                },
+                "confidence": {
+                  "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/confidence"
+                },
+                "falsifier": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "statement",
+          "risk",
+          "invalid_impact"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "statement": {
+            "type": "string"
+          },
+          "risk": {
+            "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/risk"
+          },
+          "invalid_impact": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "blind_spots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "need_id",
+          "reason"
+        ],
+        "properties": {
+          "need_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

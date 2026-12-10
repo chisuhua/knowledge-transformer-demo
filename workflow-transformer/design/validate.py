@@ -1,0 +1,433 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""设计编译器 · 追溯图校验器
+
+用法:
+    python3 design/validate.py design/sample/graph.json
+
+做三件事:
+  1. 用 JSON Schema 校验图的结构
+  2. 校验边的端点类型与引用完整性
+  3. 跑五条不变量（覆盖性 / 依据性 / 闭合性 / 来源性 / 归属性），外加 GATE 前检查
+"""
+import json
+import os
+import sys
+
+from jsonschema import Draft202012Validator, FormatChecker
+from referencing import Registry, Resource
+from referencing.jsonschema import DRAFT202012
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCHEMA_DIR = os.path.join(HERE, "schema")
+
+# ---------------------------------------------------------------- schema 装载
+def load_registry():
+    resources = []
+    for name in sorted(os.listdir(SCHEMA_DIR)):
+        if not name.endswith(".schema.json"):
+            continue
+        with open(os.path.join(SCHEMA_DIR, name), encoding="utf-8") as f:
+            contents = json.load(f)
+        resources.append((
+            contents["$id"],
+            Resource.from_contents(contents, default_specification=DRAFT202012),
+        ))
+    return Registry().with_resources(resources)
+
+
+# ---------------------------------------------------------------- 边端点规则
+ETYPE = {
+    "expresses":   {("VOICE", "NEED")},
+    "refines":     {("NEED", "REQ")},
+    "derives":     {("REQ", "DRIVER"), ("ASSUME", "DRIVER")},
+    "conditions":  {("ASSUME", "REQ"), ("ASSUME", "DRIVER")},
+    "conflicts_with": {("REQ", "REQ")},
+    "constrains":  {("CHOICE", "DRIVER")},
+    "assesses":    {("DRIVER", "OPTION")},
+    "claims":      {("OPTION", "DRIVER")},
+    "selected_as": {("OPTION", "ADR")},
+    "rejected_in": {("OPTION", "ADR")},
+    "specifies":   {("ADR", "DESIGN")},
+    "decomposes":  {("DESIGN", "ELEM")},
+    "justifies":   {("DESIGN", "ELEM")},
+    "serves":      {("OPTION", "NEED")},
+    "relaxes":     {("ADR", "REQ")},
+    "obligates":   {("EXT", "DRIVER")},
+    "supersedes":  {("ADR", "ADR")},
+    "composes":    {("ELEM", "ELEM")},
+    "depends_on":  {("ELEM", "ELEM")},
+    "exposes":     {("ELEM", "ELEM")},
+    "consumes":    {("ELEM", "ELEM")},
+    "realizes":    {("ELEM", "REQ")},
+    "traverses":   {("SCENARIO", "ELEM")},
+    "drives":      {("ADR", "MS")},
+    "verifies":    {("MS", "REQ")},
+    "invalidates": {("FINDING", "OPTION"), ("FINDING", "ADR")},
+    "tensions":    {("DRIVER", "TENSION"), ("TENSION", "DRIVER")},
+}
+
+
+class Report:
+    def __init__(self):
+        self.items = []   # (level, section, message)
+
+    def fail(self, section, msg):
+        self.items.append(("FAIL", section, msg))
+
+    def warn(self, section, msg):
+        self.items.append(("WARN", section, msg))
+
+    def ok(self, section, msg):
+        self.items.append(("OK", section, msg))
+
+    def count(self, level):
+        return sum(1 for i in self.items if i[0] == level)
+
+
+def build_index(g):
+    nodes = {n["id"]: n for n in g["nodes"]}
+    out, inc = {}, {}
+    for e in g["edges"]:
+        out.setdefault(e["from"], []).append(e)
+        inc.setdefault(e["to"], []).append(e)
+    return nodes, out, inc
+
+
+def cycle(nodes, edges, etype):
+    """在指定边类型上找环，返回环路径或 None"""
+    adj = {}
+    for e in edges:
+        if e["type"] == etype:
+            adj.setdefault(e["from"], []).append(e["to"])
+    color, stack = {}, []
+
+    def dfs(u):
+        color[u] = 1
+        stack.append(u)
+        for v in adj.get(u, []):
+            if color.get(v) == 1:
+                return stack[stack.index(v):] + [v]
+            if color.get(v, 0) == 0:
+                r = dfs(v)
+                if r:
+                    return r
+        stack.pop()
+        color[u] = 2
+        return None
+
+    for n in list(adj):
+        if color.get(n, 0) == 0:
+            r = dfs(n)
+            if r:
+                return r
+    return None
+
+
+def validate(path):
+    rep = Report()
+    with open(path, encoding="utf-8") as f:
+        g = json.load(f)
+
+    # ---- 1. JSON Schema ----
+    registry = load_registry()
+    with open(os.path.join(SCHEMA_DIR, "graph.schema.json"), encoding="utf-8") as f:
+        schema = json.load(f)
+    errs = sorted(Draft202012Validator(schema, registry=registry,
+                                       format_checker=FormatChecker()).iter_errors(g),
+                  key=lambda e: list(e.absolute_path))
+    if errs:
+        for e in errs:
+            rep.fail("Schema", f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}")
+        return rep            # 结构都不对，不变量没意义
+    rep.ok("Schema", "图结构通过 graph.schema.json")
+
+    nodes, out, inc = build_index(g)
+
+    # ---- 2. 引用完整性 + 端点类型 ----
+    for e in g["edges"]:
+        for side in ("from", "to"):
+            if e[side] not in nodes:
+                rep.fail("引用完整性", f"边 {e['type']} 引用了不存在的节点 {e[side]}")
+        if e["from"] in nodes and e["to"] in nodes:
+            pair = (nodes[e["from"]]["type"], nodes[e["to"]]["type"])
+            if pair not in ETYPE.get(e["type"], set()):
+                rep.fail("端点类型", f"{e['type']} 不允许 {pair[0]} -> {pair[1]}"
+                                     f"（{e['from']} -> {e['to']}）")
+    if rep.count("FAIL") == 0:
+        rep.ok("引用完整性", f"{len(g['edges'])} 条边引用全部有效且端点类型合法")
+
+    # ---- 原话保真：span 必须命中 raw_requirement ----
+    raw = g.get("raw_requirement", "")
+    for n in g["nodes"]:
+        if n["type"] == "VOICE":
+            a, b = n["span"]
+            got = raw[a:b]
+            if got != n["text"]:
+                rep.fail("原话保真", f"VOICE {n['id']} 的 span 截出的是 {got!r}，与登记的 text {n['text']!r} 不一致")
+
+    # ---- 不变量 0：推断必须有出处 ----
+    f0 = rep.count("FAIL")
+    for n in g["nodes"]:
+        if n["type"] != "NEED":
+            continue
+        voices = [nodes[e["from"]] for e in inc.get(n["id"], [])
+                  if e["type"] == "expresses" and e["from"] in nodes]
+        origin = n.get("origin")
+        if origin == "inferred":
+            if not n.get("inference_basis", "").strip():
+                rep.fail("I0 出处", f"NEED {n['id']} 标为推断但没有推断依据")
+            if n.get("confidence") == "high":
+                rep.fail("I0 出处", f"NEED {n['id']} 是推断，推断不得标为高置信")
+        elif origin == "proxy_stated":
+            if not voices:
+                rep.fail("I0 出处", f"NEED {n['id']} 标为他人代述，却没有任何原话支撑")
+            elif all(v.get("attributed_to") == n.get("subject") for v in voices):
+                rep.fail("I0 出处", f"NEED {n['id']} 标为他人代述，但原话全部来自主体本人，应为 stated")
+        else:
+            if not voices:
+                rep.fail("I0 出处", f"NEED {n['id']} 标为原话陈述，却没有任何原话支撑")
+            elif not any(v.get("attributed_to") == n.get("subject") for v in voices):
+                rep.fail("I0 出处",
+                         f"NEED {n['id']} 标为主体自述，但原话全部来自他人，应为 proxy_stated")
+    if rep.count("FAIL") == f0:
+        rep.ok("I0 出处", "自述/代述/推断三类出处均已区分且有据")
+
+    # ELEM.source_reqs 指向真实 REQ
+    for n in g["nodes"]:
+        if n["type"] == "ELEM":
+            for r in n.get("source_reqs", []):
+                if r not in nodes or nodes[r]["type"] != "REQ":
+                    rep.fail("引用完整性", f"{n['id']}.source_reqs 指向非 REQ 节点 {r}")
+
+    # ---- 不变量 1：覆盖性 ----
+    f0 = rep.count("FAIL")
+    for n in g["nodes"]:
+        if n["type"] == "NEED" and not any(e["type"] == "refines" for e in out.get(n["id"], [])):
+            rep.fail("I1 覆盖性", f"NEED {n['id']} 没有派生任何 REQ")
+        if n["type"] == "REQ" and not any(e["type"] == "realizes" for e in inc.get(n["id"], [])):
+            rep.fail("I1 覆盖性", f"REQ {n['id']} 没有任何 ELEM 承载（缺 realizes 入边）")
+        if n["type"] == "ELEM":
+            declared = set(n.get("source_reqs", []))
+            actual = {e["to"] for e in out.get(n["id"], []) if e["type"] == "realizes"}
+            if declared != actual:
+                rep.fail("I1 覆盖性",
+                         f"ELEM {n['id']} 的 source_reqs {sorted(declared)} 与 realizes 边 {sorted(actual)} 不一致")
+    if rep.count("FAIL") == f0:
+        rep.ok("I1 覆盖性", "每个 NEED 都派生了 REQ，每个 REQ 都有 ELEM 承载")
+
+    # ---- 不变量 2：依据性（ADR → DESIGN → ELEM 三级链）---
+    f0 = rep.count("FAIL")
+    for n in g["nodes"]:
+        if n["type"] == "ELEM" and not any(e["type"] == "justifies" for e in inc.get(n["id"], [])):
+            rep.fail("I2 依据性", f"ELEM {n['id']} 没有方案细化依据（缺 DESIGN 的 justifies 入边）")
+        if n["type"] == "DESIGN":
+            if not any(e["type"] == "specifies" for e in inc.get(n["id"], [])):
+                rep.fail("I2 依据性", f"DESIGN {n['id']} 没有上游 ADR（缺 specifies 入边）")
+            adrs = [e["from"] for e in inc.get(n["id"], []) if e["type"] == "specifies"]
+            for a in adrs:
+                if a in nodes:
+                    neg = len(nodes[a]["consequences"]["negative"])
+                    mits = len(n.get("mitigations", []))
+                    if mits < neg:
+                        rep.fail("I2 依据性",
+                                 f"DESIGN {n['id']} 只处理了 {mits}/{neg} 条负面后果，决策时承认的代价被设计遗忘")
+        if n["type"] == "ADR" and n.get("status") == "accepted":
+            if not any(e["type"] == "specifies" for e in out.get(n["id"], [])):
+                rep.fail("I2 依据性", f"ADR {n['id']} 已 Accepted 但没有任何 DESIGN 展开它")
+        if n["type"] != "ADR":
+            continue
+        if not any(e["type"] == "selected_as" for e in inc.get(n["id"], [])):
+            rep.fail("I2 依据性", f"ADR {n['id']} 没有选中的候选（缺 selected_as）")
+        if not any(e["type"] == "rejected_in" for e in inc.get(n["id"], [])):
+            rep.fail("I2 依据性", f"ADR {n['id']} 没有被否的候选（缺 rejected_in），无法填写 Alternatives")
+    # 每个候选必须被归属：要么被选中，要么被明确否掉，不允许悬空
+    for n in g["nodes"]:
+        if n["type"] != "OPTION":
+            continue
+        owned = any(e["type"] in ("selected_as", "rejected_in") for e in out.get(n["id"], []))
+        if not owned:
+            rep.fail("I2 依据性", f"候选 {n['id']} 既未被选中也未被否掉，决策记录不完整")
+    if rep.count("FAIL") == f0:
+        rep.ok("I2 依据性", "每个 ELEM 可追到 DESIGN 再追到 ADR；负面后果全部有缓解；候选均已归属")
+
+    # ---- 不变量 3：闭合性 ----
+    f0 = rep.count("FAIL")
+    # 3a 接口配对
+    exposes = {(e["from"], e["to"]) for e in g["edges"] if e["type"] == "exposes"}
+    consumes = {(e["from"], e["to"]) for e in g["edges"] if e["type"] == "consumes"}
+    iface_ids = {n["id"] for n in g["nodes"] if n["type"] == "ELEM" and n.get("kind") == "interface"}
+    for (p, i) in exposes:
+        if not any(c[1] == i for c in consumes):
+            rep.fail("I3 闭合性", f"接口 {i} 被 {p} 暴露，但没有任何 ELEM 消费")
+    for (c, i) in consumes:
+        if not any(x[1] == i for x in exposes):
+            rep.fail("I3 闭合性", f"{c} 消费接口 {i}，但没有任何 ELEM 暴露它")
+    for i in iface_ids:
+        if not any(x[1] == i for x in exposes):
+            rep.fail("I3 闭合性", f"接口元素 {i} 没有被任何 ELEM 暴露")
+    # 3b 依赖无环
+    r = cycle(nodes, g["edges"], "depends_on")
+    if r:
+        rep.fail("I3 闭合性", "依赖成环：" + " -> ".join(r))
+    # 3c supersedes 单向且唯一
+    sup = {}
+    for e in g["edges"]:
+        if e["type"] == "supersedes":
+            sup.setdefault(e["from"], []).append(e["to"])
+    for k, v in sup.items():
+        if len(v) > 1:
+            rep.fail("I3 闭合性", f"ADR {k} 同时替代了多个 ADR：{v}")
+    r = cycle(nodes, g["edges"], "supersedes")
+    if r:
+        rep.fail("I3 闭合性", "supersedes 成环：" + " -> ".join(r))
+    if rep.count("FAIL") == f0:
+        rep.ok("I3 闭合性", "接口双向配对，依赖与 supersedes 均无环")
+
+    # ---- 不变量 4：来源性 ----
+    f0 = rep.count("FAIL")
+    for n in g["nodes"]:
+        if n["type"] == "DRIVER":
+            if not any(e["type"] in ("derives", "conditions", "obligates") for e in inc.get(n["id"], [])):
+                rep.fail("I4 来源性", f"DRIVER {n['id']} 无法上溯到任何 REQ/ASSUME")
+        if n["type"] == "MS":
+            if not any(e["type"] == "verifies" for e in out.get(n["id"], [])):
+                rep.fail("I4 来源性", f"MS {n['id']} 未绑定任何验收判据（缺 verifies 出边）")
+    if rep.count("FAIL") == f0:
+        rep.ok("I4 来源性", "每个 DRIVER 可上溯需求，每个 MS 都绑定验收判据")
+
+    # ---- 不变量 5：归属性 ----
+    f0 = rep.count("FAIL")
+    for n in g["nodes"]:
+        if n["type"] == "CHOICE":
+            if n.get("status") == "pending":
+                rep.fail("I5 归属性", f"CHOICE {n['id']} 仍为 pending，关键选择未归属")
+            if n.get("status") in ("user_chosen", "defaulted") and not n.get("chosen"):
+                rep.fail("I5 归属性", f"CHOICE {n['id']} 状态为 {n['status']} 但未记录 chosen")
+        if n["type"] == "NEED" and n.get("confidence") == "low":
+            rep.warn("I5 归属性", f"NEED {n['id']} 置信度低，不得直接派生 REQ，须先进 must_ask")
+    if rep.count("FAIL") == f0:
+        rep.ok("I5 归属性", "所有关键选择均已归属，推断均带依据与置信度")
+
+    # ---- 不变量 6：意图承接 ----
+    f0 = rep.count("FAIL")
+    for n in g["nodes"]:
+        if n["type"] == "NEED" and not any(e["type"] == "serves" for e in inc.get(n["id"], [])):
+            rep.fail("I6 意图承接", f"NEED {n['id']} 没有任何候选方案承接，这个真需求没人管")
+    need_to_req, req_to_drv = {}, {}
+    for e in g["edges"]:
+        if e["type"] == "refines":
+            need_to_req.setdefault(e["from"], []).append(e["to"])
+        if e["type"] == "derives":
+            req_to_drv.setdefault(e["from"], []).append(e["to"])
+    for n in g["nodes"]:
+        if n["type"] == "NEED":
+            ds = [d for r in need_to_req.get(n["id"], []) for d in req_to_drv.get(r, [])]
+            if not ds:
+                rep.warn("I6 意图承接", f"NEED {n['id']} 未派生任何 DRIVER，需求没有被量化成设计约束")
+    if rep.count("FAIL") == f0:
+        rep.ok("I6 意图承接", "每个真需求都有候选方案承接")
+
+    # ---- 不变量 7：选择不悄悄削弱硬需求 ----
+    f0 = rep.count("FAIL")
+    relaxed = {(e["from"], e["to"]) for e in g["edges"] if e["type"] == "relaxes"}
+    live_adrs = [n["id"] for n in g["nodes"] if n["type"] == "ADR"
+                 and n.get("status") in ("accepted", "proposed")]
+    for n in g["nodes"]:
+        if n["type"] != "CHOICE" or n.get("status") == "pending":
+            continue
+        for o in n["options"]:
+            if o["option_id"] != n.get("chosen"):
+                continue
+            for im in o.get("impact", []):
+                if im["effect"] != "undermine":
+                    continue
+                req = nodes.get(im["req_id"])
+                if not req or req.get("strength") != "hard":
+                    continue
+                if not any((a, req["id"]) in relaxed for a in live_adrs):
+                    rep.fail("I7 约束一致性",
+                             f"CHOICE {n['id']} 选定 {n.get('chosen')} 会削弱硬需求 "
+                             f"{req['id']}（{im.get('why', '未说明')}），但没有任何 ADR 记录放宽它")
+    if rep.count("FAIL") == f0:
+        rep.ok("I7 约束一致性", "已做出的选择没有悄悄削弱任何硬需求")
+
+    # ---- 不变量 8：外部约束不可协商 ----
+    f0 = rep.count("FAIL")
+    for n in g["nodes"]:
+        if n["type"] == "EXT" and not n.get("citation", "").strip():
+            rep.fail("I8 外部约束", f"EXT {n['id']} 外部约束必须有出处（citation 为空）")
+    ext_drv = {e["to"] for e in g["edges"] if e["type"] == "obligates"}
+    ext_req = {e["from"] for e in g["edges"] if e["type"] == "derives" and e["to"] in ext_drv}
+    for e in g["edges"]:
+        if e["type"] == "relaxes" and e["to"] in ext_req:
+            rep.fail("I8 外部约束",
+                     f"ADR {e['from']} 试图放宽 {e['to']}，但它由外部约束支撑，外部约束不可放宽")
+    if rep.count("FAIL") == f0:
+        rep.ok("I8 外部约束", "外部约束均有出处，且未被任何决策放宽")
+
+    # ---- 不变量 9：主体归属 ----
+    f0 = rep.count("FAIL")
+    for n in g["nodes"]:
+        if n["type"] == "NEED":
+            sh = nodes.get(n.get("subject"))
+            if not sh or sh["type"] != "SH":
+                rep.fail("I9 主体归属", f"NEED {n['id']} 的 subject 指向不存在的主体 {n.get('subject')}")
+            elif sh.get("can_express") is False and n.get("origin") == "stated":
+                rep.fail("I9 主体归属",
+                         f"NEED {n['id']} 声称 {sh['id']} 说过，但该主体无法表达，必须标为 inferred")
+        if n["type"] == "CHOICE":
+            d, b = n.get("decider"), n.get("beneficiary")
+            if d and b and d != b and not n.get("proxy_note", "").strip():
+                rep.fail("I9 主体归属",
+                         f"CHOICE {n['id']} 替他人决定（{d} 代 {b}）但缺少 proxy_note")
+    if rep.count("FAIL") == f0:
+        rep.ok("I9 主体归属", "需求主体明确，代他人决策均已说明依据")
+
+    # ---- 不变量 10：目标可测 ----
+    f0 = rep.count("FAIL")
+    for n in g["nodes"]:
+        if n["type"] != "DRIVER":
+            continue
+        m = n.get("measurement")
+        if not m:
+            rep.fail("I10 可测性", f"DRIVER {n['id']} 缺少 measurement，目标无法验收")
+        elif m.get("verifiable") is False and not m.get("proxy", "").strip():
+            rep.fail("I10 可测性", f"DRIVER {n['id']} 不可客观验证，必须给出代理指标（proxy）")
+    if rep.count("FAIL") == f0:
+        rep.ok("I10 可测性", "每个目标都有测量方式，不可测的已给代理指标")
+
+    # ---- 不变量 11：外部资产来源 ----
+    f0 = rep.count("FAIL")
+    for n in g["nodes"]:
+        if n["type"] == "ELEM" and "provenance" in n:
+            for k in ("source", "license", "review"):
+                if not str(n["provenance"].get(k, "")).strip():
+                    rep.fail("I11 资产来源", f"ELEM {n['id']} 的 provenance 缺少 {k}")
+    if rep.count("FAIL") == f0:
+        rep.ok("I11 资产来源", "外部引入的资产均登记来源、授权与复核方式")
+
+    # ---- 附加：GATE 前检查 ----
+    for n in g["nodes"]:
+        if n["type"] == "TENSION" and not n.get("disposition"):
+            rep.warn("GATE2", f"TENSION {n['id']} 尚无处置方式，不得进入 GATE 2")
+    opt = [n for n in g["nodes"] if n["type"] == "OPTION"]
+    if len(opt) < 2:
+        rep.warn("GATE2", f"候选方案只有 {len(opt)} 个，无法构成架构决策")
+    return rep
+
+
+def render(rep, path):
+    print(f"\n=== 校验 {os.path.basename(path)} ===")
+    order = {"FAIL": 0, "WARN": 1, "OK": 2}
+    for level, sec, msg in sorted(rep.items, key=lambda i: (order[i[0]], i[1])):
+        mark = {"FAIL": "  [FAIL]", "WARN": "  [WARN]", "OK": "  [ OK ]"}[level]
+        print(f"{mark} {sec}: {msg}")
+    f, w = rep.count("FAIL"), rep.count("WARN")
+    print(f"\n  结果: {'通过' if f == 0 else '未通过'}  (FAIL={f}, WARN={w})")
+    return f
+
+
+if __name__ == "__main__":
+    target = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "sample", "graph.json")
+    sys.exit(1 if render(validate(target), target) else 0)

@@ -1,0 +1,59 @@
+{
+  "id": "ADR-SET-001",
+  "type": "ADR",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DM-001",
+      "hash": "sha256:9dcc1ecc392e5c20"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:41.943273+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:c74b9be3c0f75f3d"
+  },
+  "adrs": [
+    {
+      "id": "ADR-001",
+      "status": "accepted",
+      "context": "个人账单工具；要求零出站、单月 2000 条以内、纠正成本极低；用户已确认固定 8 类、逐条纠正、本期不做超支提醒",
+      "relaxes": [
+        "R-002"
+      ],
+      "decision": "采用纯规则引擎（O-001），准确率不足由逐条纠正补齐；并接受逐条当场确认会部分削弱 R-002 的免录入要求，以「导入不打断、仅在 review 子命令中确认」作为补偿",
+      "alternatives": [
+        {
+          "option_id": "O-002",
+          "rejected_reason": "安装包增大 40MB 且首次加载慢，收益不足以抵消 D-003"
+        },
+        {
+          "option_id": "O-003",
+          "rejected_reason": "违反零出站 D-002"
+        }
+      ],
+      "consequences": {
+        "positive": [
+          "完全离线，满足 R-004",
+          "可解释，用户能看懂为什么这么分",
+          "无模型体积与加载成本"
+        ],
+        "negative": [
+          "长尾商户首月误分率偏高，依赖用户纠正",
+          "规则表需要持续维护",
+          "逐条纠正与「别让我手动」存在张力"
+        ],
+        "tensions_resolved": [
+          "T-001"
+        ]
+      },
+      "approved_by": "human"
+    }
+  ]
+}

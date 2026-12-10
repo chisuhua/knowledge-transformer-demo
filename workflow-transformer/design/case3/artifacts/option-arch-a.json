@@ -1,0 +1,56 @@
+{
+  "id": "O-001",
+  "type": "Option",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "architect",
+    "instance": "architect-1",
+    "model": "tier:diverse",
+    "prompt_hash": "sha256:f2e40fc1"
+  },
+  "inputs": [
+    {
+      "artifact_id": "IB-001",
+      "hash": "sha256:6efa3c153e4895a6"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:50.010504+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:5822c191aa4368d4"
+  },
+  "instance": "arch-a",
+  "style": "手机定时提醒 + 手动确认",
+  "decomposition": [
+    "app",
+    "timer",
+    "confirm"
+  ],
+  "mechanisms": [
+    "系统闹钟",
+    "按钮确认"
+  ],
+  "costs": [
+    "老人需操作手机"
+  ],
+  "claims": [
+    {
+      "driver_id": "D-001",
+      "impact": "neutral"
+    },
+    {
+      "driver_id": "D-002",
+      "impact": "satisfied"
+    }
+  ],
+  "serves": [
+    {
+      "need_id": "N-001",
+      "how": "由方案机制直接支撑"
+    },
+    {
+      "need_id": "N-002",
+      "how": "由方案机制直接支撑"
+    }
+  ]
+}

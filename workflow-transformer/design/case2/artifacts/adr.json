@@ -1,0 +1,56 @@
+{
+  "id": "ADR-SET-001",
+  "type": "ADR",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DM-001",
+      "hash": "sha256:0a8bdfcb11eafaa0"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:46.027893+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:a9ffd9b1cd0e298a"
+  },
+  "adrs": [
+    {
+      "id": "ADR-001",
+      "status": "accepted",
+      "context": "两岁半儿童识字；15 分钟硬上限；家长不在场也要可信；全程离线；内容只读内置",
+      "relaxes": [],
+      "decision": "采用内容包化 + 间隔复习调度（O-002），内容包内置并携带出处字段，进度仅存本机",
+      "alternatives": [
+        {
+          "option_id": "O-001",
+          "rejected_reason": "无出处字段，无法满足 R-002 的 100% 可核验"
+        },
+        {
+          "option_id": "O-003",
+          "rejected_reason": "违反零外部请求，且儿童数据出设备"
+        }
+      ],
+      "consequences": {
+        "positive": [
+          "每条字可追溯到来源",
+          "保持率靠跨天复习而非加时，不与上限冲突"
+        ],
+        "negative": [
+          "间隔复习需要每日打开，漏几天效果下降明显",
+          "内容包内置导致可学字量有上限",
+          "零收集要求使得任何统计都不能上传，效果无法客观验证"
+        ],
+        "tensions_resolved": [
+          "T-001"
+        ]
+      },
+      "approved_by": "human"
+    }
+  ]
+}

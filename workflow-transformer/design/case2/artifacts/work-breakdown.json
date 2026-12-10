@@ -1,0 +1,50 @@
+{
+  "id": "WB-001",
+  "type": "WorkBreakdown",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "ARCH-001",
+      "hash": "sha256:ffb4e6dcf10cdc6c"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:46.028125+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:a9ffd9b1cd0e298a"
+  },
+  "milestones": [
+    {
+      "id": "M-001",
+      "deliverable": "可独立完成的一轮学习",
+      "depends_on": [],
+      "verifies_reqs": [
+        "R-003",
+        "R-001"
+      ],
+      "exit_criteria": "无人指导下完成一轮，且到点锁定生效"
+    },
+    {
+      "id": "M-002",
+      "deliverable": "内容出处可查与家长概览",
+      "depends_on": [
+        "M-001"
+      ],
+      "verifies_reqs": [
+        "R-002",
+        "R-004"
+      ],
+      "exit_criteria": "任一字可查到出处，概览一屏读完"
+    }
+  ],
+  "critical_path": [
+    "M-001",
+    "M-002"
+  ]
+}

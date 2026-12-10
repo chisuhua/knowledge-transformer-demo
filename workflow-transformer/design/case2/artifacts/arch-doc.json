@@ -1,0 +1,158 @@
+{
+  "id": "ARCH-001",
+  "type": "ArchDoc",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DSN-001",
+      "hash": "sha256:088d79f78ea2ed22"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:46.028007+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:a9ffd9b1cd0e298a"
+  },
+  "views": [
+    "context",
+    "container",
+    "component",
+    "deployment"
+  ],
+  "elements": [
+    {
+      "id": "E-001",
+      "name": "app",
+      "kind": "container",
+      "responsibility": "入口与生命周期",
+      "source_reqs": [
+        "R-003",
+        "R-005"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-002",
+      "name": "content-pack",
+      "kind": "data",
+      "responsibility": "字音图与出处的只读集合",
+      "source_reqs": [
+        "R-002",
+        "R-006"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-003",
+      "name": "review-scheduler",
+      "kind": "component",
+      "responsibility": "按间隔排复习内容",
+      "source_reqs": [
+        "R-007"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-004",
+      "name": "session-guard",
+      "kind": "component",
+      "responsibility": "计时与强制结束",
+      "source_reqs": [
+        "R-001"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-005",
+      "name": "parent-view",
+      "kind": "component",
+      "responsibility": "已学概览与出处查看",
+      "source_reqs": [
+        "R-004"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-006",
+      "name": "pack-api",
+      "kind": "interface",
+      "responsibility": "只读内容访问接口",
+      "source_reqs": [
+        "R-002"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "E-006",
+      "provider": "E-002",
+      "consumer": "E-003",
+      "contract": {
+        "direction": "in-process",
+        "payload_ref": "E-001",
+        "errors": []
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "S-001",
+      "trigger": "孩子自己点开应用",
+      "steps": [
+        {
+          "from": "child",
+          "to": "app",
+          "action": "点开图标"
+        },
+        {
+          "from": "review-scheduler",
+          "to": "content-pack",
+          "action": "取今日复习项"
+        },
+        {
+          "from": "app",
+          "to": "session-guard",
+          "action": "开始计时"
+        }
+      ],
+      "drivers_covered": [
+        "D-003",
+        "D-004"
+      ]
+    },
+    {
+      "id": "S-002",
+      "trigger": "满 15 分钟",
+      "steps": [
+        {
+          "from": "session-guard",
+          "to": "app",
+          "action": "发出终止并锁定"
+        }
+      ],
+      "drivers_covered": [
+        "D-001"
+      ]
+    }
+  ],
+  "graph_hash": "sha256:a9ffd9b1cd0e298a"
+}

@@ -1,0 +1,164 @@
+{
+  "id": "SPEC-001",
+  "type": "Spec",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "specifier",
+    "instance": "specifier-1",
+    "model": "tier:strong",
+    "prompt_hash": "sha256:f439053f"
+  },
+  "inputs": [],
+  "created_at": "2026-12-10T09:57:37.785878+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:ff2fd8c482031661"
+  },
+  "requirement_id": "REQ-SET-001",
+  "voices": [
+    {
+      "id": "V-001",
+      "text": "我想做一个个人笔记工具，打开就能记",
+      "span": [
+        0,
+        17
+      ],
+      "source": "user#turn1"
+    },
+    {
+      "id": "V-002",
+      "text": "不要联网",
+      "span": [
+        18,
+        22
+      ],
+      "source": "user#turn1"
+    },
+    {
+      "id": "V-003",
+      "text": "别太重，我自己维护",
+      "span": [
+        23,
+        32
+      ],
+      "source": "user#turn1"
+    },
+    {
+      "id": "V-004",
+      "text": "最好手机上也能看",
+      "span": [
+        33,
+        41
+      ],
+      "source": "user#turn1"
+    }
+  ],
+  "needs": [
+    {
+      "id": "N-001",
+      "statement": "想法出现时能在两秒内记录下来，不被启动流程打断",
+      "inference_basis": "V-001 强调「打开就能记」，关注点是记录动作本身而非编辑功能",
+      "confidence": "high",
+      "falsifier": "如果用户其实主要是在电脑前整段写作，低启动延迟就不是核心诉求",
+      "refines": [
+        "R-001"
+      ]
+    },
+    {
+      "id": "N-002",
+      "statement": "数据不离开本机，无需信任任何第三方",
+      "inference_basis": "V-002 明确拒绝联网，且上下文是个人笔记",
+      "confidence": "high",
+      "falsifier": "如果用户实际希望多设备自动同步，这条不成立，需要重新分类为 CHOICE",
+      "refines": [
+        "R-002"
+      ]
+    },
+    {
+      "id": "N-003",
+      "statement": "部署与维护成本接近零，不需要长期运维投入",
+      "inference_basis": "V-003「别太重，我自己维护」",
+      "confidence": "high",
+      "falsifier": "如果用户身边有现成的服务器和运维能力，可以接受一个常驻服务",
+      "refines": [
+        "R-003"
+      ]
+    },
+    {
+      "id": "N-004",
+      "statement": "离开电脑时也能查看已有笔记",
+      "inference_basis": "V-004「最好手机上也能看」，注意是「看」不是「写」",
+      "confidence": "medium",
+      "falsifier": "如果用户其实想在通勤路上随手记，那就不是只读，需要一并支持写入",
+      "refines": [
+        "R-004"
+      ]
+    }
+  ],
+  "reqs": [
+    {
+      "id": "R-001",
+      "statement": "冷启动到可输入的状态延迟低于 1 秒",
+      "kind": "quality",
+      "strength": "soft",
+      "acceptance": [
+        "冷启动 P95 < 1s",
+        "输入框自动获得焦点，无需额外点击"
+      ]
+    },
+    {
+      "id": "R-002",
+      "statement": "运行期不产生任何出站网络连接",
+      "kind": "constraint",
+      "strength": "hard",
+      "acceptance": [
+        "运行时无出站连接（可用 strace 验证）",
+        "数据目录可整目录离线迁移"
+      ]
+    },
+    {
+      "id": "R-003",
+      "statement": "单文件或单目录部署，无外部服务依赖",
+      "kind": "constraint",
+      "strength": "hard",
+      "acceptance": [
+        "解压即用，无需安装步骤",
+        "不监听任何端口"
+      ]
+    },
+    {
+      "id": "R-004",
+      "statement": "笔记以纯文本存盘，并可导出为手机可读的静态副本",
+      "kind": "functional",
+      "strength": "soft",
+      "acceptance": [
+        "任意编辑器可直接打开笔记文件",
+        "可一次性导出为单文件 HTML 供手机查看"
+      ]
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "A-001",
+      "statement": "用户是唯一使用者，不存在多人协作需求",
+      "basis": "需求中未提协作，且明确「我自己维护」",
+      "risk": "medium",
+      "invalid_impact": "需引入同步与冲突解决，架构整体改变，D-004 会上升为主驱动因子"
+    },
+    {
+      "id": "A-002",
+      "statement": "笔记总量在十万条以内",
+      "basis": "个人使用量级推断",
+      "risk": "low",
+      "invalid_impact": "全量加载方案失效，需要分页与索引，E-003 需重构"
+    }
+  ],
+  "goal": "在两秒内把一个想法记下来，数据始终留在本机，零运维。",
+  "out_of_scope": [
+    "多人协作与权限",
+    "自动云同步（见 T-001 的处置）",
+    "富文本编辑器"
+  ],
+  "conflicts": [],
+  "must_ask": []
+}

@@ -1,0 +1,113 @@
+{
+  "id": "IB-001",
+  "type": "IntentBrief",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "kernel",
+    "instance": "kernel-1",
+    "model": "tier:medium",
+    "prompt_hash": "sha256:6923dd1b"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DS-001",
+      "hash": "sha256:29fe126eb9df369c"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:50.010452+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:5822c191aa4368d4"
+  },
+  "entries": [
+    {
+      "driver_id": "D-001",
+      "metric": "提醒被感知成功率",
+      "target": "≥ 99%",
+      "weight": 0.3,
+      "strength": "hard",
+      "req": {
+        "id": "R-001",
+        "statement": "提醒在听力衰退条件下仍可被感知"
+      },
+      "needs": [
+        {
+          "id": "N-001",
+          "statement": "服药时间到了能被可靠地提醒到",
+          "confidence": "high",
+          "falsifier": "若老人其实记得住，只是不愿吃，提醒无效"
+        }
+      ]
+    },
+    {
+      "driver_id": "D-002",
+      "metric": "子女端状态延迟",
+      "target": "≤ 5 分钟",
+      "weight": 0.2,
+      "strength": "hard",
+      "req": {
+        "id": "R-002",
+        "statement": "服药确认状态可被子女查看"
+      },
+      "needs": [
+        {
+          "id": "N-002",
+          "statement": "子女能确认药是否已服",
+          "confidence": "high",
+          "falsifier": "若子女接受每周电话问一次，则不需要实时可见"
+        },
+        {
+          "id": "N-004",
+          "statement": "老人无需学习复杂操作即可完成确认",
+          "confidence": "medium",
+          "falsifier": "若老人已熟练使用智能手机，可放宽交互"
+        }
+      ]
+    },
+    {
+      "driver_id": "D-003",
+      "metric": "可永久关闭提醒的入口数",
+      "target": "= 0",
+      "weight": 0.3,
+      "strength": "hard",
+      "req": {
+        "id": "R-004",
+        "statement": "服药提醒不可被永久关闭"
+      }
+    },
+    {
+      "driver_id": "D-004",
+      "metric": "老人主观被监视感",
+      "target": "无负面反馈",
+      "weight": 0.2,
+      "strength": "soft",
+      "req": {
+        "id": "R-003",
+        "statement": "提醒措辞中性，不呈现监视语义"
+      },
+      "needs": [
+        {
+          "id": "N-003",
+          "statement": "老人不感到被监视",
+          "confidence": "high",
+          "falsifier": "若老人反过来希望被关注，则此约束反转"
+        }
+      ]
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "A-001",
+      "statement": "家中有稳定供电与网络",
+      "risk": "medium",
+      "invalid_impact": "断网时子女端不可见，需本地缓存补传"
+    },
+    {
+      "id": "A-002",
+      "statement": "老人愿意使用一个实体物件",
+      "risk": "high",
+      "invalid_impact": "若干脆拒绝任何设备，整个方案不成立"
+    }
+  ],
+  "blind_spots": []
+}

@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""设计编译器 · artifact 一致性校验
+
+做两层：
+  A. 每份 artifact 用对应 JSON Schema 校验
+  B. 与源图做往返比对（投影可逆），并校验内容寻址链
+
+用法:
+    python3 design/check_artifacts.py [graph.json]
+"""
+import hashlib
+import json
+import os
+import sys
+
+from jsonschema import Draft202012Validator, FormatChecker
+from referencing import Registry, Resource
+from referencing.jsonschema import DRAFT202012
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCHEMA_DIR = os.path.join(HERE, "schema")
+
+SCHEMA_OF = {
+    "spec": "spec", "driver-set": "driver-set",
+    "decision-matrix": "decision-matrix", "adr": "adr",
+    "arch-doc": "arch-doc", "work-breakdown": "work-breakdown",
+}
+
+
+def canon(o):
+    return json.dumps(o, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+
+
+def h(o):
+    return "sha256:" + hashlib.sha256(canon(o).encode()).hexdigest()[:16]
+
+
+def registry():
+    res = []
+    for n in sorted(os.listdir(SCHEMA_DIR)):
+        if n.endswith(".schema.json"):
+            c = json.load(open(os.path.join(SCHEMA_DIR, n), encoding="utf-8"))
+            res.append((c["$id"], Resource.from_contents(c, default_specification=DRAFT202012)))
+    return Registry().with_resources(res)
+
+
+def main():
+    gp = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "sample", "graph.json")
+    g = json.load(open(gp, encoding="utf-8"))
+    d = os.path.join(os.path.dirname(os.path.abspath(gp)), "artifacts")
+    reg = registry()
+    fails, oks = [], []
+
+    def check(cond, msg):
+        (oks if cond else fails).append(msg)
+
+    # ---- A. schema ----
+    arts = {}
+    for fn in sorted(os.listdir(d)):
+        if not fn.endswith(".json"):
+            continue
+        obj = json.load(open(os.path.join(d, fn), encoding="utf-8"))
+        key = {"Spec": "spec", "DriverSet": "driver-set", "Option": "option",
+               "DecisionMatrix": "decision-matrix", "ADR": "adr", "Design": "design",
+               "IntentBrief": "intent-brief",
+               "ArchDoc": "arch-doc", "WorkBreakdown": "work-breakdown"}[obj["type"]]
+        schema = json.load(open(os.path.join(SCHEMA_DIR, key + ".schema.json"),
+                                encoding="utf-8"))
+        errs = list(Draft202012Validator(schema, registry=reg,
+                                         format_checker=FormatChecker()).iter_errors(obj))
+        check(not errs, f"schema:{fn} " + ("通过" if not errs else str(errs[0].message)))
+        arts[fn.replace(".json", "")] = obj
+
+    # ---- B. 往返一致性 ----
+    spec = arts["spec"]
+    ds = arts["driver-set"]
+    dm = arts["decision-matrix"]
+    adr = arts["adr"]
+    arch = arts["arch-doc"]
+    wb = arts["work-breakdown"]
+    opts = {k: v for k, v in arts.items() if k.startswith("option-")}
+
+    g_req = {n["id"] for n in g["nodes"] if n["type"] == "REQ"}
+    g_need = {n["id"] for n in g["nodes"] if n["type"] == "NEED"}
+    g_drv = {n["id"] for n in g["nodes"] if n["type"] == "DRIVER"}
+    g_opt = {n["id"] for n in g["nodes"] if n["type"] == "OPTION"}
+    g_elem = {n["id"] for n in g["nodes"] if n["type"] == "ELEM"}
+    g_ms = {n["id"] for n in g["nodes"] if n["type"] == "MS"}
+
+    check({r["id"] for r in spec["reqs"]} == g_req, "Spec.reqs 与图 REQ 集合一致")
+    check({r["id"] for r in spec["needs"]} == g_need, "Spec.needs 与图 NEED 集合一致")
+    check({x["id"] for x in ds["drivers"]} == g_drv, "DriverSet.drivers 与图 DRIVER 一致")
+    check(set(opts.keys()).__len__() == len(g_opt), "Option 份数与图 OPTION 数一致")
+
+    # 决策矩阵无空格
+    cells = sum(len(r) for r in dm["matrix"].values())
+    check(cells == len(g_opt) * len(g_drv), f"决策矩阵无空格（{cells}）")
+    # 被否候选完整
+    rejected = {a["option_id"] for ad in adr["adrs"] for a in ad["alternatives"]}
+    selected = {dm["recommendation"]["option"]}
+    check((rejected | selected) >= g_opt, "所有候选均被归属（ADR alternatives + 推荐项）")
+    # 架构元素与图一致，且都有依据
+    check({e["id"] for e in arch["elements"]} == g_elem, "ArchDoc.elements 与图 ELEM 一致")
+    check(all(e["justified_by"] for e in arch["elements"]), "每个架构元素都有 ADR 依据")
+    check({m["id"] for m in wb["milestones"]} == g_ms, "WorkBreakdown 与图 MS 一致")
+    # graph_hash 与图一致
+    check(arch["graph_hash"] == h(g), "ArchDoc.graph_hash 与源图哈希一致")
+    # 内容寻址链
+    check(ds["inputs"][0]["hash"] == h(spec), "DriverSet.inputs 指向的 Spec 哈希一致")
+    check(adr["inputs"][0]["hash"] == h(dm), "ADR.inputs 指向的 DecisionMatrix 哈希一致")
+    if "design" in arts:
+        dsn = arts["design"]
+        check(arch["inputs"][0]["hash"] == h(dsn), "ArchDoc.inputs 指向的 Design 哈希一致")
+        check(dsn["adr_ref"] in {a["id"] for a in adr["adrs"]}, "Design.adr_ref 指向真实 ADR")
+        check({d["element_id"] for d in dsn["decomposition"]} == g_elem,
+              "Design.decomposition 与图 ELEM 一致")
+        check(len(dsn["mitigations"]) >= len(adr["adrs"][0]["consequences"]["negative"]),
+              "Design.mitigations 覆盖全部负面后果")
+
+    if "intent-brief" in arts:
+        ib = arts["intent-brief"]
+        check(len(ib["entries"]) == len(g_drv), "IntentBrief.entries 覆盖全部 DRIVER")
+        covered = ({x["id"] for e in ib["entries"] for x in e.get("needs", [])}
+                   | {b["need_id"] for b in ib["blind_spots"]})
+        check(covered >= g_need, "IntentBrief 覆盖全部 NEED（含盲区标注）")
+        check(all(o["inputs"][0]["hash"] == h(ib) for o in opts.values()),
+              "每个 Option 的 inputs 指向 IntentBrief")
+        served = {sv["need_id"] for o in opts.values() for sv in o.get("serves", [])}
+        check(served >= g_need, "每个 NEED 都有候选方案承接")
+        hard = [e for e in ib["entries"] if e["strength"] == "hard"]
+        check(len(hard) >= 1, "IntentBrief 标注了硬需求（{} 条）".format(len(hard)))
+    check(wb["inputs"][0]["hash"] == h(arch), "WorkBreakdown.inputs 指向的 ArchDoc 哈希一致")
+
+    print(f"\n=== artifact 一致性校验 ({os.path.basename(gp)}) ===")
+    for m in oks:
+        print("  [ OK ]", m)
+    for m in fails:
+        print("  [FAIL]", m)
+    print(f"\n  结果: {'通过' if not fails else '未通过'}  (FAIL={len(fails)}, OK={len(oks)})")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

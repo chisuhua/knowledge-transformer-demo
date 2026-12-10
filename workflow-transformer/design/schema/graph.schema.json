@@ -1,0 +1,996 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://design-compiler.local/schema/graph.schema.json",
+  "title": "设计编译器 · 追溯图",
+  "type": "object",
+  "required": [
+    "version",
+    "project",
+    "nodes",
+    "edges"
+  ],
+  "properties": {
+    "version": {
+      "type": "string"
+    },
+    "project": {
+      "type": "string"
+    },
+    "raw_requirement": {
+      "type": "string"
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "text",
+              "span",
+              "source",
+              "attributed_to"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/id"
+              },
+              "type": {
+                "const": "VOICE"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "span": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "source": {
+                "type": "string"
+              },
+              "attributed_to": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "statement",
+              "inference_basis",
+              "confidence",
+              "falsifier",
+              "origin",
+              "subject"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/id"
+              },
+              "type": {
+                "const": "NEED"
+              },
+              "statement": {
+                "type": "string"
+              },
+              "inference_basis": {
+                "type": "string",
+                "minLength": 1
+              },
+              "confidence": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/confidence"
+              },
+              "falsifier": {
+                "type": "string",
+                "minLength": 1
+              },
+              "origin": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/origin"
+              },
+              "subject": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "statement",
+              "kind",
+              "acceptance",
+              "strength"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/id"
+              },
+              "type": {
+                "const": "REQ"
+              },
+              "statement": {
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/reqKind"
+              },
+              "acceptance": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "strength": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/strength"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "statement",
+              "basis",
+              "risk",
+              "invalid_impact"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/id"
+              },
+              "type": {
+                "const": "ASSUME"
+              },
+              "statement": {
+                "type": "string"
+              },
+              "basis": {
+                "type": "string",
+                "minLength": 1
+              },
+              "risk": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/risk"
+              },
+              "invalid_impact": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "question",
+              "options",
+              "deadline_stage",
+              "default_if_silent",
+              "status",
+              "decider",
+              "beneficiary"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/id"
+              },
+              "type": {
+                "const": "CHOICE"
+              },
+              "question": {
+                "type": "string"
+              },
+              "options": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "option_id",
+                    "label",
+                    "difference",
+                    "consequence"
+                  ],
+                  "properties": {
+                    "option_id": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "consequence": {
+                      "type": "string"
+                    },
+                    "difference": {
+                      "type": "string",
+                      "minLength": 2
+                    },
+                    "impact": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "req_id",
+                          "effect"
+                        ],
+                        "properties": {
+                          "req_id": {
+                            "type": "string"
+                          },
+                          "effect": {
+                            "enum": [
+                              "support",
+                              "undermine",
+                              "neutral"
+                            ]
+                          },
+                          "why": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "deadline_stage": {
+                "enum": [
+                  "GATE1",
+                  "GATE2"
+                ]
+              },
+              "default_if_silent": {
+                "type": "string"
+              },
+              "status": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/choiceStatus"
+              },
+              "chosen": {
+                "type": "string"
+              },
+              "recommendation": {
+                "type": "object",
+                "required": [
+                  "option",
+                  "reason",
+                  "flip_condition"
+                ],
+                "properties": {
+                  "option": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "flip_condition": {
+                    "type": "string"
+                  }
+                }
+              },
+              "info_snapshot_hash": {
+                "type": "string"
+              },
+              "decider": {
+                "type": "string"
+              },
+              "beneficiary": {
+                "type": "string"
+              },
+              "proxy_note": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "kind",
+              "metric",
+              "target",
+              "weight",
+              "source_ref",
+              "measurement"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/id"
+              },
+              "type": {
+                "const": "DRIVER"
+              },
+              "kind": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/driverKind"
+              },
+              "metric": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string"
+              },
+              "weight": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "source_ref": {
+                "type": "string"
+              },
+              "measurement": {
+                "type": "object",
+                "required": [
+                  "method",
+                  "verifiable"
+                ],
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "verifiable": {
+                    "type": "boolean"
+                  },
+                  "proxy": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "a",
+              "b",
+              "nature"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/id"
+              },
+              "type": {
+                "const": "TENSION"
+              },
+              "a": {
+                "type": "string"
+              },
+              "b": {
+                "type": "string"
+              },
+              "nature": {
+                "type": "string"
+              },
+              "disposition": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "instance",
+              "style",
+              "decomposition",
+              "mechanisms",
+              "costs"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/id"
+              },
+              "type": {
+                "const": "OPTION"
+              },
+              "instance": {
+                "type": "string"
+              },
+              "style": {
+                "type": "string"
+              },
+              "decomposition": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "mechanisms": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "costs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "status",
+              "context",
+              "decision",
+              "consequences",
+              "approved_by"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/id"
+              },
+              "type": {
+                "const": "ADR"
+              },
+              "status": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/adrStatus"
+              },
+              "context": {
+                "type": "string"
+              },
+              "decision": {
+                "type": "string"
+              },
+              "consequences": {
+                "type": "object",
+                "required": [
+                  "positive",
+                  "negative",
+                  "tensions_resolved"
+                ],
+                "properties": {
+                  "positive": {
+                    "type": "array",
+                    "minItems": 1
+                  },
+                  "negative": {
+                    "type": "array",
+                    "minItems": 1
+                  },
+                  "tensions_resolved": {
+                    "type": "array"
+                  }
+                }
+              },
+              "approved_by": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/approvedBy"
+              },
+              "supersedes": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "name",
+              "kind",
+              "responsibility",
+              "source_reqs"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/id"
+              },
+              "type": {
+                "const": "ELEM"
+              },
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/elemKind"
+              },
+              "responsibility": {
+                "type": "string"
+              },
+              "source_reqs": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/id"
+                }
+              },
+              "provenance": {
+                "type": "object",
+                "required": [
+                  "source",
+                  "license",
+                  "review"
+                ],
+                "properties": {
+                  "source": {
+                    "type": "string"
+                  },
+                  "license": {
+                    "type": "string"
+                  },
+                  "review": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "trigger",
+              "steps"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/id"
+              },
+              "type": {
+                "const": "SCENARIO"
+              },
+              "trigger": {
+                "type": "string"
+              },
+              "steps": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "from",
+                    "to",
+                    "action"
+                  ],
+                  "properties": {
+                    "from": {
+                      "type": "string"
+                    },
+                    "to": {
+                      "type": "string"
+                    },
+                    "action": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "drivers_covered": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "deliverable",
+              "depends_on",
+              "verifies_reqs",
+              "exit_criteria"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/id"
+              },
+              "type": {
+                "const": "MS"
+              },
+              "deliverable": {
+                "type": "string"
+              },
+              "depends_on": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "verifies_reqs": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "exit_criteria": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "kind",
+              "evidence",
+              "affects"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/id"
+              },
+              "type": {
+                "const": "FINDING"
+              },
+              "kind": {
+                "enum": [
+                  "infeasible",
+                  "constraint_break"
+                ]
+              },
+              "evidence": {
+                "type": "string"
+              },
+              "affects": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "adr_ref",
+              "approach",
+              "decomposition",
+              "mitigations",
+              "design_invariants"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/id"
+              },
+              "type": {
+                "const": "DESIGN"
+              },
+              "adr_ref": {
+                "type": "string"
+              },
+              "approach": {
+                "type": "string"
+              },
+              "decomposition": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "element_id",
+                    "name",
+                    "kind",
+                    "responsibility",
+                    "rationale"
+                  ],
+                  "properties": {
+                    "element_id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "container",
+                        "component",
+                        "interface",
+                        "data",
+                        "deployment"
+                      ]
+                    },
+                    "responsibility": {
+                      "type": "string"
+                    },
+                    "rationale": {
+                      "type": "string",
+                      "minLength": 8
+                    }
+                  }
+                }
+              },
+              "interfaces": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "provider",
+                    "consumer",
+                    "purpose"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "provider": {
+                      "type": "string"
+                    },
+                    "consumer": {
+                      "type": "string"
+                    },
+                    "purpose": {
+                      "type": "string"
+                    },
+                    "operations": {
+                      "type": "array"
+                    }
+                  }
+                }
+              },
+              "data_flow": {
+                "type": "array"
+              },
+              "design_invariants": {
+                "type": "array",
+                "minItems": 1
+              },
+              "mitigations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "consequence",
+                    "how"
+                  ],
+                  "properties": {
+                    "consequence": {
+                      "type": "string"
+                    },
+                    "how": {
+                      "type": "string",
+                      "minLength": 6
+                    }
+                  }
+                }
+              },
+              "rejected_structures": {
+                "type": "array"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "role",
+              "can_express"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/id"
+              },
+              "type": {
+                "const": "SH"
+              },
+              "role": {
+                "type": "string"
+              },
+              "can_express": {
+                "type": "boolean"
+              },
+              "is_beneficiary": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "statement",
+              "citation",
+              "authority"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/id"
+              },
+              "type": {
+                "const": "EXT"
+              },
+              "statement": {
+                "type": "string"
+              },
+              "citation": {
+                "type": "string"
+              },
+              "authority": {
+                "type": "string"
+              },
+              "non_negotiable": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "type"
+        ],
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "expresses",
+              "refines",
+              "derives",
+              "conditions",
+              "conflicts_with",
+              "constrains",
+              "assesses",
+              "claims",
+              "selected_as",
+              "rejected_in",
+              "justifies",
+              "supersedes",
+              "composes",
+              "depends_on",
+              "exposes",
+              "consumes",
+              "realizes",
+              "traverses",
+              "drives",
+              "verifies",
+              "invalidates",
+              "tensions",
+              "specifies",
+              "decomposes",
+              "serves",
+              "relaxes",
+              "obligates"
+            ]
+          },
+          "impact": {
+            "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/impact"
+          },
+          "note": {
+            "type": "string"
+          },
+          "how": {
+            "type": "string",
+            "minLength": 4
+          }
+        },
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": [
+                    "assesses",
+                    "claims"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "impact"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "serves"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "how"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "rejected_in"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "note"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "relaxes"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "note"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "goal": {
+      "type": "string",
+      "minLength": 4
+    },
+    "out_of_scope": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "schema_version": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": true
+}

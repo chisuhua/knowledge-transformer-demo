@@ -1,0 +1,1073 @@
+{
+  "version": "1.0",
+  "project": "个人账单自动归类",
+  "goal": "月底能看懂钱花在哪些类别上，全程离线，不增加记账负担。",
+  "out_of_scope": [
+    "超支提醒（依赖预算定义，属新增范围）",
+    "银行流水解析",
+    "多设备同步"
+  ],
+  "raw_requirement": "我想知道我每个月的钱都花哪了。现在都是微信支付宝，账单能导出来，但一堆流水看着头疼。我想它能自动归类，比如吃饭、交通、买东西，月底给我看一下就行。别让我手动记账，我坚持不了。数据别传出去，我自己看着不舒服。哦对，能不能顺便提醒我哪类花超了？",
+  "nodes": [
+    {
+      "id": "V-001",
+      "type": "VOICE",
+      "text": "我想知道我每个月的钱都花哪了。",
+      "span": [
+        0,
+        15
+      ],
+      "source": "user#1"
+    },
+    {
+      "id": "V-002",
+      "type": "VOICE",
+      "text": "现在都是微信支付宝，账单能导出来，但一堆流水看着头疼。",
+      "span": [
+        16,
+        44
+      ],
+      "source": "user#1"
+    },
+    {
+      "id": "V-003",
+      "type": "VOICE",
+      "text": "我想它能自动归类，比如吃饭、交通、买东西，月底给我看一下就行。",
+      "span": [
+        45,
+        77
+      ],
+      "source": "user#1"
+    },
+    {
+      "id": "V-004",
+      "type": "VOICE",
+      "text": "别让我手动记账，我坚持不了。",
+      "span": [
+        78,
+        93
+      ],
+      "source": "user#1"
+    },
+    {
+      "id": "V-005",
+      "type": "VOICE",
+      "text": "数据别传出去，我自己看着不舒服。",
+      "span": [
+        94,
+        110
+      ],
+      "source": "user#1"
+    },
+    {
+      "id": "V-006",
+      "type": "VOICE",
+      "text": "哦对，能不能顺便提醒我哪类花超了？",
+      "span": [
+        111,
+        131
+      ],
+      "source": "user#1"
+    },
+    {
+      "id": "N-001",
+      "type": "NEED",
+      "statement": "月底要看到按类别汇总的支出结构，而不是一屏流水",
+      "inference_basis": "V-001 问「花哪了」+ V-003 要「月底看一下」，关注点是结构而非明细",
+      "confidence": "high",
+      "falsifier": "如果用户其实想查某一笔具体支出，那需要的是检索而不是汇总"
+    },
+    {
+      "id": "N-002",
+      "type": "NEED",
+      "statement": "从导出的账单自动完成归类，不需要逐笔录入",
+      "inference_basis": "V-002 说「看着头疼」+ V-003 要「自动归类」",
+      "confidence": "high",
+      "falsifier": "如果用户导出的账单本身已带分类字段，就不需要推断"
+    },
+    {
+      "id": "N-003",
+      "type": "NEED",
+      "statement": "纠正分类错误的成本极低，否则会放弃使用",
+      "inference_basis": "V-004「别让我手动记账，我坚持不了」，说明放弃的阈值很低",
+      "confidence": "medium",
+      "falsifier": "如果用户愿意每月花十分钟集中核对，这条可以放松"
+    },
+    {
+      "id": "N-004",
+      "type": "NEED",
+      "statement": "账单数据全程留在本机",
+      "inference_basis": "V-005 明确拒绝外传",
+      "confidence": "high",
+      "falsifier": "如果用户其实接受大厂云服务处理，这条不成立"
+    },
+    {
+      "id": "R-001",
+      "type": "REQ",
+      "statement": "生成月度分类汇总，类别固定为 8 类",
+      "kind": "functional",
+      "acceptance": [
+        "输出按类别汇总的月度报表",
+        "类别固定：餐饮/交通/购物/居住/医疗/娱乐/人情/其他",
+        "每类给出金额与占比"
+      ]
+    },
+    {
+      "id": "R-002",
+      "type": "REQ",
+      "statement": "直接解析微信与支付宝导出的 CSV 并自动归类",
+      "kind": "functional",
+      "acceptance": [
+        "导入 CSV 后无需手工录入即可完成归类",
+        "覆盖微信与支付宝两种导出格式",
+        "单文件 2000 行以内 30 秒内完成"
+      ]
+    },
+    {
+      "id": "R-003",
+      "type": "REQ",
+      "statement": "分类结果可逐条纠正，并记住同一商户的纠正结果",
+      "kind": "functional",
+      "acceptance": [
+        "单条纠正操作一次点击完成",
+        "纠正后同一商户后续记录自动沿用"
+      ]
+    },
+    {
+      "id": "R-004",
+      "type": "REQ",
+      "statement": "运行期不产生任何出站网络连接",
+      "kind": "constraint",
+      "acceptance": [
+        "运行期零出站连接（可用 strace 验证）",
+        "账单与结果均存于本地目录"
+      ]
+    },
+    {
+      "id": "A-001",
+      "type": "ASSUME",
+      "statement": "单月流水不超过 2000 条",
+      "basis": "个人消费量级推断",
+      "risk": "low",
+      "invalid_impact": "全量内存处理失效，需要流式解析与分页"
+    },
+    {
+      "id": "A-002",
+      "type": "ASSUME",
+      "statement": "主数据源只有微信与支付宝两种 CSV",
+      "basis": "V-002 明确提到这两家",
+      "risk": "medium",
+      "invalid_impact": "银行流水格式差异大，解析层需要重写"
+    },
+    {
+      "id": "A-003",
+      "type": "ASSUME",
+      "statement": "用户能接受 85% 左右准确率配轻量纠正",
+      "basis": "V-004 拒绝全手动但未拒绝点击纠正",
+      "risk": "high",
+      "invalid_impact": "若要求 95% 以上，规则引擎不可行，必须上本地模型"
+    },
+    {
+      "id": "C-001",
+      "type": "CHOICE",
+      "question": "支出类别用固定 8 类，还是你自己定义？",
+      "options": [
+        {
+          "option_id": "a",
+          "label": "固定 8 类",
+          "difference": "少一步配置，但可能有一类装不下",
+          "consequence": "开箱即用；代价是某些支出会被塞进「其他」"
+        },
+        {
+          "option_id": "b",
+          "label": "自己定义",
+          "difference": "贴合你的花法，但要多花几分钟设置",
+          "consequence": "更准；代价是首次使用要先想清楚分类"
+        }
+      ],
+      "deadline_stage": "GATE1",
+      "default_if_silent": "a",
+      "status": "user_chosen",
+      "chosen": "a",
+      "recommendation": {
+        "option": "a",
+        "reason": "符合「别让我手动」的偏好，且 8 类够覆盖个人开支",
+        "flip_condition": "如果你有明确的记账习惯（比如已有自己的科目表），我改推 b"
+      },
+      "info_snapshot_hash": "sha256:aa01"
+    },
+    {
+      "id": "C-002",
+      "type": "CHOICE",
+      "question": "分错了怎么改？",
+      "options": [
+        {
+          "option_id": "a",
+          "label": "月底集中核对一次",
+          "difference": "只在看报表时改，一次改一批",
+          "consequence": "平时零打扰；代价是月底要花十分钟集中看"
+        },
+        {
+          "option_id": "b",
+          "label": "每条记录当场确认",
+          "difference": "分错立刻发现，但每次导入都要过一遍",
+          "consequence": "准确率高；代价是每次导入多出几十次点击"
+        }
+      ],
+      "deadline_stage": "GATE1",
+      "default_if_silent": "a",
+      "status": "user_chosen",
+      "chosen": "b",
+      "recommendation": {
+        "option": "a",
+        "reason": "与「别让我手动记账」冲突最小",
+        "flip_condition": "如果你每次导入的流水很少（<50 条），b 的打扰可以接受"
+      },
+      "info_snapshot_hash": "sha256:bb02"
+    },
+    {
+      "id": "C-003",
+      "type": "CHOICE",
+      "question": "「哪类花超了」这个提醒，本期做吗？",
+      "options": [
+        {
+          "option_id": "a",
+          "label": "本期做",
+          "difference": "需要先有预算概念，范围扩一块",
+          "consequence": "多两周；且要你先定每类预算"
+        },
+        {
+          "option_id": "b",
+          "label": "本期不做",
+          "difference": "先把「看明白」做扎实",
+          "consequence": "本期不提醒；但汇总报表仍能看出哪类占比异常"
+        }
+      ],
+      "deadline_stage": "GATE1",
+      "default_if_silent": "b",
+      "status": "user_chosen",
+      "chosen": "b",
+      "recommendation": {
+        "option": "b",
+        "reason": "「花超」依赖预算定义，而需求里没有预算，属于新增范围",
+        "flip_condition": "如果你已经有一份每类预算表，那 a 的成本会低很多"
+      },
+      "info_snapshot_hash": "sha256:cc03"
+    },
+    {
+      "id": "D-001",
+      "type": "DRIVER",
+      "kind": "quality",
+      "metric": "分类准确率（人工抽检 200 条）",
+      "target": "≥ 85%",
+      "weight": 0.3,
+      "source_ref": "R-002"
+    },
+    {
+      "id": "D-002",
+      "type": "DRIVER",
+      "kind": "constraint",
+      "metric": "运行期出站连接数",
+      "target": "= 0",
+      "weight": 0.3,
+      "source_ref": "R-004"
+    },
+    {
+      "id": "D-003",
+      "type": "DRIVER",
+      "kind": "quality",
+      "metric": "单月 2000 条处理耗时",
+      "target": "≤ 30s",
+      "weight": 0.15,
+      "source_ref": "R-002"
+    },
+    {
+      "id": "D-004",
+      "type": "DRIVER",
+      "kind": "quality",
+      "metric": "单条纠正所需点击次数",
+      "target": "≤ 2",
+      "weight": 0.15,
+      "source_ref": "R-003"
+    },
+    {
+      "id": "D-005",
+      "type": "DRIVER",
+      "kind": "quality",
+      "metric": "首次生成月报的配置步骤",
+      "target": "≤ 3 步",
+      "weight": 0.1,
+      "source_ref": "R-001"
+    },
+    {
+      "id": "T-001",
+      "type": "TENSION",
+      "a": "D-001",
+      "b": "D-002",
+      "nature": "准确率与零出站：云分类能显著提准确率，但必然出站",
+      "disposition": "排除云方案，接受 85% 基线 + 轻量纠正，把准确率缺口交给 R-003 兜"
+    },
+    {
+      "id": "O-001",
+      "type": "OPTION",
+      "instance": "arch-a",
+      "style": "纯规则引擎（商户关键词映射表 + 纠正记忆）",
+      "decomposition": [
+        "csv-parser",
+        "rule-classifier",
+        "report",
+        "correction"
+      ],
+      "mechanisms": [
+        "商户名归一化",
+        "关键词加权匹配",
+        "纠正条目回写规则表"
+      ],
+      "costs": [
+        "长尾商户识别差",
+        "规则表需要人工维护"
+      ]
+    },
+    {
+      "id": "O-002",
+      "type": "OPTION",
+      "instance": "arch-b",
+      "style": "本地量化小模型分类",
+      "decomposition": [
+        "csv-parser",
+        "local-model",
+        "report",
+        "correction"
+      ],
+      "mechanisms": [
+        "词向量 + 小分类头",
+        "离线推理"
+      ],
+      "costs": [
+        "安装包增大约 40MB",
+        "首次加载慢"
+      ]
+    },
+    {
+      "id": "O-003",
+      "type": "OPTION",
+      "instance": "arch-c",
+      "style": "云 API 分类",
+      "decomposition": [
+        "csv-parser",
+        "cloud-api",
+        "report"
+      ],
+      "mechanisms": [
+        "批量上传 + 返回标签"
+      ],
+      "costs": [
+        "违反零出站",
+        "按月调用计费"
+      ]
+    },
+    {
+      "id": "ADR-001",
+      "type": "ADR",
+      "status": "accepted",
+      "context": "个人账单工具；要求零出站、单月 2000 条以内、纠正成本极低；用户已确认固定 8 类、逐条纠正、本期不做超支提醒",
+      "decision": "采用纯规则引擎（O-001），准确率不足部分由逐条纠正 + 商户记忆补齐",
+      "consequences": {
+        "positive": [
+          "完全离线，满足 R-004",
+          "可解释，用户能看懂为什么这么分",
+          "无模型体积与加载成本"
+        ],
+        "negative": [
+          "长尾商户首月误分率偏高，依赖用户纠正",
+          "规则表需要持续维护",
+          "逐条纠正与「别让我手动」存在张力"
+        ],
+        "tensions_resolved": [
+          "T-001"
+        ]
+      },
+      "approved_by": "human"
+    },
+    {
+      "id": "E-001",
+      "type": "ELEM",
+      "name": "bill-cli",
+      "kind": "container",
+      "responsibility": "单命令入口，串起导入、归类、出报表",
+      "source_reqs": [
+        "R-002",
+        "R-004"
+      ]
+    },
+    {
+      "id": "E-002",
+      "type": "ELEM",
+      "name": "csv-parser",
+      "kind": "component",
+      "responsibility": "解析微信/支付宝 CSV 为统一流水结构",
+      "source_reqs": [
+        "R-002"
+      ]
+    },
+    {
+      "id": "E-003",
+      "type": "ELEM",
+      "name": "rule-classifier",
+      "kind": "component",
+      "responsibility": "按规则表给每条流水打类别",
+      "source_reqs": [
+        "R-001",
+        "R-002"
+      ]
+    },
+    {
+      "id": "E-004",
+      "type": "ELEM",
+      "name": "rule-table",
+      "kind": "data",
+      "responsibility": "商户→类别的映射与纠正记录",
+      "source_reqs": [
+        "R-003"
+      ]
+    },
+    {
+      "id": "E-005",
+      "type": "ELEM",
+      "name": "monthly-report",
+      "kind": "data",
+      "responsibility": "按 8 类汇总的月度结果",
+      "source_reqs": [
+        "R-001"
+      ]
+    },
+    {
+      "id": "E-006",
+      "type": "ELEM",
+      "name": "correction-ui",
+      "kind": "component",
+      "responsibility": "逐条确认与改类",
+      "source_reqs": [
+        "R-003"
+      ]
+    },
+    {
+      "id": "E-007",
+      "type": "ELEM",
+      "name": "classify-api",
+      "kind": "interface",
+      "responsibility": "对内部暴露分类与纠正能力",
+      "source_reqs": [
+        "R-002",
+        "R-003"
+      ]
+    },
+    {
+      "id": "S-001",
+      "type": "SCENARIO",
+      "trigger": "用户执行 import 子命令",
+      "steps": [
+        {
+          "from": "user",
+          "to": "csv-parser",
+          "action": "指定导出的 CSV"
+        },
+        {
+          "from": "csv-parser",
+          "to": "rule-classifier",
+          "action": "逐条送分类"
+        },
+        {
+          "from": "rule-classifier",
+          "to": "monthly-report",
+          "action": "累计到当月汇总"
+        }
+      ],
+      "drivers_covered": [
+        "D-001",
+        "D-003"
+      ]
+    },
+    {
+      "id": "S-002",
+      "type": "SCENARIO",
+      "trigger": "用户逐条确认分类",
+      "steps": [
+        {
+          "from": "correction-ui",
+          "to": "classify-api",
+          "action": "提交改类"
+        },
+        {
+          "from": "classify-api",
+          "to": "rule-table",
+          "action": "写入商户记忆"
+        }
+      ],
+      "drivers_covered": [
+        "D-004"
+      ]
+    },
+    {
+      "id": "M-001",
+      "type": "MS",
+      "deliverable": "导入与自动归类闭环",
+      "depends_on": [],
+      "verifies_reqs": [
+        "R-002",
+        "R-004"
+      ],
+      "exit_criteria": "导入两种 CSV 均成功，抽检 200 条准确率 ≥85%，且零出站"
+    },
+    {
+      "id": "M-002",
+      "type": "MS",
+      "deliverable": "逐条纠正与月度报表",
+      "depends_on": [
+        "M-001"
+      ],
+      "verifies_reqs": [
+        "R-001",
+        "R-003"
+      ],
+      "exit_criteria": "纠正一次点击完成并记忆，月报按 8 类正确汇总"
+    },
+    {
+      "id": "DSN-001",
+      "type": "DESIGN",
+      "adr_ref": "ADR-001",
+      "approach": "单进程内分四段：解析、归类、纠正、汇总。归类为核心，规则表外置为可编辑数据文件，纠正结果回写该表。全程不引入网络与模型。",
+      "decomposition": [
+        {
+          "element_id": "E-001",
+          "name": "bill-cli",
+          "kind": "container",
+          "responsibility": "单命令入口，串起导入、纠正、出报表",
+          "rationale": "只有一个入口才能保证零配置启动，符合「别让我设置」"
+        },
+        {
+          "element_id": "E-002",
+          "name": "csv-parser",
+          "kind": "component",
+          "responsibility": "解析微信/支付宝 CSV 为统一流水结构",
+          "rationale": "两家格式不同且会变，解析必须隔离，否则格式变更会污染归类逻辑"
+        },
+        {
+          "element_id": "E-003",
+          "name": "rule-classifier",
+          "kind": "component",
+          "responsibility": "按规则表给每条流水打类别",
+          "rationale": "归类是核心且要可解释，必须与 IO 分离才能单独测试与替换规则"
+        },
+        {
+          "element_id": "E-004",
+          "name": "rule-table",
+          "kind": "data",
+          "responsibility": "商户到类别的映射与纠正记忆",
+          "rationale": "规则外置成数据，改规则不用改代码；同时是纠正记忆的唯一落点"
+        },
+        {
+          "element_id": "E-005",
+          "name": "monthly-report",
+          "kind": "data",
+          "responsibility": "按 8 类汇总的月度结果",
+          "rationale": "报表是用户唯一直接看到的东西，独立成产物才能重复生成与对比"
+        },
+        {
+          "element_id": "E-006",
+          "name": "correction-ui",
+          "kind": "component",
+          "responsibility": "逐条确认与改类",
+          "rationale": "逐条纠正需要一个交互层，且必须比导入流程更轻，否则用户会放弃"
+        },
+        {
+          "element_id": "E-007",
+          "name": "classify-api",
+          "kind": "interface",
+          "responsibility": "对内部暴露分类与纠正能力",
+          "rationale": "解析与纠正都要调归类，抽成接口避免两处各自实现导致规则分叉"
+        }
+      ],
+      "interfaces": [
+        {
+          "id": "E-007",
+          "provider": "E-003",
+          "consumer": "E-002",
+          "purpose": "送一批流水拿类别",
+          "operations": [
+            {
+              "name": "classify",
+              "input": "transactions[]",
+              "output": "labels[]"
+            }
+          ]
+        },
+        {
+          "id": "E-007",
+          "provider": "E-003",
+          "consumer": "E-006",
+          "purpose": "提交改类并写入记忆",
+          "operations": [
+            {
+              "name": "correct",
+              "input": "transaction_id, label",
+              "output": "ack"
+            }
+          ]
+        }
+      ],
+      "data_flow": [
+        {
+          "from": "E-002",
+          "to": "E-003",
+          "payload": "统一流水结构",
+          "mode": "批量"
+        },
+        {
+          "from": "E-003",
+          "to": "E-005",
+          "payload": "带类别的流水",
+          "mode": "累加"
+        },
+        {
+          "from": "E-006",
+          "to": "E-004",
+          "payload": "商户-类别记忆",
+          "mode": "写入"
+        }
+      ],
+      "design_invariants": [
+        "每条分类结果必须附带命中的规则名，保证可解释",
+        "纠正记忆只增不删，避免同一商户反复纠正",
+        "任何环节不得发起网络请求"
+      ],
+      "mitigations": [
+        {
+          "consequence": "长尾商户首月误分率偏高，依赖用户纠正",
+          "how": "结果附命中规则名，用户能判断错在哪；纠正一次即写入商户记忆"
+        },
+        {
+          "consequence": "规则表需要持续维护",
+          "how": "规则表为纯文本可版本控制；未命中的流水落入 unknown 队列，按月批量补规则"
+        }
+      ],
+      "rejected_structures": [
+        {
+          "shape": "解析与归类合并成一个模块",
+          "reason": "格式变更会直接波及归类逻辑，改一家账单就要重测分类"
+        },
+        {
+          "shape": "纠正记录直接写回原始流水文件",
+          "reason": "污染原始数据且无法回滚，与「数据留本机可迁移」冲突"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "V-001",
+      "to": "N-001",
+      "type": "expresses"
+    },
+    {
+      "from": "V-003",
+      "to": "N-001",
+      "type": "expresses"
+    },
+    {
+      "from": "V-002",
+      "to": "N-002",
+      "type": "expresses"
+    },
+    {
+      "from": "V-003",
+      "to": "N-002",
+      "type": "expresses"
+    },
+    {
+      "from": "V-004",
+      "to": "N-003",
+      "type": "expresses"
+    },
+    {
+      "from": "V-005",
+      "to": "N-004",
+      "type": "expresses"
+    },
+    {
+      "from": "N-001",
+      "to": "R-001",
+      "type": "refines"
+    },
+    {
+      "from": "N-002",
+      "to": "R-002",
+      "type": "refines"
+    },
+    {
+      "from": "N-003",
+      "to": "R-003",
+      "type": "refines"
+    },
+    {
+      "from": "N-004",
+      "to": "R-004",
+      "type": "refines"
+    },
+    {
+      "from": "R-001",
+      "to": "D-005",
+      "type": "derives"
+    },
+    {
+      "from": "R-002",
+      "to": "D-001",
+      "type": "derives"
+    },
+    {
+      "from": "R-002",
+      "to": "D-003",
+      "type": "derives"
+    },
+    {
+      "from": "R-003",
+      "to": "D-004",
+      "type": "derives"
+    },
+    {
+      "from": "R-004",
+      "to": "D-002",
+      "type": "derives"
+    },
+    {
+      "from": "A-001",
+      "to": "D-003",
+      "type": "conditions"
+    },
+    {
+      "from": "A-002",
+      "to": "R-002",
+      "type": "conditions"
+    },
+    {
+      "from": "A-003",
+      "to": "D-001",
+      "type": "conditions"
+    },
+    {
+      "from": "C-001",
+      "to": "D-005",
+      "type": "constrains"
+    },
+    {
+      "from": "C-002",
+      "to": "D-004",
+      "type": "constrains"
+    },
+    {
+      "from": "D-001",
+      "to": "T-001",
+      "type": "tensions"
+    },
+    {
+      "from": "D-002",
+      "to": "T-001",
+      "type": "tensions"
+    },
+    {
+      "from": "O-001",
+      "to": "D-001",
+      "type": "claims",
+      "impact": "neutral"
+    },
+    {
+      "from": "O-002",
+      "to": "D-001",
+      "type": "claims",
+      "impact": "satisfied"
+    },
+    {
+      "from": "O-003",
+      "to": "D-001",
+      "type": "claims",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-001",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "neutral"
+    },
+    {
+      "from": "D-002",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-003",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-004",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-005",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-001",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-002",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-003",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "neutral"
+    },
+    {
+      "from": "D-004",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-005",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "neutral"
+    },
+    {
+      "from": "D-001",
+      "to": "O-003",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-002",
+      "to": "O-003",
+      "type": "assesses",
+      "impact": "violated"
+    },
+    {
+      "from": "D-003",
+      "to": "O-003",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-004",
+      "to": "O-003",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-005",
+      "to": "O-003",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "O-001",
+      "to": "ADR-001",
+      "type": "selected_as"
+    },
+    {
+      "from": "O-002",
+      "to": "ADR-001",
+      "type": "rejected_in",
+      "note": "安装包增大 40MB 且首次加载慢，收益不足以抵消 D-003"
+    },
+    {
+      "from": "O-003",
+      "to": "ADR-001",
+      "type": "rejected_in",
+      "note": "违反零出站 D-002"
+    },
+    {
+      "from": "E-001",
+      "to": "E-002",
+      "type": "composes"
+    },
+    {
+      "from": "E-001",
+      "to": "E-003",
+      "type": "composes"
+    },
+    {
+      "from": "E-001",
+      "to": "E-006",
+      "type": "composes"
+    },
+    {
+      "from": "E-002",
+      "to": "E-003",
+      "type": "depends_on"
+    },
+    {
+      "from": "E-003",
+      "to": "E-004",
+      "type": "depends_on"
+    },
+    {
+      "from": "E-006",
+      "to": "E-003",
+      "type": "depends_on"
+    },
+    {
+      "from": "E-003",
+      "to": "E-005",
+      "type": "depends_on"
+    },
+    {
+      "from": "E-003",
+      "to": "E-007",
+      "type": "exposes"
+    },
+    {
+      "from": "E-002",
+      "to": "E-007",
+      "type": "consumes"
+    },
+    {
+      "from": "E-006",
+      "to": "E-007",
+      "type": "consumes"
+    },
+    {
+      "from": "E-005",
+      "to": "R-001",
+      "type": "realizes"
+    },
+    {
+      "from": "E-003",
+      "to": "R-001",
+      "type": "realizes"
+    },
+    {
+      "from": "E-002",
+      "to": "R-002",
+      "type": "realizes"
+    },
+    {
+      "from": "E-003",
+      "to": "R-002",
+      "type": "realizes"
+    },
+    {
+      "from": "E-006",
+      "to": "R-003",
+      "type": "realizes"
+    },
+    {
+      "from": "E-003",
+      "to": "R-003",
+      "type": "realizes"
+    },
+    {
+      "from": "E-001",
+      "to": "R-004",
+      "type": "realizes"
+    },
+    {
+      "from": "S-001",
+      "to": "E-002",
+      "type": "traverses"
+    },
+    {
+      "from": "S-001",
+      "to": "E-003",
+      "type": "traverses"
+    },
+    {
+      "from": "S-002",
+      "to": "E-006",
+      "type": "traverses"
+    },
+    {
+      "from": "ADR-001",
+      "to": "M-001",
+      "type": "drives"
+    },
+    {
+      "from": "ADR-001",
+      "to": "M-002",
+      "type": "drives"
+    },
+    {
+      "from": "M-001",
+      "to": "R-002",
+      "type": "verifies"
+    },
+    {
+      "from": "M-001",
+      "to": "R-004",
+      "type": "verifies"
+    },
+    {
+      "from": "M-002",
+      "to": "R-001",
+      "type": "verifies"
+    },
+    {
+      "from": "M-002",
+      "to": "R-003",
+      "type": "verifies"
+    },
+    {
+      "from": "ADR-001",
+      "to": "DSN-001",
+      "type": "specifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-001",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-002",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-003",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-004",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-005",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-006",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-007",
+      "type": "justifies"
+    }
+  ]
+}

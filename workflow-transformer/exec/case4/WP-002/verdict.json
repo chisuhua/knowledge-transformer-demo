@@ -1,0 +1,23 @@
+{
+  "vd_version": "1.0",
+  "wp_id": "WP-002",
+  "verifier": "qa-agent",
+  "work_order_hash": "sha256:ad70530d70097d41",
+  "submission_hash": "sha256:4d9d4df438fc390c",
+  "results": [
+    {
+      "criterion": "并发压测下超卖数为 0",
+      "evidence_ref": "evidence[0]",
+      "conclusion": "pass",
+      "note": "复现命令与输出一致"
+    },
+    {
+      "criterion": "断网期间按预分配额度售卖",
+      "evidence_ref": "evidence[1]",
+      "conclusion": "pass",
+      "note": "复现命令与输出一致"
+    }
+  ],
+  "defects": [],
+  "conclusion": "VERIFIED"
+}

@@ -1,0 +1,50 @@
+{
+  "id": "WB-001",
+  "type": "WorkBreakdown",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "ARCH-001",
+      "hash": "sha256:739ec5aae425486c"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:41.943512+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:c74b9be3c0f75f3d"
+  },
+  "milestones": [
+    {
+      "id": "M-001",
+      "deliverable": "导入与自动归类闭环",
+      "depends_on": [],
+      "verifies_reqs": [
+        "R-002",
+        "R-004"
+      ],
+      "exit_criteria": "导入两种 CSV 均成功，抽检 200 条准确率 ≥85%，且零出站"
+    },
+    {
+      "id": "M-002",
+      "deliverable": "逐条纠正与月度报表",
+      "depends_on": [
+        "M-001"
+      ],
+      "verifies_reqs": [
+        "R-001",
+        "R-003"
+      ],
+      "exit_criteria": "纠正一次点击完成并记忆，月报按 8 类正确汇总"
+    }
+  ],
+  "critical_path": [
+    "M-001",
+    "M-002"
+  ]
+}

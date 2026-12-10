@@ -1,0 +1,1404 @@
+{
+  "version": "1.0",
+  "project": "幼儿识字启蒙应用",
+  "goal": "两岁半的孩子每天自己玩十五分钟认字，家长不盯着也放心，全程不联网。",
+  "out_of_scope": [
+    "多孩共用档案",
+    "学习内容自选导入",
+    "进度云备份"
+  ],
+  "raw_requirement": "我家孩子两岁半，想让他每天玩一会儿认字，别超过十五分钟。我不想天天盯着他，最好他自己就能玩。内容要靠谱，别教错了。我不想让他上瘾，也不想把平板变成他的玩具。能让我看到他学了哪些就行。别要联网，家里网不好，我也不想传小孩的东西出去。",
+  "nodes": [
+    {
+      "id": "V-001",
+      "type": "VOICE",
+      "text": "想让他每天玩一会儿认字，别超过十五分钟",
+      "span": [
+        8,
+        27
+      ],
+      "source": "parent#1",
+      "attributed_to": "SH-002"
+    },
+    {
+      "id": "V-002",
+      "type": "VOICE",
+      "text": "我不想天天盯着他，最好他自己就能玩",
+      "span": [
+        28,
+        45
+      ],
+      "source": "parent#1",
+      "attributed_to": "SH-002"
+    },
+    {
+      "id": "V-003",
+      "type": "VOICE",
+      "text": "内容要靠谱，别教错了",
+      "span": [
+        46,
+        56
+      ],
+      "source": "parent#1",
+      "attributed_to": "SH-002"
+    },
+    {
+      "id": "V-004",
+      "type": "VOICE",
+      "text": "我不想让他上瘾，也不想把平板变成他的玩具",
+      "span": [
+        57,
+        77
+      ],
+      "source": "parent#1",
+      "attributed_to": "SH-002"
+    },
+    {
+      "id": "V-005",
+      "type": "VOICE",
+      "text": "能让我看到他学了哪些就行",
+      "span": [
+        78,
+        90
+      ],
+      "source": "parent#1",
+      "attributed_to": "SH-002"
+    },
+    {
+      "id": "V-006",
+      "type": "VOICE",
+      "text": "别要联网，家里网不好，我也不想传小孩的东西出去",
+      "span": [
+        91,
+        114
+      ],
+      "source": "parent#1",
+      "attributed_to": "SH-002"
+    },
+    {
+      "id": "N-001",
+      "type": "NEED",
+      "statement": "在有限时长内建立字音与字形的稳定对应，而不是随机点按",
+      "inference_basis": "V-001 要「认字」+ V-003 要「别教错」，说明在意的是学到而非玩到",
+      "confidence": "medium",
+      "falsifier": "如果家长只是想要一个安静的陪伴工具，效果就不重要",
+      "subject": "SH-001",
+      "origin": "proxy_stated"
+    },
+    {
+      "id": "N-002",
+      "type": "NEED",
+      "statement": "孩子在家长不在场时能独立完成一轮使用",
+      "inference_basis": "V-002 明确「不想天天盯着」",
+      "confidence": "high",
+      "falsifier": "如果实际仍需家长在旁共玩，交互简化程度可大幅放宽",
+      "subject": "SH-001",
+      "origin": "proxy_stated"
+    },
+    {
+      "id": "N-003",
+      "type": "NEED",
+      "statement": "家长不在场时仍信任所教内容正确",
+      "inference_basis": "V-002 + V-003 组合，「不盯着」的前提是「内容可信」",
+      "confidence": "high",
+      "falsifier": "若家长会逐轮陪同，内容可核验性降为偏好",
+      "subject": "SH-001",
+      "origin": "proxy_stated"
+    },
+    {
+      "id": "N-004",
+      "type": "NEED",
+      "statement": "使用时长到点即止，且孩子无法绕过",
+      "inference_basis": "V-001 十五分钟 + V-004 担心上瘾与工具化",
+      "confidence": "high",
+      "falsifier": "若家长可接受超时几分钟收尾，锁定机制可弱化",
+      "subject": "SH-001",
+      "origin": "proxy_stated"
+    },
+    {
+      "id": "N-005",
+      "type": "NEED",
+      "statement": "家长能看到学了哪些，但不需要报表级细节",
+      "inference_basis": "V-005「就行」限定了粒度",
+      "confidence": "high",
+      "falsifier": "若家长想做干预决策，则需要可导出的详细记录",
+      "subject": "SH-002",
+      "origin": "stated"
+    },
+    {
+      "id": "N-006",
+      "type": "NEED",
+      "statement": "孩子的使用数据不出这台设备",
+      "inference_basis": "V-006 双重理由：网不好 + 不愿上传儿童数据",
+      "confidence": "high",
+      "falsifier": "若家长愿为进度备份接受云同步，则该约束转为偏好",
+      "subject": "SH-002",
+      "origin": "stated"
+    },
+    {
+      "id": "N-007",
+      "type": "NEED",
+      "statement": "内容难度要匹配年龄，不能因太难造成挫败",
+      "inference_basis": "由年龄「两岁半」与「上瘾/玩具化」担忧推断",
+      "confidence": "medium",
+      "falsifier": "如果家长自己会挑内容，则内置分层不必要",
+      "subject": "SH-001",
+      "origin": "inferred"
+    },
+    {
+      "id": "R-001",
+      "type": "REQ",
+      "statement": "单次会话满 15 分钟后立即结束，且应用内无法解除",
+      "kind": "constraint",
+      "strength": "hard",
+      "acceptance": [
+        "满 15 分钟会话终止",
+        "终止后需家长侧操作才能再次开始"
+      ]
+    },
+    {
+      "id": "R-002",
+      "type": "REQ",
+      "statement": "每个字的字形、读音与来源在内容包中可核验",
+      "kind": "constraint",
+      "strength": "hard",
+      "acceptance": [
+        "内容包每条记录含出处字段",
+        "抽样 50 字读音与字典一致"
+      ]
+    },
+    {
+      "id": "R-003",
+      "type": "REQ",
+      "statement": "主流程不依赖文字理解，仅用图形与语音引导",
+      "kind": "functional",
+      "strength": "hard",
+      "acceptance": [
+        "关闭文字标签仍可完成一轮学习",
+        "无人指导下能进入下一题"
+      ]
+    },
+    {
+      "id": "R-004",
+      "type": "REQ",
+      "statement": "本地记录已接触字词并提供家长概览视图",
+      "kind": "functional",
+      "strength": "soft",
+      "acceptance": [
+        "家长视图列出已学字词与日期",
+        "概览一屏内可读完"
+      ]
+    },
+    {
+      "id": "R-005",
+      "type": "REQ",
+      "statement": "运行期不产生任何外部网络请求",
+      "kind": "constraint",
+      "strength": "hard",
+      "acceptance": [
+        "抓包确认零出站",
+        "飞行模式下功能完整"
+      ]
+    },
+    {
+      "id": "R-006",
+      "type": "REQ",
+      "statement": "内容按难度分层且可切换",
+      "kind": "functional",
+      "strength": "soft",
+      "acceptance": [
+        "至少两档难度",
+        "切换后不丢失已有进度"
+      ]
+    },
+    {
+      "id": "R-007",
+      "type": "REQ",
+      "statement": "间隔复习后仍能再认所学字",
+      "kind": "quality",
+      "strength": "soft",
+      "acceptance": [
+        "7 日后抽 10 字再认正确率 ≥70%"
+      ]
+    },
+    {
+      "id": "A-001",
+      "type": "ASSUME",
+      "statement": "平板由家长管理安装与权限，孩子无管理员权限",
+      "basis": "使用者为两岁半儿童",
+      "risk": "medium",
+      "invalid_impact": "时长锁定可被重装绕过，R-001 失效"
+    },
+    {
+      "id": "A-002",
+      "type": "ASSUME",
+      "statement": "每天使用一次，不需要跨天累计学习量",
+      "basis": "V-001 说「每天玩一会儿」",
+      "risk": "low",
+      "invalid_impact": "需要周视图与累计计划，家长视图重做"
+    },
+    {
+      "id": "A-003",
+      "type": "ASSUME",
+      "statement": "家长接受由内置内容决定学什么",
+      "basis": "V-003 关注正确性而非自主选词",
+      "risk": "high",
+      "invalid_impact": "需要导入管线与来源审核，O-001 完全不可行"
+    },
+    {
+      "id": "C-001",
+      "type": "CHOICE",
+      "question": "学习进度要不要备份到家长账号？",
+      "options": [
+        {
+          "option_id": "a",
+          "label": "只存本机",
+          "difference": "换设备会丢进度，但绝不外传",
+          "consequence": "零风险；但换平板要重头再来",
+          "impact": [
+            {
+              "req_id": "R-005",
+              "effect": "support",
+              "why": "完全不产生外部请求"
+            }
+          ]
+        },
+        {
+          "option_id": "b",
+          "label": "云备份到家长账号",
+          "difference": "换设备不丢，但孩子数据要出设备",
+          "consequence": "进度可迁移；代价是需要账号与上传",
+          "impact": [
+            {
+              "req_id": "R-005",
+              "effect": "undermine",
+              "why": "必然产生外部请求"
+            }
+          ]
+        }
+      ],
+      "deadline_stage": "GATE1",
+      "default_if_silent": "a",
+      "status": "user_chosen",
+      "chosen": "a",
+      "recommendation": {
+        "option": "a",
+        "reason": "与 V-006 的双重理由一致，且丢了进度可重学",
+        "flip_condition": "如果你会同时用两三个设备，我改推 b，但需要重新界定 R-005"
+      },
+      "info_snapshot_hash": "sha256:1a2b",
+      "decider": "SH-002",
+      "beneficiary": "SH-001",
+      "proxy_note": "替孩子决定：孩子无法表达，依据年龄与家长的观察"
+    },
+    {
+      "id": "C-002",
+      "type": "CHOICE",
+      "question": "到点停止时，你希望怎么结束？",
+      "options": [
+        {
+          "option_id": "a",
+          "label": "直接结束当前一轮并锁定",
+          "difference": "干净，但在题目中间打断",
+          "consequence": "绝不超时；代价是有时做到一半停",
+          "impact": [
+            {
+              "req_id": "R-001",
+              "effect": "support",
+              "why": "严格到点"
+            }
+          ]
+        },
+        {
+          "option_id": "b",
+          "label": "做完当前一题再收",
+          "difference": "体验更顺，但会多用约一分钟",
+          "consequence": "不打断学习节奏；代价是超时",
+          "impact": [
+            {
+              "req_id": "R-001",
+              "effect": "undermine",
+              "why": "实际时长超过 15 分钟上限"
+            }
+          ]
+        }
+      ],
+      "deadline_stage": "GATE1",
+      "default_if_silent": "a",
+      "status": "user_chosen",
+      "chosen": "a",
+      "recommendation": {
+        "option": "a",
+        "reason": "R-001 是硬约束，且两岁半对中断不敏感",
+        "flip_condition": "如果你发现孩子在收尾时哭闹，改推 b，同时把上限调成 16 分钟"
+      },
+      "info_snapshot_hash": "sha256:3c4d",
+      "decider": "SH-002",
+      "beneficiary": "SH-001",
+      "proxy_note": "替孩子决定：孩子无法表达，依据年龄与家长的观察"
+    },
+    {
+      "id": "C-003",
+      "type": "CHOICE",
+      "question": "学哪些字由谁定？",
+      "options": [
+        {
+          "option_id": "a",
+          "label": "内置字表，按年龄排好",
+          "difference": "零配置，但不能自选",
+          "consequence": "开箱即用；代价是想教的字可能不在表里",
+          "impact": [
+            {
+              "req_id": "R-002",
+              "effect": "support",
+              "why": "来源统一可控"
+            }
+          ]
+        },
+        {
+          "option_id": "b",
+          "label": "允许导入自定义字表",
+          "difference": "能教家里想教的，但要自己核对来源",
+          "consequence": "灵活；代价是可能引入错误读音",
+          "impact": [
+            {
+              "req_id": "R-002",
+              "effect": "undermine",
+              "why": "外部来源无法保证正确"
+            }
+          ]
+        }
+      ],
+      "deadline_stage": "GATE2",
+      "default_if_silent": "a",
+      "status": "user_chosen",
+      "chosen": "a",
+      "recommendation": {
+        "option": "a",
+        "reason": "R-002 是硬约束，导入会破坏可核验性",
+        "flip_condition": "如果你有可靠的教材来源清单，b 也可行"
+      },
+      "info_snapshot_hash": "sha256:5e6f",
+      "decider": "SH-002",
+      "beneficiary": "SH-001",
+      "proxy_note": "替孩子决定：孩子无法表达，依据年龄与家长的观察"
+    },
+    {
+      "id": "D-001",
+      "type": "DRIVER",
+      "kind": "constraint",
+      "metric": "单次会话时长上限",
+      "target": "≤ 15 分钟且强制",
+      "weight": 0.25,
+      "source_ref": "R-001",
+      "measurement": {
+        "method": "会话计时日志核查",
+        "verifiable": true,
+        "proxy": ""
+      }
+    },
+    {
+      "id": "D-002",
+      "type": "DRIVER",
+      "kind": "constraint",
+      "metric": "内容记录含可核验出处比例",
+      "target": "= 100%",
+      "weight": 0.25,
+      "source_ref": "R-002",
+      "measurement": {
+        "method": "内容包出处字段抽检 50 条",
+        "verifiable": true,
+        "proxy": ""
+      }
+    },
+    {
+      "id": "D-003",
+      "type": "DRIVER",
+      "kind": "quality",
+      "metric": "无文字引导下完成一轮的比例",
+      "target": "≥ 90%",
+      "weight": 0.2,
+      "source_ref": "R-003",
+      "measurement": {
+        "method": "无文字引导可用性实测",
+        "verifiable": true,
+        "proxy": ""
+      }
+    },
+    {
+      "id": "D-004",
+      "type": "DRIVER",
+      "kind": "quality",
+      "metric": "7 日后抽样再认正确率",
+      "target": "≥ 70%",
+      "weight": 0.1,
+      "source_ref": "R-007",
+      "measurement": {
+        "method": "7 日后家长本地抽检 10 字",
+        "verifiable": false,
+        "proxy": "由家长本地抽检代替客观上报"
+      }
+    },
+    {
+      "id": "D-005",
+      "type": "DRIVER",
+      "kind": "constraint",
+      "metric": "运行期外部请求数",
+      "target": "= 0",
+      "weight": 0.15,
+      "source_ref": "R-005",
+      "measurement": {
+        "method": "抓包核查",
+        "verifiable": true,
+        "proxy": ""
+      }
+    },
+    {
+      "id": "D-006",
+      "type": "DRIVER",
+      "kind": "change_vector",
+      "metric": "内容难度可分档数",
+      "target": "≥ 2 档",
+      "weight": 0.05,
+      "source_ref": "R-006",
+      "measurement": {
+        "method": "难度档位切换测试",
+        "verifiable": true,
+        "proxy": ""
+      }
+    },
+    {
+      "id": "D-007",
+      "type": "DRIVER",
+      "kind": "constraint",
+      "metric": "儿童个人信息收集范围",
+      "target": "零收集，含设备标识上报",
+      "weight": 0.0,
+      "source_ref": "EXT-001",
+      "measurement": {
+        "method": "权限与网络行为审计",
+        "verifiable": true,
+        "proxy": ""
+      }
+    },
+    {
+      "id": "T-001",
+      "type": "TENSION",
+      "a": "D-001",
+      "b": "D-004",
+      "nature": "15 分钟硬上限与 70% 再认率需要足量重复练习直接冲突",
+      "disposition": "上限不可让步；把保持率转为跨天间隔复习，而非延长单次时长"
+    },
+    {
+      "id": "O-001",
+      "type": "OPTION",
+      "instance": "arch-a",
+      "style": "单体内置字表 + 状态机驱动",
+      "decomposition": [
+        "app",
+        "learn-engine",
+        "timer"
+      ],
+      "mechanisms": [
+        "固定字表数组",
+        "会话状态机"
+      ],
+      "costs": [
+        "字表不可扩充",
+        "无法记录出处"
+      ]
+    },
+    {
+      "id": "O-002",
+      "type": "OPTION",
+      "instance": "arch-b",
+      "style": "内容包化 + 间隔复习调度",
+      "decomposition": [
+        "app",
+        "content-pack",
+        "review-scheduler",
+        "parent-view"
+      ],
+      "mechanisms": [
+        "带出处的内容清单",
+        "按记忆曲线排期"
+      ],
+      "costs": [
+        "实现复杂度高于 O-001"
+      ]
+    },
+    {
+      "id": "O-003",
+      "type": "OPTION",
+      "instance": "arch-c",
+      "style": "云内容库 + 本地缓存",
+      "decomposition": [
+        "app",
+        "cloud-sync",
+        "cache"
+      ],
+      "mechanisms": [
+        "按需拉取内容",
+        "进度上云"
+      ],
+      "costs": [
+        "需要网络",
+        "儿童数据出设备"
+      ]
+    },
+    {
+      "id": "ADR-001",
+      "type": "ADR",
+      "status": "accepted",
+      "context": "两岁半儿童识字；15 分钟硬上限；家长不在场也要可信；全程离线；内容只读内置",
+      "decision": "采用内容包化 + 间隔复习调度（O-002），内容包内置并携带出处字段，进度仅存本机",
+      "consequences": {
+        "positive": [
+          "每条字可追溯到来源",
+          "保持率靠跨天复习而非加时，不与上限冲突"
+        ],
+        "negative": [
+          "间隔复习需要每日打开，漏几天效果下降明显",
+          "内容包内置导致可学字量有上限",
+          "零收集要求使得任何统计都不能上传，效果无法客观验证"
+        ],
+        "tensions_resolved": [
+          "T-001"
+        ]
+      },
+      "approved_by": "human"
+    },
+    {
+      "id": "DSN-001",
+      "type": "DESIGN",
+      "adr_ref": "ADR-001",
+      "approach": "应用内分四层：内容包（只读数据）、复习调度、会话与时长守卫、家长概览。内容包每条带出处；调度按天推进；时长守卫独立于学习逻辑。",
+      "decomposition": [
+        {
+          "element_id": "E-001",
+          "name": "app",
+          "kind": "container",
+          "responsibility": "入口与生命周期",
+          "rationale": "孩子只认一个图标，任何多步进入都会被两岁半放弃"
+        },
+        {
+          "element_id": "E-002",
+          "name": "content-pack",
+          "kind": "data",
+          "responsibility": "字、音、图与出处的只读集合",
+          "rationale": "可核验性要求出处与内容绑定在一起，散在代码里就无法审计"
+        },
+        {
+          "element_id": "E-003",
+          "name": "review-scheduler",
+          "kind": "component",
+          "responsibility": "按间隔排今轮复习的字",
+          "rationale": "在不延长时长前提下提高保持率的唯一杠杆，必须独立于学习交互"
+        },
+        {
+          "element_id": "E-004",
+          "name": "session-guard",
+          "kind": "component",
+          "responsibility": "计时、到点终止、拒绝应用内解锁",
+          "rationale": "时长上限必须与学习逻辑隔离，否则会被任何「再做一题」的需求侵蚀"
+        },
+        {
+          "element_id": "E-005",
+          "name": "parent-view",
+          "kind": "component",
+          "responsibility": "已学概览与内容出处查看",
+          "rationale": "家长的信任来自可查，而不是来自承诺"
+        },
+        {
+          "element_id": "E-006",
+          "name": "pack-api",
+          "kind": "interface",
+          "responsibility": "对调度与概览暴露只读取内容",
+          "rationale": "两处都要读内容，统一接口避免各自解析格式"
+        }
+      ],
+      "interfaces": [
+        {
+          "id": "E-006",
+          "provider": "E-002",
+          "consumer": "E-003",
+          "purpose": "取排期所需字与出处",
+          "operations": [
+            {
+              "name": "pick",
+              "input": "date, count",
+              "output": "items[]"
+            }
+          ]
+        },
+        {
+          "id": "E-006",
+          "provider": "E-002",
+          "consumer": "E-005",
+          "purpose": "查看某字的来源",
+          "operations": [
+            {
+              "name": "source_of",
+              "input": "char_id",
+              "output": "citation"
+            }
+          ]
+        }
+      ],
+      "data_flow": [
+        {
+          "from": "E-003",
+          "to": "E-002",
+          "payload": "按日期取复习项",
+          "mode": "只读"
+        },
+        {
+          "from": "E-004",
+          "to": "E-001",
+          "payload": "终止信号",
+          "mode": "强制"
+        }
+      ],
+      "design_invariants": [
+        "session-guard 不可被应用内任何路径绕过",
+        "内容包为只读，运行期不改写",
+        "不生成或保存任何可关联到设备的标识"
+      ],
+      "mitigations": [
+        {
+          "consequence": "漏几天复习效果下降",
+          "how": "调度按「上次接触时间」而非连续天数排期，漏后自动重新排入"
+        },
+        {
+          "consequence": "内置字量有上限",
+          "how": "内容包版本化，扩充走新版本而非运行时导入，避免破坏 R-002"
+        },
+        {
+          "consequence": "零收集导致效果无法客观验证",
+          "how": "再认率由家长视图提供本地抽检入口，人工核对代替上报"
+        }
+      ],
+      "rejected_structures": [
+        {
+          "shape": "把计时逻辑放进学习引擎",
+          "reason": "任何「做完这题」的需求都会去改它，上限守不住"
+        },
+        {
+          "shape": "内容包允许运行时导入",
+          "reason": "与 C-003 已定的只读内置冲突，且破坏出处可核验"
+        }
+      ]
+    },
+    {
+      "id": "E-001",
+      "type": "ELEM",
+      "name": "app",
+      "kind": "container",
+      "responsibility": "入口与生命周期",
+      "source_reqs": [
+        "R-003",
+        "R-005"
+      ]
+    },
+    {
+      "id": "E-002",
+      "type": "ELEM",
+      "name": "content-pack",
+      "kind": "data",
+      "responsibility": "字音图与出处的只读集合",
+      "source_reqs": [
+        "R-002",
+        "R-006"
+      ],
+      "provenance": {
+        "source": "内置字表与字典读音",
+        "license": "随内容包发布的来源清单",
+        "review": "抽样 50 字与字典核对"
+      }
+    },
+    {
+      "id": "E-003",
+      "type": "ELEM",
+      "name": "review-scheduler",
+      "kind": "component",
+      "responsibility": "按间隔排复习内容",
+      "source_reqs": [
+        "R-007"
+      ]
+    },
+    {
+      "id": "E-004",
+      "type": "ELEM",
+      "name": "session-guard",
+      "kind": "component",
+      "responsibility": "计时与强制结束",
+      "source_reqs": [
+        "R-001"
+      ]
+    },
+    {
+      "id": "E-005",
+      "type": "ELEM",
+      "name": "parent-view",
+      "kind": "component",
+      "responsibility": "已学概览与出处查看",
+      "source_reqs": [
+        "R-004"
+      ]
+    },
+    {
+      "id": "E-006",
+      "type": "ELEM",
+      "name": "pack-api",
+      "kind": "interface",
+      "responsibility": "只读内容访问接口",
+      "source_reqs": [
+        "R-002"
+      ]
+    },
+    {
+      "id": "S-001",
+      "type": "SCENARIO",
+      "trigger": "孩子自己点开应用",
+      "steps": [
+        {
+          "from": "child",
+          "to": "app",
+          "action": "点开图标"
+        },
+        {
+          "from": "review-scheduler",
+          "to": "content-pack",
+          "action": "取今日复习项"
+        },
+        {
+          "from": "app",
+          "to": "session-guard",
+          "action": "开始计时"
+        }
+      ],
+      "drivers_covered": [
+        "D-003",
+        "D-004"
+      ]
+    },
+    {
+      "id": "S-002",
+      "type": "SCENARIO",
+      "trigger": "满 15 分钟",
+      "steps": [
+        {
+          "from": "session-guard",
+          "to": "app",
+          "action": "发出终止并锁定"
+        }
+      ],
+      "drivers_covered": [
+        "D-001"
+      ]
+    },
+    {
+      "id": "M-001",
+      "type": "MS",
+      "deliverable": "可独立完成的一轮学习",
+      "depends_on": [],
+      "verifies_reqs": [
+        "R-003",
+        "R-001"
+      ],
+      "exit_criteria": "无人指导下完成一轮，且到点锁定生效"
+    },
+    {
+      "id": "M-002",
+      "type": "MS",
+      "deliverable": "内容出处可查与家长概览",
+      "depends_on": [
+        "M-001"
+      ],
+      "verifies_reqs": [
+        "R-002",
+        "R-004"
+      ],
+      "exit_criteria": "任一字可查到出处，概览一屏读完"
+    },
+    {
+      "id": "SH-001",
+      "type": "SH",
+      "role": "使用者（两岁半儿童）",
+      "can_express": false,
+      "is_beneficiary": true
+    },
+    {
+      "id": "SH-002",
+      "type": "SH",
+      "role": "陈述与决策者（家长）",
+      "can_express": true,
+      "is_beneficiary": false
+    },
+    {
+      "id": "EXT-001",
+      "type": "EXT",
+      "statement": "儿童个人信息处理须符合相关保护规定，不得收集可关联设备的标识",
+      "citation": "儿童个人信息保护相关规定",
+      "authority": "监管",
+      "non_negotiable": true
+    }
+  ],
+  "edges": [
+    {
+      "from": "O-001",
+      "to": "D-004",
+      "type": "claims",
+      "impact": "neutral"
+    },
+    {
+      "from": "O-001",
+      "to": "D-002",
+      "type": "claims",
+      "impact": "neutral"
+    },
+    {
+      "from": "O-002",
+      "to": "D-004",
+      "type": "claims",
+      "impact": "satisfied"
+    },
+    {
+      "from": "O-003",
+      "to": "D-005",
+      "type": "claims",
+      "impact": "neutral"
+    },
+    {
+      "from": "D-001",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-002",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "violated"
+    },
+    {
+      "from": "D-003",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-004",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "neutral"
+    },
+    {
+      "from": "D-005",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-006",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "violated"
+    },
+    {
+      "from": "D-007",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-001",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-002",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-003",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-004",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-005",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-006",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-007",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-001",
+      "to": "O-003",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-002",
+      "to": "O-003",
+      "type": "assesses",
+      "impact": "neutral"
+    },
+    {
+      "from": "D-003",
+      "to": "O-003",
+      "type": "assesses",
+      "impact": "neutral"
+    },
+    {
+      "from": "D-004",
+      "to": "O-003",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-005",
+      "to": "O-003",
+      "type": "assesses",
+      "impact": "violated"
+    },
+    {
+      "from": "D-006",
+      "to": "O-003",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-007",
+      "to": "O-003",
+      "type": "assesses",
+      "impact": "violated"
+    },
+    {
+      "from": "O-002",
+      "to": "ADR-001",
+      "type": "selected_as"
+    },
+    {
+      "from": "O-001",
+      "to": "ADR-001",
+      "type": "rejected_in",
+      "note": "无出处字段，无法满足 R-002 的 100% 可核验"
+    },
+    {
+      "from": "O-003",
+      "to": "ADR-001",
+      "type": "rejected_in",
+      "note": "违反零外部请求，且儿童数据出设备"
+    },
+    {
+      "from": "V-001",
+      "to": "N-004",
+      "type": "expresses"
+    },
+    {
+      "from": "V-002",
+      "to": "N-002",
+      "type": "expresses"
+    },
+    {
+      "from": "V-003",
+      "to": "N-003",
+      "type": "expresses"
+    },
+    {
+      "from": "V-004",
+      "to": "N-004",
+      "type": "expresses"
+    },
+    {
+      "from": "V-005",
+      "to": "N-005",
+      "type": "expresses"
+    },
+    {
+      "from": "V-006",
+      "to": "N-006",
+      "type": "expresses"
+    },
+    {
+      "from": "V-001",
+      "to": "N-001",
+      "type": "expresses"
+    },
+    {
+      "from": "V-003",
+      "to": "N-001",
+      "type": "expresses"
+    },
+    {
+      "from": "V-004",
+      "to": "N-003",
+      "type": "expresses"
+    },
+    {
+      "from": "N-001",
+      "to": "R-007",
+      "type": "refines"
+    },
+    {
+      "from": "N-002",
+      "to": "R-003",
+      "type": "refines"
+    },
+    {
+      "from": "N-003",
+      "to": "R-002",
+      "type": "refines"
+    },
+    {
+      "from": "N-004",
+      "to": "R-001",
+      "type": "refines"
+    },
+    {
+      "from": "N-005",
+      "to": "R-004",
+      "type": "refines"
+    },
+    {
+      "from": "N-006",
+      "to": "R-005",
+      "type": "refines"
+    },
+    {
+      "from": "N-007",
+      "to": "R-006",
+      "type": "refines"
+    },
+    {
+      "from": "R-001",
+      "to": "D-001",
+      "type": "derives"
+    },
+    {
+      "from": "R-002",
+      "to": "D-002",
+      "type": "derives"
+    },
+    {
+      "from": "R-003",
+      "to": "D-003",
+      "type": "derives"
+    },
+    {
+      "from": "R-005",
+      "to": "D-005",
+      "type": "derives"
+    },
+    {
+      "from": "R-006",
+      "to": "D-006",
+      "type": "derives"
+    },
+    {
+      "from": "R-007",
+      "to": "D-004",
+      "type": "derives"
+    },
+    {
+      "from": "A-001",
+      "to": "R-001",
+      "type": "conditions"
+    },
+    {
+      "from": "A-003",
+      "to": "D-002",
+      "type": "conditions"
+    },
+    {
+      "from": "D-001",
+      "to": "T-001",
+      "type": "tensions"
+    },
+    {
+      "from": "D-004",
+      "to": "T-001",
+      "type": "tensions"
+    },
+    {
+      "from": "C-001",
+      "to": "D-005",
+      "type": "constrains"
+    },
+    {
+      "from": "C-002",
+      "to": "D-001",
+      "type": "constrains"
+    },
+    {
+      "from": "C-003",
+      "to": "D-002",
+      "type": "constrains"
+    },
+    {
+      "from": "O-001",
+      "to": "N-002",
+      "type": "serves",
+      "how": "由该方案的核心机制直接支撑"
+    },
+    {
+      "from": "O-001",
+      "to": "N-004",
+      "type": "serves",
+      "how": "由该方案的核心机制直接支撑"
+    },
+    {
+      "from": "O-002",
+      "to": "N-001",
+      "type": "serves",
+      "how": "由该方案的核心机制直接支撑"
+    },
+    {
+      "from": "O-002",
+      "to": "N-002",
+      "type": "serves",
+      "how": "由该方案的核心机制直接支撑"
+    },
+    {
+      "from": "O-002",
+      "to": "N-003",
+      "type": "serves",
+      "how": "由该方案的核心机制直接支撑"
+    },
+    {
+      "from": "O-002",
+      "to": "N-004",
+      "type": "serves",
+      "how": "由该方案的核心机制直接支撑"
+    },
+    {
+      "from": "O-002",
+      "to": "N-005",
+      "type": "serves",
+      "how": "由该方案的核心机制直接支撑"
+    },
+    {
+      "from": "O-002",
+      "to": "N-006",
+      "type": "serves",
+      "how": "由该方案的核心机制直接支撑"
+    },
+    {
+      "from": "O-002",
+      "to": "N-007",
+      "type": "serves",
+      "how": "由该方案的核心机制直接支撑"
+    },
+    {
+      "from": "O-003",
+      "to": "N-001",
+      "type": "serves",
+      "how": "由该方案的核心机制直接支撑"
+    },
+    {
+      "from": "O-003",
+      "to": "N-005",
+      "type": "serves",
+      "how": "由该方案的核心机制直接支撑"
+    },
+    {
+      "from": "O-003",
+      "to": "N-007",
+      "type": "serves",
+      "how": "由该方案的核心机制直接支撑"
+    },
+    {
+      "from": "ADR-001",
+      "to": "DSN-001",
+      "type": "specifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-001",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-002",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-003",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-004",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-005",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-006",
+      "type": "justifies"
+    },
+    {
+      "from": "E-001",
+      "to": "E-002",
+      "type": "composes"
+    },
+    {
+      "from": "E-001",
+      "to": "E-003",
+      "type": "composes"
+    },
+    {
+      "from": "E-001",
+      "to": "E-004",
+      "type": "composes"
+    },
+    {
+      "from": "E-003",
+      "to": "E-002",
+      "type": "depends_on"
+    },
+    {
+      "from": "E-005",
+      "to": "E-002",
+      "type": "depends_on"
+    },
+    {
+      "from": "E-004",
+      "to": "E-001",
+      "type": "depends_on"
+    },
+    {
+      "from": "E-002",
+      "to": "E-006",
+      "type": "exposes"
+    },
+    {
+      "from": "E-003",
+      "to": "E-006",
+      "type": "consumes"
+    },
+    {
+      "from": "E-005",
+      "to": "E-006",
+      "type": "consumes"
+    },
+    {
+      "from": "S-001",
+      "to": "E-001",
+      "type": "traverses"
+    },
+    {
+      "from": "S-001",
+      "to": "E-003",
+      "type": "traverses"
+    },
+    {
+      "from": "S-002",
+      "to": "E-004",
+      "type": "traverses"
+    },
+    {
+      "from": "ADR-001",
+      "to": "M-001",
+      "type": "drives"
+    },
+    {
+      "from": "ADR-001",
+      "to": "M-002",
+      "type": "drives"
+    },
+    {
+      "from": "M-001",
+      "to": "R-003",
+      "type": "verifies"
+    },
+    {
+      "from": "M-001",
+      "to": "R-001",
+      "type": "verifies"
+    },
+    {
+      "from": "M-002",
+      "to": "R-002",
+      "type": "verifies"
+    },
+    {
+      "from": "M-002",
+      "to": "R-004",
+      "type": "verifies"
+    },
+    {
+      "from": "EXT-001",
+      "to": "D-007",
+      "type": "obligates"
+    },
+    {
+      "from": "E-001",
+      "to": "R-003",
+      "type": "realizes"
+    },
+    {
+      "from": "E-001",
+      "to": "R-005",
+      "type": "realizes"
+    },
+    {
+      "from": "E-002",
+      "to": "R-002",
+      "type": "realizes"
+    },
+    {
+      "from": "E-002",
+      "to": "R-006",
+      "type": "realizes"
+    },
+    {
+      "from": "E-003",
+      "to": "R-007",
+      "type": "realizes"
+    },
+    {
+      "from": "E-004",
+      "to": "R-001",
+      "type": "realizes"
+    },
+    {
+      "from": "E-005",
+      "to": "R-004",
+      "type": "realizes"
+    },
+    {
+      "from": "E-006",
+      "to": "R-002",
+      "type": "realizes"
+    }
+  ],
+  "schema_version": "1.7"
+}

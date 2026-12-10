@@ -1,0 +1,53 @@
+{
+  "id": "O-003",
+  "type": "Option",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "architect",
+    "instance": "architect-1",
+    "model": "tier:diverse",
+    "prompt_hash": "sha256:f2e40fc1"
+  },
+  "inputs": [
+    {
+      "artifact_id": "IB-001",
+      "hash": "sha256:4b9cf3bb2e0f4c9c"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:37.786296+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:ff2fd8c482031661"
+  },
+  "instance": "arch-c",
+  "style": "文件存储 + 只读 HTTP 镜像",
+  "decomposition": [
+    "cli",
+    "store",
+    "mirror"
+  ],
+  "mechanisms": [
+    "本地静态服务",
+    "增量导出"
+  ],
+  "costs": [
+    "常驻进程",
+    "监听端口，与零出站连接需重新界定"
+  ],
+  "claims": [
+    {
+      "driver_id": "D-001",
+      "impact": "satisfied"
+    }
+  ],
+  "serves": [
+    {
+      "need_id": "N-004",
+      "how": "由方案机制直接支撑"
+    },
+    {
+      "need_id": "N-002",
+      "how": "由方案机制直接支撑"
+    }
+  ]
+}

@@ -1,0 +1,817 @@
+{
+  "version": "1.0",
+  "project": "离线笔记工具",
+  "raw_requirement": "我想做一个个人笔记工具，打开就能记，不要联网，别太重，我自己维护。最好手机上也能看。",
+  "nodes": [
+    {
+      "id": "V-001",
+      "type": "VOICE",
+      "text": "我想做一个个人笔记工具，打开就能记",
+      "span": [
+        0,
+        18
+      ],
+      "source": "user#turn1"
+    },
+    {
+      "id": "V-002",
+      "type": "VOICE",
+      "text": "不要联网",
+      "span": [
+        19,
+        23
+      ],
+      "source": "user#turn1"
+    },
+    {
+      "id": "V-003",
+      "type": "VOICE",
+      "text": "别太重，我自己维护",
+      "span": [
+        24,
+        32
+      ],
+      "source": "user#turn1"
+    },
+    {
+      "id": "V-004",
+      "type": "VOICE",
+      "text": "最好手机上也能看",
+      "span": [
+        33,
+        41
+      ],
+      "source": "user#turn1"
+    },
+    {
+      "id": "N-001",
+      "type": "NEED",
+      "statement": "想法出现时能在两秒内记录下来，不被启动流程打断",
+      "inference_basis": "V-001 强调「打开就能记」，关注点是记录动作本身而非编辑功能",
+      "confidence": "high",
+      "falsifier": "如果用户其实主要是在电脑前整段写作，低启动延迟就不是核心诉求"
+    },
+    {
+      "id": "N-002",
+      "type": "NEED",
+      "statement": "数据不离开本机，无需信任任何第三方",
+      "inference_basis": "V-002 明确拒绝联网，且上下文是个人笔记",
+      "confidence": "high",
+      "falsifier": "如果用户实际希望多设备自动同步，这条不成立，需要重新分类为 CHOICE"
+    },
+    {
+      "id": "N-003",
+      "type": "NEED",
+      "statement": "部署与维护成本接近零，不需要长期运维投入",
+      "inference_basis": "V-003「别太重，我自己维护」",
+      "confidence": "high",
+      "falsifier": "如果用户身边有现成的服务器和运维能力，可以接受一个常驻服务"
+    },
+    {
+      "id": "N-004",
+      "type": "NEED",
+      "statement": "离开电脑时也能查看已有笔记",
+      "inference_basis": "V-004「最好手机上也能看」，注意是「看」不是「写」",
+      "confidence": "medium",
+      "falsifier": "如果用户其实想在通勤路上随手记，那就不是只读，需要一并支持写入"
+    },
+    {
+      "id": "R-001",
+      "type": "REQ",
+      "statement": "冷启动到可输入的状态延迟低于 1 秒",
+      "kind": "quality",
+      "acceptance": [
+        "冷启动 P95 < 1s",
+        "输入框自动获得焦点，无需额外点击"
+      ]
+    },
+    {
+      "id": "R-002",
+      "type": "REQ",
+      "statement": "运行期不产生任何出站网络连接",
+      "kind": "constraint",
+      "acceptance": [
+        "运行时无出站连接（可用 strace 验证）",
+        "数据目录可整目录离线迁移"
+      ]
+    },
+    {
+      "id": "R-003",
+      "type": "REQ",
+      "statement": "单文件或单目录部署，无外部服务依赖",
+      "kind": "constraint",
+      "acceptance": [
+        "解压即用，无需安装步骤",
+        "不监听任何端口"
+      ]
+    },
+    {
+      "id": "R-004",
+      "type": "REQ",
+      "statement": "笔记以纯文本存盘，并可导出为手机可读的静态副本",
+      "kind": "functional",
+      "acceptance": [
+        "任意编辑器可直接打开笔记文件",
+        "可一次性导出为单文件 HTML 供手机查看"
+      ]
+    },
+    {
+      "id": "A-001",
+      "type": "ASSUME",
+      "statement": "用户是唯一使用者，不存在多人协作需求",
+      "basis": "需求中未提协作，且明确「我自己维护」",
+      "risk": "medium",
+      "invalid_impact": "需引入同步与冲突解决，架构整体改变，D-004 会上升为主驱动因子"
+    },
+    {
+      "id": "A-002",
+      "type": "ASSUME",
+      "statement": "笔记总量在十万条以内",
+      "basis": "个人使用量级推断",
+      "risk": "low",
+      "invalid_impact": "全量加载方案失效，需要分页与索引，E-003 需重构"
+    },
+    {
+      "id": "C-001",
+      "type": "CHOICE",
+      "question": "手机上看笔记，你希望是哪种方式？",
+      "options": [
+        {
+          "option_id": "a",
+          "label": "手动导出一份 HTML 放到手机",
+          "consequence": "不引入任何服务端，与「不联网」「别太重」完全一致；代价是每次要看最新内容得手动导一次，约十秒",
+          "difference": "不引入任何常驻进程"
+        },
+        {
+          "option_id": "b",
+          "label": "电脑上跑一个只读小服务，手机浏览器访问",
+          "consequence": "手机端总能自动看到最新内容；但需要在局域网常驻一个进程，违背「别太重」，且与「不联网」需要重新界定边界",
+          "difference": "用一个常驻进程换自动更新"
+        },
+        {
+          "option_id": "c",
+          "label": "不做手机端",
+          "consequence": "成本最低；但 V-004 这条诉求就没有着落，需要你明确接受",
+          "difference": "直接放弃手机端这条诉求"
+        }
+      ],
+      "deadline_stage": "GATE1",
+      "default_if_silent": "a",
+      "status": "user_chosen",
+      "chosen": "a",
+      "recommendation": {
+        "option": "a",
+        "reason": "只有 a 同时满足 R-002（无出站连接）和 R-003（无外部服务），且实现成本最低",
+        "flip_condition": "如果手机端必须自动看到最新内容，那要改推 b，同时 R-002 的验收判据必须改写为「仅限局域网」"
+      },
+      "info_snapshot_hash": "sha256:9c1f4e2a7b30"
+    },
+    {
+      "id": "D-001",
+      "type": "DRIVER",
+      "kind": "quality",
+      "metric": "冷启动到可输入的 P95 延迟",
+      "target": "< 1s",
+      "weight": 0.35,
+      "source_ref": "R-001"
+    },
+    {
+      "id": "D-002",
+      "type": "DRIVER",
+      "kind": "constraint",
+      "metric": "运行期出站连接数",
+      "target": "= 0",
+      "weight": 0.3,
+      "source_ref": "R-002"
+    },
+    {
+      "id": "D-003",
+      "type": "DRIVER",
+      "kind": "constraint",
+      "metric": "外部服务依赖数量",
+      "target": "= 0",
+      "weight": 0.2,
+      "source_ref": "R-003"
+    },
+    {
+      "id": "D-004",
+      "type": "DRIVER",
+      "kind": "change_vector",
+      "metric": "未来多设备同步的可能性",
+      "target": "低（当前假设）",
+      "weight": 0.15,
+      "source_ref": "R-004"
+    },
+    {
+      "id": "T-001",
+      "type": "TENSION",
+      "a": "D-002",
+      "b": "D-004",
+      "nature": "零出站连接 与 未来多设备同步 直接对立",
+      "disposition": "本版放弃自动同步，仅保证导出格式稳定，未来若要同步走 Supersede 重开决策"
+    },
+    {
+      "id": "O-001",
+      "type": "OPTION",
+      "instance": "arch-a",
+      "style": "单进程 CLI + 纯文件存储",
+      "decomposition": [
+        "capture-ui",
+        "store",
+        "export"
+      ],
+      "mechanisms": [
+        "mmap 追加写",
+        "markdown 文件一笔记一文件"
+      ],
+      "costs": [
+        "无索引，量大后搜索变慢"
+      ]
+    },
+    {
+      "id": "O-002",
+      "type": "OPTION",
+      "instance": "arch-b",
+      "style": "本地 SQLite + TUI",
+      "decomposition": [
+        "tui",
+        "repo",
+        "db"
+      ],
+      "mechanisms": [
+        "SQLite FTS",
+        "事务写入"
+      ],
+      "costs": [
+        "冷启动需打开数据库",
+        "文件不再是可直接读写的纯文本"
+      ]
+    },
+    {
+      "id": "O-003",
+      "type": "OPTION",
+      "instance": "arch-c",
+      "style": "文件存储 + 只读 HTTP 镜像",
+      "decomposition": [
+        "cli",
+        "store",
+        "mirror"
+      ],
+      "mechanisms": [
+        "本地静态服务",
+        "增量导出"
+      ],
+      "costs": [
+        "常驻进程",
+        "监听端口，与零出站连接需重新界定"
+      ]
+    },
+    {
+      "id": "ADR-001",
+      "type": "ADR",
+      "status": "accepted",
+      "context": "个人离线笔记工具，要求低启动延迟、零外部依赖、单文件可迁移；手机端只读",
+      "decision": "采用单进程 CLI + 纯文件存储（O-001），手机端用手动导出 HTML",
+      "consequences": {
+        "positive": [
+          "冷启动可做到 100ms 级",
+          "数据是完全可迁移的纯文本",
+          "无任何常驻进程"
+        ],
+        "negative": [
+          "没有倒排索引，十万条以上全文搜索会明显变慢",
+          "手机端需手动导出，存在一次操作摩擦"
+        ],
+        "tensions_resolved": [
+          "T-001"
+        ]
+      },
+      "approved_by": "human"
+    },
+    {
+      "id": "E-001",
+      "type": "ELEM",
+      "name": "note-cli",
+      "kind": "container",
+      "responsibility": "单一可执行入口，负责参数解析与子命令分发",
+      "source_reqs": [
+        "R-001",
+        "R-003"
+      ]
+    },
+    {
+      "id": "E-002",
+      "type": "ELEM",
+      "name": "capture-ui",
+      "kind": "component",
+      "responsibility": "捕获输入并即时落盘，无保存按钮",
+      "source_reqs": [
+        "R-001"
+      ]
+    },
+    {
+      "id": "E-003",
+      "type": "ELEM",
+      "name": "store",
+      "kind": "component",
+      "responsibility": "一笔记一文件的读写与追加",
+      "source_reqs": [
+        "R-002",
+        "R-004"
+      ]
+    },
+    {
+      "id": "E-004",
+      "type": "ELEM",
+      "name": "note-file",
+      "kind": "data",
+      "responsibility": "markdown 文件，携带最小 frontmatter",
+      "source_reqs": [
+        "R-004"
+      ]
+    },
+    {
+      "id": "E-005",
+      "type": "ELEM",
+      "name": "read-api",
+      "kind": "interface",
+      "responsibility": "对内部组件暴露读取与遍历能力",
+      "source_reqs": [
+        "R-004"
+      ]
+    },
+    {
+      "id": "E-006",
+      "type": "ELEM",
+      "name": "export",
+      "kind": "component",
+      "responsibility": "把选定笔记打包为单文件 HTML",
+      "source_reqs": [
+        "R-004"
+      ]
+    },
+    {
+      "id": "S-001",
+      "type": "SCENARIO",
+      "trigger": "用户按下全局快捷键",
+      "steps": [
+        {
+          "from": "user",
+          "to": "capture-ui",
+          "action": "触发记录"
+        },
+        {
+          "from": "capture-ui",
+          "to": "store",
+          "action": "追加写入并 flush"
+        }
+      ],
+      "drivers_covered": [
+        "D-001"
+      ]
+    },
+    {
+      "id": "S-002",
+      "type": "SCENARIO",
+      "trigger": "用户执行 export 子命令",
+      "steps": [
+        {
+          "from": "export",
+          "to": "read-api",
+          "action": "遍历笔记"
+        },
+        {
+          "from": "export",
+          "to": "note-file",
+          "action": "生成单文件 HTML"
+        }
+      ],
+      "drivers_covered": [
+        "D-002",
+        "D-003"
+      ]
+    },
+    {
+      "id": "M-001",
+      "type": "MS",
+      "deliverable": "能记能存的最小闭环",
+      "depends_on": [],
+      "verifies_reqs": [
+        "R-001",
+        "R-002"
+      ],
+      "exit_criteria": "冷启动 P95 < 1s 实测通过，且运行期无出站连接"
+    },
+    {
+      "id": "M-002",
+      "type": "MS",
+      "deliverable": "导出与离线迁移",
+      "depends_on": [
+        "M-001"
+      ],
+      "verifies_reqs": [
+        "R-003",
+        "R-004"
+      ],
+      "exit_criteria": "解压即用，导出的 HTML 在手机上可正常阅读"
+    },
+    {
+      "id": "C-002",
+      "type": "CHOICE",
+      "question": "全文搜索是现在就做，还是先上线以后再补？",
+      "options": [
+        {
+          "option_id": "a",
+          "label": "现在就做",
+          "difference": "多一周工期，换立刻可用的检索",
+          "consequence": "上线晚约一周；但几千条以内检索体验明显更好"
+        },
+        {
+          "option_id": "b",
+          "label": "先上线，搜索以后补",
+          "difference": "先拿到可用版本，把成本推到以后",
+          "consequence": "前几个月只能靠文件名或 grep 找；后期补做需要改存储层"
+        }
+      ],
+      "deadline_stage": "GATE2",
+      "default_if_silent": "b",
+      "status": "pending",
+      "recommendation": {
+        "option": "b",
+        "reason": "对 R-001 的启动延迟影响最小，且不改变存储结构",
+        "flip_condition": "如果你每天要检索的历史笔记超过几百条，我改推 a"
+      },
+      "info_snapshot_hash": "sha256:2f7e0b93d1ac"
+    }
+  ],
+  "edges": [
+    {
+      "from": "V-001",
+      "to": "N-001",
+      "type": "expresses"
+    },
+    {
+      "from": "V-002",
+      "to": "N-002",
+      "type": "expresses"
+    },
+    {
+      "from": "V-003",
+      "to": "N-003",
+      "type": "expresses"
+    },
+    {
+      "from": "V-004",
+      "to": "N-004",
+      "type": "expresses"
+    },
+    {
+      "from": "N-001",
+      "to": "R-001",
+      "type": "refines"
+    },
+    {
+      "from": "N-002",
+      "to": "R-002",
+      "type": "refines"
+    },
+    {
+      "from": "N-003",
+      "to": "R-003",
+      "type": "refines"
+    },
+    {
+      "from": "N-004",
+      "to": "R-004",
+      "type": "refines"
+    },
+    {
+      "from": "R-001",
+      "to": "D-001",
+      "type": "derives"
+    },
+    {
+      "from": "R-002",
+      "to": "D-002",
+      "type": "derives"
+    },
+    {
+      "from": "R-003",
+      "to": "D-003",
+      "type": "derives"
+    },
+    {
+      "from": "R-004",
+      "to": "D-004",
+      "type": "derives"
+    },
+    {
+      "from": "A-001",
+      "to": "D-004",
+      "type": "conditions"
+    },
+    {
+      "from": "C-001",
+      "to": "D-002",
+      "type": "constrains"
+    },
+    {
+      "from": "C-001",
+      "to": "D-003",
+      "type": "constrains"
+    },
+    {
+      "from": "D-001",
+      "to": "T-001",
+      "type": "tensions"
+    },
+    {
+      "from": "D-002",
+      "to": "T-001",
+      "type": "tensions"
+    },
+    {
+      "from": "T-001",
+      "to": "D-004",
+      "type": "tensions"
+    },
+    {
+      "from": "O-001",
+      "to": "D-001",
+      "type": "claims",
+      "impact": "satisfied"
+    },
+    {
+      "from": "O-002",
+      "to": "D-001",
+      "type": "claims",
+      "impact": "neutral"
+    },
+    {
+      "from": "O-003",
+      "to": "D-001",
+      "type": "claims",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-001",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-002",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-003",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-004",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "neutral"
+    },
+    {
+      "from": "D-001",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "neutral"
+    },
+    {
+      "from": "D-002",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-003",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-004",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "neutral"
+    },
+    {
+      "from": "D-001",
+      "to": "O-003",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-002",
+      "to": "O-003",
+      "type": "assesses",
+      "impact": "violated"
+    },
+    {
+      "from": "D-003",
+      "to": "O-003",
+      "type": "assesses",
+      "impact": "violated"
+    },
+    {
+      "from": "D-004",
+      "to": "O-003",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "O-001",
+      "to": "ADR-001",
+      "type": "selected_as"
+    },
+    {
+      "from": "O-002",
+      "to": "ADR-001",
+      "type": "rejected_in",
+      "note": "冷启动需打开数据库，且破坏纯文本可迁移性"
+    },
+    {
+      "from": "O-003",
+      "to": "ADR-001",
+      "type": "rejected_in",
+      "note": "常驻进程与监听端口违反 D-002/D-003"
+    },
+    {
+      "from": "ADR-001",
+      "to": "E-001",
+      "type": "justifies"
+    },
+    {
+      "from": "ADR-001",
+      "to": "E-002",
+      "type": "justifies"
+    },
+    {
+      "from": "ADR-001",
+      "to": "E-003",
+      "type": "justifies"
+    },
+    {
+      "from": "ADR-001",
+      "to": "E-004",
+      "type": "justifies"
+    },
+    {
+      "from": "ADR-001",
+      "to": "E-005",
+      "type": "justifies"
+    },
+    {
+      "from": "ADR-001",
+      "to": "E-006",
+      "type": "justifies"
+    },
+    {
+      "from": "E-001",
+      "to": "E-002",
+      "type": "composes"
+    },
+    {
+      "from": "E-001",
+      "to": "E-003",
+      "type": "composes"
+    },
+    {
+      "from": "E-001",
+      "to": "E-006",
+      "type": "composes"
+    },
+    {
+      "from": "E-002",
+      "to": "E-003",
+      "type": "depends_on"
+    },
+    {
+      "from": "E-006",
+      "to": "E-003",
+      "type": "depends_on"
+    },
+    {
+      "from": "E-003",
+      "to": "E-005",
+      "type": "exposes"
+    },
+    {
+      "from": "E-006",
+      "to": "E-005",
+      "type": "consumes"
+    },
+    {
+      "from": "E-002",
+      "to": "E-004",
+      "type": "depends_on"
+    },
+    {
+      "from": "E-001",
+      "to": "R-001",
+      "type": "realizes"
+    },
+    {
+      "from": "E-002",
+      "to": "R-001",
+      "type": "realizes"
+    },
+    {
+      "from": "E-003",
+      "to": "R-002",
+      "type": "realizes"
+    },
+    {
+      "from": "E-001",
+      "to": "R-003",
+      "type": "realizes"
+    },
+    {
+      "from": "E-003",
+      "to": "R-004",
+      "type": "realizes"
+    },
+    {
+      "from": "E-004",
+      "to": "R-004",
+      "type": "realizes"
+    },
+    {
+      "from": "E-005",
+      "to": "R-004",
+      "type": "realizes"
+    },
+    {
+      "from": "E-006",
+      "to": "R-004",
+      "type": "realizes"
+    },
+    {
+      "from": "S-001",
+      "to": "E-002",
+      "type": "traverses"
+    },
+    {
+      "from": "S-001",
+      "to": "E-003",
+      "type": "traverses"
+    },
+    {
+      "from": "S-002",
+      "to": "E-006",
+      "type": "traverses"
+    },
+    {
+      "from": "S-002",
+      "to": "E-005",
+      "type": "traverses"
+    },
+    {
+      "from": "ADR-001",
+      "to": "M-001",
+      "type": "drives"
+    },
+    {
+      "from": "ADR-001",
+      "to": "M-002",
+      "type": "drives"
+    },
+    {
+      "from": "M-001",
+      "to": "R-001",
+      "type": "verifies"
+    },
+    {
+      "from": "M-001",
+      "to": "R-002",
+      "type": "verifies"
+    },
+    {
+      "from": "M-002",
+      "to": "R-003",
+      "type": "verifies"
+    },
+    {
+      "from": "M-002",
+      "to": "R-004",
+      "type": "verifies"
+    },
+    {
+      "from": "C-002",
+      "to": "D-001",
+      "type": "constrains"
+    }
+  ],
+  "goal": "在两秒内把一个想法记下来，数据始终留在本机，零运维。",
+  "out_of_scope": [
+    "多人协作与权限",
+    "自动云同步（见 T-001 的处置）",
+    "富文本编辑器"
+  ]
+}

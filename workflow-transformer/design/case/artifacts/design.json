@@ -1,0 +1,152 @@
+{
+  "id": "DSN-001",
+  "type": "Design",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "ADR-SET-001",
+      "hash": "sha256:8e91699cc092ed23"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:41.943335+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:c74b9be3c0f75f3d"
+  },
+  "adr_ref": "ADR-001",
+  "approach": "单进程内分四段：解析、归类、纠正、汇总。归类为核心，规则表外置为可编辑数据文件，纠正结果回写该表。全程不引入网络与模型。",
+  "decomposition": [
+    {
+      "element_id": "E-001",
+      "name": "bill-cli",
+      "kind": "container",
+      "responsibility": "单命令入口，串起导入、纠正、出报表",
+      "rationale": "只有一个入口才能保证零配置启动，符合「别让我设置」"
+    },
+    {
+      "element_id": "E-002",
+      "name": "csv-parser",
+      "kind": "component",
+      "responsibility": "解析微信/支付宝 CSV 为统一流水结构",
+      "rationale": "两家格式不同且会变，解析必须隔离，否则格式变更会污染归类逻辑"
+    },
+    {
+      "element_id": "E-003",
+      "name": "rule-classifier",
+      "kind": "component",
+      "responsibility": "按规则表给每条流水打类别",
+      "rationale": "归类是核心且要可解释，必须与 IO 分离才能单独测试与替换规则"
+    },
+    {
+      "element_id": "E-004",
+      "name": "rule-table",
+      "kind": "data",
+      "responsibility": "商户到类别的映射与纠正记忆",
+      "rationale": "规则外置成数据，改规则不用改代码；同时是纠正记忆的唯一落点"
+    },
+    {
+      "element_id": "E-005",
+      "name": "monthly-report",
+      "kind": "data",
+      "responsibility": "按 8 类汇总的月度结果",
+      "rationale": "报表是用户唯一直接看到的东西，独立成产物才能重复生成与对比"
+    },
+    {
+      "element_id": "E-006",
+      "name": "correction-ui",
+      "kind": "component",
+      "responsibility": "逐条确认与改类",
+      "rationale": "逐条纠正需要一个交互层，且必须比导入流程更轻，否则用户会放弃"
+    },
+    {
+      "element_id": "E-007",
+      "name": "classify-api",
+      "kind": "interface",
+      "responsibility": "对内部暴露分类与纠正能力",
+      "rationale": "解析与纠正都要调归类，抽成接口避免两处各自实现导致规则分叉"
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "E-007",
+      "provider": "E-003",
+      "consumer": "E-002",
+      "purpose": "送一批流水拿类别",
+      "operations": [
+        {
+          "name": "classify",
+          "input": "transactions[]",
+          "output": "labels[]"
+        }
+      ]
+    },
+    {
+      "id": "E-007",
+      "provider": "E-003",
+      "consumer": "E-006",
+      "purpose": "提交改类并写入记忆",
+      "operations": [
+        {
+          "name": "correct",
+          "input": "transaction_id, label",
+          "output": "ack"
+        }
+      ]
+    }
+  ],
+  "data_flow": [
+    {
+      "from": "E-002",
+      "to": "E-003",
+      "payload": "统一流水结构",
+      "mode": "批量"
+    },
+    {
+      "from": "E-003",
+      "to": "E-005",
+      "payload": "带类别的流水",
+      "mode": "累加"
+    },
+    {
+      "from": "E-006",
+      "to": "E-004",
+      "payload": "商户-类别记忆",
+      "mode": "写入"
+    }
+  ],
+  "design_invariants": [
+    "每条分类结果必须附带命中的规则名，保证可解释",
+    "纠正记忆只增不删，避免同一商户反复纠正",
+    "任何环节不得发起网络请求"
+  ],
+  "mitigations": [
+    {
+      "consequence": "长尾商户首月误分率偏高，依赖用户纠正",
+      "how": "结果附命中规则名，用户能判断错在哪；纠正一次即写入商户记忆"
+    },
+    {
+      "consequence": "规则表需要持续维护",
+      "how": "规则表为纯文本可版本控制；未命中的流水落入 unknown 队列，按月批量补规则"
+    },
+    {
+      "consequence": "逐条纠正与「别让我手动」存在张力",
+      "how": "纠正只在用户主动执行 review 子命令时发生，导入流程不强制打断"
+    }
+  ],
+  "rejected_structures": [
+    {
+      "shape": "解析与归类合并成一个模块",
+      "reason": "格式变更会直接波及归类逻辑，改一家账单就要重测分类"
+    },
+    {
+      "shape": "纠正记录直接写回原始流水文件",
+      "reason": "污染原始数据且无法回滚，与「数据留本机可迁移」冲突"
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "id": "DM-001",
+  "type": "DecisionMatrix",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "evaluator",
+    "instance": "evaluator-1",
+    "model": "tier:strong",
+    "prompt_hash": "sha256:27f6343f"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DS-001",
+      "hash": "sha256:187894c2b606ea70"
+    },
+    {
+      "artifact_id": "O-001",
+      "hash": "sha256:033700fc0a8f292c"
+    },
+    {
+      "artifact_id": "O-002",
+      "hash": "sha256:d3345de74469a4b5"
+    },
+    {
+      "artifact_id": "O-003",
+      "hash": "sha256:9ae72c9e0730395b"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:46.027840+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:a9ffd9b1cd0e298a"
+  },
+  "matrix": {
+    "O-001": {
+      "D-001": "satisfied",
+      "D-002": "violated",
+      "D-003": "satisfied",
+      "D-004": "neutral",
+      "D-005": "satisfied",
+      "D-006": "violated",
+      "D-007": "satisfied"
+    },
+    "O-002": {
+      "D-001": "satisfied",
+      "D-002": "satisfied",
+      "D-003": "satisfied",
+      "D-004": "satisfied",
+      "D-005": "satisfied",
+      "D-006": "satisfied",
+      "D-007": "satisfied"
+    },
+    "O-003": {
+      "D-001": "satisfied",
+      "D-002": "neutral",
+      "D-003": "neutral",
+      "D-004": "satisfied",
+      "D-005": "violated",
+      "D-006": "satisfied",
+      "D-007": "violated"
+    }
+  },
+  "self_perception_gap": [
+    {
+      "option": "O-001",
+      "driver": "D-002",
+      "claimed": "neutral",
+      "assessed": "violated"
+    },
+    {
+      "option": "O-003",
+      "driver": "D-005",
+      "claimed": "neutral",
+      "assessed": "violated"
+    }
+  ],
+  "deal_breakers": [
+    {
+      "option": "O-001",
+      "driver": "D-002"
+    },
+    {
+      "option": "O-003",
+      "driver": "D-005"
+    },
+    {
+      "option": "O-003",
+      "driver": "D-007"
+    }
+  ],
+  "recommendation": {
+    "option": "O-002",
+    "reason": "唯一同时未违反任何硬约束（D-001, D-002, D-005, D-007）的候选",
+    "top3_regrets": [
+      "间隔复习需要每日打开，漏几天效果下降明显",
+      "内容包内置导致可学字量有上限",
+      "零收集要求使得任何统计都不能上传，效果无法客观验证"
+    ]
+  }
+}

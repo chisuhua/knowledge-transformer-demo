@@ -1,0 +1,77 @@
+{
+  "id": "DM-001",
+  "type": "DecisionMatrix",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "evaluator",
+    "instance": "evaluator-1",
+    "model": "tier:strong",
+    "prompt_hash": "sha256:27f6343f"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DS-001",
+      "hash": "sha256:bbcfc50532307e61"
+    },
+    {
+      "artifact_id": "O-001",
+      "hash": "sha256:a39aca4de5164989"
+    },
+    {
+      "artifact_id": "O-002",
+      "hash": "sha256:109c4c05faa1bd6d"
+    },
+    {
+      "artifact_id": "O-003",
+      "hash": "sha256:c37340c5c3833a4d"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:53.950809+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:70be2a533312e3c3"
+  },
+  "matrix": {
+    "O-001": {
+      "D-001": "satisfied",
+      "D-002": "violated",
+      "D-003": "satisfied",
+      "D-004": "satisfied",
+      "D-005": "satisfied"
+    },
+    "O-002": {
+      "D-001": "satisfied",
+      "D-002": "satisfied",
+      "D-003": "satisfied",
+      "D-004": "satisfied",
+      "D-005": "satisfied"
+    },
+    "O-003": {
+      "D-001": "satisfied",
+      "D-002": "satisfied",
+      "D-003": "violated",
+      "D-004": "neutral",
+      "D-005": "satisfied"
+    }
+  },
+  "self_perception_gap": [],
+  "deal_breakers": [
+    {
+      "option": "O-001",
+      "driver": "D-002"
+    },
+    {
+      "option": "O-003",
+      "driver": "D-003"
+    }
+  ],
+  "recommendation": {
+    "option": "O-002",
+    "reason": "唯一同时未违反任何硬约束（D-002, D-003, D-005）的候选",
+    "top3_regrets": [
+      "额度用尽会提前停售，损失部分营收",
+      "额度分配需要预测，配错就浪费或不够",
+      "对账逻辑复杂，恢复期存在短暂不一致窗口"
+    ]
+  }
+}

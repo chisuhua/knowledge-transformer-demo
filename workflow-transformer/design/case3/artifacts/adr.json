@@ -1,0 +1,56 @@
+{
+  "id": "ADR-SET-001",
+  "type": "ADR",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DM-001",
+      "hash": "sha256:17e0dadfa695bc2b"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:50.010963+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:5822c191aa4368d4"
+  },
+  "adrs": [
+    {
+      "id": "ADR-001",
+      "status": "accepted",
+      "context": "独居老人降压药提醒；听力衰退；老人明确反对监视感；医嘱不可停药",
+      "relaxes": [],
+      "decision": "采用智能药盒 + 家庭状态同步（O-002），开盖即确认，子女端只显示吃没吃",
+      "alternatives": [
+        {
+          "option_id": "O-001",
+          "rejected_reason": "需老人操作手机，与 N-004 冲突"
+        },
+        {
+          "option_id": "O-003",
+          "rejected_reason": "学习成本高且数据外传"
+        }
+      ],
+      "consequences": {
+        "positive": [
+          "老人零学习成本",
+          "提醒不可永久关闭，符合医嘱"
+        ],
+        "negative": [
+          "开盖不等于服下，存在误判",
+          "硬件需要供电与联网，断电时状态不可见",
+          "被监视感只能靠老人主观反馈判断，无法客观度量"
+        ],
+        "tensions_resolved": [
+          "T-001"
+        ]
+      },
+      "approved_by": "human"
+    }
+  ]
+}

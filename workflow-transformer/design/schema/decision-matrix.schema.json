@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://design-compiler.local/schema/decision-matrix.schema.json",
+  "title": "DecisionMatrix · 权衡评估",
+  "allOf": [
+    {
+      "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/envelope"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "matrix",
+    "deal_breakers",
+    "recommendation"
+  ],
+  "properties": {
+    "matrix": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/impact"
+        }
+      }
+    },
+    "self_perception_gap": {
+      "type": "array"
+    },
+    "deal_breakers": {
+      "type": "array"
+    },
+    "recommendation": {
+      "type": "object",
+      "required": [
+        "option",
+        "reason",
+        "top3_regrets"
+      ],
+      "properties": {
+        "option": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "top3_regrets": {
+          "type": "array",
+          "minItems": 1
+        }
+      }
+    }
+  }
+}

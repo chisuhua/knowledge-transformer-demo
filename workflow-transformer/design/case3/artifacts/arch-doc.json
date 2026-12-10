@@ -1,0 +1,142 @@
+{
+  "id": "ARCH-001",
+  "type": "ArchDoc",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DSN-001",
+      "hash": "sha256:5f644c98a66349d5"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:50.011064+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:5822c191aa4368d4"
+  },
+  "views": [
+    "context",
+    "container",
+    "component",
+    "deployment"
+  ],
+  "elements": [
+    {
+      "id": "E-001",
+      "name": "pillbox",
+      "kind": "container",
+      "responsibility": "药盒本体与分格",
+      "source_reqs": [
+        "R-001"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-002",
+      "name": "lid-sensor",
+      "kind": "component",
+      "responsibility": "检测开盖生成事件",
+      "source_reqs": [
+        "R-002"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-003",
+      "name": "alerter",
+      "kind": "component",
+      "responsibility": "到点提醒不可永久关闭",
+      "source_reqs": [
+        "R-001",
+        "R-004"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-004",
+      "name": "sync",
+      "kind": "component",
+      "responsibility": "状态缓存与补传",
+      "source_reqs": [
+        "R-002"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-005",
+      "name": "family-view",
+      "kind": "component",
+      "responsibility": "子女端只读状态",
+      "source_reqs": [
+        "R-002",
+        "R-003"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-006",
+      "name": "regimen",
+      "kind": "data",
+      "responsibility": "服药方案与药品说明",
+      "source_reqs": [
+        "R-004"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    }
+  ],
+  "interfaces": [],
+  "scenarios": [
+    {
+      "id": "S-001",
+      "trigger": "到服药时间",
+      "steps": [
+        {
+          "from": "alerter",
+          "to": "老人",
+          "action": "发声发光"
+        },
+        {
+          "from": "老人",
+          "to": "lid-sensor",
+          "action": "开对应格"
+        }
+      ],
+      "drivers_covered": [
+        "D-001",
+        "D-003"
+      ]
+    },
+    {
+      "id": "S-002",
+      "trigger": "子女查看",
+      "steps": [
+        {
+          "from": "family-view",
+          "to": "sync",
+          "action": "拉取当日状态"
+        }
+      ],
+      "drivers_covered": [
+        "D-002"
+      ]
+    }
+  ],
+  "graph_hash": "sha256:5822c191aa4368d4"
+}

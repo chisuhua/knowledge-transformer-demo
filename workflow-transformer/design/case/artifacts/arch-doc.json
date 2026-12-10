@@ -1,0 +1,176 @@
+{
+  "id": "ARCH-001",
+  "type": "ArchDoc",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DSN-001",
+      "hash": "sha256:5a8ee6302d9c2195"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:41.943389+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:c74b9be3c0f75f3d"
+  },
+  "views": [
+    "context",
+    "container",
+    "component",
+    "deployment"
+  ],
+  "elements": [
+    {
+      "id": "E-001",
+      "name": "bill-cli",
+      "kind": "container",
+      "responsibility": "单命令入口，串起导入、归类、出报表",
+      "source_reqs": [
+        "R-002",
+        "R-004"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-002",
+      "name": "csv-parser",
+      "kind": "component",
+      "responsibility": "解析微信/支付宝 CSV 为统一流水结构",
+      "source_reqs": [
+        "R-002"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-003",
+      "name": "rule-classifier",
+      "kind": "component",
+      "responsibility": "按规则表给每条流水打类别",
+      "source_reqs": [
+        "R-001",
+        "R-002"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-004",
+      "name": "rule-table",
+      "kind": "data",
+      "responsibility": "商户→类别的映射与纠正记录",
+      "source_reqs": [
+        "R-003"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-005",
+      "name": "monthly-report",
+      "kind": "data",
+      "responsibility": "按 8 类汇总的月度结果",
+      "source_reqs": [
+        "R-001"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-006",
+      "name": "correction-ui",
+      "kind": "component",
+      "responsibility": "逐条确认与改类",
+      "source_reqs": [
+        "R-003"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-007",
+      "name": "classify-api",
+      "kind": "interface",
+      "responsibility": "对内部暴露分类与纠正能力",
+      "source_reqs": [
+        "R-002",
+        "R-003"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "E-007",
+      "provider": "E-003",
+      "consumer": "E-002",
+      "contract": {
+        "direction": "in-process",
+        "payload_ref": "E-001",
+        "errors": []
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "S-001",
+      "trigger": "用户执行 import 子命令",
+      "steps": [
+        {
+          "from": "user",
+          "to": "csv-parser",
+          "action": "指定导出的 CSV"
+        },
+        {
+          "from": "csv-parser",
+          "to": "rule-classifier",
+          "action": "逐条送分类"
+        },
+        {
+          "from": "rule-classifier",
+          "to": "monthly-report",
+          "action": "累计到当月汇总"
+        }
+      ],
+      "drivers_covered": [
+        "D-001",
+        "D-003"
+      ]
+    },
+    {
+      "id": "S-002",
+      "trigger": "用户逐条确认分类",
+      "steps": [
+        {
+          "from": "correction-ui",
+          "to": "classify-api",
+          "action": "提交改类"
+        },
+        {
+          "from": "classify-api",
+          "to": "rule-table",
+          "action": "写入商户记忆"
+        }
+      ],
+      "drivers_covered": [
+        "D-004"
+      ]
+    }
+  ],
+  "graph_hash": "sha256:c74b9be3c0f75f3d"
+}

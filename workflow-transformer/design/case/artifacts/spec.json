@@ -1,0 +1,191 @@
+{
+  "id": "SPEC-001",
+  "type": "Spec",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "specifier",
+    "instance": "specifier-1",
+    "model": "tier:strong",
+    "prompt_hash": "sha256:f439053f"
+  },
+  "inputs": [],
+  "created_at": "2026-12-10T09:57:41.942412+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:c74b9be3c0f75f3d"
+  },
+  "requirement_id": "REQ-SET-001",
+  "voices": [
+    {
+      "id": "V-001",
+      "text": "我想知道我每个月的钱都花哪了。",
+      "span": [
+        0,
+        15
+      ],
+      "source": "user#1"
+    },
+    {
+      "id": "V-002",
+      "text": "现在都是微信支付宝，账单能导出来，但一堆流水看着头疼。",
+      "span": [
+        15,
+        42
+      ],
+      "source": "user#1"
+    },
+    {
+      "id": "V-003",
+      "text": "我想它能自动归类，比如吃饭、交通、买东西，月底给我看一下就行。",
+      "span": [
+        42,
+        73
+      ],
+      "source": "user#1"
+    },
+    {
+      "id": "V-004",
+      "text": "别让我手动记账，我坚持不了。",
+      "span": [
+        73,
+        87
+      ],
+      "source": "user#1"
+    },
+    {
+      "id": "V-005",
+      "text": "数据别传出去，我自己看着不舒服。",
+      "span": [
+        87,
+        103
+      ],
+      "source": "user#1"
+    },
+    {
+      "id": "V-006",
+      "text": "哦对，能不能顺便提醒我哪类花超了？",
+      "span": [
+        103,
+        120
+      ],
+      "source": "user#1"
+    }
+  ],
+  "needs": [
+    {
+      "id": "N-001",
+      "statement": "月底要看到按类别汇总的支出结构，而不是一屏流水",
+      "inference_basis": "V-001 问「花哪了」+ V-003 要「月底看一下」，关注点是结构而非明细",
+      "confidence": "high",
+      "falsifier": "如果用户其实想查某一笔具体支出，那需要的是检索而不是汇总",
+      "refines": [
+        "R-001"
+      ]
+    },
+    {
+      "id": "N-002",
+      "statement": "从导出的账单自动完成归类，不需要逐笔录入",
+      "inference_basis": "V-002 说「看着头疼」+ V-003 要「自动归类」",
+      "confidence": "high",
+      "falsifier": "如果用户导出的账单本身已带分类字段，就不需要推断",
+      "refines": [
+        "R-002"
+      ]
+    },
+    {
+      "id": "N-003",
+      "statement": "纠正分类错误的成本极低，否则会放弃使用",
+      "inference_basis": "V-004「别让我手动记账，我坚持不了」，说明放弃的阈值很低",
+      "confidence": "medium",
+      "falsifier": "如果用户愿意每月花十分钟集中核对，这条可以放松",
+      "refines": [
+        "R-003"
+      ]
+    },
+    {
+      "id": "N-004",
+      "statement": "账单数据全程留在本机",
+      "inference_basis": "V-005 明确拒绝外传",
+      "confidence": "high",
+      "falsifier": "如果用户其实接受大厂云服务处理，这条不成立",
+      "refines": [
+        "R-004"
+      ]
+    }
+  ],
+  "reqs": [
+    {
+      "id": "R-001",
+      "statement": "生成月度分类汇总，类别固定为 8 类",
+      "kind": "functional",
+      "strength": "hard",
+      "acceptance": [
+        "输出按类别汇总的月度报表",
+        "类别固定：餐饮/交通/购物/居住/医疗/娱乐/人情/其他",
+        "每类给出金额与占比"
+      ]
+    },
+    {
+      "id": "R-002",
+      "statement": "直接解析微信与支付宝导出的 CSV 并自动归类",
+      "kind": "functional",
+      "strength": "hard",
+      "acceptance": [
+        "导入 CSV 后无需手工录入即可完成归类",
+        "覆盖微信与支付宝两种导出格式",
+        "单文件 2000 行以内 30 秒内完成"
+      ]
+    },
+    {
+      "id": "R-003",
+      "statement": "分类结果可逐条纠正，并记住同一商户的纠正结果",
+      "kind": "functional",
+      "strength": "soft",
+      "acceptance": [
+        "单条纠正操作一次点击完成",
+        "纠正后同一商户后续记录自动沿用"
+      ]
+    },
+    {
+      "id": "R-004",
+      "statement": "运行期不产生任何出站网络连接",
+      "kind": "constraint",
+      "strength": "hard",
+      "acceptance": [
+        "运行期零出站连接（可用 strace 验证）",
+        "账单与结果均存于本地目录"
+      ]
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "A-001",
+      "statement": "单月流水不超过 2000 条",
+      "basis": "个人消费量级推断",
+      "risk": "low",
+      "invalid_impact": "全量内存处理失效，需要流式解析与分页"
+    },
+    {
+      "id": "A-002",
+      "statement": "主数据源只有微信与支付宝两种 CSV",
+      "basis": "V-002 明确提到这两家",
+      "risk": "medium",
+      "invalid_impact": "银行流水格式差异大，解析层需要重写"
+    },
+    {
+      "id": "A-003",
+      "statement": "用户能接受 85% 左右准确率配轻量纠正",
+      "basis": "V-004 拒绝全手动但未拒绝点击纠正",
+      "risk": "high",
+      "invalid_impact": "若要求 95% 以上，规则引擎不可行，必须上本地模型"
+    }
+  ],
+  "goal": "月底能看懂钱花在哪些类别上，全程离线，不增加记账负担。",
+  "out_of_scope": [
+    "超支提醒（依赖预算定义，属新增范围）",
+    "银行流水解析",
+    "多设备同步"
+  ],
+  "conflicts": [],
+  "must_ask": []
+}

@@ -1,0 +1,115 @@
+{
+  "id": "IB-001",
+  "type": "IntentBrief",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "kernel",
+    "instance": "kernel-1",
+    "model": "tier:medium",
+    "prompt_hash": "sha256:6923dd1b"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DS-001",
+      "hash": "sha256:065ab1f86d08e4d7"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:37.786136+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:ff2fd8c482031661"
+  },
+  "entries": [
+    {
+      "driver_id": "D-001",
+      "metric": "冷启动到可输入的 P95 延迟",
+      "target": "< 1s",
+      "weight": 0.35,
+      "strength": "soft",
+      "req": {
+        "id": "R-001",
+        "statement": "冷启动到可输入的状态延迟低于 1 秒"
+      },
+      "needs": [
+        {
+          "id": "N-001",
+          "statement": "想法出现时能在两秒内记录下来，不被启动流程打断",
+          "confidence": "high",
+          "falsifier": "如果用户其实主要是在电脑前整段写作，低启动延迟就不是核心诉求"
+        }
+      ]
+    },
+    {
+      "driver_id": "D-002",
+      "metric": "运行期出站连接数",
+      "target": "= 0",
+      "weight": 0.3,
+      "strength": "hard",
+      "req": {
+        "id": "R-002",
+        "statement": "运行期不产生任何出站网络连接"
+      },
+      "needs": [
+        {
+          "id": "N-002",
+          "statement": "数据不离开本机，无需信任任何第三方",
+          "confidence": "high",
+          "falsifier": "如果用户实际希望多设备自动同步，这条不成立，需要重新分类为 CHOICE"
+        }
+      ]
+    },
+    {
+      "driver_id": "D-003",
+      "metric": "外部服务依赖数量",
+      "target": "= 0",
+      "weight": 0.2,
+      "strength": "hard",
+      "req": {
+        "id": "R-003",
+        "statement": "单文件或单目录部署，无外部服务依赖"
+      },
+      "needs": [
+        {
+          "id": "N-003",
+          "statement": "部署与维护成本接近零，不需要长期运维投入",
+          "confidence": "high",
+          "falsifier": "如果用户身边有现成的服务器和运维能力，可以接受一个常驻服务"
+        }
+      ]
+    },
+    {
+      "driver_id": "D-004",
+      "metric": "未来多设备同步的可能性",
+      "target": "低（当前假设）",
+      "weight": 0.15,
+      "strength": "soft",
+      "req": {
+        "id": "R-004",
+        "statement": "笔记以纯文本存盘，并可导出为手机可读的静态副本"
+      },
+      "needs": [
+        {
+          "id": "N-004",
+          "statement": "离开电脑时也能查看已有笔记",
+          "confidence": "medium",
+          "falsifier": "如果用户其实想在通勤路上随手记，那就不是只读，需要一并支持写入"
+        }
+      ]
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "A-001",
+      "statement": "用户是唯一使用者，不存在多人协作需求",
+      "risk": "medium",
+      "invalid_impact": "需引入同步与冲突解决，架构整体改变，D-004 会上升为主驱动因子"
+    },
+    {
+      "id": "A-002",
+      "statement": "笔记总量在十万条以内",
+      "risk": "low",
+      "invalid_impact": "全量加载方案失效，需要分页与索引，E-003 需重构"
+    }
+  ],
+  "blind_spots": []
+}

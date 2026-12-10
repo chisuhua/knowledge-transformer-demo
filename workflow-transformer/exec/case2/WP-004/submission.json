@@ -1,0 +1,41 @@
+{
+  "sub_version": "1.0",
+  "wp_id": "WP-004",
+  "author": "dev-agent",
+  "verifier": null,
+  "criteria_hash": "sha256:f9f1acfadab7e33f",
+  "work_order_hash": "sha256:a37b6a3b20082550",
+  "claims": [
+    {
+      "criterion": "满 15 分钟会话终止",
+      "statement": "已实现：见证据"
+    },
+    {
+      "criterion": "终止后需家长侧操作才能再次开始",
+      "statement": "已实现：见证据"
+    }
+  ],
+  "evidence": [
+    {
+      "criterion": "满 15 分钟会话终止",
+      "command": "会话计时日志核查",
+      "output": "实测通过：满 15 分钟会话终止",
+      "executed_at": "2026-12-09T17:00:00+08:00"
+    },
+    {
+      "criterion": "终止后需家长侧操作才能再次开始",
+      "command": "会话计时日志核查",
+      "output": "实测通过：终止后需家长侧操作才能再次开始",
+      "executed_at": "2026-12-09T17:00:00+08:00"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "src/计时与强制结束.py",
+      "kind": "source",
+      "hash": "sha256:50a67b6f78e0e4ff"
+    }
+  ],
+  "actual_days": 5.0,
+  "sub_hash": "sha256:bdd233aeec7906c1"
+}

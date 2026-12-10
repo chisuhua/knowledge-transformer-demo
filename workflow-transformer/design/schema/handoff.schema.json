@@ -1,0 +1,325 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://design-compiler.local/schema/handoff.schema.json",
+  "title": "DesignHandoff · 设计→实施计划 接口契约",
+  "type": "object",
+  "required": [
+    "contract_version",
+    "design_id",
+    "design_hash",
+    "approved_by",
+    "goal",
+    "elements",
+    "interfaces",
+    "acceptance",
+    "milestones",
+    "adrs",
+    "excluded",
+    "feedback",
+    "measurements"
+  ],
+  "properties": {
+    "contract_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+$"
+    },
+    "design_id": {
+      "type": "string"
+    },
+    "design_hash": {
+      "type": "string",
+      "minLength": 8
+    },
+    "approved_by": {
+      "enum": [
+        "human",
+        "self"
+      ]
+    },
+    "goal": {
+      "type": "string",
+      "minLength": 4
+    },
+    "out_of_scope": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "elements": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "responsibility",
+          "source_reqs",
+          "depends_on"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "container",
+              "component",
+              "interface",
+              "data",
+              "deployment"
+            ]
+          },
+          "responsibility": {
+            "type": "string"
+          },
+          "source_reqs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "design_invariants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "provenance": {
+            "type": "object"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "interfaces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "provider",
+          "consumer",
+          "purpose"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "consumer": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "operations": {
+            "type": "array"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "acceptance": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "req_id",
+          "statement",
+          "strength",
+          "criteria"
+        ],
+        "properties": {
+          "req_id": {
+            "type": "string"
+          },
+          "statement": {
+            "type": "string"
+          },
+          "strength": {
+            "enum": [
+              "hard",
+              "soft"
+            ]
+          },
+          "criteria": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "milestones": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "deliverable",
+          "verifies_reqs",
+          "exit_criteria"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "deliverable": {
+            "type": "string"
+          },
+          "verifies_reqs": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "exit_criteria": {
+            "type": "string",
+            "minLength": 4
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "adrs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "decision",
+          "negative_consequences"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "accepted",
+              "superseded"
+            ]
+          },
+          "decision": {
+            "type": "string"
+          },
+          "negative_consequences": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "excluded": {
+      "type": "object",
+      "required": [
+        "as_is",
+        "effort",
+        "schedule",
+        "resources"
+      ],
+      "properties": {
+        "as_is": {
+          "type": "string"
+        },
+        "effort": {
+          "type": "string"
+        },
+        "schedule": {
+          "type": "string"
+        },
+        "resources": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "feedback": {
+      "type": "object",
+      "required": [
+        "channel",
+        "required_fields"
+      ],
+      "properties": {
+        "channel": {
+          "type": "string",
+          "const": "PLAN_FEEDBACK"
+        },
+        "required_fields": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "string"
+          }
+        },
+        "kinds": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "infeasible",
+              "design_conflict",
+              "estimate_blowup"
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "measurements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "req_id",
+          "driver_id",
+          "method"
+        ],
+        "properties": {
+          "req_id": {
+            "type": "string"
+          },
+          "driver_id": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "verifiable": {
+            "type": "boolean"
+          },
+          "proxy": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

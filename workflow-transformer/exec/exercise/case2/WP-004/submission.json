@@ -1,0 +1,40 @@
+{
+  "sub_version": "1.0",
+  "wp_id": "WP-004",
+  "author": "dev-agent",
+  "criteria_hash": "sha256:f9f1acfadab7e33f",
+  "work_order_hash": "sha256:a37b6a3b20082550",
+  "claims": [
+    {
+      "criterion": "满 15 分钟会话终止",
+      "statement": "已实现并通过自检"
+    },
+    {
+      "criterion": "终止后需家长侧操作才能再次开始",
+      "statement": "已实现并通过自检"
+    }
+  ],
+  "evidence": [
+    {
+      "criterion": "满 15 分钟会话终止",
+      "command": "python3 test_session_guard.py",
+      "output": "[C1] 14min alive=True | 15min alive=False\n[C2] 重开被拒: 会话已终止，需家长侧操作才能再次开始\n[C3] 无绕过路径: 应用内不得提供绕过或提前解锁的路径\n[C4] 家长解锁后可重开: True\n[AUDIT] start@0 terminated@900 parent_unlock start@900\nRESULT: PASS",
+      "executed_at": "2026-12-09T19:05:00+08:00"
+    },
+    {
+      "criterion": "终止后需家长侧操作才能再次开始",
+      "command": "python3 test_session_guard.py",
+      "output": "[C2] 重开被拒: 会话已终止，需家长侧操作才能再次开始",
+      "executed_at": "2026-12-09T19:05:00+08:00"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "src/session_guard.py",
+      "kind": "source",
+      "hash": "sha256:926770f4c507978f"
+    }
+  ],
+  "actual_days": 5.0,
+  "sub_hash": "sha256:85496ee1cc6f9e4c"
+}

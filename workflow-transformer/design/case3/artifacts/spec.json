@@ -1,0 +1,182 @@
+{
+  "id": "SPEC-001",
+  "type": "Spec",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "specifier",
+    "instance": "specifier-1",
+    "model": "tier:strong",
+    "prompt_hash": "sha256:f439053f"
+  },
+  "inputs": [],
+  "created_at": "2026-12-10T09:57:50.010179+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:5822c191aa4368d4"
+  },
+  "requirement_id": "REQ-SET-001",
+  "voices": [
+    {
+      "id": "V-001",
+      "text": "降压药老是忘",
+      "span": [
+        12,
+        18
+      ],
+      "source": "SH-002"
+    },
+    {
+      "id": "V-002",
+      "text": "最好我也能看到她吃没吃",
+      "span": [
+        29,
+        40
+      ],
+      "source": "SH-002"
+    },
+    {
+      "id": "V-003",
+      "text": "她耳朵背，声音小了听不见",
+      "span": [
+        41,
+        53
+      ],
+      "source": "SH-002"
+    },
+    {
+      "id": "V-004",
+      "text": "别让她觉得被监视，她会不高兴",
+      "span": [
+        54,
+        68
+      ],
+      "source": "SH-002"
+    },
+    {
+      "id": "V-005",
+      "text": "药不能停，这个没得商量",
+      "span": [
+        69,
+        80
+      ],
+      "source": "SH-002"
+    },
+    {
+      "id": "V-006",
+      "text": "别老盯着我，我自己知道",
+      "span": [
+        87,
+        98
+      ],
+      "source": "SH-001"
+    }
+  ],
+  "needs": [
+    {
+      "id": "N-001",
+      "statement": "服药时间到了能被可靠地提醒到",
+      "inference_basis": "V-001 忘药 + V-003 听力衰退",
+      "confidence": "high",
+      "falsifier": "若老人其实记得住，只是不愿吃，提醒无效",
+      "refines": [
+        "R-001"
+      ]
+    },
+    {
+      "id": "N-002",
+      "statement": "子女能确认药是否已服",
+      "inference_basis": "V-002 明确要看结果",
+      "confidence": "high",
+      "falsifier": "若子女接受每周电话问一次，则不需要实时可见",
+      "refines": [
+        "R-002"
+      ]
+    },
+    {
+      "id": "N-003",
+      "statement": "老人不感到被监视",
+      "inference_basis": "V-004 + V-006 双方都提到",
+      "confidence": "high",
+      "falsifier": "若老人反过来希望被关注，则此约束反转",
+      "refines": [
+        "R-003"
+      ]
+    },
+    {
+      "id": "N-004",
+      "statement": "老人无需学习复杂操作即可完成确认",
+      "inference_basis": "由七十八岁独居推断，未明说",
+      "confidence": "medium",
+      "falsifier": "若老人已熟练使用智能手机，可放宽交互",
+      "refines": [
+        "R-002"
+      ]
+    }
+  ],
+  "reqs": [
+    {
+      "id": "R-001",
+      "statement": "提醒在听力衰退条件下仍可被感知",
+      "kind": "quality",
+      "strength": "hard",
+      "acceptance": [
+        "提醒音量可调至 85dB 以上",
+        "同时提供振动或灯光提示"
+      ]
+    },
+    {
+      "id": "R-002",
+      "statement": "服药确认状态可被子女查看",
+      "kind": "functional",
+      "strength": "hard",
+      "acceptance": [
+        "子女端可查看当日服药状态",
+        "状态延迟不超过 5 分钟"
+      ]
+    },
+    {
+      "id": "R-003",
+      "statement": "提醒措辞中性，不呈现监视语义",
+      "kind": "functional",
+      "strength": "soft",
+      "acceptance": [
+        "文案不含监控/打卡/上报等词",
+        "老人端不显示子女查看记录"
+      ]
+    },
+    {
+      "id": "R-004",
+      "statement": "服药提醒不可被永久关闭",
+      "kind": "constraint",
+      "strength": "hard",
+      "acceptance": [
+        "无永久关闭入口",
+        "单次延后不超过 30 分钟"
+      ]
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "A-001",
+      "statement": "家中有稳定供电与网络",
+      "basis": "子女描述未提及断电断网",
+      "risk": "medium",
+      "invalid_impact": "断网时子女端不可见，需本地缓存补传"
+    },
+    {
+      "id": "A-002",
+      "statement": "老人愿意使用一个实体物件",
+      "basis": "由不喜被监视推断",
+      "risk": "high",
+      "invalid_impact": "若干脆拒绝任何设备，整个方案不成立"
+    }
+  ],
+  "goal": "让独居老人不漏服降压药，子女能确认，且老人不觉得被监视。",
+  "out_of_scope": [
+    "服药时间明细展示",
+    "远程改药量",
+    "视频监护"
+  ],
+  "conflicts": [],
+  "must_ask": []
+}

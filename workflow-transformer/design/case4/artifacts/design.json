@@ -1,0 +1,126 @@
+{
+  "id": "DSN-001",
+  "type": "Design",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "ADR-SET-001",
+      "hash": "sha256:ba2d987983aff0ed"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:53.951007+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:70be2a533312e3c3"
+  },
+  "adr_ref": "ADR-001",
+  "approach": "POS 本地事务先落单，库存按额度分片；断网只消耗本地额度；恢复后对账并回收未用额度；后厨屏读本地序。",
+  "decomposition": [
+    {
+      "element_id": "E-001",
+      "name": "pos",
+      "kind": "container",
+      "responsibility": "本地下单与出票",
+      "rationale": "下单路径必须完全本地，否则 P99 受网络支配"
+    },
+    {
+      "element_id": "E-002",
+      "name": "local-store",
+      "kind": "component",
+      "responsibility": "本地事务与库存扣减",
+      "rationale": "把一致性收敛到单机事务，是同时满足断网与不超卖的唯一办法"
+    },
+    {
+      "element_id": "E-003",
+      "name": "quota",
+      "kind": "component",
+      "responsibility": "额度预分配与回收",
+      "rationale": "额度是把全局约束转成局部约束的载体，必须独立可审计"
+    },
+    {
+      "element_id": "E-004",
+      "name": "reconcile",
+      "kind": "component",
+      "responsibility": "恢复后对账",
+      "rationale": "不一致窗口必须显式存在且可观测，不能假装没有"
+    },
+    {
+      "element_id": "E-005",
+      "name": "kitchen-screen",
+      "kind": "component",
+      "responsibility": "按序显示出单",
+      "rationale": "顺序由系统保证才能消除喊单"
+    },
+    {
+      "element_id": "E-006",
+      "name": "invoice",
+      "kind": "component",
+      "responsibility": "电子发票开具",
+      "rationale": "合规要求来自外部，必须独立模块便于按规范变更"
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "E-002",
+      "provider": "E-002",
+      "consumer": "E-001",
+      "purpose": "本地扣减库存",
+      "operations": [
+        {
+          "name": "deduct",
+          "input": "sku, qty",
+          "output": "ok|quota_exhausted"
+        }
+      ]
+    }
+  ],
+  "data_flow": [
+    {
+      "from": "E-003",
+      "to": "E-002",
+      "payload": "额度分片",
+      "mode": "预分配"
+    },
+    {
+      "from": "E-004",
+      "to": "E-003",
+      "payload": "未用额度回收",
+      "mode": "对账"
+    }
+  ],
+  "design_invariants": [
+    "本地额度之和不得超过总库存",
+    "下单路径不得同步等待网络",
+    "对账窗口必须对店主可见"
+  ],
+  "mitigations": [
+    {
+      "consequence": "额度用尽提前停售",
+      "how": "按历史销量分档预分配，并对低销品设最小保底额度"
+    },
+    {
+      "consequence": "额度分配需要预测",
+      "how": "提供按上周同日销量的默认分配，店主可一键调整"
+    },
+    {
+      "consequence": "恢复期短暂不一致",
+      "how": "对账期间界面标注同步中，并禁止跨店调拨"
+    }
+  ],
+  "rejected_structures": [
+    {
+      "shape": "断网时全局加锁等待恢复",
+      "reason": "直接违反 R-002 不能停"
+    },
+    {
+      "shape": "用最终一致替代额度",
+      "reason": "无法阻止超卖，违反 R-003"
+    }
+  ]
+}

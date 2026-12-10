@@ -1,0 +1,87 @@
+{
+  "id": "DS-001",
+  "type": "DriverSet",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "driver",
+    "instance": "driver-1",
+    "model": "tier:medium",
+    "prompt_hash": "sha256:b4def821"
+  },
+  "inputs": [
+    {
+      "artifact_id": "SPEC-001",
+      "hash": "sha256:9a590a0f646f9614"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:41.942563+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:c74b9be3c0f75f3d"
+  },
+  "drivers": [
+    {
+      "id": "D-001",
+      "kind": "quality",
+      "metric": "分类准确率（人工抽检 200 条）",
+      "target": "≥ 85%",
+      "weight": 0.3,
+      "source_ref": "R-002"
+    },
+    {
+      "id": "D-002",
+      "kind": "constraint",
+      "metric": "运行期出站连接数",
+      "target": "= 0",
+      "weight": 0.3,
+      "source_ref": "R-004"
+    },
+    {
+      "id": "D-003",
+      "kind": "quality",
+      "metric": "单月 2000 条处理耗时",
+      "target": "≤ 30s",
+      "weight": 0.15,
+      "source_ref": "R-002"
+    },
+    {
+      "id": "D-004",
+      "kind": "quality",
+      "metric": "单条纠正所需点击次数",
+      "target": "≤ 2",
+      "weight": 0.15,
+      "source_ref": "R-003"
+    },
+    {
+      "id": "D-005",
+      "kind": "quality",
+      "metric": "首次生成月报的配置步骤",
+      "target": "≤ 3 步",
+      "weight": 0.1,
+      "source_ref": "R-001"
+    }
+  ],
+  "tensions": [
+    {
+      "id": "T-001",
+      "a": "D-001",
+      "b": "D-002",
+      "nature": "准确率与零出站：云分类能显著提准确率，但必然出站",
+      "disposition": "排除云方案，接受 85% 基线 + 轻量纠正，把准确率缺口交给 R-003 兜"
+    }
+  ],
+  "rejected_drivers": [
+    {
+      "id": "A-001",
+      "reason": "全量内存处理失效，需要流式解析与分页"
+    },
+    {
+      "id": "A-002",
+      "reason": "银行流水格式差异大，解析层需要重写"
+    },
+    {
+      "id": "A-003",
+      "reason": "若要求 95% 以上，规则引擎不可行，必须上本地模型"
+    }
+  ]
+}

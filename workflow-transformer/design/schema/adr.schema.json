@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://design-compiler.local/schema/adr.schema.json",
+  "title": "ADR · 架构决策记录",
+  "allOf": [
+    {
+      "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/envelope"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "adrs"
+  ],
+  "properties": {
+    "adrs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "context",
+          "decision",
+          "alternatives",
+          "consequences",
+          "approved_by"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/id"
+          },
+          "status": {
+            "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/adrStatus"
+          },
+          "context": {
+            "type": "string"
+          },
+          "decision": {
+            "type": "string"
+          },
+          "alternatives": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "option_id",
+                "rejected_reason"
+              ],
+              "properties": {
+                "option_id": {
+                  "type": "string"
+                },
+                "rejected_reason": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "consequences": {
+            "type": "object",
+            "required": [
+              "positive",
+              "negative",
+              "tensions_resolved"
+            ],
+            "properties": {
+              "positive": {
+                "type": "array",
+                "minItems": 1
+              },
+              "negative": {
+                "type": "array",
+                "minItems": 1
+              },
+              "tensions_resolved": {
+                "type": "array"
+              }
+            }
+          },
+          "approved_by": {
+            "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/approvedBy"
+          },
+          "supersedes": {
+            "type": "string"
+          },
+          "relaxes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

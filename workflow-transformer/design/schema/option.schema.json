@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://design-compiler.local/schema/option.schema.json",
+  "title": "Option · 候选方案",
+  "allOf": [
+    {
+      "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/envelope"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "instance",
+    "style",
+    "decomposition",
+    "mechanisms",
+    "costs",
+    "claims",
+    "serves"
+  ],
+  "properties": {
+    "instance": {
+      "type": "string"
+    },
+    "style": {
+      "type": "string"
+    },
+    "decomposition": {
+      "type": "array",
+      "minItems": 1
+    },
+    "mechanisms": {
+      "type": "array",
+      "minItems": 1
+    },
+    "costs": {
+      "type": "array",
+      "minItems": 1
+    },
+    "claims": {
+      "type": "array",
+      "minItems": 1
+    },
+    "serves": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "need_id",
+          "how"
+        ],
+        "properties": {
+          "need_id": {
+            "type": "string"
+          },
+          "how": {
+            "type": "string",
+            "minLength": 6
+          }
+        }
+      }
+    }
+  }
+}

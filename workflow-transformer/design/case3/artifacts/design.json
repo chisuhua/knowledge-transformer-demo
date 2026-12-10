@@ -1,0 +1,116 @@
+{
+  "id": "DSN-001",
+  "type": "Design",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "ADR-SET-001",
+      "hash": "sha256:46ded35c6650f214"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:50.011020+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:5822c191aa4368d4"
+  },
+  "adr_ref": "ADR-001",
+  "approach": "药盒本地判定开盖并落状态，提醒器独立供电；同步模块把状态补传给子女端；子女端只渲染布尔状态。",
+  "decomposition": [
+    {
+      "element_id": "E-001",
+      "name": "pillbox",
+      "kind": "container",
+      "responsibility": "药盒本体与分格",
+      "rationale": "实体物件是老人已有认知，不引入新界面"
+    },
+    {
+      "element_id": "E-002",
+      "name": "lid-sensor",
+      "kind": "component",
+      "responsibility": "检测开盖并生成服药事件",
+      "rationale": "用既有动作代替新动作，是满足 N-004 的唯一低成本路径"
+    },
+    {
+      "element_id": "E-003",
+      "name": "alerter",
+      "kind": "component",
+      "responsibility": "到点发声发光，不可永久关闭",
+      "rationale": "提醒必须独立于同步链路，否则断网即失效"
+    },
+    {
+      "element_id": "E-004",
+      "name": "sync",
+      "kind": "component",
+      "responsibility": "状态缓存与补传",
+      "rationale": "断网是常态假设，状态必须先落本地"
+    },
+    {
+      "element_id": "E-005",
+      "name": "family-view",
+      "kind": "component",
+      "responsibility": "子女端只读状态",
+      "rationale": "只显示布尔值是从设计上消除监视语义，而非靠文案"
+    },
+    {
+      "element_id": "E-006",
+      "name": "regimen",
+      "kind": "data",
+      "responsibility": "服药方案与药品说明",
+      "rationale": "医嘱是外部权威输入，必须与用户可改配置隔离"
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "E-004",
+      "provider": "E-002",
+      "consumer": "E-005",
+      "purpose": "传递服药状态",
+      "operations": [
+        {
+          "name": "push",
+          "input": "taken_bool",
+          "output": "ack"
+        }
+      ]
+    }
+  ],
+  "data_flow": [
+    {
+      "from": "E-002",
+      "to": "E-004",
+      "payload": "开盖事件",
+      "mode": "事件"
+    }
+  ],
+  "design_invariants": [
+    "alerter 不依赖网络",
+    "regimen 只能由医嘱来源更新",
+    "子女端不得渲染时间明细"
+  ],
+  "mitigations": [
+    {
+      "consequence": "开盖不等于服下",
+      "how": "药盒分格按次预装，开对应格才计为已服，降低误判"
+    },
+    {
+      "consequence": "断电时状态不可见",
+      "how": "本地缓存事件，恢复后补传，子女端标注数据延迟"
+    },
+    {
+      "consequence": "被监视感无法客观度量",
+      "how": "提供老人一键反馈入口，按月汇总给子女"
+    }
+  ],
+  "rejected_structures": [
+    {
+      "shape": "子女端展示服药时间轴",
+      "reason": "与 C-001 已定的信息最少原则冲突"
+    }
+  ]
+}

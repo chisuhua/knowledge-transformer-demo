@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://design-compiler.local/schema/arch-doc.schema.json",
+  "title": "ArchDoc · 架构文档",
+  "allOf": [
+    {
+      "$ref": "https://design-compiler.local/schema/common.schema.json#/$defs/envelope"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "views",
+    "elements",
+    "interfaces",
+    "scenarios",
+    "graph_hash"
+  ],
+  "properties": {
+    "views": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "enum": [
+          "context",
+          "container",
+          "component",
+          "deployment"
+        ]
+      }
+    },
+    "elements": {
+      "type": "array",
+      "minItems": 1
+    },
+    "interfaces": {
+      "type": "array"
+    },
+    "scenarios": {
+      "type": "array",
+      "minItems": 1
+    },
+    "graph_hash": {
+      "type": "string",
+      "minLength": 8
+    }
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "id": "DM-001",
+  "type": "DecisionMatrix",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "evaluator",
+    "instance": "evaluator-1",
+    "model": "tier:strong",
+    "prompt_hash": "sha256:27f6343f"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DS-001",
+      "hash": "sha256:a1d72b60247bb30e"
+    },
+    {
+      "artifact_id": "O-001",
+      "hash": "sha256:752583e35ca06066"
+    },
+    {
+      "artifact_id": "O-002",
+      "hash": "sha256:cfe5d2dfa64794df"
+    },
+    {
+      "artifact_id": "O-003",
+      "hash": "sha256:74f81051c15f9bd7"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:41.943239+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:c74b9be3c0f75f3d"
+  },
+  "matrix": {
+    "O-001": {
+      "D-001": "neutral",
+      "D-002": "satisfied",
+      "D-003": "satisfied",
+      "D-004": "satisfied",
+      "D-005": "satisfied"
+    },
+    "O-002": {
+      "D-001": "satisfied",
+      "D-002": "satisfied",
+      "D-003": "neutral",
+      "D-004": "satisfied",
+      "D-005": "neutral"
+    },
+    "O-003": {
+      "D-001": "satisfied",
+      "D-002": "violated",
+      "D-003": "satisfied",
+      "D-004": "satisfied",
+      "D-005": "satisfied"
+    }
+  },
+  "self_perception_gap": [],
+  "deal_breakers": [
+    {
+      "option": "O-003",
+      "driver": "D-002"
+    }
+  ],
+  "recommendation": {
+    "option": "O-001",
+    "reason": "唯一同时未违反任何硬约束（D-002）的候选",
+    "top3_regrets": [
+      "长尾商户首月误分率偏高，依赖用户纠正",
+      "规则表需要持续维护",
+      "逐条纠正与「别让我手动」存在张力"
+    ]
+  }
+}

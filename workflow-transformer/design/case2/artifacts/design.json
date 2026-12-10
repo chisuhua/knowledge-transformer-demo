@@ -1,0 +1,139 @@
+{
+  "id": "DSN-001",
+  "type": "Design",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "ADR-SET-001",
+      "hash": "sha256:094689382e926272"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:46.027957+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:a9ffd9b1cd0e298a"
+  },
+  "adr_ref": "ADR-001",
+  "approach": "应用内分四层：内容包（只读数据）、复习调度、会话与时长守卫、家长概览。内容包每条带出处；调度按天推进；时长守卫独立于学习逻辑。",
+  "decomposition": [
+    {
+      "element_id": "E-001",
+      "name": "app",
+      "kind": "container",
+      "responsibility": "入口与生命周期",
+      "rationale": "孩子只认一个图标，任何多步进入都会被两岁半放弃"
+    },
+    {
+      "element_id": "E-002",
+      "name": "content-pack",
+      "kind": "data",
+      "responsibility": "字、音、图与出处的只读集合",
+      "rationale": "可核验性要求出处与内容绑定在一起，散在代码里就无法审计"
+    },
+    {
+      "element_id": "E-003",
+      "name": "review-scheduler",
+      "kind": "component",
+      "responsibility": "按间隔排今轮复习的字",
+      "rationale": "在不延长时长前提下提高保持率的唯一杠杆，必须独立于学习交互"
+    },
+    {
+      "element_id": "E-004",
+      "name": "session-guard",
+      "kind": "component",
+      "responsibility": "计时、到点终止、拒绝应用内解锁",
+      "rationale": "时长上限必须与学习逻辑隔离，否则会被任何「再做一题」的需求侵蚀"
+    },
+    {
+      "element_id": "E-005",
+      "name": "parent-view",
+      "kind": "component",
+      "responsibility": "已学概览与内容出处查看",
+      "rationale": "家长的信任来自可查，而不是来自承诺"
+    },
+    {
+      "element_id": "E-006",
+      "name": "pack-api",
+      "kind": "interface",
+      "responsibility": "对调度与概览暴露只读取内容",
+      "rationale": "两处都要读内容，统一接口避免各自解析格式"
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "E-006",
+      "provider": "E-002",
+      "consumer": "E-003",
+      "purpose": "取排期所需字与出处",
+      "operations": [
+        {
+          "name": "pick",
+          "input": "date, count",
+          "output": "items[]"
+        }
+      ]
+    },
+    {
+      "id": "E-006",
+      "provider": "E-002",
+      "consumer": "E-005",
+      "purpose": "查看某字的来源",
+      "operations": [
+        {
+          "name": "source_of",
+          "input": "char_id",
+          "output": "citation"
+        }
+      ]
+    }
+  ],
+  "data_flow": [
+    {
+      "from": "E-003",
+      "to": "E-002",
+      "payload": "按日期取复习项",
+      "mode": "只读"
+    },
+    {
+      "from": "E-004",
+      "to": "E-001",
+      "payload": "终止信号",
+      "mode": "强制"
+    }
+  ],
+  "design_invariants": [
+    "session-guard 不可被应用内任何路径绕过",
+    "内容包为只读，运行期不改写",
+    "不生成或保存任何可关联到设备的标识"
+  ],
+  "mitigations": [
+    {
+      "consequence": "漏几天复习效果下降",
+      "how": "调度按「上次接触时间」而非连续天数排期，漏后自动重新排入"
+    },
+    {
+      "consequence": "内置字量有上限",
+      "how": "内容包版本化，扩充走新版本而非运行时导入，避免破坏 R-002"
+    },
+    {
+      "consequence": "零收集导致效果无法客观验证",
+      "how": "再认率由家长视图提供本地抽检入口，人工核对代替上报"
+    }
+  ],
+  "rejected_structures": [
+    {
+      "shape": "把计时逻辑放进学习引擎",
+      "reason": "任何「做完这题」的需求都会去改它，上限守不住"
+    },
+    {
+      "shape": "内容包允许运行时导入",
+      "reason": "与 C-003 已定的只读内置冲突，且破坏出处可核验"
+    }
+  ]
+}

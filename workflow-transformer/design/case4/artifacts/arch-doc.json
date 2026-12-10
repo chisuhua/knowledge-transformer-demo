@@ -1,0 +1,143 @@
+{
+  "id": "ARCH-001",
+  "type": "ArchDoc",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DSN-001",
+      "hash": "sha256:ea694e67d9ce50d7"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:53.951063+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:70be2a533312e3c3"
+  },
+  "views": [
+    "context",
+    "container",
+    "component",
+    "deployment"
+  ],
+  "elements": [
+    {
+      "id": "E-001",
+      "name": "pos",
+      "kind": "container",
+      "responsibility": "本地下单与出票",
+      "source_reqs": [
+        "R-001",
+        "R-002"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-002",
+      "name": "local-store",
+      "kind": "component",
+      "responsibility": "本地事务与扣减",
+      "source_reqs": [
+        "R-003"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-003",
+      "name": "quota",
+      "kind": "component",
+      "responsibility": "额度预分配与回收",
+      "source_reqs": [
+        "R-003"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-004",
+      "name": "reconcile",
+      "kind": "component",
+      "responsibility": "恢复后对账",
+      "source_reqs": [
+        "R-002",
+        "R-003"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-005",
+      "name": "kitchen-screen",
+      "kind": "component",
+      "responsibility": "按序显示出单",
+      "source_reqs": [
+        "R-004"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-006",
+      "name": "invoice",
+      "kind": "component",
+      "responsibility": "电子发票开具",
+      "source_reqs": [
+        "R-005"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    }
+  ],
+  "interfaces": [],
+  "scenarios": [
+    {
+      "id": "S-001",
+      "trigger": "高峰下单",
+      "steps": [
+        {
+          "from": "收银员",
+          "to": "pos",
+          "action": "提交订单"
+        },
+        {
+          "from": "pos",
+          "to": "local-store",
+          "action": "本地扣减"
+        }
+      ],
+      "drivers_covered": [
+        "D-001",
+        "D-003"
+      ]
+    },
+    {
+      "id": "S-002",
+      "trigger": "断网续卖",
+      "steps": [
+        {
+          "from": "pos",
+          "to": "quota",
+          "action": "消耗本地额度"
+        }
+      ],
+      "drivers_covered": [
+        "D-002",
+        "D-003"
+      ]
+    }
+  ],
+  "graph_hash": "sha256:70be2a533312e3c3"
+}

@@ -1,0 +1,158 @@
+{
+  "id": "ARCH-001",
+  "type": "ArchDoc",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DSN-001",
+      "hash": "sha256:7f092c07ef914a8f"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:37.786708+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:ff2fd8c482031661"
+  },
+  "views": [
+    "context",
+    "container",
+    "component",
+    "deployment"
+  ],
+  "elements": [
+    {
+      "id": "E-001",
+      "name": "note-cli",
+      "kind": "container",
+      "responsibility": "单一可执行入口，负责参数解析与子命令分发",
+      "source_reqs": [
+        "R-001",
+        "R-003"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-002",
+      "name": "capture-ui",
+      "kind": "component",
+      "responsibility": "捕获输入并即时落盘，无保存按钮",
+      "source_reqs": [
+        "R-001"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-003",
+      "name": "store",
+      "kind": "component",
+      "responsibility": "一笔记一文件的读写与追加",
+      "source_reqs": [
+        "R-002",
+        "R-004"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-004",
+      "name": "note-file",
+      "kind": "data",
+      "responsibility": "markdown 文件，携带最小 frontmatter",
+      "source_reqs": [
+        "R-004"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-005",
+      "name": "read-api",
+      "kind": "interface",
+      "responsibility": "对内部组件暴露读取与遍历能力",
+      "source_reqs": [
+        "R-004"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    },
+    {
+      "id": "E-006",
+      "name": "export",
+      "kind": "component",
+      "responsibility": "把选定笔记打包为单文件 HTML",
+      "source_reqs": [
+        "R-004"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "E-005",
+      "provider": "E-003",
+      "consumer": "E-006",
+      "contract": {
+        "direction": "in-process",
+        "payload_ref": "E-001",
+        "errors": []
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "S-001",
+      "trigger": "用户按下全局快捷键",
+      "steps": [
+        {
+          "from": "user",
+          "to": "capture-ui",
+          "action": "触发记录"
+        },
+        {
+          "from": "capture-ui",
+          "to": "store",
+          "action": "追加写入并 flush"
+        }
+      ],
+      "drivers_covered": [
+        "D-001"
+      ]
+    },
+    {
+      "id": "S-002",
+      "trigger": "用户执行 export 子命令",
+      "steps": [
+        {
+          "from": "export",
+          "to": "read-api",
+          "action": "遍历笔记"
+        },
+        {
+          "from": "export",
+          "to": "note-file",
+          "action": "生成单文件 HTML"
+        }
+      ],
+      "drivers_covered": [
+        "D-002",
+        "D-003"
+      ]
+    }
+  ],
+  "graph_hash": "sha256:ff2fd8c482031661"
+}

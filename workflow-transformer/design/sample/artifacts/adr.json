@@ -1,0 +1,56 @@
+{
+  "id": "ADR-SET-001",
+  "type": "ADR",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DM-001",
+      "hash": "sha256:d257262d334abc47"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:37.786607+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:ff2fd8c482031661"
+  },
+  "adrs": [
+    {
+      "id": "ADR-001",
+      "status": "accepted",
+      "context": "个人离线笔记工具，要求低启动延迟、零外部依赖、单文件可迁移；手机端只读",
+      "relaxes": [],
+      "decision": "采用单进程 CLI + 纯文件存储（O-001），手机端用手动导出 HTML",
+      "alternatives": [
+        {
+          "option_id": "O-002",
+          "rejected_reason": "冷启动需打开数据库，且破坏纯文本可迁移性"
+        },
+        {
+          "option_id": "O-003",
+          "rejected_reason": "常驻进程与监听端口违反 D-002/D-003"
+        }
+      ],
+      "consequences": {
+        "positive": [
+          "冷启动可做到 100ms 级",
+          "数据是完全可迁移的纯文本",
+          "无任何常驻进程"
+        ],
+        "negative": [
+          "没有倒排索引，十万条以上全文搜索会明显变慢",
+          "手机端需手动导出，存在一次操作摩擦"
+        ],
+        "tensions_resolved": [
+          "T-001"
+        ]
+      },
+      "approved_by": "human"
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "id": "DM-001",
+  "type": "DecisionMatrix",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "evaluator",
+    "instance": "evaluator-1",
+    "model": "tier:strong",
+    "prompt_hash": "sha256:27f6343f"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DS-001",
+      "hash": "sha256:065ab1f86d08e4d7"
+    },
+    {
+      "artifact_id": "O-001",
+      "hash": "sha256:e4561fe717d8db3a"
+    },
+    {
+      "artifact_id": "O-002",
+      "hash": "sha256:76faaf28aeb26dd3"
+    },
+    {
+      "artifact_id": "O-003",
+      "hash": "sha256:c4652d4b8ad5615b"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:37.786557+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:ff2fd8c482031661"
+  },
+  "matrix": {
+    "O-001": {
+      "D-001": "satisfied",
+      "D-002": "satisfied",
+      "D-003": "satisfied",
+      "D-004": "neutral"
+    },
+    "O-002": {
+      "D-001": "neutral",
+      "D-002": "satisfied",
+      "D-003": "satisfied",
+      "D-004": "neutral"
+    },
+    "O-003": {
+      "D-001": "satisfied",
+      "D-002": "violated",
+      "D-003": "violated",
+      "D-004": "satisfied"
+    }
+  },
+  "self_perception_gap": [],
+  "deal_breakers": [
+    {
+      "option": "O-003",
+      "driver": "D-002"
+    },
+    {
+      "option": "O-003",
+      "driver": "D-003"
+    }
+  ],
+  "recommendation": {
+    "option": "O-001",
+    "reason": "唯一同时未违反任何硬约束（D-002, D-003）的候选",
+    "top3_regrets": [
+      "没有倒排索引，十万条以上全文搜索会明显变慢",
+      "手机端需手动导出，存在一次操作摩擦",
+      "长期规模增长后需要重新评估"
+    ]
+  }
+}

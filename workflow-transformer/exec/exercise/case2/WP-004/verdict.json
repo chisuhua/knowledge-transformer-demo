@@ -1,0 +1,28 @@
+{
+  "vd_version": "1.0",
+  "wp_id": "WP-004",
+  "verifier": "qa-agent",
+  "work_order_hash": "sha256:a37b6a3b20082550",
+  "submission_hash": "sha256:85496ee1cc6f9e4c",
+  "results": [
+    {
+      "criterion": "满 15 分钟会话终止",
+      "evidence_ref": "evidence[0]",
+      "conclusion": "pass",
+      "note": "输出显示 14min 存活、15min 终止，虚拟时钟已在证据中声明"
+    },
+    {
+      "criterion": "终止后需家长侧操作才能再次开始",
+      "evidence_ref": "evidence[1]",
+      "conclusion": "fail",
+      "note": "追加场景：进程重启后可直接开始，终止状态未持久化"
+    }
+  ],
+  "defects": [
+    {
+      "criterion": "终止后需家长侧操作才能再次开始",
+      "requirement": "终止状态需持久化到本地，重启后仍要求家长侧解锁；复现见 test_persistence.py"
+    }
+  ],
+  "conclusion": "REJECTED"
+}

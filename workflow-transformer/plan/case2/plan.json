@@ -1,0 +1,398 @@
+{
+  "plan_version": "1.0",
+  "design_hash": "sha256:a9ffd9b1cd0e298a",
+  "horizon_days": 57,
+  "work_packages": [
+    {
+      "id": "WP-001",
+      "name": "app",
+      "element_id": "E-001",
+      "deliverable": "入口与生命周期",
+      "depends_on": [],
+      "completion": [
+        {
+          "req_id": "R-003",
+          "criterion": "关闭文字标签仍可完成一轮学习"
+        },
+        {
+          "req_id": "R-005",
+          "criterion": "抓包确认零出站"
+        }
+      ],
+      "consumes": [
+        {
+          "capacity_id": "CAP-001",
+          "days": 3.5
+        }
+      ],
+      "no_risk_reason": "范围小且无外部依赖，暂不单独登记风险"
+    },
+    {
+      "id": "WP-002",
+      "name": "content-pack",
+      "element_id": "E-002",
+      "deliverable": "字音图与出处的只读集合",
+      "depends_on": [],
+      "completion": [
+        {
+          "req_id": "R-002",
+          "criterion": "内容包每条记录含出处字段"
+        },
+        {
+          "req_id": "R-006",
+          "criterion": "至少两档难度"
+        }
+      ],
+      "consumes": [
+        {
+          "capacity_id": "CAP-001",
+          "days": 4.0
+        }
+      ],
+      "no_risk_reason": "范围小且无外部依赖，暂不单独登记风险"
+    },
+    {
+      "id": "WP-003",
+      "name": "review-scheduler",
+      "element_id": "E-003",
+      "deliverable": "按间隔排复习内容",
+      "depends_on": [
+        "WP-002"
+      ],
+      "completion": [
+        {
+          "req_id": "R-007",
+          "criterion": "7 日后抽 10 字再认正确率 ≥70%"
+        }
+      ],
+      "consumes": [
+        {
+          "capacity_id": "CAP-001",
+          "days": 4.5
+        }
+      ]
+    },
+    {
+      "id": "WP-004",
+      "name": "session-guard",
+      "element_id": "E-004",
+      "deliverable": "计时与强制结束",
+      "depends_on": [
+        "WP-001"
+      ],
+      "completion": [
+        {
+          "req_id": "R-001",
+          "criterion": "满 15 分钟会话终止"
+        }
+      ],
+      "consumes": [
+        {
+          "capacity_id": "CAP-001",
+          "days": 5.0
+        }
+      ],
+      "no_risk_reason": "范围小且无外部依赖，暂不单独登记风险"
+    },
+    {
+      "id": "WP-005",
+      "name": "parent-view",
+      "element_id": "E-005",
+      "deliverable": "已学概览与出处查看",
+      "depends_on": [
+        "WP-002"
+      ],
+      "completion": [
+        {
+          "req_id": "R-004",
+          "criterion": "家长视图列出已学字词与日期"
+        }
+      ],
+      "consumes": [
+        {
+          "capacity_id": "CAP-001",
+          "days": 5.5
+        }
+      ]
+    },
+    {
+      "id": "WP-006",
+      "name": "pack-api",
+      "element_id": "E-006",
+      "deliverable": "只读内容访问接口",
+      "depends_on": [],
+      "completion": [
+        {
+          "req_id": "R-002",
+          "criterion": "内容包每条记录含出处字段"
+        }
+      ],
+      "consumes": [
+        {
+          "capacity_id": "CAP-001",
+          "days": 6.0
+        }
+      ]
+    }
+  ],
+  "efforts": [
+    {
+      "id": "EF-001",
+      "wp_id": "WP-001",
+      "optimistic": 2.4,
+      "likely": 3.5,
+      "pessimistic": 5.6,
+      "method": "analogy",
+      "confidence": "medium"
+    },
+    {
+      "id": "EF-002",
+      "wp_id": "WP-002",
+      "optimistic": 2.8,
+      "likely": 4.0,
+      "pessimistic": 6.4,
+      "method": "analogy",
+      "confidence": "medium"
+    },
+    {
+      "id": "EF-003",
+      "wp_id": "WP-003",
+      "optimistic": 3.1,
+      "likely": 4.5,
+      "pessimistic": 7.2,
+      "method": "analogy",
+      "confidence": "medium"
+    },
+    {
+      "id": "EF-004",
+      "wp_id": "WP-004",
+      "optimistic": 3.5,
+      "likely": 5.0,
+      "pessimistic": 8.0,
+      "method": "analogy",
+      "confidence": "medium"
+    },
+    {
+      "id": "EF-005",
+      "wp_id": "WP-005",
+      "optimistic": 3.8,
+      "likely": 5.5,
+      "pessimistic": 8.8,
+      "method": "analogy",
+      "confidence": "medium"
+    },
+    {
+      "id": "EF-006",
+      "wp_id": "WP-006",
+      "optimistic": 4.2,
+      "likely": 6.0,
+      "pessimistic": 9.6,
+      "method": "analogy",
+      "confidence": "medium"
+    }
+  ],
+  "capacities": [
+    {
+      "id": "CAP-001",
+      "role": "dev",
+      "available_days": 42.8
+    }
+  ],
+  "risks": [
+    {
+      "id": "RSK-001",
+      "description": "该包估算误差最大",
+      "trigger": "首次实现超出悲观值",
+      "impact": "整体工期顺延",
+      "mitigation": "提前一周做技术验证",
+      "affects": [
+        "WP-006"
+      ]
+    }
+  ],
+  "milestones": [
+    {
+      "id": "MS-001",
+      "ref": "M-001",
+      "requires": [],
+      "criteria": "无人指导下完成一轮，且到点锁定生效"
+    },
+    {
+      "id": "MS-002",
+      "ref": "M-002",
+      "requires": [],
+      "criteria": "任一字可查到出处，概览一屏读完"
+    }
+  ],
+  "as_is": [
+    {
+      "id": "AS-001",
+      "subject": "现有实现",
+      "state": "无对应实现",
+      "evidence": "仓库中无相关模块",
+      "as_of": "2026-12-09"
+    }
+  ],
+  "verifications": [
+    {
+      "wp_id": "WP-001",
+      "req_id": "R-003",
+      "criterion": "关闭文字标签仍可完成一轮学习",
+      "level": "hard",
+      "method": "无文字引导可用性实测",
+      "steps": "无文字引导可用性实测",
+      "expected": "关闭文字标签仍可完成一轮学习",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-001",
+      "req_id": "R-003",
+      "criterion": "无人指导下能进入下一题",
+      "level": "hard",
+      "method": "无文字引导可用性实测",
+      "steps": "无文字引导可用性实测",
+      "expected": "无人指导下能进入下一题",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-001",
+      "req_id": "R-005",
+      "criterion": "抓包确认零出站",
+      "level": "hard",
+      "method": "抓包核查",
+      "steps": "抓包核查",
+      "expected": "抓包确认零出站",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-001",
+      "req_id": "R-005",
+      "criterion": "飞行模式下功能完整",
+      "level": "hard",
+      "method": "抓包核查",
+      "steps": "抓包核查",
+      "expected": "飞行模式下功能完整",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-002",
+      "req_id": "R-002",
+      "criterion": "内容包每条记录含出处字段",
+      "level": "hard",
+      "method": "内容包出处字段抽检 50 条",
+      "steps": "内容包出处字段抽检 50 条",
+      "expected": "内容包每条记录含出处字段",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-002",
+      "req_id": "R-002",
+      "criterion": "抽样 50 字读音与字典一致",
+      "level": "hard",
+      "method": "内容包出处字段抽检 50 条",
+      "steps": "内容包出处字段抽检 50 条",
+      "expected": "抽样 50 字读音与字典一致",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-002",
+      "req_id": "R-006",
+      "criterion": "至少两档难度",
+      "level": "soft",
+      "method": "难度档位切换测试",
+      "steps": "难度档位切换测试",
+      "expected": "至少两档难度",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-002",
+      "req_id": "R-006",
+      "criterion": "切换后不丢失已有进度",
+      "level": "soft",
+      "method": "难度档位切换测试",
+      "steps": "难度档位切换测试",
+      "expected": "切换后不丢失已有进度",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-003",
+      "req_id": "R-007",
+      "criterion": "7 日后抽 10 字再认正确率 ≥70%",
+      "level": "soft",
+      "method": "7 日后家长本地抽检 10 字",
+      "steps": "7 日后家长本地抽检 10 字",
+      "expected": "7 日后抽 10 字再认正确率 ≥70%",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-004",
+      "req_id": "R-001",
+      "criterion": "满 15 分钟会话终止",
+      "level": "hard",
+      "method": "会话计时日志核查",
+      "steps": "会话计时日志核查",
+      "expected": "满 15 分钟会话终止",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-004",
+      "req_id": "R-001",
+      "criterion": "终止后需家长侧操作才能再次开始",
+      "level": "hard",
+      "method": "会话计时日志核查",
+      "steps": "会话计时日志核查",
+      "expected": "终止后需家长侧操作才能再次开始",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-005",
+      "req_id": "R-004",
+      "criterion": "家长视图列出已学字词与日期",
+      "level": "soft",
+      "method": "按判据逐项核对",
+      "steps": "按判据逐项核对",
+      "expected": "家长视图列出已学字词与日期",
+      "executable": false
+    },
+    {
+      "wp_id": "WP-005",
+      "req_id": "R-004",
+      "criterion": "概览一屏内可读完",
+      "level": "soft",
+      "method": "按判据逐项核对",
+      "steps": "按判据逐项核对",
+      "expected": "概览一屏内可读完",
+      "executable": false
+    },
+    {
+      "wp_id": "WP-006",
+      "req_id": "R-002",
+      "criterion": "内容包每条记录含出处字段",
+      "level": "hard",
+      "method": "内容包出处字段抽检 50 条",
+      "steps": "内容包出处字段抽检 50 条",
+      "expected": "内容包每条记录含出处字段",
+      "executable": true
+    },
+    {
+      "wp_id": "WP-006",
+      "req_id": "R-002",
+      "criterion": "抽样 50 字读音与字典一致",
+      "level": "hard",
+      "method": "内容包出处字段抽检 50 条",
+      "steps": "内容包出处字段抽检 50 条",
+      "expected": "抽样 50 字读音与字典一致",
+      "executable": true
+    }
+  ],
+  "critical_path": {
+    "derived": true,
+    "computed_from": "sha256:a9ffd9b1cd0e298a",
+    "path": [
+      "WP-002",
+      "WP-005"
+    ],
+    "duration": 9.9667
+  },
+  "plan_hash": "sha256:8892ca5d5b8537d3"
+}

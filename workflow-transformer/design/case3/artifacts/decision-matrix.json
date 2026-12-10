@@ -1,0 +1,81 @@
+{
+  "id": "DM-001",
+  "type": "DecisionMatrix",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "evaluator",
+    "instance": "evaluator-1",
+    "model": "tier:strong",
+    "prompt_hash": "sha256:27f6343f"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DS-001",
+      "hash": "sha256:29fe126eb9df369c"
+    },
+    {
+      "artifact_id": "O-001",
+      "hash": "sha256:47b67ff33311a799"
+    },
+    {
+      "artifact_id": "O-002",
+      "hash": "sha256:a82fb3e21206f2d4"
+    },
+    {
+      "artifact_id": "O-003",
+      "hash": "sha256:00d5d7bbd6bf49f9"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:50.010928+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:5822c191aa4368d4"
+  },
+  "matrix": {
+    "O-001": {
+      "D-001": "neutral",
+      "D-002": "satisfied",
+      "D-003": "violated",
+      "D-004": "neutral"
+    },
+    "O-002": {
+      "D-001": "satisfied",
+      "D-002": "satisfied",
+      "D-003": "satisfied",
+      "D-004": "neutral"
+    },
+    "O-003": {
+      "D-001": "neutral",
+      "D-002": "satisfied",
+      "D-003": "violated",
+      "D-004": "violated"
+    }
+  },
+  "self_perception_gap": [
+    {
+      "option": "O-003",
+      "driver": "D-004",
+      "claimed": "neutral",
+      "assessed": "violated"
+    }
+  ],
+  "deal_breakers": [
+    {
+      "option": "O-001",
+      "driver": "D-003"
+    },
+    {
+      "option": "O-003",
+      "driver": "D-003"
+    }
+  ],
+  "recommendation": {
+    "option": "O-002",
+    "reason": "唯一同时未违反任何硬约束（D-003）的候选",
+    "top3_regrets": [
+      "开盖不等于服下，存在误判",
+      "硬件需要供电与联网，断电时状态不可见",
+      "被监视感只能靠老人主观反馈判断，无法客观度量"
+    ]
+  }
+}

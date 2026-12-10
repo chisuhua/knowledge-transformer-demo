@@ -1,0 +1,50 @@
+{
+  "id": "WB-001",
+  "type": "WorkBreakdown",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "ARCH-001",
+      "hash": "sha256:603a05ddaa4ec6ef"
+    }
+  ],
+  "created_at": "2026-12-10T09:57:37.786814+00:00",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:ff2fd8c482031661"
+  },
+  "milestones": [
+    {
+      "id": "M-001",
+      "deliverable": "能记能存的最小闭环",
+      "depends_on": [],
+      "verifies_reqs": [
+        "R-001",
+        "R-002"
+      ],
+      "exit_criteria": "冷启动 P95 < 1s 实测通过，且运行期无出站连接"
+    },
+    {
+      "id": "M-002",
+      "deliverable": "导出与离线迁移",
+      "depends_on": [
+        "M-001"
+      ],
+      "verifies_reqs": [
+        "R-003",
+        "R-004"
+      ],
+      "exit_criteria": "解压即用，导出的 HTML 在手机上可正常阅读"
+    }
+  ],
+  "critical_path": [
+    "M-001",
+    "M-002"
+  ]
+}
