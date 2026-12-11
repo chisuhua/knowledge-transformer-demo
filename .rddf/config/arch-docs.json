@@ -1,0 +1,7 @@
+{
+  "arch_paths": [
+    "docs/architecture",
+    "docs/adr"
+  ],
+  "exclude_paths": []
+}
