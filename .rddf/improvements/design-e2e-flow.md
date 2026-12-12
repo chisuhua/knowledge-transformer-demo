@@ -27,8 +27,9 @@
 | 002 执行后端 | OpenCode 会话 vs 直调 API；凭据注入、provider/model 记录、有无工具面 | B、E | A6 | B 用 `FakeExecutor` 跑协议与重放；A6 推迟到 E | **外部（architect）** |
 | 004 created_at 规范化 | 格式/时区/精度、是否移出哈希域 | E | A5b | A5b 只比 `graph_hash` 与 `gate_decision` 事件，**不比字节** | **外部** |
 | 005 handoff 是否 S7 必过 | J1–J7 是否并入 S7 | C、E | A3、A9 | 默认不并入（S7 只跑 I0–I11），J1–J7 作为可选检查 | **外部** |
-| 007 落盘命名空间 | 产物是否落 `docs/adr` 治理序列 | D | A9 | **测试与 E2E 一律写临时根**，不写治理目录；正式落点待 007 | **外部** |
+| 007 落盘命名空间 | 生成物是否落 `docs/adr` 治理序列 | D | A9 | 运行产物一律落 `compiler/runs/<run_id>/`；生成 ADR/架构文档的落点待 007，测试用临时根 | **外部** |
 | 008 G1/冲突披露展示面 | G1 展示内容、条件 6 的 (b) 列表结构 | C、D | A4、A11 | 按 ADR-001 D1 默认（G1 不展示推荐）；**(b) 降级为只验 `CHOICE.info_snapshot_hash` 非空且等于记录的 `snapshot_hash`** | **外部，尚未起草** |
+| **011 目录边界** | E2E 运行时落 `compiler/`；域实现留 `workflow-transformer/` 并按 ADR-003 修正；沙箱运行；`compiler/runs/<run_id>/` 自包含 | A、B、C、D、E | A2、A5b、A13、A16、A22、**A23** | 已裁决但 Status 仍 `Draft`：按 011 §6，其转 Accepted 的前置含本清单 ⇒ 生效前 change A 一律 `blocked` | **外部（architect，已出审查结论）** |
 | **010 机判载体** | 候选绑定表示、架构推荐载体、`relaxes` 引用字段、条件 4/6 优先级的图上表示、数据归属维度 | **A（仅 P3 成功分支）、0** | A2 的 Positive 转绿、A9 | A 只实现「缺载体 ⇒ 整次投影中止 + `MISSING_ARCH_RECOMMENDATION`」；**不改夹具、不自行选表示** | **外部 → change 0** |
 
 **红线（继承 ADR-003 §2）**：本 improvement 及其所有 change **均不修改五份 `graph.json` 与 `graph.schema.json`**。夹具改造唯一由 change `design-adr010-carrier` 承担。
@@ -82,19 +83,21 @@
 
 ### E 阶段（垂直切片）
 
-- **A1 真实性**：只注入 `raw_requirement` 字符串到空运行目录；**不得**读取人工答案图；`runs/<id>/raw/*.txt` 存在且非空、`provider/model` 非 `fake`、`prompt_hash`/`context_hash` 可从台账复算；**provider 不可用时 fail，不得 skip 算绿**。
+- **A1 真实性**：只注入 `raw_requirement` 字符串到空运行目录；**不得**读取人工答案图；`compiler/runs/<run_id>/raw/*.txt` 存在且非空、`provider/model` 非 `fake`、`prompt_hash`/`context_hash` 可从台账复算；**provider 不可用时 fail，不得 skip 算绿**。
 - **A6 隔离边界**：canary 放入 recommendation、其他 Architect 输出、原始图，断言请求体/工具事件/最终输出均未越权；**必须并行独立调用**（串行会让隔离断言失去意义）；加**正向对照**——把 canary 放进 allowlist 字段，断言检测器**能报出来**；canary 扫描结果写入 `context_rendered` 事件（否则只是人看日志）。
 - **A7 语义接缝**：按 `design-e2e-projections.md` §6 消费者矩阵**逐行**验收（falsifier / claims.note / serves.how / assesses.note / recommendation / measurement），不写「逐跳到达」这种不可判定表述。
 - **A8 六类对抗**：截断流、重复/过期 patch、跨 Architect canary、删除 assesses、空泛判据与无依据 claim、falsifier/serves.how 接缝丢失 ⇒ 全部**阻断发布**。
 - **A10 Accepted 申请包**：交付「证据索引 + 每条 AC 一条可执行复现命令，且全部可执行成功」；**Status 变更由 architect 执行**，本 improvement 的判据是申请包完整，不是「ADR 已 Accepted」。
 - **A21 成本上限**：单次 slice 记录并断言模型调用次数与 token 上限（超上限即失败），并按 `prompt_hash` 复用 raw 缓存。
-- **A22 基线冻结**：以三份 ADR 的文件 hash 为实施基线写入台账；任一 ADR 变更 ⇒ 必须产生「实现影响评估」条目，否则 E 阶段验收失败。
+- **A22 基线冻结**：实施基线 = `ADR-design-001` / `003` / `009` 的文件 hash；**`ADR-design-011` 在其 `Accepted` 之后才计入基线集合**（未生效决策不得充当实施依据）。任一基线 ADR 变更 ⇒ 必须产生「实现影响评估」条目并写入台账，否则 E 阶段验收失败。
+- **A23 落点边界（ADR-design-011）**：`compiler/` 内**不得存在第二份投影或不变量实现**；`compiler/domains/**` 下不得有任何 `.py`；可执行的 P1–P5 与 I0–I11 判定只在 `workflow-transformer/design/`。由 `compiler/tests/test_single_impl.py` 的 AST 断言验证。
 
 ## Capabilities
 
 | capability | 说明 |
 |---|---|
-| `e2e-kernel-seam`（**维度无关**） | runner、patch 信封与鉴权、事件台账与重放、GATE 状态机骨架、投影能力矩阵。**为后续 plan/exec 泛化预留 seam，禁止埋在 `design/` 内部复制三份** |
+| `e2e-kernel-seam`（**维度无关**） | runner、patch 信封与鉴权执行器、事件台账与重放、GATE 状态机骨架、结构化错误码信封。**为后续 plan/exec 泛化预留 seam，禁止埋在 `design/` 内部复制三份** |
+| `design-domain-config`（**design 专属，声明式数据**） | 不变量激活表、可见范围 allowlist、**投影能力矩阵**、门禁阈值与清单、哨兵约定、受保护根字段清单。**只放数据不放判定**（ADR-011 §1） |
 | `design-projection-hardening` | design 维度的 fail-closed 投影与阶段视图 |
 | `design-stage-validation` | 逐子句激活与 GATE 条件 |
 | `design-doc-artifacts` | 架构文档 / ADR Markdown 投影 |
@@ -102,10 +105,10 @@
 
 ## Impact
 
-- **代码**：`workflow-transformer/design/`（validate/project/check_artifacts）+ 新增 runner/gate 模块（置于维度无关 seam 目录，供 plan/exec 复用）+ 新增 `tests/test_e2e.py`
+- **代码**：`workflow-transformer/design/`（validate/project/check_artifacts 的**缺陷修正**，按 ADR-003）+ 新增 `compiler/kernel/`（维度无关运行时）+ `compiler/domains/design/`（声明式配置）+ `compiler/tests/`。**禁止**在 `compiler/` 另写投影或不变量实现；**禁止**在 `workflow-transformer/` 新增 E2E 运行时代码、新 fixture 目录或 run 产物（ADR-011 D17）
 - **夹具**：**本 improvement 不修改任何 `graph.json` / `graph.schema.json`**；五案例补载体与 `assesses.note` 唯一由 change `0` 承担
 - **回归**：34 项测试名集合不变；A 完成后 32 绿 + 1 方法预期阻塞红（错误码匹配）
-- **产物落点**：E2E 与测试一律写临时根，不污染 `docs/adr`、`docs/architecture`、`workflow-transformer/design/<case>/`
+- **产物落点**：E2E 产物一律写 `compiler/runs/<run_id>/`（自包含、gitignore）；不污染 `docs/adr`、`docs/architecture`、`workflow-transformer/design/<case>/`。参考树回归在临时沙箱运行（工作树快照 + `PYTHONDONTWRITEBYTECODE=1`），禁止自动化 `git checkout`/`git clean`（ADR-011 §4）
 - **已知副作用**：时钟改造会让五案例 11 份 artifact 全部 diff，须**单独一次提交**，避免与「手改漂移检出」混在一起
 - **不影响**：plan / exec 两层不在本 improvement 范围
 - **流程路径**：**本路径未启用 `rdd-planner` skill**——缺 `.rddf/state/.arch-handoff.json`（架构工作以手写 ADR 完成，未走 `rdd-arch`），且规则禁止手写 handoff 伪造前置。立项走 planner 内置流程；后续实施若要进 `rdd-builder` P0，需先补 arch 阶段产物或明确走 `rdd-quick` 旁路（由用户裁决）
@@ -123,7 +126,7 @@
 | P0-5 计数口径混用 | Why/A2/Impact 混用 34/29 | 统一为 32 = 22+8+2，并注明 Positive 含 5 subTest |
 | P1 验收缺失 | 缺 M0 完成判据、G1 八条反例、回退终止判据、失败粒度、台账完整性、空真守卫、夹具/schema 守卫、输出根与编号 | 新增 A11–A22 |
 | AI slop | FakeExecutor 冒充真模型、canary 自证、台账不用于重放、AC 复制成测试名、stale 恒真、诊断抄一份 project、文档投影手填 hash | 已写入 A1/A6/A13/A20/A5b 的判别力要求（正向对照、只读台账、必须通不过 schema、改图字段则 hash 变） |
-| 隐藏意图 | 要可演示（一条命令跑通）、离线可复现、plan/exec 可复用 seam、成本可控、Draft ADR 基线冻结 | 新增 `e2e-kernel-seam` capability、A21 成本上限、A22 基线冻结；D 阶段要求一条命令入口 |
+| 隐藏意图 | 要可演示（一条命令跑通）、离线可复现、plan/exec 可复用 seam、成本可控、Draft ADR 基线冻结 | 新增 `e2e-kernel-seam` + `design-domain-config` capability、A21 成本上限、A22 基线冻结；D 阶段要求一条命令入口 |
 | 边界情况 | 全候选 violated、多 CHOICE 确认作废范围、no-op 重算、双向边、时钟×诊断、截断/重复 patch、并发 Architect、测试污染工作区 | 已入 A14/A19/A20/A13/A18/A6/产物落点段 |
 | 拆分建议 | 反对 M1–M5 合成单一 change（A2 被 010 长期绑架、红灯不可归因、diff 无法 review） | 采纳，拆为 0/A/B/C/D/E 六个 change 并给进入条件 |
 

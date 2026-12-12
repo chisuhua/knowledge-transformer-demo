@@ -1,10 +1,12 @@
 # design-projection-hardening
 
+> **状态：`blocked`（未解锁）** — 本提案的旧版写「不依赖任何未决 ADR，可立即开工」，该结论已被 `ADR-design-011` 推翻：目录边界（域实现留原处、E2E 运行时落 `compiler/`）与参考树运行方式（沙箱快照、禁止 `git checkout`）是开工前置。**解锁条件** = `ADR-design-011` §6 的 9 项同步清单全部完成并转 `Accepted`（见 `.rddf/roadmap.md` 的「开工门禁」）。在此之前不得按本提案改动任何代码。
+
 ## Why
 
-`workflow-transformer/design/project.py` 有 5 处默认值兜底或隐式推导，使「结构绿灯」不代表决策正确；`validate.py` 是单函数顺序执行，无法按阶段跑不变量子集（ADR-009 的逐子句激活表要求）。这两件事是所有后续 E2E 工作的地基，且**不依赖任何未决 ADR**，可立即开工。
+`workflow-transformer/design/project.py` 有 5 处默认值兜底或隐式推导，使「结构绿灯」不代表决策正确；`validate.py` 是单函数顺序执行，无法按阶段跑不变量子集（ADR-009 的逐子句激活表要求）。这两件事是所有后续 E2E 工作的地基。
 
-依据：`ADR-design-003`（已审两轮，`APPROVE_WITH_CONDITIONS`）、`ADR-design-009`（逐子句激活表）、`docs/architecture/design-e2e-projections.md`。
+依据：`ADR-design-003`（已审两轮，`APPROVE_WITH_CONDITIONS`）、`ADR-design-009`（逐子句激活表）、`ADR-design-011`（目录边界，critic `mergeable: yes`，待 Accepted）、`docs/architecture/design-e2e-projections.md`。
 
 ## What Changes
 
@@ -21,6 +23,9 @@
 ## Out of Scope
 
 - **不修改** `graph.schema.json` 与任何一份 `graph.json`（ADR-003 §2 红线；夹具改造归 `design-adr010-carrier`）
+- **不在 `compiler/` 写第二份投影或不变量实现**：判定逻辑只在 `workflow-transformer/design/`；`compiler/domains/**` 下不得有任何 `.py`（ADR-011 AC2/AC6、本提案 AC-A10）
+- **不在 `workflow-transformer/` 新增 E2E 运行时代码、新 fixture 目录或 run 产物**（ADR-011 D17）
+- E2E 产物一律落 `compiler/runs/<run_id>/`（自包含、gitignore）；参考树回归在临时沙箱运行（工作树快照 + `PYTHONDONTWRITEBYTECODE=1`），**禁止**自动化 `git checkout` / `git clean`（ADR-011 §4）
 - 不实现 runner、事件台账、GATE 状态机（属 `design-e2e-runtime` / `design-gate-machine`）
 - 不实现文档投影器（属 `design-doc-projection`）
 - 不裁决 `created_at` 的格式/时区/精度规范化（ADR-004）
@@ -36,6 +41,7 @@
 - [ ] **AC-A7 归属判定解耦**：构造「推荐 A、用户选 B、ADR 只 `rejected_in` C」的图，`check_artifacts` 不误报 FAIL。
 - [ ] **AC-A8 不变量守卫**：`graph.schema.json` 与五份 `graph.json` 字节不变（`git diff --stat` 为空）。
 - [ ] **AC-A9 拆分可用性**：`validate_stage("G2")` 可只跑 ADR-009 激活子集（I2/I7 关闭），且在最小完整合法 G2 图上通过——这是 change C 的前置能力。
+- [ ] **AC-A10 落点边界（依 ADR-design-011）**：`compiler/**/*.py` 不含投影或 I0–I11 判定逻辑；`compiler/domains/**` 下无任何 `.py`；`compiler/` 不 import `workflow-transformer/**` 符号；由 `compiler/tests/test_single_impl.py` 的 AST 断言验证。E2E 运行前后 `git status --porcelain --untracked-files=all --ignored=traditional workflow-transformer` 的集合相同且无新增 `__pycache__`/`*.pyc`。
 
 ## Impact
 
