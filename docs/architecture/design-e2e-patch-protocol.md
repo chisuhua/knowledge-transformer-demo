@@ -1,0 +1,108 @@
+# design E2E · Patch 协议与运行日志
+
+> 配套决策：`docs/adr/ADR-design-001-e2e-flow.md`
+> 用途：定义模型输出的结构化信封、原子提交规则、幂等/隔离/基线校验，以及可重放的事件台账。
+
+## 1. 角色输出 = 结构化 patch，不是自由文本
+
+模型只产语义；状态跳转、重试判定、权限校验**一律归 runner**。每个角色每次调用返回一个 `RolePatchEnvelope`：
+
+```json
+{
+  "run_id": "run-<uuid>",
+  "stage": "S1_SPEC_DRAFT",
+  "role": "specifier",
+  "instance": "specifier-1",
+  "base_graph_hash": "sha256:…",
+  "context_hash": "sha256:…",
+  "provider": "opencode-go",
+  "model": "<providerID/modelID>",
+  "prompt_hash": "sha256:…",
+  "ops": [
+    {"op": "add_node", "node": {"id": "N-001", "type": "NEED", "...": "..."}},
+    {"op": "add_edge", "edge": {"from": "V-001", "to": "N-001", "type": "expresses"}},
+    {"op": "set_field", "node": "C-001", "field": "status", "value": "pending"}
+  ],
+  "finish_reason": "stop",
+  "raw_output_hash": "sha256:…"
+}
+```
+
+## 2. 提交规则（原子、幂等、防越界）
+
+| 规则 | 说明 | 拒绝示例 |
+|---|---|---|
+| **原子提交** | 流式 token 只作传输；完整解析后在**临时图**上一次性应用并校验，成功才替换主图 | 解析失败 / 半截 JSON → 整包丢弃 |
+| **基线校验** | `base_graph_hash` 必须等于当前图哈希 | 过期基线（并行角色已改图）→ 拒绝，要求重取上下文 |
+| **幂等** | 同 `(run_id, ops)` 重复提交不产生新节点 | 重试导致 ID 重复 |
+| **ID 命名空间** | 每个角色/实例分配独立 ID 前缀区间，禁止跨实例复用 | 两个 Architect 都写 `O-003` |
+| **禁止根替换** | 不允许删除/替换 `raw_requirement`、`VOICE`、`SH`、已冻结快照 | 模型"重写"用户原话 |
+| **写前鉴权** | 按 `role × stage × 字段` 校验（见 §3） | Specifier 写 DRIVER；Author 写 NEED |
+| **阶段子集校验** | 提交后立即跑 `validate_stage(stage)`，不是全量 | 中间态跑 I2 必红 |
+
+## 3. 鉴权矩阵的落点
+
+字段级权限直接取自 `设计编译器架构方案.md` §6.1 / §6.2，落到 `apply_patch` 的判定顺序：
+
+1. `stage` 是否允许该 `role` 执行（如 S3 只收 Architect）
+2. `ops` 触及的节点类型 / 边类型是否在该角色写集内（Specifier：NEED/REQ/ASSUME/`CHOICE.question|options[].label|options[].difference|options[].impact[]|deadline_stage|default_if_silent`；Driver：DRIVER/TENSION/`CHOICE.options[].consequence`；Evaluator：assesses/recommendation）。**`options[].impact[]` 必须归 Specifier**：I7 只读该字段，无归属则 I7 恒不触发，或被迫由 Author 越权代写（违反源方案 §6.4）。
+3. `chosen`/`status` 是否只有内核算写
+4. 是否触碰冻结快照或根字段
+
+任一不满足 → 整包拒绝，返回结构化错误（`{code, stage, role, offending_op, reason}`），供 runner 决定重试或升级。
+
+## 4. 事件台账（重放与审计的唯一凭据）
+
+每次调用追加一行 JSONL 到 `runs/<run_id>/events.jsonl`。**每一条改变图的记录都必须带完整 `ops`（或不可变内容引用）与变更前后图哈希**，否则日志无法重放：
+
+```json
+{"ts":"…","event":"run_clock","run_id":"…","clock":"1970-01-01T00:00:00Z","source":"injected|restored"}
+{"ts":"…","event":"context_rendered","stage":"S1_SPEC_DRAFT","role":"specifier","context_hash":"…","allowlist":["VOICE","SH"]}
+{"ts":"…","event":"model_called","provider":"…","model":"…","prompt_hash":"…","raw_output_hash":"…","finish_reason":"stop","raw_ref":"raw/specifier-1.txt"}
+{"ts":"…","event":"patch_applied","run_id":"…","graph_hash_before":"…","graph_hash_after":"…","ops":[...完整 ops 数组，与信封一致...]}
+{"ts":"…","event":"patch_rejected","run_id":"…","graph_hash_before":"…","ops":[...],"error":{"code":"AUTH","offending_op":3,"reason":"…"}}
+{"ts":"…","event":"stage_validated","stage":"…","result":"pass|fail","fails":[]}
+{"ts":"…","event":"gate_decision","gate":"G2","decision":"approve","by":"user","info_snapshot_hash":"…","kernel_issued":true,"graph_hash_before":"…","kernel_writes":[{"node":"C-001","field":"chosen","value":"a"},{"node":"C-001","field":"status","value":"user_chosen"}],"confirmed_conflicts":[{"choice":"C-001","chosen_option_id":"a","req":"R-002","effect":"undermine","ext_supported":false,"basis":"user_chosen","graph_hash":"…","snapshot_hash":"…"}],"graph_hash_after":"…"}
+{"ts":"…","event":"snapshot_frozen","gate":"G1","path":"snapshots/G1.json","graph_hash":"…"}
+```
+
+**关键约束**（回应复审 B2）：
+
+- **run 级时钟载体 = `run_clock` 事件**：每个 run 至多一条，`clock` 即本次所有 artifact `created_at` 的唯一取值来源；`source=injected` 表示由调用方传入（当前约定注入名为 `PROJECT_CLOCK`，**变量名由实现选定，载体语义不变**），`source=restored` 表示重放时从台账恢复。**缺 `run_clock` 且无显式注入 ⇒ 投影失败**（`ADR-design-003` §4）。artifact 时钟不得从 `ts` 推导（`ts` 是事件时间，非投影时间）。
+- **内核/用户的写也必须记完整值**。GATE 决策的 `kernel_writes` 必须列出 `chosen/status` 的目标节点、字段与值（`chosen` 取 `options[].option_id`，**不是** `OPTION` 节点 id）；`ADR.status` 的变更同样记入（`event=status_set`）。不能只记 `approve/reject` 这个词 —— 否则模型 raw 输出无法补回这些非模型决策，录像重放不成立。
+- **`confirmed_conflicts[]` 必填且字段完整**：每条必须含 `{choice, chosen_option_id, req, effect, ext_supported, basis, graph_hash, snapshot_hash}`，事件级另带 `kernel_issued: true`。`basis ∈ {user_chosen, silent_default, self_approved}`（语义与判定见 `ADR-design-009` 决策三的模式表）。缺 `chosen_option_id` 则无法把确认绑定到用户实际选的那个选项；缺 `ext_supported` 则无法在 G2 挡住「确认放宽法规约束的 REQ」；缺 `basis` 则「系统代决」会伪装成「用户确认」。
+- **`relaxes` 的引用白名单（唯一口径，与 `ADR-design-009` 决策三一致）**：被放宽 REQ 为 `strength=hard` 时**只接受 `basis=user_chosen`**；为 `soft` 时接受 `user_chosen | self_approved`；**EXT 支撑的 REQ 一律不可放宽**（I8）；`silent_default` **一律**不得作为任何 `relaxes` 的依据。
+- **`self_approved` 必须附证据子对象**：`gate_decision.self_approval{must_ask_zero:true, assumptions_le_5:true, all_high_confidence:true, snapshot_ref:"snapshots/G1.json"}`。`must_ask` 不在 graph schema 中（只在 `spec.schema.json`），因此该证据**从 G1 冻结快照取并以 `snapshot_ref` 引用**，不得凭空填写。
+- **`decision` 取值**：`approve | modify | reject`；G1/G2 同构，示例仅示 G2。
+- **⚠ 已知缺口**：`relaxes` 边目前只能携带 `note`（`graph.schema.json` 的 relaxes 分支），**没有可机判的确认事件引用字段**。因此「S5 的 relaxes 必须引用 G2 确认」在 ADR-design-010 落地前**无法闭环验证**，只能做存在性检查；不得声称已防造假。
+- **每条 patch 记录 `graph_hash_before/after`**，与 `ops` 一起构成可重放的最小编码；重放时校验前后哈希。
+- **raw 输出另存** `runs/<run_id>/raw/<role>-<n>.txt`，事件里存 `raw_ref` 与 `raw_output_hash`。
+
+这样：live 重跑不承诺逐字节，但**基于 `events.jsonl`（含完整 ops 与 kernel_writes）+ raw 的无 LLM 重放**可以确定性地重建最终图与门决策。
+
+## 5. 隔离契约（可验证，不靠"会话应该隔离"）
+
+- 每个 Architect 用 **fresh session**（无父会话历史），只收 allowlist 上下文（`IntentBrief` + 已决 `chosen` 值）。
+- 不挂共享工作区、文件工具、会话搜索工具；patch 走**独立 stdout 通道**返回。
+- 在 recommendation、其他 Architect 输出、原始图中各放唯一 **canary** 字符串；断言：上下文投影、实际请求体、工具事件、最终输出**均不含**越权 canary。
+- 记录真实 `provider/model`；只有实际身份满足「不同厂商」规则时才允许声称异构（规则待 ADR-design-006）。
+
+## 6. 失败分流
+
+| 级别 | 触发 | 处置 |
+|---|---|---|
+| L1 schema | 信封或节点不合 schema | 附错误清单重试 1 次 → 降级模型 1 次 → `BLOCKED_BY_SCHEMA` |
+| L1 鉴权 | 越权 op | 直接拒绝，不计重试额度，记入事件台账 |
+| L2 不变量 | `validate_stage` 失败 | 缺陷清单回同角色，最多 2 轮 → 升级人工 |
+| L3 时序 | `base_graph_hash` 过期 | 标 stale，**不自动重算**，由 runner 按图重算受影响子图 |
+
+## 7. 六类对抗场景（必须阻断发布）
+
+1. 截断流（半截 JSON）
+2. 重复 patch / 过期 `base_graph_hash`
+3. 跨 Architect canary 读取
+4. 删除 `assesses`（缺评）
+5. 空泛 acceptance / 无依据 claim
+6. `falsifier` 或 `serves.how` 接缝丢失
+
+每种都必须**阻断发布**，而不只是打印 WARN 或留下旧绿灯产物。
