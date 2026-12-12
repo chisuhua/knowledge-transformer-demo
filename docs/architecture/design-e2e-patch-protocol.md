@@ -53,7 +53,7 @@
 
 ## 4. 事件台账（重放与审计的唯一凭据）
 
-每次调用追加一行 JSONL 到 `runs/<run_id>/events.jsonl`。**每一条改变图的记录都必须带完整 `ops`（或不可变内容引用）与变更前后图哈希**，否则日志无法重放：
+每次调用追加一行 JSONL 到 `compiler/runs/<run_id>/events.jsonl`。**每一条改变图的记录都必须带完整 `ops`（或不可变内容引用）与变更前后图哈希**，否则日志无法重放：
 
 ```json
 {"ts":"…","event":"run_clock","run_id":"…","clock":"1970-01-01T00:00:00Z","source":"injected|restored"}
@@ -69,6 +69,7 @@
 **关键约束**（回应复审 B2）：
 
 - **run 级时钟载体 = `run_clock` 事件**：每个 run 至多一条，`clock` 即本次所有 artifact `created_at` 的唯一取值来源；`source=injected` 表示由调用方传入（当前约定注入名为 `PROJECT_CLOCK`，**变量名由实现选定，载体语义不变**），`source=restored` 表示重放时从台账恢复。**缺 `run_clock` 且无显式注入 ⇒ 投影失败**（`ADR-design-003` §4）。artifact 时钟不得从 `ts` 推导（`ts` 是事件时间，非投影时间）。
+- **`.pyc` 抑制范围**：`PYTHONDONTWRITEBYTECODE=1` 必须施加于**每一个会加载 `workflow-transformer/**/*.py` 的进程**，包括 `compiler/` 经 CLI 调用域实现时派生的子进程；只给沙箱回归设置不足以让参考树保持零写入（`project.py:19-21` 自身 import 即会生成 `design/__pycache__/validate.*.pyc`）。参见 `ADR-design-011` §4 与 AC1。
 - **内核/用户的写也必须记完整值**。GATE 决策的 `kernel_writes` 必须列出 `chosen/status` 的目标节点、字段与值（`chosen` 取 `options[].option_id`，**不是** `OPTION` 节点 id）；`ADR.status` 的变更同样记入（`event=status_set`）。不能只记 `approve/reject` 这个词 —— 否则模型 raw 输出无法补回这些非模型决策，录像重放不成立。
 - **`confirmed_conflicts[]` 必填且字段完整**：每条必须含 `{choice, chosen_option_id, req, effect, ext_supported, basis, graph_hash, snapshot_hash}`，事件级另带 `kernel_issued: true`。`basis ∈ {user_chosen, silent_default, self_approved}`（语义与判定见 `ADR-design-009` 决策三的模式表）。缺 `chosen_option_id` 则无法把确认绑定到用户实际选的那个选项；缺 `ext_supported` 则无法在 G2 挡住「确认放宽法规约束的 REQ」；缺 `basis` 则「系统代决」会伪装成「用户确认」。
 - **`relaxes` 的引用白名单（唯一口径，与 `ADR-design-009` 决策三一致）**：被放宽 REQ 为 `strength=hard` 时**只接受 `basis=user_chosen`**；为 `soft` 时接受 `user_chosen | self_approved`；**EXT 支撑的 REQ 一律不可放宽**（I8）；`silent_default` **一律**不得作为任何 `relaxes` 的依据。
@@ -76,7 +77,7 @@
 - **`decision` 取值**：`approve | modify | reject`；G1/G2 同构，示例仅示 G2。
 - **⚠ 已知缺口**：`relaxes` 边目前只能携带 `note`（`graph.schema.json` 的 relaxes 分支），**没有可机判的确认事件引用字段**。因此「S5 的 relaxes 必须引用 G2 确认」在 ADR-design-010 落地前**无法闭环验证**，只能做存在性检查；不得声称已防造假。
 - **每条 patch 记录 `graph_hash_before/after`**，与 `ops` 一起构成可重放的最小编码；重放时校验前后哈希。
-- **raw 输出另存** `runs/<run_id>/raw/<role>-<n>.txt`，事件里存 `raw_ref` 与 `raw_output_hash`。
+- **raw 输出另存** `compiler/runs/<run_id>/raw/<role>-<n>.txt`，事件里存 `raw_ref` 与 `raw_output_hash`。
 
 这样：live 重跑不承诺逐字节，但**基于 `events.jsonl`（含完整 ops 与 kernel_writes）+ raw 的无 LLM 重放**可以确定性地重建最终图与门决策。
 

@@ -56,7 +56,9 @@
 | D13 | §7.3 条件 2 字面写 `constrains`（v1.1 changelog 已把 DRIVER→OPTION 改判为 `assesses`，但 §7.3 未同步） | G2 条件 2 以 `assesses` 边判定 | 沿用 §7.3 字面会实现成错误的边类型 | **ADR-design-009** |
 | D14 | §7.5「G2 第二次驳回 → 接受推荐 或 回 G1」 | 保留两个出口，但**「接受推荐」要求推荐项自身不触发条件 4** | 否则恒 violated 的候选可借「接受推荐」绕过闸门 | **ADR-design-009** |
 | D15 | §7.4 `delegated` 档在 G2 可无条件自批 | G2 追加两条限制：须满足 `must_ask=0` / 假设≤5 / 全高置信，且**削弱硬需求的冲突不可代批** | 源方案把这三条只写在 G1；G2 无限制会让代批覆盖价值判断 | **ADR-design-009** |
-| D16 | 源方案无「诊断输出」落点 | 新增第三类落点 `design/<slug>/diagnostics/<stage>/`：不是 artifact、不被消费者搜索路径命中、不参与 AC 验收 | ADR-010 未落地前需要一条不产出事实产物的观察通道 | **ADR-design-003** |
+| D16 | 源方案无「诊断输出」落点 | 新增第三类落点 `compiler/runs/<run_id>/diagnostics/`：不是 artifact、不被消费者搜索路径命中、不参与 AC 验收 | ADR-010 未落地前需要一条不产出事实产物的观察通道；归入 run 目录以保证重放自包含 | **ADR-design-003** |
+| D17 | 源方案未规定「E2E 运行时」与「域实现」的目录关系 | 新增顶层 `compiler/` 承载维度无关 E2E 运行时（`kernel` / `domains/design` / `fixtures` / `runs` / `tests`）；`workflow-transformer/` 为域实现 + 交付包目录——**禁止新增 E2E 代码 / fixture / 产物，但允许并要求按 ADR-003 修正其缺陷**；跨目录只经 CLI/stdio + JSON | 交付包被 E2E 运行时侵入、维度无关层无处安放；污染问题靠沙箱运行解决，不靠冻结缺陷 | **ADR-design-011** |
+| D18 | 无对应源方案条款（新增运行约定） | 参考树回归必须在临时沙箱运行，且**沙箱取自当前工作树而非 `HEAD`**（`tar --exclude='__pycache__' -cf - workflow-transformer \| tar -xf - -C $tmp`，或暂存态 `git archive "$(git write-tree)"`），配 `PYTHONDONTWRITEBYTECODE=1`（**适用范围同 ADR-011 §4：每一个会加载 `workflow-transformer/**/*.py` 的进程，含 `compiler/` 经 CLI 调用域实现时派生的子进程**，不得只给沙箱回归设置）；**禁止**自动化脚本对 `workflow-transformer/` 执行 `git checkout` / `git clean` | `checkout` 还原不出 pristine（未跟踪 `__pycache__` 不还原、import 重生成 `.pyc`、`set -e` 下失败即跳过还原），且会冲掉合法未提交工作；而用 `HEAD` 打沙箱会让回归测到旧代码、工作树调用测到新代码，形成假绿 | **ADR-design-011** |
 
 **未登记即视为不存在**：任何实施方若发现本文与源方案的其他冲突，须先回报 architect 补登，不得自行取舍。
 
@@ -91,7 +93,7 @@ raw_requirement → [内核] VOICE/SH → [RoleExecutor] 语义 patch
 5. **投影 fail-closed（本文前提，不是 ADR-003 的待决项）**：投影器**不得**用默认值替代缺失字段（`neutral`、`首个存活候选`、`note` 兜底 `how`）；缺失即投影失败，交回角色补齐。ADR-design-003 只裁决「改内核还是另建 E2E 投影链」，不裁决这条语义。
 6. **延后校验必须有回流动线**：每个延后项（I2 / I7 / `realizes` / I6 盲区）在阶段矩阵里都要有「阻断什么 → 回哪个阶段 → 谁复算 → 用户是否需重新确认」。**没有回退去向的阻断等于死锁**；S5/S6 的失败必须有合法出路，或明确声明「不回流＝整条重跑」并计入代价。
 7. **`options[].impact[]` 归 Specifier 写**：I7 只读该字段；若无人负责，I7 在 E2E 路径恒不触发，或被迫由 Author 越权代写（违反源方案 §6.4「Author 写文档时倒推需求」）。
-8. **文档落盘约定**：架构文档 → `docs/architecture/<slug>.md`；决策文档 → `docs/adr/ADR-<category>-<nnn>-<slug>.md`；ADR 唯一编号、禁止覆盖；生成物不得落回旧 `design/<req-id>/doc|adr` 布局。**三类投影落点**：终态 artifact（`design/<slug>/artifacts/`）、阶段视图（同目录但必带 `stage_view`，发布检查检出即拒绝）、诊断输出（`design/<slug>/diagnostics/<stage>/`，不是 artifact、不被任何消费者路径命中，见偏离 D16）。**该落点与治理目录重叠，最终布局以 ADR-design-007 为准**（见偏离登记 D4）。
+8. **文档与产物落盘约定**：架构文档 → `docs/architecture/<slug>.md`；决策文档 → `docs/adr/ADR-<category>-<nnn>-<slug>.md`；ADR 唯一编号、禁止覆盖；生成物不得落回旧 `design/<req-id>/doc|adr` 布局。**E2E 运行产物一律落 `compiler/runs/<run_id>/`**（图快照、artifact、handoff、双台账、`raw/`、`events.jsonl`、`diagnostics/`），该目录 gitignore；`compiler/fixtures/` 只存只读输入图。三类投影落点：终态 artifact（run 目录内）、阶段视图（带 `stage_view`，检出即拒绝发布）、诊断输出（`compiler/runs/<run_id>/diagnostics/`，不是 artifact，见 D16/D17）。**治理文档目录与生成物的最终命名空间以 ADR-design-007 为准**（见偏离登记 D4）。
 
 **内核契约不变的范围**：I0–I11 的**语义**不变、34 项回归必须保持绿（**唯一例外**：`ADR-design-003` 登记的「`Positive.test_all_cases_pipeline` 中 DecisionMatrix 因缺同空间推荐载体而阻塞失败」属预期阻塞红，不计为回归失败）；但 `validate.py` 允许按不变量拆分为可独立调用的单元以支持子集调用（现为单函数顺序执行），这属于实现重构成本，已计入「后果 / 代价」。投影器处置已由 `ADR-design-003` 选定选项 A，本文**不承诺「零改动」**。
 

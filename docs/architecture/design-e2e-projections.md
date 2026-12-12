@@ -9,14 +9,16 @@
 
 | 产物 | 去向 | 说明 |
 |---|---|---|
-| 架构文档 | `docs/architecture/<slug>.md` | 视图化投影（context/container/component/deployment），带 `graph_hash` |
-| 决策文档 | `docs/adr/ADR-<category>-<NNN>-<slug>.md` | 每条 ADR 一文件；唯一编号、禁止覆盖 |
-| 需求台账 | `design/<slug>/台账-需求.md` | 已有 `ledger.py` 投影 |
-| 决策台账 | `design/<slug>/台账-决策.md` | 同上 |
-| artifact 信封 | `design/<slug>/artifacts/*.json` | `project.py` 投影，11 份；终态产物**不得**带 `stage_view` |
-| 阶段视图 | `design/<slug>/artifacts/`（带 `stage_view`） | `project_stage()` 中间态投影，**永不进入发布链**；发布检查判据是「检出 `stage_view` 即拒绝」 |
-| 诊断输出 | `design/<slug>/diagnostics/<stage>/` | `project_diagnose()` 只读诊断，**不是 artifact**：不被 `check_artifacts.py` 枚举、必须通不过 artifact schema、不参与任何 AC 验收 |
-| handoff | `design/<slug>/handoff.json` | 是否 S7 必过见 ADR-design-005 |
+| 架构文档 | `docs/architecture/<slug>.md` | 视图化投影（context/container/component/deployment），带 `graph_hash`；治理落点最终待 ADR-007 |
+| 决策文档 | `docs/adr/ADR-<category>-<NNN>-<slug>.md` | 每条 ADR 一文件；唯一编号、禁止覆盖；治理落点最终待 ADR-007 |
+| 需求台账 | `compiler/runs/<run_id>/台账-需求.md` | `ledger.py` 投影（支持 `dest` 参数）；**E2E 产物不得写入 `workflow-transformer/`**（ADR-011 D17） |
+| 决策台账 | `compiler/runs/<run_id>/台账-决策.md` | 同上 |
+| artifact 信封 | `compiler/runs/<run_id>/artifacts/*.json` | `project.py` 投影（输出目录由输入图路径推导，故把图放进 run 目录即可隔离）；终态产物**不得**带 `stage_view` |
+| 阶段视图 | `compiler/runs/<run_id>/artifacts/`（带 `stage_view`） | `project_stage()` 中间态投影，**永不进入发布链**；发布检查判据是「检出 `stage_view` 即拒绝」 |
+| 诊断输出 | `compiler/runs/<run_id>/diagnostics/<stage>/` | `project_diagnose()` 只读诊断，**不是 artifact**：不被 `check_artifacts.py` 枚举、必须通不过 artifact schema、不参与任何 AC 验收 |
+| 运行台账 | `compiler/runs/<run_id>/{events.jsonl,raw/,input_snapshot.json}` | 重放唯一输入源；目录整体 gitignore（ADR-011 §3） |
+| handoff | `compiler/runs/<run_id>/handoff.json` | 是否 S7 必过见 ADR-design-005 |
+| 只读输入图 | `compiler/fixtures/<case>/graph.json` | 入 git，受完整 SHA-256 字节守卫（ADR-011 §5） |
 
 **禁止**落回旧布局 `design/<req-id>/doc|adr`（方案 §5.5 的历史写法）。
 
@@ -54,7 +56,7 @@ graph_hash → artifact.inputs[].hash → …
 | 重放类型 | 依赖 | 可承诺 |
 |---|---|---|
 | 投影重放 | 同一 `graph.json` | **ADR-design-004 未决前仅做规范化后的近似重放，不承诺逐字节**；裁决后按其规范化规则（含派生 `inputs.hash`）验收逐字节一致 |
-| 录像重放 | `runs/<run_id>/raw/*` + `events.jsonl`（含完整 ops 与 `kernel_writes`） | 无 LLM，确定性重放 patch 与门决策；结果逐字节一致（不含 `created_at` 派生字段） |
+| 录像重放 | `compiler/runs/<run_id>/raw/*` + `events.jsonl`（含完整 ops 与 `kernel_writes`） | 无 LLM，确定性重放 patch 与门决策；结果逐字节一致（不含 `created_at` 派生字段） |
 | live 重跑 | 重新调用模型 | **不承诺**逐字节；仅比对不变量与结构 |
 
 把三者混为一谈是最常见的验收造假。

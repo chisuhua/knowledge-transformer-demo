@@ -27,6 +27,8 @@
 
 ## 决策
 
+**实施落点（依 `ADR-design-011`）**：本文的全部修改发生在 **`workflow-transformer/design/`** 内——投影与不变量的实现**全局只有一份，仍在原处**；`compiler/` 只承载 E2E 运行时（runner、台账、GATE 状态机、编排测试），**不得**另写投影或不变量实现，也**不得**以「外部 gate 后置修正产物」的方式替代本文的修正义务。
+
 允许对 `project.py` 做**最小修正**，并新增 `project_stage(stage, graph)`；两者共用**纯 artifact builder**，但**不共用**阶段校验规则、占位策略与发布资格。
 
 ### 1. P1 / P2：缺失即失败，且检查独立于投影
@@ -78,7 +80,7 @@ P3 有两个正交问题：
 **`project_diagnose` 的三条硬约束**：
 1. 放宽集**只有** `{recommendation → null + blocked_reason}`，其余与对应阶段完全一致；
 2. 必须复用同一纯 builder，**不得另写投影逻辑**；
-3. 落点 `diagnostics/<stage>/` 是第三类落点，已登记进 ADR-001 约束 8 与 `design-e2e-projections.md` 产物表；**不得被任何消费者搜索路径命中**（`check_artifacts.py` 只枚举 `artifacts/*.json`），且其 DecisionMatrix 必须**通不过** `decision-matrix.schema.json`（`recommendation: null` 违反 required）——这是「它不是 artifact」的正向证明。
+3. 落点 `compiler/runs/<run_id>/diagnostics/<stage>/` 是第三类落点，已登记进 ADR-001 约束 8 与 `design-e2e-projections.md` 产物表；**不得被任何消费者搜索路径命中**（`check_artifacts.py` 只枚举 `artifacts/*.json`），且其 DecisionMatrix 必须**通不过** `decision-matrix.schema.json`（`recommendation: null` 违反 required）——这是「它不是 artifact」的正向证明。
 
 S5 之后**从更新后的图重新投影**，不得手工覆盖 S4 的 JSON。
 
