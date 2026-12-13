@@ -69,11 +69,16 @@ FROZEN_012 = sorted([
 GROUPS = [["012", "A"], ["0"], ["reproj"]]
 CONSTRAINTS = [("012", "0"), ("A", "0"), ("0", "reproj")]
 
+# change 0 的**冻结路径集**（ADR-010 第 5 版 AC1(b)：判定是**相等**而非子集 ⇒ 额外路径即红）
+FROZEN_0 = sorted([*MAIN_GRAPHS, *PLAN_FIXTURES, MANIFEST])
+
 
 # ---------------------------------------------------------------- git 访问
 def git(*args):
-    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True,
-                          text=True, check=True).stdout
+    # core.quotePath=false：否则非 ASCII 路径被八进制转义并加引号 ⇒ 与 FROZEN_* 的字面
+    # 路径永不相等 ⇒ 「路径集相等」判定会对中文文件名**恒判混入**（2026-12-14 实测）。
+    return subprocess.run(["git", "-c", "core.quotePath=false", *args], cwd=ROOT,
+                          capture_output=True, text=True, check=True).stdout
 
 
 _CACHE = {}
@@ -177,8 +182,18 @@ def identify_steps():
         if any(is_delivery_path(p) and paths[p] in ("M", "R") for p in paths):
             step_reproj = sha
             break
+    # change 0 的**提交窗口** = 从首个改主夹具的提交起、到关闭提交之前（不含）。
+    # ⚠️ 不能写成「所有触碰主夹具的提交」：`b274e5a` 那类**创建**提交（状态 A）与
+    # 012 之前的历史提交会被一并扫进来 ⇒ 判据在 change 0 未落地时就会误红。
+    step_0_all = []
+    if step_0 is not None:
+        order = commit_list()
+        start = order.index(step_0)
+        end = order.index(step_reproj) if step_reproj in order else len(order)
+        step_0_all = [sha for sha in order[start:end]
+                      if any(commit_paths(sha).get(pg) in ("M", "R") for pg in MAIN_GRAPHS)]
     return {"012": step_012, "A": a_commits[-1] if a_commits else None,
-            "A_ALL": a_commits, "0": step_0, "reproj": step_reproj}
+            "A_ALL": a_commits, "0": step_0, "0_ALL": step_0_all, "reproj": step_reproj}
 
 
 # ---------------------------------------------------------------- 交付包新鲜度判定（ADR-011 AC8）
@@ -296,6 +311,115 @@ def path_set_violations(paths, must_contain=(), must_not_contain=(), forbid_text
     return out
 
 
+def path_set_equal_violations(per_commit, frozen):
+    """change 0 的**相等**语义路径集判定（`per_commit` = 各提交的 `{路径: 状态}` 列表）。
+
+    与 `path_set_violations` 的子集语义相对：子集语义**放行任何额外路径** ⇒
+    「顺手多提交一个 `docs/**`」判不出来（BL-2 的裁决要求改成本函数）。
+    规则：① 每个提交的路径集 ⊆ 冻结集；② 全部提交的并集 **== 冻结集**。
+    """
+    out = []
+    union = set()
+    for i, paths in enumerate(per_commit):
+        extra = sorted(set(paths) - set(frozen))
+        if extra:
+            out.append(f"第 {i + 1} 个提交混入冻结集之外的路径：{extra[:3]}")
+        union |= set(paths)
+    missing = sorted(set(frozen) - union)
+    if missing:
+        out.append(f"提交并集缺路径（级联未同批）：{missing[:3]}")
+    return out
+
+
+def change0_content_violations(old, new):
+    """ADR-010 第 5 版 AC1(b) 的**解析级内容判据**（比较同一张夹具改动前后两版）。
+
+    只允许两类变化：
+      ① 新增**恰好一个** `CHOICE` 节点，其 `options[].option_id` 集合 == 该图候选 id 全集
+         （偏离 **D24**：全候选入题，不做物化期过滤）；
+      ② 既有 `assesses` 边上新增/改写的 `note` 键。
+    其余一律红。比较口径 = **解析后的键级差分** ⇒ 键序 / 缩进 / 换行**不算**差异
+    （`h(g)` 以 `sort_keys` 规范化，重格式化不改 `design_hash`）。
+
+    ⚠️ 本函数**不复述定义 D**（那是真源 P7 + 投影器的单实现）：它判的是 D24 的
+    「候选全集」形状，与识别式是两件事 ⇒ 避免出现第二份 `is_arch_choice`。
+    """
+    out = []
+    on = {n["id"]: n for n in old.get("nodes", [])}
+    nn = {n["id"]: n for n in new.get("nodes", [])}
+    added, removed = sorted(set(nn) - set(on)), sorted(set(on) - set(nn))
+    if removed:
+        out.append(f"删了既有节点：{removed[:3]}")
+    if len(added) != 1:
+        out.append(f"新增节点数 = {len(added)}（应为恰好 1）：{added[:3]}")
+    touched = [i for i in on if on[i] != nn.get(i)]
+    if touched:
+        out.append(f"既有节点内容被改动（含增删领域字段 ⇒ 第三维补齐会落在这里）：{touched[:3]}")
+    if len(added) == 1:
+        node = nn[added[0]]
+        if node.get("type") != "CHOICE":
+            out.append(f"新增节点类型 {node.get('type')!r} ≠ CHOICE")
+        all_ids = {n["id"] for n in new.get("nodes", []) if n.get("type") == "OPTION"}
+        got = {o.get("option_id") for o in node.get("options", [])}
+        if got != all_ids:
+            out.append(f"options[] ≠ 候选全集：缺 {sorted(all_ids - got)} 多 {sorted(got - all_ids)}")
+    key = lambda e: (e.get("from"), e.get("to"), e.get("type"))
+    oe = {key(e): e for e in old.get("edges", [])}
+    ne = {key(e): e for e in new.get("edges", [])}
+    if sorted(set(ne) - set(oe)):
+        out.append(f"新增了边：{sorted(set(ne) - set(oe))[:3]}")
+    if sorted(set(oe) - set(ne)):
+        out.append(f"删除了边：{sorted(set(oe) - set(ne))[:3]}")
+    for k in sorted(set(oe) & set(ne), key=str):
+        diff = {kk for kk in set(oe[k]) | set(ne[k]) if oe[k].get(kk) != ne[k].get(kk)}
+        if k[2] != "assesses":
+            if diff:
+                out.append(f"非 assesses 边被改动：{k}（键 {sorted(diff)}）")
+            continue
+        extra = sorted(diff - {"note"})
+        if extra:
+            out.append(f"assesses 边 {k} 除 note 外还有差异键：{extra}")
+        if not str(ne[k].get("note", "")).strip():
+            out.append(f"assesses 边 {k} 的 note 为空")
+    for top in sorted(set(old) | set(new)):
+        if top in ("nodes", "edges"):
+            continue
+        if old.get(top) != new.get(top):
+            out.append(f"顶层键 {top!r} 被改动")
+    return out
+
+
+def plan_fixture_content_violations(old, new):
+    """plan 夹具的允许差异：只有 `design_hash` 与 `critical_path.computed_from` 两个键。
+
+    且要求二者相对基线**已变**、互相**字符串**相等（契约见 `plan/validate_plan.py`：
+    `critical_path.computed_from == plan.design_hash`，是**字符串**而非列表 —— 按列表比较
+    会平凡满足或恒假）。⚠️「等于活图的 `h(g)`」由 plan 层回归判，不在本守卫重写。
+    """
+    out = []
+    if old.get("design_hash") == new.get("design_hash"):
+        out.append("design_hash 未随源图变化")
+    ocp = (old.get("critical_path") or {}).get("computed_from")
+    ncp = (new.get("critical_path") or {}).get("computed_from")
+    if ocp == ncp:
+        out.append("critical_path.computed_from 未随源图变化")
+    if not isinstance(ncp, str) or ncp != new.get("design_hash"):
+        out.append(f"computed_from({ncp!r}) 与 design_hash({new.get('design_hash')!r}) 不字符串相等")
+    if old.get("nodes") != new.get("nodes") or old.get("edges") != new.get("edges"):
+        out.append("plan 夹具的 nodes/edges 被改动（超出级联允许范围）")
+    diff = [k for k in set(old) | set(new)
+            if k not in ("design_hash", "critical_path") and old.get(k) != new.get(k)]
+    if diff:
+        out.append(f"plan 夹具出现级联之外的差异键：{sorted(diff)[:4]}")
+    return out
+
+
+def show_json(ref, path):
+    """读某个提交里的 JSON 文件（`git show` 只读，不动工作树）。"""
+    import json as _json
+    return _json.loads(git("show", f"{ref}:{path}"))
+
+
 # ---------------------------------------------------------------- 守卫
 class LandingOrderTest(unittest.TestCase):
     """落地顺序：硬约束 + 前缀性质。"""
@@ -321,8 +445,8 @@ class LandingOrderTest(unittest.TestCase):
             elif name == "0":
                 self.assertTrue(set(paths) & set(MAIN_GRAPHS), "change 0 必须改五份主夹具")
             elif name == "reproj":
-                self.assertTrue(any(is_artifact_path(p) for p in paths),
-                                "重投影提交必须改 artifacts")
+                self.assertTrue(any(is_delivery_path(p) for p in paths),
+                                "重投影提交必须改交付包（artifacts 或 handoff）")
 
     def test_hard_order_constraints_hold(self):
         self.assertEqual([], order_violations(self.pos, CONSTRAINTS))
@@ -353,23 +477,24 @@ class ChangePathSetTest(unittest.TestCase):
         self.assertEqual(sorted(paths), FROZEN_012,
                          "012 的提交路径集与冻结集不符")
         self.assertNotIn("workflow-transformer/design/project.py", paths)
-        self.assertFalse([p for p in paths if is_artifact_path(p)],
-                         "012 不得碰 artifacts（输出侧级联独立成提交）")
+        self.assertFalse([p for p in paths if is_delivery_path(p)],
+                         "012 不得碰交付包（artifacts 或 handoff；输出侧级联独立成提交）")
 
     def test_change0_path_set(self):
-        """change 0 的 diff：含五份主夹具 + 2 份 plan 夹具 + 清单；不含 schema / 第三维 / artifacts。"""
-        sha = self.steps["0"]
-        if sha is None:
+        """change 0 的 diff：路径集**相等** + 不含 schema / 第三维（ADR-010 第 5 版 AC1(b)）。
+
+        ⚠️ 判定对象是 change 0 的**全部**提交，不只 `identify_steps` 认出的首个提交 ——
+        首个提交干净不代表后续提交干净（roadmap BL-2 的「拆两个提交」形态正是漏洞面）。
+        """
+        shas = self.steps.get("0_ALL") or ([self.steps["0"]] if self.steps["0"] else [])
+        if not shas:
             self.skipTest("change 0 尚未落地")
-        paths = commit_paths(sha)
-        self.assertEqual(
-            [],
-            path_set_violations(
-                paths,
-                must_contain=[*MAIN_GRAPHS, *PLAN_FIXTURES, MANIFEST],
-                must_not_contain=[SCHEMA],
-                forbid_text="data_ownership",
-                text="\n".join(added_lines(sha, MAIN_GRAPHS))))
+        per_commit = [commit_paths(sha) for sha in shas]
+        self.assertEqual([], path_set_equal_violations(per_commit, FROZEN_0))
+        for sha, paths in zip(shas, per_commit):
+            self.assertEqual([], path_set_violations(
+                paths, must_not_contain=[SCHEMA], forbid_text="data_ownership",
+                text="\n".join(added_lines(sha, MAIN_GRAPHS))), f"{sha[:8]} 违反 change 0 的提交边界")
 
     def test_changeA_path_set(self):
         """change A 的**每个**提交：不含任何夹具 / 产物（零夹具改动是它的硬约束）。
@@ -386,8 +511,8 @@ class ChangePathSetTest(unittest.TestCase):
                 must_not_contain=[*MAIN_GRAPHS, SCHEMA],
                 forbid_text="data_ownership",
                 text="\n".join(added_lines(sha, PROJ_FILES))), f"{sha[:8]} 违反 change A 的零夹具约束")
-            self.assertFalse([p for p in paths if is_artifact_path(p)],
-                             f"{sha[:8]}：change A 处投影整次中止（ADR-003 AC3）⇒ 不得有产物 diff")
+            self.assertFalse([p for p in paths if is_delivery_path(p)],
+                             f"{sha[:8]}：change A 处投影整次中止（ADR-003 AC3）⇒ 不得有交付包 diff（含 handoff）")
 
     def test_reprojection_does_not_touch_fixtures(self):
         """重投影提交**只**刷产物，不改夹具（否则两件事的归因不可分离）。"""
@@ -439,9 +564,9 @@ class CascadeTest(unittest.TestCase):
             if not modifies_main_graph(sha):
                 continue
             paths = commit_paths(sha)
-            touched = [p for p in paths if is_artifact_path(p)]
+            touched = [p for p in paths if is_delivery_path(p)]
             self.assertEqual([], touched,
-                             f"{sha[:8]} 同时改了夹具与产物 ⇒ 两件事的归因不可分离")
+                             f"{sha[:8]} 同时改了夹具与交付包（artifacts 或 handoff）⇒ 归因不可分离")
 
 
 class DeliveryFreshnessTest(unittest.TestCase):
@@ -558,6 +683,176 @@ class CheckerSelfTest(unittest.TestCase):
         steps = identify_steps()
         landed = [n for n, s in steps.items() if s]
         self.assertTrue(landed, "一个步骤都没识别出来 ⇒ 签名识别器坏了")
+
+
+
+class Change0ContentTest(unittest.TestCase):
+    """ADR-010 第 5 版 AC1(b) 的**解析级内容判据**（真夹具，change 0 落地后可判）。
+
+    三态：change 0 未落地 ⇒ `skipTest`（**不可判定 ≠ 通过**）。判别力由
+    `Change0CheckerSelfTest` 的合成反例证明，不靠本类的「当前恰好没违规」。
+    """
+
+    def test_fixture_diff_is_only_the_carrier_and_notes(self):
+        steps = identify_steps()
+        shas = steps.get("0_ALL") or []
+        if not shas:
+            self.skipTest("change 0 尚未落地 ⇒ 内容判据不可判定（不是通过）")
+        base, head = f"{shas[0]}^", shas[-1]
+        for path in MAIN_GRAPHS:
+            viol = change0_content_violations(show_json(base, path), show_json(head, path))
+            self.assertEqual([], viol, f"{path}：{viol}")
+
+    def test_plan_fixture_diff_is_only_the_cascade(self):
+        steps = identify_steps()
+        shas = steps.get("0_ALL") or []
+        if not shas:
+            self.skipTest("change 0 尚未落地 ⇒ 级联判据不可判定（不是通过）")
+        base, head = f"{shas[0]}^", shas[-1]
+        for path in PLAN_FIXTURES:
+            viol = plan_fixture_content_violations(show_json(base, path), show_json(head, path))
+            self.assertEqual([], viol, f"{path}：{viol}")
+
+
+class Change0CheckerSelfTest(unittest.TestCase):
+    """反例自检：新加的两条内容判据**必须能红**（BL-5 的教训 = 条数不变 ≠ 判别力不变）。"""
+
+    @staticmethod
+    def _graph():
+        return {"nodes": [{"id": "O-001", "type": "OPTION", "data_ownership": ["中央"]},
+                          {"id": "O-002", "type": "OPTION", "data_ownership": ["本地"]},
+                          {"id": "C-001", "type": "CHOICE", "status": "user_chosen",
+                           "options": [{"option_id": "O-001", "note": None},
+                                       {"option_id": "O-002", "note": None}]},
+                          {"id": "SH-001", "type": "SH"}],
+                "edges": [{"from": "D-001", "to": "O-001", "type": "assesses", "impact": "violated"},
+                          {"from": "D-001", "to": "O-002", "type": "assesses", "impact": "satisfied"},
+                          {"from": "C-001", "to": "D-001", "type": "constrains"}],
+                "meta": {"k": 1}}
+
+    def _carrier(self):
+        """合规的 change 0 结果图：新增一道全候选 CHOICE + 所有 assesses 边带上非空 note。"""
+        new = self._graph()
+        new["nodes"].append({"id": "C-002", "type": "CHOICE", "status": "user_chosen",
+                             "options": [{"option_id": "O-001"}, {"option_id": "O-002"}]})
+        for e in new["edges"]:
+            if e["type"] == "assesses":
+                e["note"] = "依据"
+        return new
+
+    def test_clean_carrier_diff_is_accepted(self):
+        self.assertEqual([], change0_content_violations(self._graph(), self._carrier()))
+
+    def test_reformats_alone_is_not_a_diff(self):
+        """键序 / 缩进不算差异（`h(g)` 以 `sort_keys` 规范化 ⇒ 重格式化不改 `design_hash`）。
+
+        ⚠️ 基准必须是**已合规**的终态图：未补载体 / 未补 note 时判红是**正确行为**
+        （非空 `note` 是对终态的要求，不是对 diff 的要求），不能拿它当「格式误伤」的证据。
+        """
+        import json as _json
+        good = self._carrier()
+        reshuffled = _json.loads(_json.dumps(good, sort_keys=True))
+        self.assertEqual([], change0_content_violations(self._graph(), reshuffled))
+
+    def test_dropping_a_candidate_fires(self):
+        """把被违反的候选滤掉 ⇒ 违反 D24 的全候选入题 ⇒ 必须红。"""
+        new = self._graph()
+        new["nodes"].append({"id": "C-002", "type": "CHOICE", "options": [{"option_id": "O-002"}]})
+        for e in new["edges"]:
+            if e["type"] == "assesses":
+                e["note"] = "x"
+        self.assertTrue(any("候选全集" in v for v in change0_content_violations(self._graph(), new)))
+
+    def test_third_dimension_backfill_fires(self):
+        """给既有 OPTION 补字段（012 那类改动混进 change 0）⇒ 必须红。"""
+        new = self._graph()
+        new["nodes"][0]["data_ownership"] = ["本地", "中央"]
+        new["nodes"].append({"id": "C-002", "type": "CHOICE",
+                             "options": [{"option_id": "O-001"}, {"option_id": "O-002"}]})
+        for e in new["edges"]:
+            if e["type"] == "assesses":
+                e["note"] = "x"
+        self.assertTrue(any("既有节点内容被改动" in v for v in change0_content_violations(self._graph(), new)))
+
+    def test_edge_swap_with_equal_count_fires(self):
+        """「删一条补一条」保持条数不变 ⇒ 必须红（这正是只数条数的假绿面）。"""
+        new = self._graph()
+        new["nodes"].append({"id": "C-002", "type": "CHOICE",
+                             "options": [{"option_id": "O-001"}, {"option_id": "O-002"}]})
+        new["edges"] = [e for e in new["edges"] if not (e["type"] == "assesses" and e["to"] == "O-002")]
+        new["edges"].append({"from": "D-009", "to": "O-001", "type": "assesses", "impact": "hit", "note": "x"})
+        for e in new["edges"]:
+            if e["type"] == "assesses" and "note" not in e:
+                e["note"] = "x"
+        self.assertTrue(change0_content_violations(self._graph(), new))
+
+    def test_extra_key_on_assesses_fires(self):
+        """给 assesses 边顺手加 `how`（schema 合法但越界）⇒ 必须红。"""
+        new = self._graph()
+        new["nodes"].append({"id": "C-002", "type": "CHOICE",
+                             "options": [{"option_id": "O-001"}, {"option_id": "O-002"}]})
+        for e in new["edges"]:
+            if e["type"] == "assesses":
+                e["note"] = "x"
+                e["how"] = "经缓存"
+        self.assertTrue(any("除 note 外" in v for v in change0_content_violations(self._graph(), new)))
+
+    def test_blank_note_fires(self):
+        """补了 `note` 但是空白串 ⇒ 必须红（条件 4 要 `strip() ≠ ""`）。"""
+        new = self._graph()
+        new["nodes"].append({"id": "C-002", "type": "CHOICE",
+                             "options": [{"option_id": "O-001"}, {"option_id": "O-002"}]})
+        for e in new["edges"]:
+            if e["type"] == "assesses":
+                e["note"] = "   "
+        self.assertTrue(any("note 为空" in v for v in change0_content_violations(self._graph(), new)))
+
+    def test_two_new_nodes_fire(self):
+        new = self._graph()
+        new["nodes"].append({"id": "C-002", "type": "CHOICE", "options": [{"option_id": "O-001"}, {"option_id": "O-002"}]})
+        new["nodes"].append({"id": "O-004", "type": "OPTION"})
+        for e in new["edges"]:
+            if e["type"] == "assesses":
+                e["note"] = "x"
+        self.assertTrue(any("新增节点数" in v for v in change0_content_violations(self._graph(), new)))
+
+    def test_top_level_key_change_fires(self):
+        new = self._graph()
+        new["meta"] = {"k": 2}
+        new["nodes"].append({"id": "C-002", "type": "CHOICE", "options": [{"option_id": "O-001"}, {"option_id": "O-002"}]})
+        for e in new["edges"]:
+            if e["type"] == "assesses":
+                e["note"] = "x"
+        self.assertTrue(any("顶层键" in v for v in change0_content_violations(self._graph(), new)))
+
+    def test_path_set_equal_checker_fires(self):
+        """相等语义必须真的比子集语义严：混入额外路径 ⇒ 红；缺路径 ⇒ 红。"""
+        ok = [{p: "M" for p in FROZEN_0}]
+        self.assertEqual([], path_set_equal_violations(ok, FROZEN_0))
+        self.assertTrue(path_set_equal_violations([{p: "M" for p in FROZEN_0} | {"docs/x.md": "M"}], FROZEN_0),
+                        "混入冻结集之外的路径未被判红 ⇒ 相等语义退化成了子集语义")
+        self.assertTrue(path_set_equal_violations([{"a": "M"}], FROZEN_0),
+                        "路径缺失未被判红 ⇒ 级联未同批检不出来")
+        # 两个提交各带一部分 ⇒ 并集相等可接受，但任一提交混入额外路径仍红
+        half = FROZEN_0[:3]
+        rest = FROZEN_0[3:]
+        self.assertEqual([], path_set_equal_violations([{p: "M" for p in half}, {p: "M" for p in rest}], FROZEN_0))
+        self.assertTrue(path_set_equal_violations([{p: "M" for p in half} | {"docs/y.md": "M"},
+                                                   {p: "M" for p in rest}], FROZEN_0))
+
+    def test_plan_content_checker_fires(self):
+        base = {"design_hash": "sha256:old", "nodes": [], "edges": [],
+                "critical_path": {"computed_from": "sha256:old", "derived": True}}
+        good = {"design_hash": "sha256:new", "nodes": [], "edges": [],
+                "critical_path": {"computed_from": "sha256:new", "derived": True}}
+        self.assertEqual([], plan_fixture_content_violations(base, good))
+        self.assertTrue(plan_fixture_content_violations(base, dict(base)), "未重算未被判红")
+        stale = {"design_hash": "sha256:new", "nodes": [], "edges": [],
+                 "critical_path": {"computed_from": "sha256:old", "derived": True}}
+        self.assertTrue(plan_fixture_content_violations(base, stale), "computed_from 未跟着变 ⇒ 必须红")
+        listy = {"design_hash": "sha256:new", "nodes": [], "edges": [],
+                 "critical_path": {"computed_from": ["sha256:new"], "derived": True}}
+        self.assertTrue(plan_fixture_content_violations(base, listy), "computed_from 写成列表未被判红")
 
 
 if __name__ == "__main__":
