@@ -137,6 +137,8 @@ oracle 同时给出**选项 F**（确认记录不入图、校验器直读台账�
 
 - 已用：oracle 1 轮；critic **3 轮**（第 3 轮经用户批准）。**四轮均 REJECT**，每轮各发现一个真实的落地级缺陷：v1 无写入 op、v2 无字段所有权、v3 的 I13 适用域不闭合 + I12④ 判据不可判定。
 - **预算已尽，不再申请第 4 轮。** v4 修的是第 3 轮全部 finding，但**未经复审确认**。
+
+> ⚠️ **本段的两条声明已被 2026-12-14 的第 5 版轮次取代**（原文照留，不改写历史）：① 「不再申请第 4 轮」——用户随后**显式批准**开定向轮（oracle 第 2 轮 + critic 第 4 轮 + 各 1 次复审额度）；② 「v4 未经复审确认」——v4 的物化期过滤不是「未确认」，而是**经实测证伪后被反转**（见下方 **BL-8 / D24**）。
 - 已实际完成的同步：`ADR-design-001` 登记 **D19/D20/D21/D22**（已 grep 验证存在，无悬空引用）、修正 D10/D11 归属、更新 010 范围描述。
 - 仍待办（§8 清单）：`ADR-design-003/009/011`、`docs/architecture/{patch-protocol,stage-validation}` 共 5 个文件的同步（architect）；**`ADR-design-008` 尚未起草且本文对它存在硬依赖**（不可选清单与冲突披露列表结构）；`roadmap.md` / `improvement` 的过期表述（planner）。
 - ADR Status: `Draft`；change 0 与 change A 维持 `blocked`。
@@ -231,4 +233,83 @@ oracle 同时给出**选项 F**（确认记录不入图、校验器直读台账�
 | R2 | critic 第 5 轮 + oracle 复审（只验本批 BLOCKER 是否闭合）——**额度已获用户批准，本批未消耗** | architect |
 | R3 | `.rddf/improvements/design-e2e-flow.md` 的状态标记更正 + change 0 范围表述（现写「补该 CHOICE 与 `assesses.note`」，未含 D24 的全候选口径） | planner |
 | R4 | 010 的 Status 转换（签批判据 S1–S4）与 change 0 解除 blocked | architect |
+| R5 | BL-7（ADR-012 三处文本与 ADR-011 AC8 第 6 条的漂移） | architect |
+
+---
+
+# 第 5 版轮次（2026-12-14）· 定向 BL-1 / BL-2 / BL-8
+
+## 授权与额度
+
+- 用户口令「开 ADR-010 审稿」= 批准开定向轮；随后在路径选项里选 **B（修判据、维持 `Draft`）**，并批准 **oracle + critic 各 1 次定向复审**。
+- 已用：oracle **2 轮**（本轮 = 第 2 轮，定向 BL-1/BL-2，我在跑动中补发 BL-8 并入同轮）；critic **4 轮**（本轮）。两轮结论均 `REJECT`。复审额度已批**未消耗**。
+- ⚠️ **本批以 `general` 门控执行，非 `architect` 名义**：本会话 sid 在 `role.json` 的 `sessions` 分区无登记、顶层 `current_role` 属另一 sid ⇒ `resolveRole` 落点 `default` ⇒ `general`。改写 `role.json` 须用户口令 ⇒ 未自行切换。ADR 决策内容变更按角色矩阵归 `architect`，此处**如实记明出处**，不冒充 architect 署名。
+
+## 意图检查点
+
+- 意图与范围边界由交接文档 + 用户路径选择给定；不存在 ≥2 种合理解读 ⇒ 未单独调 metis（分叉点由用户拍板，非可枚举的歧义）。
+- 审查域：其他审查（项目内 ADR / 机制文档，非 `~/.config/opencode/**` 治理面）。
+
+## 本轮新增实测取证（可复算）
+
+| # | 事实 | 证据 |
+|---|---|---|
+| M1 | 五份夹具里被硬驱动因子判 `violated` 的候选**全部**已是 `rejected_in` 主体；`selected_as` 主体均非 violated | `sample`/`case`：violated=`O-003`，`rejected_in` 主体=`O-002,O-003`，`selected_as`=`O-001`；`case2`/`case3`/`case4`：violated=`O-001,O-003`＝`rejected_in` 主体，`selected_as`=`O-002`。**方向**：`selected_as`/`rejected_in` 均为 `OPTION→ADR`（`validate.py:49-50`） |
+| M2 | ⇒ `E_unselect` 在**当前图**上 = ∅；按 **S4 口径** = 违反集 ⇒ `case2/3/4` 只剩 1 个候选 | 同上，套 P2 |
+| M3 | `status=pending` 的架构选型题 ⇒ `[FAIL] I5 归属性` | 沙箱注入 `validate.py` 实跑 |
+| M4 | `decider ≠ beneficiary` 且 `proxy_note` 为空 ⇒ `[FAIL] I9 主体归属`；`$defs/id` 要求 `C-0NN` | 沙箱注入实跑；`common.schema.json` |
+| M5 | 全候选入题 + `user_chosen` + `chosen` + 按 §2 派生 ⇒ 五图 `validate` FAIL=0 且 `project.py` 全 rc=0（AC7′ 可达） | 沙箱注入实验（`/tmp/opencode/kt9-*`，未入库） |
+| M6 | `test_change0_path_set` 是**子集**语义，而同文件 012 用**相等**语义 ⇒ ADR 文本与自身可执行判据已分叉 | `test_landing_order.py:359-372` vs `:347-357` |
+| M7 | 非 ASCII 路径在 `git diff-tree` 输出里被八进制转义 ⇒ 「路径集相等」判定会对中文文件名**恒判混入** | 改判据后首跑即红，红因是 `workflow-transformer/实施者架构方案.md` 一类文件名 |
+
+## oracle 第 2 轮（定向）
+
+判定 `REJECT`（= BLOCK）：BLOCKER = BL-8，BL-2 亦判 BLOCKER，BL-1 及若干 SHOULD_FIX。
+
+- 采纳：让位对象是 **§1 的物化期过滤**（不是 P7 / schema / 夹具数据）；路径 **(g)**「全候选入题 + 选择期阻断 + 披露」（此路不在我给的 (a)–(e) 清单内，由它补出）；「V 与 P2 必须分列，不得共用定义」；先登记 **D24** 再改真源的顺序硬要求。
+- 采纳：AC1(b) 落到**路径集相等**；`SHA256SUMS` 明文不作证据；`is_artifact_path` → `is_delivery_path`；AC1(c) 补「条目路径集不变」；「拆分提交更差」的决定性理由是 `identify_steps` 只认**首个**改夹具的提交（我原给的「重算两次」非决定性）。
+- **我纠正它两处**：① 推导链把 `rejected_in` 取成 `e['to']`（那是 ADR id），方向错；按正确方向复算后 **π_o 的数值结论一致** ⇒ 采纳结论、替换证据。② 我把 BL-8 原定性为「三条判据互斥、无解」是**说重了**——真实缺陷是「010 从未声明夹具/载体代表哪个求值阶段」，按快照阶段读则自洽。
+
+## critic 第 4 轮（arch 档，定向）
+
+判定 `REJECT` / `mergeable: no` / `scope_exceeded: false`。5 个 BLOCKER：
+
+| # | finding | 处置 |
+|---|---|---|
+| B1 | P2 缺「求值图」⇒ (g) 与 I14 / `expected_hash` 互斥；`V` 与 P2 会分裂成两份定义 | **采纳主体、降级其时序**：真源加 `E_unselect(G)` + 新增 **P2c**；三处引用方各写明求值图。⚠️ 它称「S5 `expected_hash` 漂移 ⇒ ADR-008 AC7 先红」**不成立**：AC7 前件是「仅新增 ADR/DESIGN **节点**」，`rejected_in` 是**边**，且 `ADR-008:112` §5 第三行本就把「补 `rejected_in` ⇒ 收缩 ⇒ 重确认」写成**设计内后果** ⇒ 真实症状两条（条件 4 假绿 + I14 候选域二义），非三条 |
+| B2 | 求值基准是新方向性选择 ⇒ 必须先登记 D24 | **采纳**，按 D24 → 真源 → 引用方 顺序落笔（D24 与真源同一提交原子） |
+| B3 | 决策陈述未同步 ⇒ 文档内自相矛盾 | **采纳并扩面**：除它列 6 处，另扫出 §2「`costs` 为空 ⇒ 不建该候选项」为第 7 处过滤残留，一并改 |
+| B4 | 转 `Accepted` 的两道门未闭合（010 §8 planner 行 / roadmap「不推进 Status」方针行） | **按用户选的路径 B**：本批不转 Status；roadmap 方针行改写为「003/008 维持原方针；010 已开轮但本批仍 Draft」；planner 行标「实质已完成、标记待更正」，其内容归 planner |
+| B5 | `[未可判:008]` 归因错误 ⇒ 永久空洞 | **采纳**：签批小节改**三态** `[已可判]` / `[待实现:design-gate-machine]` / `[未可判:ADR-008]`，并明文「不可判定 ≠ 通过」沿用 §6 末行 |
+| SF | plan 夹具无内容判据 | **采纳并修正口径**：新增 `plan_fixture_content_violations`。⚠️ 它建议的 `plan.design_hash == handoff.design_hash` 在 change 0 处**恒假**（`handoff.json` 仍是 BL-6 窗口内旧值）；我差点把它写进 AC1(b)⑤，自纠后改为「两键均已变 + `computed_from == design_hash` 字符串相等」，「等于活图 `h(g)`」委托 plan 层回归（不在 `compiler/` 写第二份 `h()`） |
+| NIT | 建议新增守卫 G-i（求值图指派只出现在真源） | **不采纳**：引用方被**允许**写「求值图 = 快照图，见 P2」的指派，与禁写对象重叠 ⇒ 必然误红。改由 G-b 的带参定义式承载 |
+
+## 范围扩张的承认（不静默）
+
+我原先声明「只动 AC1、不动 AC2–AC10」。**该边界守不住**：采纳 (g) 后 AC2 第 5 反例（「题内含 violated 候选 ⇒ FAIL」）与新口径直接对立、AC10（「该候选不在 `options[]`」）直接为假 ⇒ 不存在不动 AC2/AC10 的等价写法。本批因此触及 AC2/AC10/§1/I12⑤/§6/选项表/已知限制/§8，并连带 008、009、stage-validation、ADR-001、真源、两份 proposal、roadmap、两份守卫测试。
+
+## 本批实际落点（6 个提交，含本台账自身）
+
+`686c95a` 真源 + D24 + 三处引用方 + G-b/G-h 守卫 ｜ `650e60e` `test_change0_path_set` 改相等 + 两条解析级判据 + 9 条反例自检 + `is_delivery_path` ｜ `f9720ea` 修 `0_ALL` 窗口右界（关闭提交早于 change 0 时不得静默 skip）｜ `d6eadde` ADR-010 第 5 版 + ADR-012 §5 + 两份 proposal ｜ `eb176d0` roadmap + 本台账 ｜ `3397e88` 交接横幅。
+
+- `compiler/tests/test_landing_order.py`：新增 `FROZEN_0`、`0_ALL` 窗口（首个改夹具的提交 → 关闭提交之前）、`path_set_equal_violations`、`change0_content_violations`、`plan_fixture_content_violations`、`Change0ContentTest`（真夹具未落地即 skip）、`Change0CheckerSelfTest`（9 条）；三处 `is_artifact_path` → `is_delivery_path`；`git()` 加 `-c core.quotePath=false`（M7）。
+- `compiler/tests/test_predicate_source.py`：G-b 扩到带参式与缺参旧式、新增 G-h；三条反例自检（带参副本能抓 / 裸调用不误报 / 谓词行锚点）。
+
+## 守卫抓到我自己（记为机制有效性的现场证据）
+
+写完 ADR-010 §8 后 `test_no_definition_copies_outside_truth_source` **报红**：我在描述守卫改动时把 `E_unselect(G) =` / `V_cur(G) =` 两个定义式写进了 ADR（引用方），正好命中 G-b/G-h。⇒ 改为不带 `=` 的指称写法。**连改文档的人都会顺手抄定义** ⇒ 单靠散文纪律不够，G-* 守卫是必要的。
+
+## 验证与状态
+
+- 守卫 `python3 -m unittest discover -s compiler/tests`：**75 项 / 6 skipped**（本批 +13 项、+2 skip）；`sha256sum -c compiler/fixtures/SHA256SUMS`：**6/6 OK**（夹具与 schema 本批零改动）；design 测试 **82 项全绿**；沙箱全系统回归 **82 / 21 / 16 全绿**。
+- `ADR-design-010`：**维持 `Draft`**（路径 B）。change 0 / change A：**维持 `blocked`**。BL-6 stale 窗口：**仍开启**（本批不动夹具 ⇒ 无关闭提交）。提交序列末位（本条台账之前）为 `3397e88`。
+
+## 残留（本批不做）
+
+| # | 内容 | owner |
+|---|---|---|
+| R1 | **BL-9**：CHOICE 节点自身 6 个字段的取值来源（是否需再登记一条 D）⇒ change 0 的硬前置 | architect |
+| R2 | oracle + critic 各 1 次**闭合确认**（只验本批 BLOCKER）——额度已批、**未消耗** | architect |
+| R3 | improvement 的状态标记与 change 0 范围表述（现未含 D24 的全候选口径） | planner |
+| R4 | 010 的 Status 转换（签批判据 S1–S4）与解除 change 0 blocked | architect |
 | R5 | BL-7（ADR-012 三处文本与 ADR-011 AC8 第 6 条的漂移） | architect |
