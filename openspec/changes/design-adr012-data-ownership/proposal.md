@@ -1,0 +1,55 @@
+# design-adr012-data-ownership
+
+> **状态：可开工（受落地顺序约束）** — `ADR-design-012` 已转 `Proposed`（critic 复审 `APPROVE_WITH_CONDITIONS` / `mergeable: yes` / 零 BLOCKER）。
+> ⚠️ **本 change 必须排在 change `design-projection-hardening` 之前**（`ADR-003` **AC7** 要求投影器 fail-closed 先落地时**夹具里必须还没有载体**，否则 `Positive` 的 DecisionMatrix 会**真红**而非「预期阻塞红」）；**且必须排在 change `design-adr010-carrier` 之前**（`ADR-010` AC1(b)：「change 0 时五份 `graph.json` 仅新增该 CHOICE」⇒ change 0 的 diff 不得含本 change 的字段补齐）。完整顺序见 `.rddf/roadmap.md` 的「落地顺序」。
+> ⚠️ **本 change 只交付「载体」**：G2 条件 1 的**三维行为**由 improvement **A3** / change `design-gate-machine` 验收；`ADR-012` 的 **AC5 / AC7 在本 change 保持未勾选**。**禁止**在本 change 新增任何「以 ADR 文本为断言对象」的条件 1 测试。
+
+## Why
+
+`ADR-001` 偏离 **D11** 登记的缺口：源方案 §7.3 G2 条件 1 要求按「组件划分 / 通信机制 / **数据归属** 任一维度不同」判定候选间结构差异，而 `ADR-009` 决策二条件 1 长期只判两维 ⇒ **纯数据归属分歧**（如本地存储 vs 中央存储而组件名相同）会被条件 1 判为「无结构差异」⇒ 合法候选组合被误杀。
+
+`ADR-design-012` 裁决：第三维的载体是 **`OPTION` 节点新增的 `data_ownership` 字段**（必填、非空数组、元素非空串），G2 条件 1 升为**三维析取**（判据形状的真源 = `docs/architecture/design-e2e-predicates.md` **P9**）。本 change 负责把该载体**落地**：改 schema + 补齐全部图 + 建立字节守卫基线。
+
+## What Changes
+
+1. **`workflow-transformer/design/schema/graph.schema.json`**：OPTION 分支新增 `data_ownership`（`{"type":"array","items":{"type":"string","minLength":1},"minItems":1}`），并**进 `required`**；`additionalProperties` 仍为 `false`。
+2. **全部 8 份图**的 **24 个 OPTION 节点**补 `data_ownership`：
+   - 5 份主夹具 `workflow-transformer/design/{sample,case,case2,case3,case4}/graph.json`（各 3 个 OPTION）；
+   - **3 份反例图** `sample/graph-broken.json`、`sample/graph-pregate.json`、`case/graph-nodegate.json`（各 3 个 OPTION）——**必须补**，否则它们会**先在 schema 层被拦**，`run_regression.sh` 只看退出码 ⇒ 旧的 I5 / 门禁演示断言**假绿**。
+   - **值的质量**：每个元素非空串、`strip()` 后非空、不在占位黑名单（`无` / `N/A` / `-` / `TBD` / `待定`）；「确实无数据归属」的方案**也要写一句指名持有者的话**（例：「无独立数据存储：状态仅存在于 X 组件内存」）。
+   - **维度不得是死的**：每份主夹具的三个 OPTION 中**至少两个** `data_ownership` 集合不同（`case4` 的 `O-001` 与 `O-002` 必须不同：中心库 vs 本地库）。
+3. **`compiler/fixtures/SHA256SUMS`**：**首次建立**（`compiler/` 此前不存在 ⇒ **无基线可比**，不是「重算」）。路径集合恰为 ADR-011 §5 的三类来源：五份主夹具 + 权威 schema `workflow-transformer/design/schema/graph.schema.json` + `compiler/fixtures/**`（当前 0 条）；**排除清单自身**；每条哈希由**同一提交的 git blob** 复算，不得读工作树。
+4. **新增测试**（builder 侧）：schema 子集校验（负向）、夹具 lint（占位 / 空白 / 重复）、维度 liveness（集合差异）、语义差分（见验收标准）。
+
+## Out of Scope
+
+- **不改** `workflow-transformer/design/project.py` / `validate.py` / `check_artifacts.py` 的判定逻辑；**不改** `schema/option.schema.json`。
+- **不改** `CHOICE` 分支（它的 `options[].option_id` 不是 OPTION 节点；`additionalProperties:false` 会拒绝误加）。
+- **不实现** G2 条件 1 的判定（属 change `design-gate-machine`）。
+- **不实现** 内核物化架构选型 CHOICE（属 change `design-e2e-runtime` / `design-gate-machine`）。
+- **不重投影** 任何 artifact / `handoff.json`（`handoff.json` 的重导出**当前无 owner** ⇒ backlog，见 `.rddf/roadmap.md`）。
+- 不改 plan / exec 两维；不收紧 `data_ownership` 的取值词表（ADR-012 明示不裁决）。
+
+## 验收标准
+
+> 断言对象一律是**工具可取的事实**（schema 解析结果 / 子 schema 直接校验 / 图内容 / 提交 diff / 清单内容）；**禁止**用 grep ADR 文本充当判据。
+
+- [ ] **D1 schema 形状**：解析 `graph.schema.json` 的 OPTION 分支 ⇒ `required` 恰为原 7 键 + `data_ownership`；`properties` 键集合恰为原 7 键 + `data_ownership`；`data_ownership` 子 schema **深等于** `{"type":"array","items":{"type":"string","minLength":1},"minItems":1}`；`additionalProperties` 仍为 `false`。**反例**：漏 `properties`、改成可选、把 `minItems` 加到 `decomposition` 上 ⇒ 红。
+- [ ] **D2 必填 / 非空 / 元素非空的负向校验**：**直接对 OPTION 子 schema** 验证候选节点（**不得**只断言顶层 `oneOf` 的泛化文本）：删键 ⇒ `validator == "required"`；值 `[]` ⇒ `validator == "minItems"` 且 `validator_value == 1`；值 `[""]` ⇒ `validator == "minLength"`。
+- [ ] **D3 取值覆盖与值质量**：24 个 OPTION 节点**全部**有 `data_ownership`；每个元素非空串、`strip()` 后非空、长度 ≥ 6、不在占位黑名单；无重复项。**反例**：任一节点写 `["无"]` / `[""]` / `["N/A"]` ⇒ 红。
+- [ ] **D4 维度不是死的**：`case4` 的 `O-001` 与 `O-002` 集合**不相等**；每份主夹具**至少两个** OPTION 的集合不同（豁免须逐案写明理由并进本提案）。**反例**：24 处全写同一数组 ⇒ 红。
+- [ ] **D5 无附带改动（语义差分）**：对父提交与新提交**逐图**做语义差分 —— 从新图**删掉** `data_ownership` 后，与父提交图的解析结果**完全相等**（相等 ⇒ 抓不到重排 / 误改 / 丢字段）；提交路径集恰为「schema + 8 份 `graph.json` + `SHA256SUMS` + 新增测试文件」，**不含** `project.py` / `validate.py` / `option.schema.json` / `artifacts/**` / `handoff.json`。**反例**：顺带重排某份夹具或改 `costs` ⇒ 红。
+- [ ] **D6 清单完整性**：新清单的**路径集合**恰为 ADR-011 §5 的三类来源（域条目 6 条 + `compiler/fixtures/**` 当前 0 条），**无增无减**；逐条哈希由**同一提交的 `git cat-file blob`** 复算相等（**不得**读工作树）；`sha256sum -c` 从仓库根通过；清单**不含自身**；`compiler/fixtures/` 下除清单外无未登记文件。⚠️ **「首次建立」而非「重算」**：父提交**不存在**该清单 ⇒ 本 AC 的基线是「路径集合 + git blob 复算」，**不是**「与旧清单逐条比对」。
+- [ ] **D7 反例图仍有判别力**：`run_regression.sh` 第三节**不得只看退出码** —— 断言 `graph-pregate.json` 仍报 `I5 归属性`、`graph-nodegate.json` 仍报其原定门禁项、`graph-broken.json` 的 8 处缺陷仍**可达**（不能先被 schema 拦掉）。**反例**：三份图因缺 `data_ownership` 先在 schema 层被拦、退出码仍非零 ⇒ 旧断言**假绿** ⇒ 红。
+- [ ] **D8 回归与沙箱**：既有 **34 项**（`Negative 22 + Contract 8 + LedgerGuards 2` + `Positive` 的 **2 个**方法）全绿，**在临时沙箱中**运行（`tar --exclude='__pycache__' | tar -x` + `PYTHONDONTWRITEBYTECODE=1`，**禁止** `git checkout` / `git clean`）；既有 34 项的**名称作为子集**保留（新增测试另计，**不得**删除或改名）。**反例**：为凑绿删掉 `test_I2_orphan_option` ⇒ 红。
+- [ ] **D9 提交原子性**：schema、24 处 OPTION 补齐、清单**同属一次提交**；父提交三者皆无；`git diff --name-only <sha>^ <sha>` 等于冻结路径集。**反例**：schema 一个提交、夹具下一个提交 ⇒ 红。
+- [ ] **D10 后续 handoff**：本提案与 tasks 明确写「条件 1 的三维行为由 A3 / change `design-gate-machine` 验收」，`ADR-012` 的 **AC5 / AC7 在本 change 保持未勾选**；improvement **A3** 增补三条边界用例：`["a","b"]` vs `["b","a"]` ⇒ **无差异**；`["a","a"]` vs `["a"]` ⇒ **无差异**；`["A"]` vs `["a"]`、`["a "]` vs `["a"]` ⇒ **有差异**（不做 casefold / trim）。
+
+## Impact
+
+- **代码**：**零** `.py` 改动（本 change 只改 schema + 图 + 清单 + 新增测试）。
+- **schema**：一次增量（OPTION 分支新增 1 个必填字段）。
+- **图**：8 份 `graph.json`、24 个 OPTION 节点。
+- **产物落点**：`compiler/fixtures/SHA256SUMS`（**首次建立**）。
+- **风险**：`h(g)` 变化 ⇒ 已提交的 `artifacts/**` 与 `handoff.json` 的哈希失配 ⇒ 本 change **不得**重投影（无 owner）⇒ 登记为 backlog；**重投影**统一在最后一次夹具改动之后由 change `design-projection-hardening` 的 AC8 执行体完成（见 `.rddf/roadmap.md` 的 **BL-3**）。
+- **流程路径**：**本路径未启用 `rdd-builder` skill** —— 缺 `.rddf/state/.arch-handoff.json`（架构工作以手写 ADR 完成，未走 `rdd-arch`），且规则禁止手写 handoff 伪造前置。实施走 builder 内置流程或 `rdd-quick` 旁路（由用户裁决）。

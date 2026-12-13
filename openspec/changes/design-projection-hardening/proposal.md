@@ -1,6 +1,8 @@
 # design-projection-hardening
 
-> **状态：`blocked`（未解锁）** — 本提案的旧版写「不依赖任何未决 ADR，可立即开工」，该结论已被 `ADR-design-011` 推翻：目录边界（域实现留原处、E2E 运行时落 `compiler/`）与参考树运行方式（沙箱快照、禁止 `git checkout`）是开工前置。**解锁条件** = `ADR-design-011` §6 的 9 项同步清单全部完成并转 `Accepted`（见 `.rddf/roadmap.md` 的「开工门禁」）。在此之前不得按本提案改动任何代码。
+> **状态：`blocked`（未解锁）** — 本提案的旧版写「不依赖任何未决 ADR，可立即开工」，该结论已被 `ADR-design-011` 推翻：目录边界（域实现留原处、E2E 运行时落 `compiler/`）与参考树运行方式（沙箱快照、禁止 `git checkout`）是开工前置。**解锁条件** = `ADR-design-011` §6 的 **10 项**同步清单全部完成并转 `Accepted`（见 `.rddf/roadmap.md` 的「开工门禁」）。在此之前不得按本提案改动任何代码。
+>
+> ⚠️ **追加前置（2026-12-13）**：本 change 的执行**必须排在** change `design-adr012-data-ownership` **之后**（schema 增量 + 五份夹具 15 个 OPTION 补 `data_ownership` 先落，夹具基线才稳定），且**必须早于** change `design-adr010-carrier`（载体落地）——理由：`ADR-003` **AC7** 要求本 change 验收时 `Positive.test_all_cases_pipeline` 的 DecisionMatrix 步骤**唯一失败原因是 `MISSING_ARCH_RECOMMENDATION`** ⇒ **本 change 执行时夹具里必须还没有载体**；而 **AC7′** 要求载体落地后 DecisionMatrix **成功** ⇒ 投影器必须先按 P3 读同空间载体。完整顺序与破坏后果见 `.rddf/roadmap.md` 的「落地顺序」。此外，本 change 的 **11 份 artifact 重投影提交必须排在最后一次夹具改动之后**（即 change 0 之后），见 `.rddf/roadmap.md` 的 **BL-3**。
 
 ## Why
 
@@ -39,7 +41,7 @@
 - [ ] **AC-A5 时钟契约**：同注入串两次投影逐字节一致；未注入且无 `run_clock` ⇒ 失败；同次进程内不同 artifact 时间值唯一。**不得**声称「同图重放逐字节一致」（ADR-004 未决）。
 - [ ] **AC-A6 通道边界**：`project_stage("S4")` 在无 ADR 的图上成功且必带 `stage_view`；终态产物出现 `stage_view` ⇒ 发布检查拒绝；`project_diagnose` 输出不在 `artifacts/` 下、**通不过** `decision-matrix.schema.json`、时钟缺失时同样失败。
 - [ ] **AC-A7 归属判定解耦**：构造「推荐 A、用户选 B、ADR 只 `rejected_in` C」的图，`check_artifacts` 不误报 FAIL。
-- [ ] **AC-A8 不变量守卫**：`graph.schema.json` 与五份 `graph.json` 字节不变（`git diff --stat` 为空）。
+- [ ] **AC-A8 不变量守卫**：`graph.schema.json` 与五份 `graph.json` 字节不变（`git diff --stat` 为空）。**作用域澄清**：本 AC 约束**本 change 自己的 diff**；本 change 按落地顺序排在两个夹具改造 change **之后** ⇒ 其执行时的字节基线**已是**改后的夹具与 schema，「字节不变」指**本 change 不得再改**。
 - [ ] **AC-A9 拆分可用性**：`validate_stage("G2")` 可只跑 ADR-009 激活子集（I2/I7 关闭），且在最小完整合法 G2 图上通过——这是 change C 的前置能力。
 - [ ] **AC-A10 落点边界（依 ADR-design-011）**：`compiler/**/*.py` 不含投影或 I0–I11 判定逻辑；`compiler/domains/**` 下无任何 `.py`；`compiler/` 不 import `workflow-transformer/**` 符号；由 `compiler/tests/test_single_impl.py` 的 AST 断言验证。E2E 运行前后 `git status --porcelain --untracked-files=all --ignored=traditional workflow-transformer` 的集合相同且无新增 `__pycache__`/`*.pyc`。
 
