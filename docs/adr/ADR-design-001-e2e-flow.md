@@ -33,7 +33,7 @@
 - ADR-design-007：产物命名空间与落盘布局（生成物落在 `docs/architecture` / `docs/adr` 会与治理序列重叠，多项目只剩 slug 区分）
 - ADR-design-008：G1 展示面是否含推荐（源方案 §7.2/§9.3 要求含推荐，但推荐由 S4 生成）
 - ADR-design-009：G2 闸门强度（已起草 Draft：源方案 §7.3 条件 6「十二条不变量通过」改为**逐子句激活 + 七条条件**，见 `docs/adr/ADR-design-009-g2-gate.md`）
-- ADR-design-010：**选择与确认的机判载体**。范围包含四件事——① `CHOICE.options[].option_id` ↔ `OPTION.id` 的绑定表示（加边 / 加字段 / 根字段，由 010 裁决，**不得由实施方自行选定**）；② 架构推荐的同空间载体；③ `relaxes` → 确认事件的引用字段；④ 条件 4/6 优先级（I8 > 条件4 > 条件6）在图上的可判定表达，以及「数据归属」维度载体（D11）。它是 **ADR-design-003 与 009 的共同硬前置**
+- ADR-design-010：**选择与确认的机判载体**。裁决结果（第 4 版）：① 绑定不用加边/加根字段，改由**内核在 S4 物化「架构选型 CHOICE」**、其 `options[].option_id` 直接取 `OPTION.id`；② 架构推荐载体 = 该题的 `recommendation.option`；③ `relaxes` 的确认引用**不入图**，由校验器经 `--events` 直读台账（I13）；④ 条件 4/6 优先级的图上表达**已由 I12⑤ 承接**。**不含**「数据归属」维度载体（D11）——它需要给 OPTION 增领域字段，属 schema 增量演进 ⇒ 另立 **ADR-design-012**。010 仍是 **ADR-003 与 009 的硬前置**
 
 ## 对源方案的偏离登记
 
@@ -50,8 +50,8 @@
 | D7 | §6.1 权限矩阵未列 `options[].impact[]` 的写者 | 归 **Specifier**（与 §4.4「question/options 归 Specifier」一致） | I7 只读 impact[]；无归属则 I7 恒不触发或被迫由 Author 越权代写 | 本文约束 7 |
 | D8 | §7.3 G2 条件 4「有 violated 硬驱动因子的候选已 rejected_in」 | G2 改判「violated 候选须有 `assesses.note` 依据并列入展示面不可选清单」；`rejected_in` 归属校验移到 S5，并**收紧为「须有 `rejected_in` 且无 `selected_as`」**（源方案未言明的收紧） | `rejected_in` 在 S5 才生成；`CHOICE.options[].option_id` 与 `OPTION.id` 是两个标识空间且无 `selects` 绑定边，任何跨空间比较恒真 | **ADR-design-009** |
 | D9 | §7.3 G2 无「已选选项削弱硬需求须用户知情确认」这条条件 | G2 **新增条件 6**：覆盖全部非 pending 的 CHOICE（含 G1 已决项），冲突须有内核签发的确认记录，且被放宽的 REQ 不得由 EXT 支撑 | 源方案把 I7 的补救留给 Author 写 `relaxes`，等于模型替用户决定硬需求可放宽；确认权必须回到用户 | **ADR-design-009** |
-| D10 | §5.2 拓扑列有 `CHOICE ──selects──▶ OPTION`，但 schema 边枚举与 ETYPE 均未落地 | 承认为**缺口**并列为硬前置，不由实施方自行加边 | 无绑定时「G2 冻结了哪个候选」与「ADR 选中的是用户批准的那个」均不可机判 | **ADR-design-010** |
-| D11 | §7.3 条件 1「组件划分 / 通信机制 / 数据归属任一不同」 | G2 只判 `decomposition` **或** `mechanisms` 两个集合维度；**数据归属维度无图内载体**，不纳入判定 | OPTION 节点无数据归属字段，且本文不改 schema；若忽略该维度会导致合法候选被误杀，故显式登记为收窄 | **ADR-design-010**（载体扩展） |
+| D10 | §5.2 拓扑列有 `CHOICE ──selects──▶ OPTION`，但 schema 边枚举与 ETYPE 均未落地 | **不需要该边**：由内核在 S3 之后物化「架构选型 CHOICE」，令其 `options[].option_id` 直接取 `OPTION` 节点 id（详见 D19），绑定即成立；实施方仍不得自行加 `selects` 边 | 无绑定时「G2 冻结了哪个候选」与「ADR 选中的是用户批准的那个」均不可机判；而 `option_id` 本是无约束自由字符串，故绑定可在不改 schema 下表达 | **ADR-design-010** |
+| D11 | §7.3 条件 1「组件划分 / 通信机制 / 数据归属任一维度不同」 | G2 只判 `decomposition` **或** `mechanisms` 两个集合维度；**数据归属维度无图内载体**，不纳入判定 | OPTION 节点无数据归属字段，且相关 ADR 均要求不改 `graph.schema.json`；若忽略该维度会导致合法候选被误杀，故显式登记为收窄 | **ADR-design-012**（需给 OPTION 增领域字段，属 schema 增量演进；不再指派给 010） |
 | D12 | §9 / `project.py:189,201`：`top3_regrets` 取首个 ADR 的负面后果，不足三条补通用套话 | 改为取**被推荐 OPTION 的 `costs` 前 3 项**；缺失即失败、不足三条取全部、删除套话补位；展示面标题由「Top-3」改为「最可能后悔（≤3 项）」 | 用户改选后「首个 ADR 的后果」与「Evaluator 的推荐」会拼接错对象；套话使占位值进入事实产物 | **ADR-design-003** |
 | D13 | §7.3 条件 2 字面写 `constrains`（v1.1 changelog 已把 DRIVER→OPTION 改判为 `assesses`，但 §7.3 未同步） | G2 条件 2 以 `assesses` 边判定 | 沿用 §7.3 字面会实现成错误的边类型 | **ADR-design-009** |
 | D14 | §7.5「G2 第二次驳回 → 接受推荐 或 回 G1」 | 保留两个出口，但**「接受推荐」要求推荐项自身不触发条件 4** | 否则恒 violated 的候选可借「接受推荐」绕过闸门 | **ADR-design-009** |
@@ -59,6 +59,10 @@
 | D16 | 源方案无「诊断输出」落点 | 新增第三类落点 `compiler/runs/<run_id>/diagnostics/`：不是 artifact、不被消费者搜索路径命中、不参与 AC 验收 | ADR-010 未落地前需要一条不产出事实产物的观察通道；归入 run 目录以保证重放自包含 | **ADR-design-003** |
 | D17 | 源方案未规定「E2E 运行时」与「域实现」的目录关系 | 新增顶层 `compiler/` 承载维度无关 E2E 运行时（`kernel` / `domains/design` / `fixtures` / `runs` / `tests`）；`workflow-transformer/` 为域实现 + 交付包目录——**禁止新增 E2E 代码 / fixture / 产物，但允许并要求按 ADR-003 修正其缺陷**；跨目录只经 CLI/stdio + JSON | 交付包被 E2E 运行时侵入、维度无关层无处安放；污染问题靠沙箱运行解决，不靠冻结缺陷 | **ADR-design-011** |
 | D18 | 无对应源方案条款（新增运行约定） | 参考树回归必须在临时沙箱运行，且**沙箱取自当前工作树而非 `HEAD`**（`tar --exclude='__pycache__' -cf - workflow-transformer \| tar -xf - -C $tmp`，或暂存态 `git archive "$(git write-tree)"`），配 `PYTHONDONTWRITEBYTECODE=1`（**适用范围同 ADR-011 §4：每一个会加载 `workflow-transformer/**/*.py` 的进程，含 `compiler/` 经 CLI 调用域实现时派生的子进程**，不得只给沙箱回归设置）；**禁止**自动化脚本对 `workflow-transformer/` 执行 `git checkout` / `git clean` | `checkout` 还原不出 pristine（未跟踪 `__pycache__` 不还原、import 重生成 `.pyc`、`set -e` 下失败即跳过还原），且会冲掉合法未提交工作；而用 `HEAD` 打沙箱会让回归测到旧代码、工作树调用测到新代码，形成假绿 | **ADR-design-011** |
+| D19 | §4.2 把 CHOICE 限定为「价值/偏好/混合」三类用户题，未涵盖架构方案本身 | **架构方案的选择也建模为一道 CHOICE**：由**内核在 S3 之后**物化，其 `options[].option_id` 直接取 `OPTION` 节点 id；`recommendation.option`（S4）与 `chosen`（G2）同处一个标识空间 | 这是 AC9「选择一致」可判定的前提；`option_id` 本就是无约束自由字符串，故不需改 schema。与「让 Specifier 预知候选」有本质区别：写入者是内核、时点在 OPTION 存在之后 | **ADR-design-010** |
+| D20 | I0–I11 为既有集合 | 新增 **I12（架构选型唯一性与一致性）** 与 **I13（放宽确认闭环，经 `--events` 读台账）**，均为**附加**不变量，不改 I0–I11 的语义与判定内容 | 无绑定时 AC9 恒真、`relaxes` 无引用载体；仅靠事件台账自觉不足以机判 | **ADR-design-010** |
+| D21 | 约束 2 规定 `CHOICE.options[].consequence` 归 Driver（S1.5）、约束 7 规定 `options[].impact[]` 归 Specifier（S1），且「禁止空占位通过」 | **架构选型题是例外**：其 `options[]` 的 `label`/`difference`/`consequence` 由**内核在 S4 从 OPTION 既有字段按规范化规则派生**（`label` 含 `OPTION.id` 以保证同题内唯一；`difference` 分段输出并按字典序规范化；`consequence` 按 `costs` 原序拼接）；`costs` 为空数组 ⇒ 不建该候选并 FAIL 回 S3，不得占位 | 该题在 S3 之后才存在，Driver/Specifier 的时点均已过去，且阶段鉴权会拒 S4 提交；强行让它们补写等于把架构候选属性冒充用户价值后果 | **ADR-design-010** |
+| D22 | §7.3 / ADR-009 条件 6 声称覆盖**全部**非 pending 的 CHOICE | **架构选型题不参与 REQ 削弱判定**：其 `options[].impact[]` 固定为空，削弱关系由 `assesses`（OPTION × DRIVER）表达；**值层题的 `impact[]` 通道不变** | 两个来源并存会造成同一削弱双写且可能互相矛盾；但若不显式登记，等同于静默掏空条件 6 在架构题上的适用范围 | **ADR-design-010** |
 
 **未登记即视为不存在**：任何实施方若发现本文与源方案的其他冲突，须先回报 architect 补登，不得自行取舍。
 
@@ -136,8 +140,8 @@ raw_requirement → [内核] VOICE/SH → [RoleExecutor] 语义 patch
 - [ ] **AC8** 语义接缝：给 `falsifier`、`serves.how`、claim/assessment 依据放唯一哨兵，逐跳断言到达声明的消费者，而非只做字段名 grep。
 - [ ] **AC9** 决策一致性分两条断言（**不要求四项同为一家**）：
   - **推荐一致**：DecisionMatrix 的推荐必须落在 `OPTION.id` 集合内，且与图内**同空间的架构推荐载体**一致；
-  - **选择一致**：`CHOICE.chosen` 与 ADR `selected_as` 一致——**该项依赖 ADR-design-010 的候选绑定**，绑定未落地前只能验「CHOICE 空间内 chosen 与 options[].option_id 唯一命中」，不得声称跨空间一致。
-  - ⚠ 已知缺口：`CHOICE.options[].option_id`（`a`/`b`）与 `OPTION.id`（`O-001`）是两个不相交的标识空间，图内无 `selects` 绑定边；任何跨空间的等式比较**恒真或恒假**，不得写成判据。
+  - **选择一致**：`CHOICE.chosen` 与 ADR `selected_as` 一致——依 **D19**，架构选型 CHOICE 的 `chosen` 与 `options[].option_id` 均取 `OPTION` 节点 id，故该等式**同空间可判**，由 **I12④** 执行；载体未落地（change 0 未完成）时该项仍不可验收。
+  - ⚠ 历史缺口说明：在 D19 之前，`CHOICE.options[].option_id`（`a`/`b`）与 `OPTION.id`（`O-001`）分属两个标识空间且无绑定边，任何跨空间等式比较恒真或恒假；**该缺陷不得以「自行加 `selects` 边」绕过**（见 D10）。
   - 推荐项**允许**被用户合法否决；用户改选后，`recommendation` 保留原值、`chosen` 记录新值，两者不一致是**正常审计信息**，不得为迎合而重写推荐历史。
   - 缺评、空泛 acceptance、无依据 deal-breaker、占位符不得发布。
 - [ ] **AC10** 六类对抗场景（截断流、重复/过期 patch、跨 Architect canary、删除 `assesses`、空泛判据/无依据 claim、falsifier/serves.how 接缝丢失）全部阻断发布。
