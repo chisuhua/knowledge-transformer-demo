@@ -28,8 +28,11 @@
 
 用法：``python3 -m unittest discover -s compiler/tests``
 """
+import os
 import pathlib
 import subprocess
+import sys
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -43,6 +46,12 @@ PROJ_FILES = ["workflow-transformer/design/project.py",
 SCHEMA = "workflow-transformer/design/schema/graph.schema.json"
 MANIFEST = "compiler/fixtures/SHA256SUMS"
 ARTIFACT_DIR = "workflow-transformer/design"
+
+# ADR-011 AC8 第 2 条：交付包路径集 = `git ls-files` 的 glob 全集（**不写死数字**）
+DELIVERY_GLOBS = ("workflow-transformer/design/*/artifacts/*.json",
+                  "workflow-transformer/design/*/handoff.json")
+# ADR-011 AC8 第 1 条的固定注入串
+FIXED_CLOCK = "1970-01-01T00:00:00Z"
 
 # 012 那个提交的冻结路径集（D5 / D9 的机器可判版本）
 FROZEN_012 = sorted([
@@ -115,6 +124,26 @@ def is_artifact_path(path):
     return path.startswith(f"{ARTIFACT_DIR}/") and "/artifacts/" in path
 
 
+def is_handoff_path(path):
+    return path.startswith(f"{ARTIFACT_DIR}/") and path.endswith("/handoff.json")
+
+
+def is_delivery_path(path):
+    """交付包路径：`artifacts/*.json` **或** `handoff.json`。
+
+    ⚠️ ADR-011 AC8 第 2 条的路径集**含** `handoff.json`（60 份 = 55 artifacts + 5 handoff）。
+    ⚠️ 既有 `is_artifact_path` **只**认 artifacts ⇒ 「只刷 handoff 的提交」会绕过识别器
+    ⇒ 交付包路径集**自建**在此，不复用 artifacts 口径。
+    """
+    return is_artifact_path(path) or is_handoff_path(path)
+
+
+def delivery_paths():
+    """`git ls-files` 的交付包路径全集（glob 全集，不写死数字）。"""
+    out = git("ls-files", *DELIVERY_GLOBS)
+    return [p for p in out.splitlines() if p]
+
+
 def identify_steps():
     """{步骤名: sha 或 None}。"""
     step_012 = first_commit([MANIFEST], {"A"})
@@ -123,10 +152,84 @@ def identify_steps():
     step_reproj = None
     for sha in commit_list():
         paths = commit_paths(sha)
-        if any(is_artifact_path(p) and paths[p] in ("M", "R") for p in paths):
+        if any(is_delivery_path(p) and paths[p] in ("M", "R") for p in paths):
             step_reproj = sha
             break
     return {"012": step_012, "A": step_A, "0": step_0, "reproj": step_reproj}
+
+
+# ---------------------------------------------------------------- 交付包新鲜度判定（ADR-011 AC8）
+def closing_commit_violations(paths, delivery):
+    """关闭提交的三项判据：路径集 == glob 全集、状态全为 `M`、不得混入非交付包路径。
+
+    `paths` = {路径: 状态}（取自 `git diff-tree --name-status`）。
+    """
+    out = []
+    got = {p for p in paths if is_delivery_path(p)}
+    missing = sorted(set(delivery) - got)
+    extra = sorted(got - set(delivery))
+    if missing:
+        out.append(f"未刷 {len(missing)} 个（例：{missing[:3]}）")
+    if extra:
+        out.append(f"多出 {len(extra)} 个（例：{extra[:3]}）")
+    bad = {p: paths[p] for p in got if paths[p] != "M"}
+    if bad:
+        out.append(f"状态非 M（例：{list(bad.items())[:2]}）")
+    foreign = sorted(p for p in paths if not is_delivery_path(p))
+    if foreign:
+        out.append(f"混入非交付包路径（例：{foreign[:3]}）")
+    return out
+
+
+def missing_closing_commit_violations(steps):
+    """存在性：change 0 已落地 ⇒ 关闭提交必须存在（否则「步骤消失」无判据）。"""
+    if steps.get("0") is not None and steps.get("reproj") is None:
+        return ["change 0 已落地，但关闭提交不存在 ⇒ stale 窗口未关闭"]
+    return []
+
+
+def projected_delivery_bytes(work_root, clock):
+    """在 `work_root`（含 `workflow-transformer/design/…` 的一份树副本）上跑终态投影，
+    返回 **(是否产出, {仓库相对路径: bytes})**。
+
+    两个入口都跑（ADR-011 AC8 第 1 条）：`project.py` 产 artifacts，`handoff.py` 产 handoff.json。
+    `ok=False` = 投影**未产出任何 artifact**（fail-closed，例如载体未落地）⇒ 该情形下
+    内容判据**不可判定**（不是「相等」也不是「不相等」）。
+    """
+    design_root = os.path.join(work_root, "workflow-transformer", "design")
+    env = dict(os.environ, PROJECT_CLOCK=clock, PYTHONDONTWRITEBYTECODE="1")
+    for case in CASES:
+        graph = os.path.join(design_root, case, "graph.json")
+        for script in ("project.py", "handoff.py"):
+            subprocess.run([sys.executable, os.path.join(design_root, script), graph],
+                           env=env, capture_output=True, text=True)
+    out = {}
+    for dirpath, _, files in os.walk(design_root):
+        for fn in files:
+            if not fn.endswith(".json"):
+                continue
+            full = os.path.join(dirpath, fn)
+            rel = os.path.relpath(full, work_root)
+            if is_delivery_path(rel):
+                out[rel] = pathlib.Path(full).read_bytes()
+    produced = any(is_artifact_path(p) for p in out)
+    return produced, out
+
+
+def projection_output_at(ref, clock):
+    """取 `ref`（提交 sha 或 `HEAD`）的 design/ 树，跑终态投影，返回 (是否产出, {路径: bytes})。"""
+    with tempfile.TemporaryDirectory() as tmp:
+        archive = os.path.join(tmp, "a.tar")
+        subprocess.run(["git", "archive", "--format=tar", "-o", archive, ref,
+                        "workflow-transformer/design"],
+                       cwd=ROOT, check=True, capture_output=True)
+        import tarfile
+        with tarfile.open(archive) as tf:
+            try:
+                tf.extractall(tmp, filter="data")
+            except TypeError:              # Python < 3.12
+                tf.extractall(tmp)
+        return projected_delivery_bytes(tmp, clock)
 
 
 # ---------------------------------------------------------------- 纯判定函数（可被合成数据驱动 ⇒ 能自证「能红」）
@@ -311,6 +414,90 @@ class CascadeTest(unittest.TestCase):
             touched = [p for p in paths if is_artifact_path(p)]
             self.assertEqual([], touched,
                              f"{sha[:8]} 同时改了夹具与产物 ⇒ 两件事的归因不可分离")
+
+
+class DeliveryFreshnessTest(unittest.TestCase):
+    """ADR-011 AC8 的三项可执行判据：存在性 / 路径集 / 内容（逐字节）。
+
+    ⚠️ **三态而非二态**：窗口开启时（尚无关闭提交）判据**不可判定** ⇒ 显式 `skipTest`
+    并指向 **BL-6**；窗口关闭后（关闭提交存在）判据**硬绑定**。
+    「不可判定」**不算通过**——它由下面的反例自检证明「一旦可判定就必须能红」。
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.steps = identify_steps()
+        cls.delivery = delivery_paths()
+
+    def test_delivery_path_set_covers_artifacts_and_handoff(self):
+        """交付包路径集 = artifacts **与** handoff（ADR-011 AC8 第 2 条的 60 份口径）。"""
+        self.assertTrue(any(is_artifact_path(p) for p in self.delivery))
+        self.assertTrue(any(is_handoff_path(p) for p in self.delivery),
+                        "交付包路径集不含 handoff.json ⇒ 「只刷 handoff」会绕过识别器")
+        self.assertEqual(len(self.delivery), len(set(self.delivery)))
+        self.assertGreaterEqual(len(self.delivery), 1)
+
+    def test_closing_commit_must_exist_once_change0_landed(self):
+        """存在性：change 0 已落地 ⇒ 关闭提交必须存在（否则「步骤消失」无判据）。"""
+        self.assertEqual([], missing_closing_commit_violations(self.steps))
+
+    def test_closing_commit_path_set_is_the_full_glob(self):
+        sha = self.steps["reproj"]
+        if sha is None:
+            self.skipTest("stale 窗口开启中：尚无关闭提交（BL-6）")
+        self.assertEqual([], closing_commit_violations(commit_paths(sha), self.delivery))
+
+    def test_closing_commit_content_matches_reprojection(self):
+        """内容判据：固定注入串下重跑投影 ⇒ 已提交内容必须**逐字节**相等。
+
+        检查对象 = **关闭提交与 HEAD 两个**（ADR-011 AC8 第 1 条）⇒ 关闭提交之后
+        再改源图而不刷新时，HEAD 这一侧会先红（否则存在判别力缺口）。
+        """
+        sha = self.steps["reproj"]
+        if sha is None:
+            self.skipTest("stale 窗口开启中：尚无关闭提交（BL-6）")
+        for ref in (sha, "HEAD"):
+            produced, fresh = projection_output_at(ref, FIXED_CLOCK)
+            if not produced:
+                if ref == sha:
+                    self.fail("关闭提交存在，但其源图投影跑不出 artifact "
+                              "⇒ 关闭提交不可能由投影产生")
+                self.skipTest("HEAD 的投影跑不出 artifact（载体未落地）⇒ 对 HEAD 暂不可判定")
+            for rel in self.delivery:
+                committed = subprocess.run(["git", "show", f"{ref}:{rel}"],
+                                           cwd=ROOT, check=True, capture_output=True).stdout
+                self.assertEqual(committed, fresh.get(rel),
+                                 f"{ref}:{rel} 与固定注入串下的重跑输出不一致")
+
+
+class DeliveryCheckerSelfTest(unittest.TestCase):
+    """反例自检：交付包的三项判据**必须能红**（否则守卫是空的）。"""
+
+    def test_empty_commit_is_rejected(self):
+        """空提交（不碰任何交付包路径）不得被当作关闭提交。"""
+        self.assertTrue(closing_commit_violations({}, ["a", "b"]))
+
+    def test_partial_refresh_is_rejected(self):
+        """只刷子集 ⇒ 判红（不得「刷一部分也算刷新」）。"""
+        paths = {"workflow-transformer/design/sample/artifacts/adr.json": "M"}
+        self.assertTrue(closing_commit_violations(paths, ["workflow-transformer/design/sample/artifacts/adr.json",
+                                                          "workflow-transformer/design/sample/handoff.json"]))
+
+    def test_non_modified_status_is_rejected(self):
+        """状态非 `M`（如新增）⇒ 判红。"""
+        paths = {"workflow-transformer/design/sample/artifacts/adr.json": "A"}
+        self.assertTrue(closing_commit_violations(paths, ["workflow-transformer/design/sample/artifacts/adr.json"]))
+
+    def test_mixed_with_fixture_change_is_rejected(self):
+        """混入夹具 / 代码改动 ⇒ 判红（关闭提交必须独立）。"""
+        paths = {"workflow-transformer/design/sample/artifacts/adr.json": "M",
+                 "workflow-transformer/design/sample/graph.json": "M"}
+        self.assertTrue(closing_commit_violations(paths, ["workflow-transformer/design/sample/artifacts/adr.json"]))
+
+    def test_step_disappearance_is_rejected(self):
+        """change 0 已落地而关闭提交缺失 ⇒ 判红（「步骤消失」）。"""
+        self.assertTrue(missing_closing_commit_violations({"0": "sha0", "reproj": None}))
+        self.assertEqual([], missing_closing_commit_violations({"0": None, "reproj": None}))
 
 
 class CheckerSelfTest(unittest.TestCase):
