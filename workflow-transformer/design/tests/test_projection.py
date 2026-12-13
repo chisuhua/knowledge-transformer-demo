@@ -47,6 +47,45 @@ def artifact_objs(graph_path):
     return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(d.glob("*.json"))]
 
 
+CARRIER_ID = "C-004"
+
+
+def carrier_graph(case="sample"):
+    """在 `case` 的图上**在内存里**加一道满足 P7 的架构选型题，返回图 dict。
+
+    ⚠️ 这是**测试替身**：真正的载体由 change `design-adr010-carrier`（ADR-010 的内核
+    物化）写入夹具。此处只用于验证「推荐取自载体」与时钟契约的**端到端**行为，
+    **不得**当作载体规格引用（规格在 `ADR-010 §2`）。
+    """
+    g = json.loads((DESIGN / case / "graph.json").read_text(encoding="utf-8"))
+    g["nodes"].append({
+        "id": CARRIER_ID, "type": "CHOICE",
+        "question": "架构选型：数据放在哪里？",
+        "options": [
+            {"option_id": "O-001", "label": "O-001 · 单文件 · 纯文本",
+             "difference": "基准项(推荐)", "consequence": "代价: 无索引"},
+            {"option_id": "O-002", "label": "O-002 · 单文件 · 嵌入式库",
+             "difference": "Δmechanisms: +[嵌入式库] -[]", "consequence": "代价: 启动慢"},
+            {"option_id": "O-003", "label": "O-003 · 常驻服务",
+             "difference": "Δdecomposition: +[服务进程] -[]", "consequence": "代价: 运维"},
+        ],
+        "deadline_stage": "GATE2", "default_if_silent": "O-001",
+        "status": "user_chosen", "chosen": "O-001",
+        "decider": "user", "beneficiary": "user",
+        "recommendation": {"option": "O-001", "reason": "唯一不违反硬约束",
+                           "flip_condition": "若需多设备同步"},
+    })
+    return g
+
+
+def write_graph(g, tmp, name="graph.json"):
+    d = pathlib.Path(tmp) / "case"
+    d.mkdir(parents=True, exist_ok=True)
+    p = d / name
+    p.write_text(json.dumps(g, ensure_ascii=False), encoding="utf-8")
+    return p
+
+
 def artifact_bytes(graph_path):
     d = pathlib.Path(graph_path).parent / "artifacts"
     return {p.name: p.read_bytes() for p in sorted(d.glob("*.json"))}
@@ -63,16 +102,17 @@ class ClockContractTest(unittest.TestCase):
 
     def test_same_injected_clock_is_byte_identical(self):
         with tempfile.TemporaryDirectory() as t1, tempfile.TemporaryDirectory() as t2:
-            g1, g2 = tree_copy("sample", t1), tree_copy("sample", t2)
+            g1, g2 = write_graph(carrier_graph(), t1), write_graph(carrier_graph(), t2)
             project(g1, clock=CLOCK)
             project(g2, clock=CLOCK)
             self.assertEqual(artifact_bytes(g1), artifact_bytes(g2),
                              "同一注入串 ⇒ 两次投影必须逐字节一致")
-            self.assertTrue(artifact_bytes(g1), "投影未产出任何 artifact ⇒ 判据恒真")
+            self.assertEqual(11, len(artifact_bytes(g1)),
+                             "投影应产出 11 份 artifact（否则判据可能恒真）")
 
     def test_all_artifacts_share_one_timestamp(self):
         with tempfile.TemporaryDirectory() as t:
-            g = tree_copy("sample", t)
+            g = write_graph(carrier_graph(), t)
             project(g, clock=CLOCK)
             stamps = {o["created_at"] for o in artifact_objs(g)}
             self.assertEqual({CLOCK}, stamps,
@@ -82,7 +122,7 @@ class ClockContractTest(unittest.TestCase):
         """注入值原样写入：不解析、不改格式、不换时区。"""
         odd = "2030-01-02T03:04:05+00:00"
         with tempfile.TemporaryDirectory() as t:
-            g = tree_copy("sample", t)
+            g = write_graph(carrier_graph(), t)
             project(g, clock=odd)
             stamps = {o["created_at"] for o in artifact_objs(g)}
             self.assertEqual({odd}, stamps)
@@ -117,6 +157,108 @@ class ClockContractTest(unittest.TestCase):
         src = pathlib.Path(project_module.__file__).read_text(encoding="utf-8")
         self.assertNotIn("datetime", src,
                          "project.py 不得再有任何挂钟调用点")
+
+
+# ---------------------------------------------------------------- Task 2：P3 fail-closed
+def _choice(cid, option_ids, recommendation=None):
+    node = {"id": cid, "type": "CHOICE",
+            "options": [{"option_id": x} for x in option_ids]}
+    if recommendation is not None:
+        node["recommendation"] = {"option": recommendation}
+    return node
+
+
+def _graph(*choices, opt_ids=("O-001", "O-002", "O-003")):
+    nodes = [{"id": x, "type": "OPTION"} for x in opt_ids] + list(choices)
+    return {"nodes": nodes, "edges": []}
+
+
+class ArchChoiceRecognitionTest(unittest.TestCase):
+    """P7（定义 D）：架构选型题的识别式，**纯函数级**反例自检。"""
+
+    def test_accepts_choice_whose_option_ids_are_option_nodes(self):
+        g = _graph(_choice("C-001", ["O-001", "O-002"], recommendation="O-001"))
+        self.assertEqual(["C-001"], [c["id"] for c in project_module.find_arch_choice(g)])
+
+    def test_rejects_value_choice_with_free_option_ids(self):
+        """需求题（options 是 `a`/`b`/`c`）**不是**载体 —— 即便它带 recommendation。"""
+        g = _graph(_choice("C-001", ["a", "b"], recommendation="a"))
+        self.assertEqual([], project_module.find_arch_choice(g))
+
+    def test_rejects_single_option(self):
+        """`len(options) ≥ 2` 是定义 D 的一部分。"""
+        g = _graph(_choice("C-001", ["O-001"], recommendation="O-001"))
+        self.assertEqual([], project_module.find_arch_choice(g))
+
+    def test_rejects_partial_overlap(self):
+        """只要有一个 `option_id` 不在 `OPTION.id` 集合内就整体不成立。"""
+        g = _graph(_choice("C-001", ["O-001", "a"], recommendation="O-001"))
+        self.assertEqual([], project_module.find_arch_choice(g))
+
+
+class RecommendationSourceTest(unittest.TestCase):
+    """ADR-003 §2 / AC3：投影器不得自己发明推荐。"""
+
+    def test_fixtures_have_no_carrier_and_abort_with_zero_artifacts(self):
+        """五份夹具当前**没有**载体 ⇒ 每份都必须在 P3 中止，且零 artifact 写出。
+
+        ⚠️ 这是 change A 的**期望状态**（ADR-003 AC7）：载体由 change 0 物化。
+        """
+        for c in CASES:
+            with self.subTest(case=c), tempfile.TemporaryDirectory() as tmp:
+                g = tree_copy(c, tmp)
+                with self.assertRaises(ProjectionError) as cm:
+                    project(g, clock=CLOCK)
+                self.assertEqual("MISSING_ARCH_RECOMMENDATION", cm.exception.code)
+                self.assertFalse((pathlib.Path(g).parent / "artifacts").exists(),
+                                 "失败时不得写出任何 artifact（零写出）")
+
+    def test_no_carrier_reason_is_reported(self):
+        err = None
+        with tempfile.TemporaryDirectory() as tmp:
+            g = tree_copy("sample", tmp)
+            with self.assertRaises(ProjectionError) as cm:
+                project(g, clock=CLOCK)
+            err = cm.exception
+        self.assertEqual("no_arch_choice", err.affected[0]["reason"])
+
+    def test_multiple_carriers_abort(self):
+        g = _graph(_choice("C-001", ["O-001", "O-002"], recommendation="O-001"),
+                   _choice("C-002", ["O-001", "O-002"], recommendation="O-002"))
+        with self.assertRaises(ProjectionError) as cm:
+            project_module.resolve_arch_recommendation(g)
+        self.assertEqual("multiple_arch_choices", cm.exception.affected[0]["reason"])
+        self.assertEqual(["C-001", "C-002"], cm.exception.affected[0]["choices"])
+
+    def test_recommendation_outside_option_ids_aborts(self):
+        g = _graph(_choice("C-001", ["O-001", "O-002"], recommendation="O-999"))
+        with self.assertRaises(ProjectionError) as cm:
+            project_module.resolve_arch_recommendation(g)
+        self.assertEqual("recommendation_not_an_option_id", cm.exception.affected[0]["reason"])
+
+    def test_missing_recommendation_key_aborts(self):
+        g = _graph(_choice("C-001", ["O-001", "O-002"]))
+        with self.assertRaises(ProjectionError):
+            project_module.resolve_arch_recommendation(g)
+
+    def test_valid_carrier_is_accepted(self):
+        """正向对照：满足 P7 且推荐值合法 ⇒ 返回该 OPTION.id（否则上面的负例可能恒真）。"""
+        g = _graph(_choice("C-001", ["O-001", "O-002"], recommendation="O-002"))
+        self.assertEqual("O-002", project_module.resolve_arch_recommendation(g))
+
+    def test_recommendation_is_taken_from_the_carrier(self):
+        """端到端：DM 的推荐值取自载体的 `recommendation.option`（不是 `alive[0]`）。"""
+        with tempfile.TemporaryDirectory() as t:
+            g = write_graph(carrier_graph(), t)
+            project(g, clock=CLOCK)
+            dm = json.loads((pathlib.Path(g).parent / "artifacts" / "decision-matrix.json")
+                            .read_text(encoding="utf-8"))
+            self.assertEqual("O-001", dm["recommendation"]["option"])
+
+    def test_no_alive_fallback_remains(self):
+        """反例自检：`alive[0]` 兜底必须已被删除（P3 的缺陷本体）。"""
+        src = pathlib.Path(project_module.__file__).read_text(encoding="utf-8")
+        self.assertNotIn("alive[0]", src)
 
 
 if __name__ == "__main__":

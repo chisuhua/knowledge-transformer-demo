@@ -69,21 +69,38 @@ class Positive(unittest.TestCase):
                 self.assertEqual(fails(run_graph(load(c))), [], f"{c} 应全绿")
 
     def test_all_cases_pipeline(self):
-        # 投影时钟必须注入（ADR-003 AC4）：未注入时投影按设计失败 ⇒ 给子进程固定串
+        """AC-A2：五案例的 DecisionMatrix 投影**唯一**失败原因是
+        `MISSING_ARCH_RECOMMENDATION` —— 断言对象是**错误对象字段**，不看 returncode。
+
+        ⚠️ change A 执行时夹具里**还没有载体**（`ADR-003` **AC7**）⇒ 投影按设计
+        fail-closed 且**零写出** ⇒ `check_artifacts.py` 无法跑（它需要 artifact）。
+        载体由 change `design-adr010-carrier` 物化；届时本条按 **AC7′** 转为「投影成功」。
+        台账类脚本不读 artifact，仍照常跑。
+        """
         env = dict(os.environ, PROJECT_CLOCK="1970-01-01T00:00:00Z")
         for c in CASES:
-            # 沙箱：投影与台账都**就地写盘**（ADR-011 §4）⇒ 在临时副本上跑，
-            # 否则在工作树里跑一次测试就会改写 58 个派生文件（artifact / handoff / 台账）。
+            # 沙箱：投影与台账都**就地写盘**（ADR-011 §4）⇒ 在临时副本上跑。
             with self.subTest(case=c), tempfile.TemporaryDirectory() as tmp:
                 work = os.path.join(tmp, c)
                 os.makedirs(work)
                 graph = os.path.join(work, "graph.json")
                 shutil.copy(gpath(c), graph)
-                for script in ["project.py", "check_artifacts.py", "ledger.py", "check_ledgers.py"]:
-                    r = subprocess.run([sys.executable, os.path.join(DESIGN, script), graph],
-                                       capture_output=True, text=True, cwd=ROOT, env=env)
-                    self.assertEqual(r.returncode, 0,
-                                     f"{c}/{script} 失败:\n{r.stdout[-800:]}{r.stderr[-400:]}")
+
+                r = subprocess.run([sys.executable, os.path.join(DESIGN, "project.py"), graph],
+                                   capture_output=True, text=True, cwd=ROOT, env=env)
+                self.assertNotEqual(0, r.returncode, f"{c}: 无载体时投影必须失败")
+                err = json.loads(r.stderr.strip().splitlines()[-1])
+                self.assertEqual("MISSING_ARCH_RECOMMENDATION", err.get("code"),
+                                 f"{c}: 唯一的失败原因必须是缺载体，实际 {err}")
+                self.assertTrue(err.get("affected"), f"{c}: 结构化错误必须带 affected")
+                self.assertFalse(os.path.exists(os.path.join(work, "artifacts")),
+                                 f"{c}: 失败时不得写出任何 artifact")
+
+                for script in ["ledger.py", "check_ledgers.py"]:
+                    r2 = subprocess.run([sys.executable, os.path.join(DESIGN, script), graph],
+                                        capture_output=True, text=True, cwd=ROOT, env=env)
+                    self.assertEqual(r2.returncode, 0,
+                                     f"{c}/{script} 失败:\n{r2.stdout[-800:]}{r2.stderr[-400:]}")
 
 
 class Negative(unittest.TestCase):

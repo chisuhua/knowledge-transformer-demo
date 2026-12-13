@@ -144,10 +144,25 @@ def delivery_paths():
     return [p for p in out.splitlines() if p]
 
 
+def commits_touching(paths, statuses=("M", "R", "A")):
+    """所有**触碰** `paths` 且状态属于 `statuses` 的提交（按时间正序）。"""
+    out = []
+    for sha in commit_list():
+        got = commit_paths(sha)
+        if any(got.get(p) in statuses for p in paths):
+            out.append(sha)
+    return out
+
+
 def identify_steps():
-    """{步骤名: sha 或 None}。"""
+    """{步骤名: sha 或 None}。
+
+    ⚠️ **change A 是多提交的**（C1…C7 逐 Task 提交）⇒ 不能只认「首个改 `project.py`
+    的提交」，否则后续提交的 path-set 约束会被静默漏检。`A_ALL` 保存**全部**提交，
+    排序判据取**最后一个**（change A 完成于最后一次 `project.py` 改动）。
+    """
     step_012 = first_commit([MANIFEST], {"A"})
-    step_A = first_commit(PROJ_FILES, {"M", "R"})
+    a_commits = commits_touching(PROJ_FILES, {"M", "R"})
     step_0 = first_commit(MAIN_GRAPHS, {"M", "R"}, exclude=(step_012,) if step_012 else ())
     step_reproj = None
     for sha in commit_list():
@@ -155,7 +170,8 @@ def identify_steps():
         if any(is_delivery_path(p) and paths[p] in ("M", "R") for p in paths):
             step_reproj = sha
             break
-    return {"012": step_012, "A": step_A, "0": step_0, "reproj": step_reproj}
+    return {"012": step_012, "A": a_commits[-1] if a_commits else None,
+            "A_ALL": a_commits, "0": step_0, "reproj": step_reproj}
 
 
 # ---------------------------------------------------------------- 交付包新鲜度判定（ADR-011 AC8）
@@ -281,13 +297,14 @@ class LandingOrderTest(unittest.TestCase):
     def setUpClass(cls):
         cls.commits = commit_list()
         cls.steps = identify_steps()
+        # 只给**标量步骤**建序号（`A_ALL` 是列表，不参与排序判据）
         cls.pos = {name: (cls.commits.index(sha) if sha else None)
-                   for name, sha in cls.steps.items()}
+                   for name, sha in cls.steps.items() if not isinstance(sha, list)}
 
     def test_steps_are_identified_by_path_signature(self):
         """每个已识别出的步骤都必须真的触碰它声称触碰的路径（防识别器自说自话）。"""
         for name, sha in self.steps.items():
-            if sha is None:
+            if isinstance(sha, list) or sha is None:
                 continue
             paths = commit_paths(sha)
             if name == "012":
@@ -348,18 +365,22 @@ class ChangePathSetTest(unittest.TestCase):
                 text="\n".join(added_lines(sha))))
 
     def test_changeA_path_set(self):
-        """change A 的 diff：**不含**任何夹具 / 产物（零夹具改动是它的硬约束）。"""
-        sha = self.steps["A"]
-        if sha is None:
+        """change A 的**每个**提交：不含任何夹具 / 产物（零夹具改动是它的硬约束）。
+
+        ⚠️ 逐个检查 —— change A 是 C1…C7 多提交，只查首个会漏掉后续提交。
+        """
+        commits = self.steps["A_ALL"]
+        if not commits:
             self.skipTest("change A 尚未落地")
-        paths = commit_paths(sha)
-        self.assertEqual([], path_set_violations(
-            paths,
-            must_not_contain=[*MAIN_GRAPHS, SCHEMA],
-            forbid_text="data_ownership",
-            text="\n".join(added_lines(sha))))
-        self.assertFalse([p for p in paths if is_artifact_path(p)],
-                         "change A 处投影整次中止（ADR-003 AC3）⇒ 不得有产物 diff")
+        for sha in commits:
+            paths = commit_paths(sha)
+            self.assertEqual([], path_set_violations(
+                paths,
+                must_not_contain=[*MAIN_GRAPHS, SCHEMA],
+                forbid_text="data_ownership",
+                text="\n".join(added_lines(sha))), f"{sha[:8]} 违反 change A 的零夹具约束")
+            self.assertFalse([p for p in paths if is_artifact_path(p)],
+                             f"{sha[:8]}：change A 处投影整次中止（ADR-003 AC3）⇒ 不得有产物 diff")
 
     def test_reprojection_does_not_touch_fixtures(self):
         """重投影提交**只**刷产物，不改夹具（否则两件事的归因不可分离）。"""

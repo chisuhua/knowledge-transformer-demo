@@ -87,6 +87,48 @@ def by_type(g, t):
     return [n for n in g["nodes"] if n["type"] == t]
 
 
+def find_arch_choice(g):
+    """按 **P7**（定义 D）取架构选型题。
+
+    定义 D：`is_arch_choice(c) ⇔ len(c.options) ≥ 2 且 ∀o ∈ c.options: o.option_id ∈ OPTION.id`
+    （真源 = `docs/architecture/design-e2e-predicates.md` **P7**）。
+
+    ⚠️ **禁止**按「带 `recommendation`」或「`deadline_stage=GATE2`」识别 —— 实测均会
+    误取需求题（其 `options[].option_id` 是 `a`/`b`/`c`，与 `OPTION.id` 不相交）。
+    ⚠️ D19（内核物化载体）落地前，`options[].option_id` 与 `OPTION.id` 恒不相交
+    ⇒ 本函数**恒返回空** ⇒ 投影按 ADR-003 §2 fail-closed。这是**期望状态**，不是缺陷。
+    """
+    opt_ids = {n["id"] for n in g["nodes"] if n.get("type") == "OPTION"}
+    return [c for c in by_type(g, "CHOICE")
+            if len(c.get("options") or []) >= 2
+            and all(o.get("option_id") in opt_ids for o in c["options"])]
+
+
+def resolve_arch_recommendation(g):
+    """取被推荐的 `OPTION.id`；无载体 / 歧义 / 值不合法 ⇒ 结构化失败。
+
+    ADR-design-003 §2 / AC3：**不得**回退到首个存活候选，**也不得**把 `a`/`b`
+    改写成看起来像 `O-001` 的值（那是代行 ADR-010 的决策）。
+    本 change 只用一个错误码 `MISSING_ARCH_RECOMMENDATION`，具体分支进 `affected`。
+    """
+    hits = find_arch_choice(g)
+    if not hits:
+        raise ProjectionError("MISSING_ARCH_RECOMMENDATION",
+                              [{"reason": "no_arch_choice",
+                                "hint": "图内没有满足 P7 的架构选型题（载体由 ADR-010 物化）"}])
+    if len(hits) > 1:
+        # P7：支持范围是**单架构选型图**；多个 ⇒ 阻断待人工裁决（无出路的阻断等于死锁）
+        raise ProjectionError("MISSING_ARCH_RECOMMENDATION",
+                              [{"reason": "multiple_arch_choices",
+                                "choices": [c["id"] for c in hits]}])
+    rec = (hits[0].get("recommendation") or {}).get("option")
+    opt_ids = {n["id"] for n in g["nodes"] if n.get("type") == "OPTION"}
+    if rec not in opt_ids:
+        raise ProjectionError("MISSING_ARCH_RECOMMENDATION",
+                              [{"reason": "recommendation_not_an_option_id", "value": rec}])
+    return rec
+
+
 def project(graph_path, clock=None):
     # 时钟只解析一次（ADR-design-003 AC4）；此处用闭包注入，使 10 处 `env(…)`
     # 调用点无需逐个改签名 —— 它们读的是本函数内的 `env`，不是模块级的 `_env`。
@@ -221,8 +263,9 @@ def project(graph_path, clock=None):
     breakers = [{"option": o["id"], "driver": d}
                 for o in opt_nodes for d in hard if matrix[o["id"]][d] == "violated"]
 
-    alive = [o["id"] for o in opt_nodes if not any(b["option"] == o["id"] for b in breakers)]
-    chosen = alive[0] if alive else opt_nodes[0]["id"]
+    # P3：推荐必须取自**同空间载体**（ADR-003 §2）。缺失 / 歧义 / 值不合法 ⇒ 整次中止，
+    # 不写出任何 artifact。**不得**回退到首个存活候选（那是 P3 的缺陷本身）。
+    chosen = resolve_arch_recommendation(g)
     adr_neg = [n for n in by_type(g, "ADR")][0]["consequences"]["negative"]
 
     dm = env("DM-001", "DecisionMatrix", "evaluator",
