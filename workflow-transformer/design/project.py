@@ -14,7 +14,6 @@ import hashlib
 import json
 import os
 import sys
-from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -29,7 +28,38 @@ def h(obj):
     return "sha256:" + hashlib.sha256(canon(obj).encode()).hexdigest()[:16]
 
 
-def env(aid, atype, role, inputs, graph_hash):
+class ProjectionError(Exception):
+    """结构化投影错误（ADR-design-003 §2：不是 SystemExit 文本，可被上层消费）。
+
+    `code` 是稳定的机读标识，`affected` 列出受影响的对象，便于门禁与回退路由。
+    """
+
+    def __init__(self, code, affected=None):
+        super().__init__(code)
+        self.code = code
+        self.affected = list(affected or [])
+
+    def to_dict(self):
+        return {"code": self.code, "affected": self.affected}
+
+
+def resolve_clock(clock=None):
+    """解析投影时钟：显式参数 > 环境变量 `PROJECT_CLOCK` > 失败。
+
+    ADR-design-003 AC4：注入值**原样写入**（不解析、不规范化、不改时区）；
+    未注入且无 `run_clock` 记录 ⇒ 失败。**禁止**回退到挂钟 —— 那正是 P4 的缺陷。
+    一次投影只调用一次，结果透传给全部 artifact（同次投影共用同一时间值）。
+    """
+    if clock:
+        return clock
+    injected = os.environ.get("PROJECT_CLOCK")
+    if injected:
+        return injected
+    raise ProjectionError("MISSING_CLOCK",
+                          [{"hint": "注入 PROJECT_CLOCK 或显式传 clock="}])
+
+
+def _env(aid, atype, role, inputs, graph_hash, clock):
     return {
         "id": aid,
         "type": atype,
@@ -44,7 +74,7 @@ def env(aid, atype, role, inputs, graph_hash):
             "prompt_hash": "sha256:" + hashlib.sha256(role.encode()).hexdigest()[:8],
         },
         "inputs": inputs,
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": clock,
         "validation": {"passed": True, "graph_hash": graph_hash},
     }
 
@@ -57,7 +87,14 @@ def by_type(g, t):
     return [n for n in g["nodes"] if n["type"] == t]
 
 
-def project(graph_path):
+def project(graph_path, clock=None):
+    # 时钟只解析一次（ADR-design-003 AC4）；此处用闭包注入，使 10 处 `env(…)`
+    # 调用点无需逐个改签名 —— 它们读的是本函数内的 `env`，不是模块级的 `_env`。
+    clock = resolve_clock(clock)
+
+    def env(aid, atype, role, inputs, graph_hash):
+        return _env(aid, atype, role, inputs, graph_hash, clock)
+
     g = json.load(open(graph_path, encoding="utf-8"))
     rep = graph_validate(graph_path)
     bad = [i for i in rep.items if i[0] == "FAIL"]
@@ -301,4 +338,9 @@ def project(graph_path):
 
 
 if __name__ == "__main__":
-    project(sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "sample", "graph.json"))
+    try:
+        project(sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "sample", "graph.json"))
+    except ProjectionError as e:
+        # 结构化错误（ADR-design-003 §2）：机读 JSON 进 stderr，退出码 2
+        print(json.dumps(e.to_dict(), ensure_ascii=False), file=sys.stderr)
+        sys.exit(2)

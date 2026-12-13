@@ -14,6 +14,7 @@ NEGATIVE 的判定方式是：变异后必须出现指定 FAIL 文案。
 import copy
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -68,11 +69,19 @@ class Positive(unittest.TestCase):
                 self.assertEqual(fails(run_graph(load(c))), [], f"{c} 应全绿")
 
     def test_all_cases_pipeline(self):
+        # 投影时钟必须注入（ADR-003 AC4）：未注入时投影按设计失败 ⇒ 给子进程固定串
+        env = dict(os.environ, PROJECT_CLOCK="1970-01-01T00:00:00Z")
         for c in CASES:
-            with self.subTest(case=c):
+            # 沙箱：投影与台账都**就地写盘**（ADR-011 §4）⇒ 在临时副本上跑，
+            # 否则在工作树里跑一次测试就会改写 58 个派生文件（artifact / handoff / 台账）。
+            with self.subTest(case=c), tempfile.TemporaryDirectory() as tmp:
+                work = os.path.join(tmp, c)
+                os.makedirs(work)
+                graph = os.path.join(work, "graph.json")
+                shutil.copy(gpath(c), graph)
                 for script in ["project.py", "check_artifacts.py", "ledger.py", "check_ledgers.py"]:
-                    r = subprocess.run([sys.executable, os.path.join(DESIGN, script), gpath(c)],
-                                       capture_output=True, text=True, cwd=ROOT)
+                    r = subprocess.run([sys.executable, os.path.join(DESIGN, script), graph],
+                                       capture_output=True, text=True, cwd=ROOT, env=env)
                     self.assertEqual(r.returncode, 0,
                                      f"{c}/{script} 失败:\n{r.stdout[-800:]}{r.stderr[-400:]}")
 
@@ -212,9 +221,15 @@ class Contract(unittest.TestCase):
             with self.subTest(case=c):
                 import handoff
                 rec = handoff.export(gpath(c))
-                with open(os.path.join(DESIGN, c, "handoff.json"), "w", encoding="utf-8") as f:
+                # 沙箱：handoff 落临时文件并经 `check(…, handoff_path)` 显式传入，
+                # **不**写进工作树（ADR-011 §4：回归不得就地写盘）。
+                fd, hp = tempfile.mkstemp(suffix=".json")
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
                     json.dump(rec, f, ensure_ascii=False)
-                fails, _ = self.check(gpath(c))
+                try:
+                    fails, _ = self.check(gpath(c), hp)
+                finally:
+                    os.unlink(hp)
                 self.assertEqual(fails, [], f"{c} handoff 应通过 J1–J7")
 
     def assertRejected(self, case, mutate, needle):
