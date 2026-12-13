@@ -99,11 +99,18 @@ def commit_paths(sha):
     return _CACHE[sha]
 
 
-def added_lines(sha):
-    """该提交**新增**的行（不含上下文行）——用于「diff 里不得出现某关键字」。"""
-    key = ("added", sha)
+def added_lines(sha, paths=None):
+    """该提交**新增**的行（不含上下文行）——用于「diff 里不得出现某关键字」。
+
+    `paths` 限定扫描范围：判据针对**目标文件**（投影器 / 夹具），不针对守卫自身的
+    源码 —— 否则守卫里写了 `forbid_text="data_ownership"` 就会把自己判红。
+    """
+    key = ("added", sha, tuple(paths) if paths else None)
     if key not in _CACHE:
-        out = git("show", "--format=", "--unified=0", sha)
+        args = ["show", "--format=", "--unified=0", sha]
+        if paths:
+            args += ["--", *paths]
+        out = git(*args)
         _CACHE[key] = [l[1:] for l in out.splitlines()
                        if l.startswith("+") and not l.startswith("+++")]
     return _CACHE[key]
@@ -362,7 +369,7 @@ class ChangePathSetTest(unittest.TestCase):
                 must_contain=[*MAIN_GRAPHS, *PLAN_FIXTURES, MANIFEST],
                 must_not_contain=[SCHEMA],
                 forbid_text="data_ownership",
-                text="\n".join(added_lines(sha))))
+                text="\n".join(added_lines(sha, MAIN_GRAPHS))))
 
     def test_changeA_path_set(self):
         """change A 的**每个**提交：不含任何夹具 / 产物（零夹具改动是它的硬约束）。
@@ -378,7 +385,7 @@ class ChangePathSetTest(unittest.TestCase):
                 paths,
                 must_not_contain=[*MAIN_GRAPHS, SCHEMA],
                 forbid_text="data_ownership",
-                text="\n".join(added_lines(sha))), f"{sha[:8]} 违反 change A 的零夹具约束")
+                text="\n".join(added_lines(sha, PROJ_FILES))), f"{sha[:8]} 违反 change A 的零夹具约束")
             self.assertFalse([p for p in paths if is_artifact_path(p)],
                              f"{sha[:8]}：change A 处投影整次中止（ADR-003 AC3）⇒ 不得有产物 diff")
 

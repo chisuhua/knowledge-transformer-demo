@@ -17,6 +17,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import stage_capability
+import validate as validate_mod
 from validate import validate as graph_validate
 
 
@@ -135,19 +137,16 @@ def resolve_arch_recommendation(g):
     return resolve_arch_selection(g)[0]
 
 
-def project(graph_path, clock=None):
-    # 时钟只解析一次（ADR-design-003 AC4）；此处用闭包注入，使 10 处 `env(…)`
-    # 调用点无需逐个改签名 —— 它们读的是本函数内的 `env`，不是模块级的 `_env`。
-    clock = resolve_clock(clock)
+def _build(g, clock, require_carrier=True):
+    """纯构建：返回 `(graph_hash, [(name, obj)])`。**不写盘、不做校验**。
 
+    `require_carrier=False` 只服务于**阶段视图 / 诊断**（ADR-003 AC6）：S4 尚无载体，
+    此时 `recommendation` 置 `None` 并记 `blocked_reason` —— 这类产物**永不发布**，
+    且**通不过** `decision-matrix.schema.json`（那正是「它不是 artifact」的正向证明）。
+    """
     def env(aid, atype, role, inputs, graph_hash):
         return _env(aid, atype, role, inputs, graph_hash, clock)
 
-    g = json.load(open(graph_path, encoding="utf-8"))
-    rep = graph_validate(graph_path)
-    bad = [i for i in rep.items if i[0] == "FAIL"]
-    if bad:
-        raise SystemExit("投影中止：图未通过校验（%d 项失败）。fail-closed，不产出 artifact。" % len(bad))
     gh = h(g)
     nodes_by = {n["id"]: n for n in g["nodes"]}
     out = []
@@ -282,15 +281,22 @@ def project(graph_path, clock=None):
 
     # P3：推荐必须取自**同空间载体**（ADR-003 §2）。缺失 / 歧义 / 值不合法 ⇒ 整次中止，
     # 不写出任何 artifact。**不得**回退到首个存活候选（那是 P3 的缺陷本身）。
-    chosen, chosen_reason = resolve_arch_selection(g)
-
-    # P5（ADR-003 AC5）：top3_regrets = **被推荐候选**的 costs 前 3 项（不足取全部），
-    # 不补套话、不读 ADR 的负面后果。costs 为空 ⇒ 整次中止（ADR-003 §3 的表）。
-    chosen_costs = nodes_by[chosen].get("costs") or []
-    if not chosen_costs:
-        raise ProjectionError("MISSING_ARCH_RECOMMENDATION",
-                              [{"reason": "recommended_option_has_no_costs",
-                                "option": chosen}])
+    # `require_carrier=False`（阶段视图 / 诊断）时允许缺载体：recommendation 置 None。
+    blocked_reason = ""
+    if require_carrier:
+        chosen, chosen_reason = resolve_arch_selection(g)
+        # P5（ADR-003 AC5）：top3_regrets = **被推荐候选**的 costs 前 3 项（不足取全部），
+        # 不补套话、不读 ADR 的负面后果。costs 为空 ⇒ 整次中止（ADR-003 §3 的表）。
+        chosen_costs = nodes_by[chosen].get("costs") or []
+        if not chosen_costs:
+            raise ProjectionError("MISSING_ARCH_RECOMMENDATION",
+                                  [{"reason": "recommended_option_has_no_costs",
+                                    "option": chosen}])
+        recommendation = {"option": chosen, "reason": chosen_reason,
+                          "top3_regrets": chosen_costs[:3]}
+    else:
+        recommendation = None
+        blocked_reason = "尚无同空间推荐载体（阶段视图 / 诊断不判 P3）"
 
     dm = env("DM-001", "DecisionMatrix", "evaluator",
              [{"artifact_id": ds["id"], "hash": h(ds)}] +
@@ -299,13 +305,8 @@ def project(graph_path, clock=None):
         "matrix": matrix,
         "self_perception_gap": gaps,
         "deal_breakers": breakers,
-        "recommendation": {
-            "option": chosen,
-            # 理由也取自载体（`recommendation.reason`）；凭空造一句「唯一未违反…」与 P3 同类。
-            "reason": chosen_reason,
-            # P5：逐字取被推荐候选的 costs 前 3 项；不足 3 条取全部，**不补位**。
-            "top3_regrets": chosen_costs[:3],
-        },
+        "recommendation": recommendation,
+        **({"blocked_reason": blocked_reason} if blocked_reason else {}),
     })
     out.append(("decision-matrix", dm))
 
@@ -393,6 +394,22 @@ def project(graph_path, clock=None):
         "critical_path": [m["id"] for m in sorted(ms, key=lambda x: len(x["depends_on"]))],
     })
     out.append(("work-breakdown", wb))
+    return gh, out
+
+
+def project(graph_path, clock=None):
+    """终态投影（发布路径）：校验通过 + 有载体 ⇒ 写出 11 份 artifact。
+
+    时钟只解析一次（ADR-003 AC4）；用闭包注入到 `_build`，使 `env(…)` 调用点
+    无需逐个改签名。
+    """
+    clock = resolve_clock(clock)
+    g = json.load(open(graph_path, encoding="utf-8"))
+    rep = graph_validate(graph_path)
+    bad = [i for i in rep.items if i[0] == "FAIL"]
+    if bad:
+        raise SystemExit("投影中止：图未通过校验（%d 项失败）。fail-closed，不产出 artifact。" % len(bad))
+    gh, out = _build(g, clock, require_carrier=True)
 
     dest = os.path.join(os.path.dirname(os.path.abspath(graph_path)), "artifacts")
     os.makedirs(dest, exist_ok=True)
@@ -404,6 +421,58 @@ def project(graph_path, clock=None):
     for name, obj in out:
         print(f"  - {name:16s} id={obj['id']:<12s} inputs={len(obj['inputs'])}")
     return gh, out
+
+
+# ---------------------------------------------------------------- 阶段视图 / 诊断（ADR-003 AC6）
+def is_publishable(obj):
+    """发布检查的唯一判据：带 `stage_view` 或标了 `diagnostic` 的产物**一律拒绝**。
+
+    ADR-003 AC6：阶段视图与诊断通道**永不发布**；它们的「不是 artifact」由
+    「通不过 `decision-matrix.schema.json`」正向证明。
+    """
+    return not (isinstance(obj, dict) and ("stage_view" in obj or obj.get("diagnostic") is True))
+
+
+def project_stage(stage, graph_path, clock=None):
+    """阶段视图：**不跑阶段闸门、永不发布**，但字段要求同对应阶段（ADR-003 §3 表）。
+
+    ⚠️ 只做**结构**校验（schema + 引用完整性）；不变量按阶段激活子集的判定
+    由 `validate_stage`（当前只有 `G2`）承担，其余阶段随 change `design-gate-machine`。
+    """
+    clock = resolve_clock(clock)
+    g = json.load(open(graph_path, encoding="utf-8"))
+    validate_mod.validate_structure(graph_path)
+    gh, out = _build(g, clock, require_carrier=False)
+    return {
+        "stage_view": {
+            "stage": stage,
+            "publishable": False,
+            "graph_hash": gh,
+            "capability": stage_capability.capability_of(stage),
+            "note": "阶段视图永不发布（ADR-003 AC6）；发布资格只在终态 project() 取得",
+        },
+        "artifacts": [{"name": n, "id": o["id"]} for n, o in out],
+    }
+
+
+def project_diagnose(stage, graph_path, clock=None):
+    """诊断通道：**不跑阶段闸门、永不发布**，`recommendation` 允许为 `null`。
+
+    与 `project_stage` 的分工：诊断通道**不带** `stage_view`，且**通不过**
+    `decision-matrix.schema.json`；它不落在 `artifacts/` 下（本函数**不写盘**）。
+    缺时钟时与终态一样失败（AC-A6）。
+    """
+    clock = resolve_clock(clock)
+    g = json.load(open(graph_path, encoding="utf-8"))
+    validate_mod.validate_structure(graph_path)
+    _gh, out = _build(g, clock, require_carrier=False)
+    dm = next(o for n, o in out if n == "decision-matrix")
+    return {
+        "diagnostic": True,
+        "stage": stage,
+        "blocked_reason": dm.get("blocked_reason", ""),
+        "decision_matrix": dm,
+    }
 
 
 if __name__ == "__main__":

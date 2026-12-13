@@ -537,5 +537,88 @@ class ValidateStageTest(unittest.TestCase):
             validate_module.validate_stage("S4", "whatever.json")
 
 
+# ---------------------------------------------------------------- Task 7：阶段视图 / 诊断
+class StageViewTest(unittest.TestCase):
+    """ADR-003 AC6：阶段视图与诊断通道**永不发布**，且与终态产物边界可分。"""
+
+    def test_stage_projection_succeeds_without_adr(self):
+        """S4 无 ADR 可成功，且必带 `stage_view`。"""
+        g = carrier_graph()
+        g["nodes"] = [n for n in g["nodes"] if n["type"] != "ADR"]
+        g["edges"] = [e for e in g["edges"]
+                      if e["type"] not in ("selected_as", "rejected_in", "specifies")]
+        with tempfile.TemporaryDirectory() as t:
+            p = str(write_graph(g, t))
+            view = project_module.project_stage("S4", p, clock=CLOCK)
+        self.assertIn("stage_view", view)
+        self.assertFalse(view["stage_view"]["publishable"])
+        self.assertEqual("S4", view["stage_view"]["stage"])
+
+    def test_stage_view_is_never_publishable(self):
+        self.assertFalse(project_module.is_publishable({"stage_view": {"stage": "S4"}}))
+        self.assertFalse(project_module.is_publishable({"diagnostic": True}))
+        self.assertTrue(project_module.is_publishable({"id": "DM-001"}))
+
+    def test_terminal_projection_writes_no_stage_view(self):
+        """终态产物**不得**带 `stage_view`（否则发布检查会拒绝，等于自伤）。"""
+        with tempfile.TemporaryDirectory() as t:
+            p = write_graph(carrier_graph(), t)
+            project(p, clock=CLOCK)
+            for obj in artifact_objs(p):
+                self.assertNotIn("stage_view", obj)
+                self.assertTrue(project_module.is_publishable(obj))
+
+    def test_diagnose_output_is_not_an_artifact(self):
+        """诊断输出：不带 stage_view、**通不过** decision-matrix schema、不落盘。"""
+        with tempfile.TemporaryDirectory() as t:
+            p = write_graph(carrier_graph(), t)
+            out = project_module.project_diagnose("S3", str(p), clock=CLOCK)
+            self.assertTrue(out["diagnostic"])
+            self.assertNotIn("stage_view", out)
+            self.assertFalse((pathlib.Path(p).parent / "artifacts").exists(),
+                             "诊断通道不得写盘（更不得写进 artifacts/）")
+        # 通不过 schema：recommendation 为 null
+        from jsonschema import Draft202012Validator
+        from referencing import Registry, Resource
+        from referencing.jsonschema import DRAFT202012
+        res = []
+        for f in sorted((DESIGN / "schema").glob("*.schema.json")):
+            c = json.loads(f.read_text(encoding="utf-8"))
+            res.append((c["$id"], Resource.from_contents(c, default_specification=DRAFT202012)))
+        schema = json.loads((DESIGN / "schema" / "decision-matrix.schema.json")
+                            .read_text(encoding="utf-8"))
+        errs = list(Draft202012Validator(schema, registry=Registry().with_resources(res))
+                    .iter_errors(out["decision_matrix"]))
+        self.assertTrue(errs, "诊断输出必须通不过 decision-matrix.schema.json")
+
+    def test_diagnose_fails_without_clock(self):
+        """AC-A6：时钟缺失时诊断通道同样失败（不得悄悄用挂钟）。"""
+        with tempfile.TemporaryDirectory() as t:
+            p = str(write_graph(carrier_graph(), t))
+            with without_clock_env():
+                os.environ.pop("PROJECT_CLOCK", None)
+                with self.assertRaises(ProjectionError) as cm:
+                    project_module.project_diagnose("S3", p)
+            self.assertEqual("MISSING_CLOCK", cm.exception.code)
+
+    def test_stage_capability_is_declarative_and_ordered(self):
+        """阶段能力矩阵：S1 可缺最多、S6/S7 不能缺；未知阶段不臆造。"""
+        c = project_module.stage_capability
+        self.assertGreater(len(c.capability_of("S1")["may_omit"]),
+                           len(c.capability_of("S5")["may_omit"]))
+        self.assertEqual([], c.capability_of("S6")["may_omit"])
+        self.assertEqual([], c.capability_of("S7")["may_omit"])
+        self.assertFalse(c.capability_of("S1")["publishable"])
+        self.assertFalse(c.capability_of("S4")["known"] is False)
+        self.assertFalse(c.capability_of("X9")["known"])
+
+    def test_capability_values_are_subset_of_known_types(self):
+        """反例自检：`may_omit` 里不得出现拼错的类型名（否则「允许缺」形同虚设）。"""
+        c = project_module.stage_capability
+        for stage, may in c.MAY_OMIT.items():
+            unknown = set(may) - set(c.ALL_NODE_TYPES)
+            self.assertEqual(set(), unknown, f"{stage} 的 may_omit 含未知类型 {unknown}")
+
+
 if __name__ == "__main__":
     unittest.main()

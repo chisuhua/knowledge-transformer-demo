@@ -514,6 +514,32 @@ def validate(path):
     return _run(path, stage=None)
 
 
+def validate_structure(path):
+    """只做**结构**校验：schema + 引用完整性/端点类型 + 原话保真。
+
+    供**阶段视图 / 诊断**使用（它们不跑阶段闸门，但结构必须成立）。
+    返回 `Report`；`FAIL` 非空时调用方应中止。
+    """
+    rep = Report()
+    with open(path, encoding="utf-8") as f:
+        g = json.load(f)
+    registry = load_registry()
+    with open(os.path.join(SCHEMA_DIR, "graph.schema.json"), encoding="utf-8") as f:
+        schema = json.load(f)
+    errs = sorted(Draft202012Validator(schema, registry=registry,
+                                       format_checker=FormatChecker()).iter_errors(g),
+                  key=lambda e: list(e.absolute_path))
+    if errs:
+        for e in errs:
+            rep.fail("Schema", f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}")
+        return rep
+    rep.ok("Schema", "图结构通过 graph.schema.json")
+    nodes, out, inc = build_index(g)
+    for fn in (_check_refs, _check_verbatim):
+        fn(g, nodes, out, inc, rep)
+    return rep
+
+
 def validate_stage(stage, path):
     """按阶段的**激活子集**跑不变量（真源 = `design-e2e-predicates.md` P5.1）。
 
