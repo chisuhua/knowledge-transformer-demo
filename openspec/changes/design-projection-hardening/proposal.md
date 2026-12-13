@@ -1,6 +1,6 @@
 # design-projection-hardening
 
-> **状态：`blocked`（未解锁）** — 本提案的旧版写「不依赖任何未决 ADR，可立即开工」，该结论已被 `ADR-design-011` 推翻：目录边界（域实现留原处、E2E 运行时落 `compiler/`）与参考树运行方式（沙箱快照、禁止 `git checkout`）是开工前置。**解锁条件** = `ADR-design-011` §6 的 **10 项**同步清单全部完成并转 `Accepted`（见 `.rddf/roadmap.md` 的「开工门禁」）。在此之前不得按本提案改动任何代码。
+> **状态：可开工**（门禁已解）—— `ADR-design-011` **已转 `Accepted`**（2026-12-13：§6 十项同步清单全部完成 + 审稿闭合）。**实施计划**：`.rddf/plans/design-projection-hardening.md`（TDD 5 步 × 8 个 Task）。
 >
 > ⚠️ **追加前置（2026-12-13）**：本 change 的执行**必须排在** change `design-adr012-data-ownership` **之后**（schema 增量 + **8 份图 / 24 个 OPTION** 补 `data_ownership` 先落，夹具基线才稳定；注：该相对次序**不是**硬约束，硬约束只有「本 change **早于** `design-adr010-carrier`」），且**必须早于** change `design-adr010-carrier`（载体落地）——理由：`ADR-003` **AC7** 要求本 change 验收时 `Positive.test_all_cases_pipeline` 的 DecisionMatrix 步骤**唯一失败原因是 `MISSING_ARCH_RECOMMENDATION`** ⇒ **本 change 执行时夹具里必须还没有载体**；而 **AC7′** 要求载体落地后 DecisionMatrix **成功** ⇒ 投影器必须先按 P3 读同空间载体。完整顺序与破坏后果见 `.rddf/roadmap.md` 的「落地顺序」。
 >
