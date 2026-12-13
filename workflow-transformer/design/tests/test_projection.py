@@ -288,6 +288,19 @@ class ServesHowTest(unittest.TestCase):
         src = pathlib.Path(project_module.__file__).read_text(encoding="utf-8")
         self.assertNotIn('e.get("note", "由方案机制直接支撑")', src)
 
+    def test_missing_how_is_stopped_by_the_schema(self):
+        """`serves` 缺 `how` 由 **graph schema** 拦截（不是投影错误码）—— 把这条写在测试里，
+        免得有人把它读成「投影器会静默补」。
+        """
+        g = carrier_graph()
+        se = next(e for e in g["edges"] if e["type"] == "serves")
+        se.pop("how")
+        with tempfile.TemporaryDirectory() as t:
+            rep = project_module.graph_validate(str(write_graph(g, t)))
+        msgs = [m for lvl, _, m in rep.items if lvl == "FAIL"]
+        self.assertTrue(any("'how' is a required property" in m for m in msgs),
+                        f"应报 schema 缺 how，实际 {msgs[:2]}")
+
 
 class AssessesCompletenessTest(unittest.TestCase):
     """ADR-003 §1：每个 `(DRIVER, OPTION)` 恰好一条 `assesses`。"""

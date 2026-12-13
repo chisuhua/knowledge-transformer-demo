@@ -36,16 +36,30 @@
 
 ## 验收标准
 
-- [ ] **AC-A1** 32 项非 `Positive` 用例全绿（`Negative 22 + Contract 8 + LedgerGuards 2`）；34 项测试**名称集合**不变。
-- [ ] **AC-A2** `Positive.test_all_cases_pipeline` 的 5 个 subTest **唯一**失败原因是 DecisionMatrix 投影返回结构化错误码 `MISSING_ARCH_RECOMMENDATION`；断言对象是错误对象字段，不看 returncode。
-- [ ] **AC-A3 失败原子性**：触发 P1/P2/P3 任一失败时，目标 `artifacts/` 目录内容与 mtime **零变化**。
-- [ ] **AC-A4 反例成对**：删 `assesses`、重复冲突 `assesses`、`serves` 缺 `how`、`costs` 为空、无推荐载体，各有一条断言命中对应错误码；且「有 `how` 时产物逐字等于图字段」有哨兵验证。
-- [ ] **AC-A5 时钟契约**：同注入串两次投影逐字节一致；未注入且无 `run_clock` ⇒ 失败；同次进程内不同 artifact 时间值唯一。**不得**声称「同图重放逐字节一致」（ADR-004 未决）。
-- [ ] **AC-A6 通道边界**：`project_stage("S4")` 在无 ADR 的图上成功且必带 `stage_view`；终态产物出现 `stage_view` ⇒ 发布检查拒绝；`project_diagnose` 输出不在 `artifacts/` 下、**通不过** `decision-matrix.schema.json`、时钟缺失时同样失败。
-- [ ] **AC-A7 归属判定解耦**：构造「推荐 A、用户选 B、ADR 只 `rejected_in` C」的图，`check_artifacts` 不误报 FAIL。
-- [ ] **AC-A8 不变量守卫**：`graph.schema.json` 与五份 `graph.json` 字节不变（`git diff --stat` 为空）。**作用域澄清**：本 AC 约束**本 change 自己的 diff**；本 change 按落地顺序排在两个夹具改造 change **之后** ⇒ 其执行时的字节基线**已是**改后的夹具与 schema，「字节不变」指**本 change 不得再改**。
-- [ ] **AC-A9 拆分可用性**：`validate_stage("G2")` 可只跑 ADR-009 激活子集（I2/I7 关闭），且在最小完整合法 G2 图上通过——这是 change C 的前置能力。
-- [ ] **AC-A10 落点边界（依 ADR-design-011）**：`compiler/**/*.py` 不含投影或 I0–I11 判定逻辑；`compiler/domains/**` 下无任何 `.py`；`compiler/` 不 import `workflow-transformer/**` 符号；由 `compiler/tests/test_single_impl.py` 的 AST 断言验证。E2E 运行前后 `git status --porcelain --untracked-files=all --ignored=traditional workflow-transformer` 的集合相同且无新增 `__pycache__`/`*.pyc`。
+> **状态：已实施**（变更 A 的 C1–C7 七个提交）。逐条证据见各条下的引用；两条**部分满足**的已在条目内写明原因（不勾选，也不静默）。
+
+- [x] **AC-A1** 32 项非 `Positive` 用例全绿（`Negative 22 + Contract 8 + LedgerGuards 2`）；34 项测试**名称集合**不变。
+  > ✅ 证据：AST 统计 `Positive 2 / Negative 22 / Contract 8 / LedgerGuards 2`（合计 34，非 Positive 恰 32）；`compiler/tests/test_data_ownership.py::DataOwnershipRegressionBaselineTest` 断言 34 个名称**一个不缺**（改名/删除即红）。
+- [x] **AC-A2** `Positive.test_all_cases_pipeline` 的 5 个 subTest **唯一**失败原因是 DecisionMatrix 投影返回结构化错误码 `MISSING_ARCH_RECOMMENDATION`；断言对象是错误对象字段，不看 returncode。
+  > ✅ 证据：`test_all_cases_pipeline` 解析 stderr 的 JSON 并断言 `code == "MISSING_ARCH_RECOMMENDATION"` + `affected` 非空 + `artifacts/` 未创建；returncode 只用于「必须非零」。
+- [x] **AC-A3 失败原子性**：触发 P1/P2/P3 任一失败时，目标 `artifacts/` 目录内容与 mtime **零变化**。
+  > ✅ 证据：`test_fixtures_have_no_carrier_and_abort_with_zero_artifacts` / `test_empty_costs_abort_the_whole_projection` 断言 `artifacts/` **目录都不存在**（强于「内容与 mtime 不变」）；实现上所有失败点在**唯一写出点**之前抛出。
+- [~] **AC-A4 反例成对**：删 `assesses`、重复冲突 `assesses`、`serves` 缺 `how`、`costs` 为空、无推荐载体，各有一条断言命中对应错误码；且「有 `how` 时产物逐字等于图字段」有哨兵验证。
+  > ✅ 4/5 条命中**投影**错误码：`MISSING_ASSESSES` / `CONFLICTING_ASSESSES` / `recommended_option_has_no_costs` / `MISSING_ARCH_RECOMMENDATION`；`how` 有哨兵验证（`test_how_comes_from_the_how_field_not_note`）。
+  > ⚠️ **1 条不按字面**：`serves` 缺 `how` **由 graph schema 拦截**（`then.required: ["how"]`），投影器根本不会跑到 ⇒ 断言落在 schema 层（`test_missing_how_is_stopped_by_the_schema` 断言出现 `'how' is a required property`），**不是**投影错误码。该条按「有断言命中」满足字面，但错误码归属与原文不同，故记 `[~]` 并在此说明。
+- [x] **AC-A5 时钟契约**：同注入串两次投影逐字节一致；未注入且无 `run_clock` ⇒ 失败；同次进程内不同 artifact 时间值唯一。**不得**声称「同图重放逐字节一致」（ADR-004 未决）。
+  > ✅ 证据：`ClockContractTest` 5 项（逐字节一致 / 全部 artifact 同一时间值 / 原样写入 / 缺失即 `MISSING_CLOCK` / 环境变量与显式参数的优先级）；另有 `test_no_wall_clock_fallback` 断言源码里已无 `datetime`。
+- [x] **AC-A6 通道边界**：`project_stage("S4")` 在无 ADR 的图上成功且必带 `stage_view`；终态产物出现 `stage_view` ⇒ 发布检查拒绝；`project_diagnose` 输出不在 `artifacts/` 下、**通不过** `decision-matrix.schema.json`、时钟缺失时同样失败。
+  > ✅ 证据：`StageViewTest` 7 项，逐条对应；`is_publishable()` 是发布检查的唯一判据（带 `stage_view` 或 `diagnostic` 一律拒绝）。
+- [x] **AC-A7 归属判定解耦**：构造「推荐 A、用户选 B、ADR 只 `rejected_in` C」的图，`check_artifacts` 不误报 FAIL。
+  > ✅ 证据：`test_candidate_attribution_uses_edges_not_the_recommendation`（该用例在**旧实现**下判红，已实测：`0 != 1`）；矩阵覆盖另有配对级判据（单元格数相同但配对错位 ⇒ 红）。
+- [x] **AC-A8 不变量守卫**：`graph.schema.json` 与五份 `graph.json` 字节不变（`git diff --stat` 为空）。**作用域澄清**：本 AC 约束**本 change 自己的 diff**；本 change 按落地顺序排在两个夹具改造 change **之后** ⇒ 其执行时的字节基线**已是**改后的夹具与 schema，「字节不变」指**本 change 不得再改**。
+  > ✅ 证据：change A 的**全部 7 个提交**逐个核对，夹具/schema 改动文件数均为 **0**；由 `compiler/tests/test_landing_order.py::test_changeA_path_set` 逐个提交断言（多提交也只查首个的漏洞已在 C2 修掉）。
+- [x] **AC-A9 拆分可用性**：`validate_stage("G2")` 可只跑 ADR-009 激活子集（I2/I7 关闭），且在最小完整合法 G2 图上通过——这是 change C 的前置能力。
+  > ✅ 证据：`ValidateStageTest` 5 项，**差分**断言（同一张缺 `selected_as` 的图：全量报 I2、G2 不报）；I3/I7/I11 整条关闭且**不留 OK 行**（未跑不得伪装成通过）；关闭集合之外的 I6 仍会红（证明子集是活的）；未实现的阶段**显式 `ValueError`**（不静默退化成全量）。
+- [x] **AC-A10 落点边界（依 ADR-design-011）**：`compiler/**/*.py` 不含投影或 I0–I11 判定逻辑；`compiler/domains/**` 下无任何 `.py`；`compiler/` 不 import `workflow-transformer/**` 符号；由 `compiler/tests/test_single_impl.py` 的 AST 断言验证。
+  > ✅ 证据：`test_single_impl` 12 项全绿（含反例自检）。
+  > ⚠️ **后半句（E2E 运行前后 `git status --ignored` 差分）尚不可执行**：E2E 入口（runner）属 change `design-e2e-runtime`，当前不存在 ⇒ 无「E2E 运行前后」可差分。该半句随 runtime change 落地，此处不勾选为「已验」。
 
 ## Impact
 

@@ -4,7 +4,7 @@
 |---|---|---|---|
 | `design-adr012-data-ownership` | ADR-design-012 落地：`OPTION` 增必填 `data_ownership`（schema 增量）+ **8 份图 / 24 个 OPTION** 补齐 + **首次建立** `compiler/fixtures/SHA256SUMS` + 同批重算 2 份 plan 夹具的 `design_hash` | **已实施**（commit `66befd0`；守卫 39 项绿、`sha256sum -c` 6/6、D5 语义差分 8/8、沙箱回归 71/71 绿）。⚠️ **D7 判红**：红因 = 三份反例图**自始** schema 拦截（既存缺陷 ⇒ 判别力为零）⇒ **载体本身已落地**，**门禁演示断言的修复**待 **BL-5** |
 | `design-adr010-carrier` | ADR-design-010 落地：内核物化架构选型 CHOICE + 五案例夹具补该 CHOICE 与 `assesses.note` + 同批重算 2 份 plan 夹具的 `design_hash` | **blocked** | architect 裁决 010（**已起草**，Status `Draft`）；**必须在 `design-projection-hardening` 之后**（否则投影器已 fail-closed 而夹具尚无载体 ⇒ `Positive` 真红）；**且重投影迁移提交必须晚于它**（载体落地后投影才恢复成功） |
-| `design-projection-hardening` | 投影 fail-closed、`validate` 拆分、强制时钟、阶段视图与诊断通道、`check_artifacts` 双判定 | **可开工**（门禁已解） | `ADR-design-011` **已 `Accepted`**（2026-12-13：§6 十项全部完成 + 审稿闭合，oracle 第 3 轮 / critic 第 4 轮 / 复审 `mergeable: yes`）。**必须早于 `design-adr010-carrier`**（AC7 / AC7′）；实施计划见 `.rddf/plans/design-projection-hardening.md` |
+| `design-projection-hardening` | 投影 fail-closed、`validate` 拆分、强制时钟、阶段视图与诊断通道、`check_artifacts` 双判定 | **已实施** | `ADR-design-011` **已 `Accepted`** ✅；实施提交 C1–C7（`bdc5ccf`…`b33d653`）。⚠️ AC-A4 的「`serves` 缺 how」由 schema 拦截（非投影错误码）、AC-A10 的 E2E 差分半句待 `design-e2e-runtime` ⇒ 两条在提案里记 `[~]`/注记，不静默勾选。**下一步 = change 0**（影响 BL-6 窗口何时关闭） |
 | `design-e2e-runtime` | runner、`RoleExecutor`、patch 鉴权、事件台账与重放 | backlog | `design-projection-hardening`；真后端待 ADR-002 |
 | `design-gate-machine` | G1/G2 状态机、逐子句激活、七条件、有界回退、stale 生命周期 | backlog | runtime 完成；**G2 条件 1 的第三维反例依赖 `design-adr012-data-ownership`** |
 | `design-doc-projection` | 架构文档与 ADR Markdown 投影、漂移检测、输出根与编号 | backlog | projection 完成；正式落点待 ADR-007 |
