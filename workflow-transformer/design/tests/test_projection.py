@@ -261,5 +261,83 @@ class RecommendationSourceTest(unittest.TestCase):
         self.assertNotIn("alive[0]", src)
 
 
+# ---------------------------------------------------------------- Task 3：P1 / P2
+class ServesHowTest(unittest.TestCase):
+    """ADR-003 AC2：`serves[].how` 读**边字段 `how`**，不读 `note`、不填套话。"""
+
+    def test_how_comes_from_the_how_field_not_note(self):
+        """哨兵：`how` 与 `note` 不同 ⇒ 产物必须携带 `how` 的值。"""
+        g = carrier_graph()
+        edge = next(e for e in g["edges"] if e["type"] == "serves")
+        edge["how"] = "哨兵-来自-how"
+        edge["note"] = "哨兵-来自-note"
+        with tempfile.TemporaryDirectory() as t:
+            p = write_graph(g, t)
+            project(p, clock=CLOCK)
+            # 只查**该边所属**的那个 OPTION（多条 serves 可指向同一 NEED）
+            opt = next(o for o in artifact_objs(p)
+                       if o["type"] == "Option" and o["id"] == edge["from"])
+            served = [s for s in opt["serves"] if s["need_id"] == edge["to"]]
+            self.assertEqual(1, len(served), f"{edge['from']} 应恰有一条 serves 指向 {edge['to']}")
+            self.assertEqual("哨兵-来自-how", served[0]["how"])
+
+    def test_no_note_fallback_in_source(self):
+        """反例自检：源码里不得再出现「note 兜底 how」的写法。"""
+        src = pathlib.Path(project_module.__file__).read_text(encoding="utf-8")
+        self.assertNotIn('e.get("note", "由方案机制直接支撑")', src)
+
+
+class AssessesCompletenessTest(unittest.TestCase):
+    """ADR-003 §1：每个 `(DRIVER, OPTION)` 恰好一条 `assesses`。"""
+
+    def _drop_first_assesses(self, g):
+        ae = next(e for e in g["edges"] if e["type"] == "assesses")
+        g["edges"] = [e for e in g["edges"]
+                      if not (e["type"] == "assesses" and e["from"] == ae["from"]
+                              and e["to"] == ae["to"])]
+        return ae
+
+    def test_missing_assesses_fails_instead_of_neutral(self):
+        g = carrier_graph()
+        ae = self._drop_first_assesses(g)
+        with tempfile.TemporaryDirectory() as t:
+            p = write_graph(g, t)
+            with self.assertRaises(ProjectionError) as cm:
+                project(p, clock=CLOCK)
+            self.assertEqual("MISSING_ASSESSES", cm.exception.code)
+            self.assertEqual({"option": ae["to"], "driver": ae["from"]},
+                             {k: cm.exception.affected[0][k] for k in ("option", "driver")})
+
+    def test_conflicting_assesses_fails_instead_of_hit0(self):
+        g = carrier_graph()
+        ae = next(e for e in g["edges"] if e["type"] == "assesses")
+        clash = dict(ae)
+        clash["impact"] = "violated" if ae["impact"] != "violated" else "support"
+        g["edges"].append(clash)
+        with tempfile.TemporaryDirectory() as t:
+            p = write_graph(g, t)
+            with self.assertRaises(ProjectionError) as cm:
+                project(p, clock=CLOCK)
+            self.assertEqual("CONFLICTING_ASSESSES", cm.exception.code)
+            self.assertEqual(2, len(cm.exception.affected[0]["impacts"]))
+
+    def test_duplicate_assesses_with_same_impact_is_allowed(self):
+        """同 impact 的重复边**不**算冲突（判据只禁「冲突」，不禁止重复）。"""
+        g = carrier_graph()
+        ae = next(e for e in g["edges"] if e["type"] == "assesses")
+        g["edges"].append(dict(ae))
+        with tempfile.TemporaryDirectory() as t:
+            p = write_graph(g, t)
+            project(p, clock=CLOCK)          # 不应抛异常
+            dm = json.loads((pathlib.Path(p).parent / "artifacts" / "decision-matrix.json")
+                            .read_text(encoding="utf-8"))
+            self.assertEqual(ae["impact"], dm["matrix"][ae["to"]][ae["from"]])
+
+    def test_no_neutral_filler_in_source(self):
+        """反例自检：源码里不得再有 `hit[0] if hit else "neutral"` 式兜底。"""
+        src = pathlib.Path(project_module.__file__).read_text(encoding="utf-8")
+        self.assertNotIn('else "neutral"', src)
+
+
 if __name__ == "__main__":
     unittest.main()

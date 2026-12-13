@@ -231,8 +231,9 @@ def project(graph_path, clock=None):
             "costs": n["costs"],
             "claims": [{"driver_id": e["to"], "impact": e.get("impact", "neutral")}
                        for e in edges_of(g, "claims", n["id"])],
-            "serves": [{"need_id": e["to"],
-                        "how": e.get("note", "由方案机制直接支撑")}
+            # P1（ADR-003 AC2）：读边字段 `how`，**不读** `note`、**不填**套话。
+            # `how` 的存在性由 graph schema 强制（serves 分支 then.required）。
+            "serves": [{"need_id": e["to"], "how": e["how"]}
                        for e in edges_of(g, "serves", n["id"])],
         })
         options.append(o)
@@ -245,8 +246,18 @@ def project(graph_path, clock=None):
     for o in opt_nodes:
         row = {}
         for d in drivers:
-            hit = [e for e in edges_of(g, "assesses", d["id"]) if e["to"] == o["id"]]
-            row[d["id"]] = hit[0]["impact"] if hit else "neutral"
+            # P2（ADR-003 §1）：每个 (DRIVER, OPTION) **恰好一条** assesses。
+            # 0 条 ⇒ 失败（不填 neutral）；≥2 条且 impact 冲突 ⇒ 失败（不 hit[0] 隐式选定）。
+            hits = [e for e in edges_of(g, "assesses", d["id"]) if e["to"] == o["id"]]
+            if not hits:
+                raise ProjectionError("MISSING_ASSESSES",
+                                      [{"option": o["id"], "driver": d["id"]}])
+            impacts = sorted({e["impact"] for e in hits})
+            if len(impacts) > 1:
+                raise ProjectionError("CONFLICTING_ASSESSES",
+                                      [{"option": o["id"], "driver": d["id"],
+                                        "impacts": impacts}])
+            row[d["id"]] = hits[0]["impact"]
         matrix[o["id"]] = row
 
     gaps = []
