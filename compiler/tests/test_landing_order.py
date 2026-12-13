@@ -1,0 +1,349 @@
+"""落地顺序守卫：把「流程约定」变成**可执行断言**。
+
+真源：`.rddf/roadmap.md` 的「落地顺序」段 + `docs/adr/ADR-design-012-data-ownership.md` §5
+      + `docs/adr/ADR-design-003-projector.md` AC3 / AC7 / AC7′。
+
+断言对象 = **提交序列与提交 diff**（`git log` / `git diff-tree`），**不是** ADR 文本
+（ADR 文本是判据的**出处**，不是判据本身）。
+
+硬约束（**只有这三条**）：
+
+  ① 012 的 change  **早于**  change 0    （ADR-010 AC1(b)：change 0 的 diff 不得含第三维补齐）
+  ② change A      **早于**  change 0    （ADR-003 AC7 / AC7′：载体落地前后的两种状态）
+  ③ change 0      **早于**  重投影提交   （ADR-003 AC3：载体落地前投影整次中止 ⇒ 重投影写不出产物）
+
+⚠️ **012 与 change A 之间的相对次序不是硬约束**（没有任何 AC 约束它）⇒ 本守卫**不断言**
+二者先后 —— 把惯例当硬约束会让守卫在正确实现上误红。
+
+落地步骤靠**路径签名**识别（**不靠提交信息文本**：提交信息可被随意改写）：
+
+  012      = 首次 **新增** `compiler/fixtures/SHA256SUMS` 的提交
+  change A = 首次 **修改** `workflow-transformer/design/{project,validate,check_artifacts}.py` 的提交
+  change 0 = 首次 **修改** 五份主夹具 `graph.json` 的提交（**排除** 012 那个提交）
+  重投影   = 首次 **修改** `workflow-transformer/design/*/artifacts/*.json` 的提交
+
+⚠️ **防「空集判据恒真」**：步骤尚未落地 ⇒ 对应断言**跳过**（**不算通过**）。
+但**前缀性质恒被检查** —— 若后一组的步骤已落地而前一组的步骤未落地 ⇒ **判红**。
+⇒ 因此本守卫从第一天起就不是空转：它现在就约束「已落地的那个提交」，并随每一步落地收紧。
+
+用法：``python3 -m unittest discover -s compiler/tests``
+"""
+import pathlib
+import subprocess
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+CASES = ("sample", "case", "case2", "case3", "case4")
+MAIN_GRAPHS = [f"workflow-transformer/design/{c}/graph.json" for c in CASES]
+PLAN_FIXTURES = ["workflow-transformer/plan/case2/plan.json", "workflow-transformer/plan/case4/plan.json"]
+PROJ_FILES = ["workflow-transformer/design/project.py",
+              "workflow-transformer/design/validate.py",
+              "workflow-transformer/design/check_artifacts.py"]
+SCHEMA = "workflow-transformer/design/schema/graph.schema.json"
+MANIFEST = "compiler/fixtures/SHA256SUMS"
+ARTIFACT_DIR = "workflow-transformer/design"
+
+# 012 那个提交的冻结路径集（D5 / D9 的机器可判版本）
+FROZEN_012 = sorted([
+    SCHEMA, MANIFEST,
+    "compiler/tests/test_data_ownership.py",
+    "compiler/tests/test_single_impl.py",
+    *MAIN_GRAPHS,
+    "workflow-transformer/design/sample/graph-broken.json",
+    "workflow-transformer/design/sample/graph-pregate.json",
+    "workflow-transformer/design/case/graph-nodegate.json",
+    *PLAN_FIXTURES,
+])
+
+# 计划分组：同一组内无先后；后一组落地 ⇒ 前一组必须全部落地
+GROUPS = [["012", "A"], ["0"], ["reproj"]]
+CONSTRAINTS = [("012", "0"), ("A", "0"), ("0", "reproj")]
+
+
+# ---------------------------------------------------------------- git 访问
+def git(*args):
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True,
+                          text=True, check=True).stdout
+
+
+_CACHE = {}
+
+
+def commit_list():
+    """按时间正序（最老 → 最新）的提交 sha。"""
+    if "commits" not in _CACHE:
+        _CACHE["commits"] = [s for s in git("log", "--reverse", "--format=%H").split() if s]
+    return _CACHE["commits"]
+
+
+def commit_paths(sha):
+    """{路径: 状态}；`--root` 让首个提交也能取到（根提交没有父）。"""
+    if sha not in _CACHE:
+        out = git("diff-tree", "--no-commit-id", "--name-status", "-r", "--root", sha)
+        paths = {}
+        for line in out.splitlines():
+            parts = line.split("\t")
+            if len(parts) >= 2:
+                paths[parts[-1]] = parts[0]
+        _CACHE[sha] = paths
+    return _CACHE[sha]
+
+
+def added_lines(sha):
+    """该提交**新增**的行（不含上下文行）——用于「diff 里不得出现某关键字」。"""
+    key = ("added", sha)
+    if key not in _CACHE:
+        out = git("show", "--format=", "--unified=0", sha)
+        _CACHE[key] = [l[1:] for l in out.splitlines()
+                       if l.startswith("+") and not l.startswith("+++")]
+    return _CACHE[key]
+
+
+def first_commit(paths, statuses, exclude=()):
+    """首个**触碰** `paths` 且状态属于 `statuses` 的提交；没有则 None。"""
+    for sha in commit_list():
+        if sha in exclude:
+            continue
+        got = commit_paths(sha)
+        if any(got.get(p) in statuses for p in paths):
+            return sha
+    return None
+
+
+def is_artifact_path(path):
+    return path.startswith(f"{ARTIFACT_DIR}/") and "/artifacts/" in path
+
+
+def identify_steps():
+    """{步骤名: sha 或 None}。"""
+    step_012 = first_commit([MANIFEST], {"A"})
+    step_A = first_commit(PROJ_FILES, {"M", "R"})
+    step_0 = first_commit(MAIN_GRAPHS, {"M", "R"}, exclude=(step_012,) if step_012 else ())
+    step_reproj = None
+    for sha in commit_list():
+        paths = commit_paths(sha)
+        if any(is_artifact_path(p) and paths[p] in ("M", "R") for p in paths):
+            step_reproj = sha
+            break
+    return {"012": step_012, "A": step_A, "0": step_0, "reproj": step_reproj}
+
+
+# ---------------------------------------------------------------- 纯判定函数（可被合成数据驱动 ⇒ 能自证「能红」）
+def order_violations(pos, constraints):
+    """pos: {步骤名: 序号或 None}。返回违反硬约束的说明列表。"""
+    out = []
+    for early, late in constraints:
+        p1, p2 = pos.get(early), pos.get(late)
+        if p1 is None or p2 is None:
+            continue          # 未落地 ⇒ 跳过（不算通过）
+        if p1 >= p2:
+            out.append(f"{early}(#{p1}) 必须早于 {late}(#{p2})")
+    return out
+
+
+def prefix_violations(pos, groups):
+    """前缀性质：后一组落地 ⇒ 前一组必须全部落地。"""
+    out = []
+    for i, group in enumerate(groups):
+        landed = [n for n in group if pos.get(n) is not None]
+        if not landed:
+            continue
+        for prev in groups[:i]:
+            missing = [n for n in prev if pos.get(n) is None]
+            if missing:
+                out.append(f"步骤 {landed} 已落地，但前置 {missing} 未落地")
+    return out
+
+
+def path_set_violations(paths, must_contain=(), must_not_contain=(), forbid_text=None, text=""):
+    """提交路径集判定。`forbid_text` = 新增行里不得出现的关键字。"""
+    out = []
+    for p in must_contain:
+        if p not in paths:
+            out.append(f"缺 {p}")
+    for p in must_not_contain:
+        if p in paths:
+            out.append(f"不该出现 {p}")
+    if forbid_text and any(forbid_text in line for line in text.splitlines()):
+        out.append(f"新增行里出现禁用关键字 {forbid_text!r}")
+    return out
+
+
+# ---------------------------------------------------------------- 守卫
+class LandingOrderTest(unittest.TestCase):
+    """落地顺序：硬约束 + 前缀性质。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.commits = commit_list()
+        cls.steps = identify_steps()
+        cls.pos = {name: (cls.commits.index(sha) if sha else None)
+                   for name, sha in cls.steps.items()}
+
+    def test_steps_are_identified_by_path_signature(self):
+        """每个已识别出的步骤都必须真的触碰它声称触碰的路径（防识别器自说自话）。"""
+        for name, sha in self.steps.items():
+            if sha is None:
+                continue
+            paths = commit_paths(sha)
+            if name == "012":
+                self.assertIn(MANIFEST, paths, "012 的提交必须新增字节守卫清单")
+            elif name == "A":
+                self.assertTrue(set(paths) & set(PROJ_FILES), "change A 必须改投影/校验实现")
+            elif name == "0":
+                self.assertTrue(set(paths) & set(MAIN_GRAPHS), "change 0 必须改五份主夹具")
+            elif name == "reproj":
+                self.assertTrue(any(is_artifact_path(p) for p in paths),
+                                "重投影提交必须改 artifacts")
+
+    def test_hard_order_constraints_hold(self):
+        self.assertEqual([], order_violations(self.pos, CONSTRAINTS))
+
+    def test_prefix_property_holds(self):
+        """后一组落地 ⇒ 前一组全部落地（这是**非空**判据：任何一步落地后本守卫立即生效）。"""
+        self.assertEqual([], prefix_violations(self.pos, GROUPS))
+
+    def test_012_and_A_order_is_not_constrained(self):
+        """012 与 change A 的相对次序**没有**硬约束 —— 守卫不得把它当约束（防误红）。"""
+        self.assertNotIn(("012", "A"), CONSTRAINTS)
+        self.assertNotIn(("A", "012"), CONSTRAINTS)
+
+
+class ChangePathSetTest(unittest.TestCase):
+    """各落地 change 的**提交路径集**（diff 路径集断言）。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.steps = identify_steps()
+
+    def test_012_frozen_path_set(self):
+        """012 的提交路径集**恰为** D5 / D9 的冻结集。"""
+        sha = self.steps["012"]
+        if sha is None:
+            self.skipTest("012 尚未落地")
+        paths = commit_paths(sha)
+        self.assertEqual(sorted(paths), FROZEN_012,
+                         "012 的提交路径集与冻结集不符")
+        self.assertNotIn("workflow-transformer/design/project.py", paths)
+        self.assertFalse([p for p in paths if is_artifact_path(p)],
+                         "012 不得碰 artifacts（输出侧级联独立成提交）")
+
+    def test_change0_path_set(self):
+        """change 0 的 diff：含五份主夹具 + 2 份 plan 夹具 + 清单；不含 schema / 第三维 / artifacts。"""
+        sha = self.steps["0"]
+        if sha is None:
+            self.skipTest("change 0 尚未落地")
+        paths = commit_paths(sha)
+        self.assertEqual(
+            [],
+            path_set_violations(
+                paths,
+                must_contain=[*MAIN_GRAPHS, *PLAN_FIXTURES, MANIFEST],
+                must_not_contain=[SCHEMA],
+                forbid_text="data_ownership",
+                text="\n".join(added_lines(sha))))
+
+    def test_changeA_path_set(self):
+        """change A 的 diff：**不含**任何夹具 / 产物（零夹具改动是它的硬约束）。"""
+        sha = self.steps["A"]
+        if sha is None:
+            self.skipTest("change A 尚未落地")
+        paths = commit_paths(sha)
+        self.assertEqual([], path_set_violations(
+            paths,
+            must_not_contain=[*MAIN_GRAPHS, SCHEMA],
+            forbid_text="data_ownership",
+            text="\n".join(added_lines(sha))))
+        self.assertFalse([p for p in paths if is_artifact_path(p)],
+                         "change A 处投影整次中止（ADR-003 AC3）⇒ 不得有产物 diff")
+
+    def test_reprojection_does_not_touch_fixtures(self):
+        """重投影提交**只**刷产物，不改夹具（否则两件事的归因不可分离）。"""
+        sha = self.steps["reproj"]
+        if sha is None:
+            self.skipTest("重投影尚未落地")
+        paths = commit_paths(sha)
+        self.assertFalse(set(paths) & set(MAIN_GRAPHS),
+                         "重投影不得改五份主夹具")
+
+
+def modifies_main_graph(sha):
+    """该提交是否**修改**（非新增）了任一主夹具。
+
+    ⚠️ 参考树的首次导入（`b274e5a`）是**新增**夹具**且**同时新增产物 —— 那不是
+    「改夹具同时改产物」，不属本纪律的适用范围。
+    """
+    paths = commit_paths(sha)
+    return any(paths.get(p) in ("M", "R") for p in MAIN_GRAPHS)
+
+
+class CascadeTest(unittest.TestCase):
+    """级联纪律：**输入侧同批**、**输出侧分离**。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.commits = commit_list()
+
+    def test_input_side_cascade_is_in_the_same_commit(self):
+        """任何**修改**主夹具的提交，必须**同批**重算 2 份 plan 夹具（输入侧级联）。
+
+        依据：改 design 图 ⇒ `h(g)` 变 ⇒ plan 层夹具内嵌的 `design_hash` 失效
+        ⇒ plan 层回归报「计划的 design_hash 与当前设计不一致，需重算」。
+        """
+        checked = 0
+        for sha in self.commits:
+            if not modifies_main_graph(sha):
+                continue
+            paths = commit_paths(sha)
+            checked += 1
+            missing = [p for p in PLAN_FIXTURES if p not in paths]
+            self.assertEqual([], missing,
+                             f"{sha[:8]} 改了主夹具却没同批重算 plan 夹具：{missing}")
+        self.assertGreater(checked, 0, "没有任何提交改过主夹具 ⇒ 判据恒真（守卫失效）")
+
+    def test_output_side_is_separate_from_fixture_changes(self):
+        """**修改**主夹具的提交**不得**同时改 artifacts（输出侧级联独立成提交）。"""
+        for sha in self.commits:
+            if not modifies_main_graph(sha):
+                continue
+            paths = commit_paths(sha)
+            touched = [p for p in paths if is_artifact_path(p)]
+            self.assertEqual([], touched,
+                             f"{sha[:8]} 同时改了夹具与产物 ⇒ 两件事的归因不可分离")
+
+
+class CheckerSelfTest(unittest.TestCase):
+    """反例自检：上面的判定函数**必须能红**（否则守卫是空的）。"""
+
+    def test_order_checker_fires_on_wrong_order(self):
+        pos = {"012": 0, "A": 1, "0": 2, "reproj": 3}
+        self.assertEqual([], order_violations(pos, CONSTRAINTS))
+        broken = dict(pos, **{"0": 0, "012": 2})     # change 0 早于 012
+        self.assertTrue(order_violations(broken, CONSTRAINTS))
+        broken2 = dict(pos, **{"reproj": 1})         # 重投影早于 change 0
+        self.assertTrue(order_violations(broken2, CONSTRAINTS))
+
+    def test_prefix_checker_fires_on_gap(self):
+        pos = {"012": 0, "A": 1, "0": 2, "reproj": None}
+        self.assertEqual([], prefix_violations(pos, GROUPS))
+        gapped = {"012": 0, "A": None, "0": 2, "reproj": None}
+        self.assertTrue(prefix_violations(gapped, GROUPS),
+                        "change 0 已落地而 change A 未落地 ⇒ 必须判红")
+
+    def test_path_set_checker_fires(self):
+        self.assertEqual([], path_set_violations({"a": "M"}, must_contain=["a"]))
+        self.assertTrue(path_set_violations({}, must_contain=["a"]))
+        self.assertTrue(path_set_violations({"a": "M"}, must_not_contain=["a"]))
+        self.assertTrue(path_set_violations({}, forbid_text="data_ownership",
+                                            text="+  \"data_ownership\": []"))
+
+    def test_steps_are_not_all_missing(self):
+        """守卫本身不得整体空转：至少要能识别出已落地的步骤。"""
+        steps = identify_steps()
+        landed = [n for n, s in steps.items() if s]
+        self.assertTrue(landed, "一个步骤都没识别出来 ⇒ 签名识别器坏了")
+
+
+if __name__ == "__main__":
+    unittest.main()

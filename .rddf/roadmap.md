@@ -47,7 +47,13 @@ design-adr012-data-ownership  →  design-projection-hardening  →  design-adr0
 | 重投影排在 change 0 **之前** | 载体未落地 ⇒ 投影整次中止 ⇒ 重投影写出 **0 份** ⇒ **提交为空** ⇒ 「旧 artifact 已刷新」**静默不成立**（无判据先红 ⇒ 只能靠人读提交发现） |
 | 012 的 change 排在 change A **之后** / 两者互换 | **无判据先红**（该相对次序不是硬约束）⇒ **不得把惯例当硬约束** |
 
-**该顺序须在 builder 批次落成可执行断言**（提交序检查 + `git diff --name-status` 检查：change 0 的 diff **不含** `data_ownership`、change A 的 diff **不含** `graph.json`、重投影提交**晚于** change 0 的提交），不得只靠流程约定。
+**该顺序已在 builder 批次落成可执行断言**（`compiler/tests/test_landing_order.py`）—— 不再只靠流程约定。断言对象 = **提交序列与提交 diff**（`git log` / `git diff-tree`），**不是** ADR 文本：
+- **硬约束三条**：012 早于 change 0（AC1(b)）、change A 早于 change 0（AC7 / AC7′）、change 0 早于重投影（AC3 + ADR-011 AC8）；
+- **前缀性质**（防「空集判据恒真」）：后一组落地 ⇒ 前一组必须全部落地 ⇒ 守卫从第一天起就不是空转；
+- **路径签名识别步骤**（不靠提交信息文本）：012 = 首次新增 `SHA256SUMS`、change A = 首次修改 `project/validate/check_artifacts.py`、change 0 = 首次修改五份主夹具、重投影 = 首次修改 `artifacts/*.json`；
+- **diff 路径集断言**：012 的提交路径集**恰为** D5 / D9 的冻结集（14 个文件）；change 0 的 diff 不含 `graph.schema.json` 与 `data_ownership`；change A 的 diff 不含任何夹具；
+- **级联纪律**：改主夹具的提交**必须同批**重算 2 份 plan 夹具，且**不得**同时改 `artifacts/**`（输出侧独立成提交）；
+- ⚠️ **012 与 change A 的相对次序不断言**（无 AC 约束它 ⇒ 把惯例当硬约束会让守卫误红）。
 
 ## 开工门禁（ADR-design-011 §6 / AC7）
 
