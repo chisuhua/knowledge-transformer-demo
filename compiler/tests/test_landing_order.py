@@ -409,7 +409,11 @@ def plan_fixture_content_violations(old, new):
 
     且要求二者相对基线**已变**、互相**字符串**相等（契约见 `plan/validate_plan.py`：
     `critical_path.computed_from == plan.design_hash`，是**字符串**而非列表 —— 按列表比较
-    会平凡满足或恒假）。⚠️「等于活图的 `h(g)`」由 plan 层回归判，不在本守卫重写。
+    会平凡满足或恒假）。
+    ⚠️「等于活图的 `h(g)`」**不**由 `plan/validate_plan.py` 判：那条比的是 `plan == 已提交的 handoff`，
+    在 BL-6 窗口内必红，被 `ADR-010` AC1(b)⑤ 明文禁止当载体。真正的承载是
+    `workflow-transformer/design/tests/test_cascade.py::PlanBindingTest`（用 `project.h` 的唯一实现、
+    **不读 `handoff.json`**）。本守卫只判「差异只落在这两个键 + 形状对」，不另写 `h()`。
     """
     out = []
     if old.get("design_hash") == new.get("design_hash"):

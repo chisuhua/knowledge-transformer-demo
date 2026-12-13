@@ -79,7 +79,7 @@ design-adr012-data-ownership  →  design-projection-hardening  →  design-adr0
 | **BL-5** | **三份反例图自始 schema 拦截 ⇒ 门禁演示断言自始假绿**：`sample/graph-pregate.json` / `sample/graph-broken.json` / `case/graph-nodegate.json` 自创建起（`b274e5a`）就缺 `attributed_to` 等当前 schema 必需字段 ⇒ `validate.py:142` 提前返回、**不变量根本不执行** ⇒ 三份图的 FAIL **全是** schema 错误（18 / 17 / 22 条），**没有一条**是它们各自的指定缺陷 ⇒ `run_regression.sh` 第三节只判退出码 ⇒ **判别力为零**（`ADR-012` 的 **D7 因此判红**） | **planner / architect**（先定「指定缺陷码清单」，再交 builder 实施） | `design-adr012-data-ownership` 的 D7 闭合前 | **解法**：① **先写下**三份反例图各自应触发的**具体缺陷码**（该清单从未存在 ⇒ 正是假绿的根因）；② 由**独立 change** 基于**当前**主夹具**重建**三图并各自注入**单点缺陷**（不是给旧副本打补丁——旧副本是 schema 演进前的化石）；③ 断言**具体缺陷码**而非退出码；④ 该 change **不改** 5 份主夹具与 `SHA256SUMS`（反例图不在 ADR-011 §5 的清单内）⇒ 不与 ADR-010 AC1(b) 冲突 |
 
 | **BL-10** | 谓词守卫 `find_copies` **跳过代码围栏**（`test_predicate_source.py:64-70`）⇒ 定义式若被抄进 fenced block 即漏判。当前引用方的围栏里只有 `E_unselect(G)` 这类**调用**、无定义式 ⇒ 暂无误判风险 | builder | 下次改守卫时 | 若要覆盖围栏，需先确认 `patch-protocol` 等文档的示例围栏不会误红；本轮不阻塞 | 
-| **BL-11** | `ADR-008` **AC7** 第一半（「S5 仅新增 ADR/DESIGN **节点** ⇒ `expected_hash` 不变」）在真实 S5 **恒不适用**：S5 必然同时新增 `selected_as` / `rejected_in` **边** ⇒ 前件永不成立 ⇒ 该半句成了空判据 | architect（008 下次修订） | ADR-008 转 `Accepted` 前 | 建议前件放宽为「只新增 ADR/DESIGN 节点与 `selected_as`/`rejected_in` 边 ⇒ 期望集不变」；有了快照锚定后该断言**能**成立 | 
+| **BL-11** | `ADR-008` **AC7** 第一半（「S5 仅新增 ADR/DESIGN **节点** ⇒ `expected_hash` 不变」）在真实 S5 **恒不适用**：S5 必然同时新增 `selected_as` / `rejected_in` **边** ⇒ 前件永不成立 ⇒ 该半句成了空判据 | architect（008 下次修订） | ADR-008 转 `Accepted` 前 | 建议前件放宽为「只新增 ADR/DESIGN 节点与 `selected_as`/`rejected_in` 边 ⇒ `expected_hash` 不变（**求值图 = 本事件快照图，见 P2**）」；⚠️ 放宽后的 AC7 **只在快照锚定下成立**，否则期望集会随时间漂移 | 
 
 ## 外部待决（architect）
 

@@ -122,6 +122,44 @@ def table_column_mismatches():
     return bad
 
 
+I12_CANON = "S4 激活 ①② 与 ⑤ 的 `recommendation` 合取项"
+
+# 被偏离 D24 作废的旧写法（分号式来自真源，顿号式来自 ADR-009 摘要行）
+I12_STALE = ("S4 激活 ①②；G2 之后激活全部", "S4 激活 ①②、G2 之后激活全部")
+
+# I12 激活口径的三个必须同形的落点
+I12_SITES = (
+    "docs/architecture/design-e2e-predicates.md",
+    "docs/adr/ADR-design-010-selection-carrier.md",
+    "docs/adr/ADR-design-009-g2-gate.md",
+)
+
+
+def i12_activation_violations(site_texts, stale_hits):
+    """I12 激活阶段的单一口径检查（第 5 批审稿的 B6：只改引用方会造出不可达判据）。
+
+    `site_texts`: [(相对路径, 文本)] —— 三处落点必须都含规范写法。
+    `stale_hits`: [(相对路径, 命中的旧写法)] —— 任何位置残留旧写法即红。
+    """
+    out = []
+    for rel, text in site_texts:
+        if I12_CANON not in text:
+            out.append(f"{rel} 缺 I12 激活的规范写法 ⇒ 与其余落点不同形")
+    for rel, stale in stale_hits:
+        out.append(f"{rel} 残留被 D24 作废的激活口径 {stale!r}")
+    return out
+
+
+def find_i12_stale():
+    hits = []
+    for p in iter_doc_files():
+        text = p.read_text(encoding="utf-8")
+        for stale in I12_STALE:
+            if stale in text:
+                hits.append((rel(p), stale))
+    return hits
+
+
 class PredicateTruthSourceTest(unittest.TestCase):
     """真源纪律 + 交叉引用完整性。"""
 
@@ -153,6 +191,15 @@ class PredicateTruthSourceTest(unittest.TestCase):
     def test_doc_tables_column_consistent(self):
         self.assertEqual([], table_column_mismatches())
 
+    def test_i12_activation_wording_is_single_sourced(self):
+        """I12 的激活阶段在真源 P5.2、ADR-010 §4、ADR-009 摘要三处必须同形。
+
+        红的样子 = 只改了 ADR-010 一侧（本批第 5 版的真实失误）⇒ §6 的
+        `ARCH_RECOMMENDATION_VIOLATED` 在真源口径下永不触发 = 不可达伪判据。
+        """
+        sites = [(r, (ROOT / r).read_text(encoding="utf-8")) for r in I12_SITES]
+        self.assertEqual([], i12_activation_violations(sites, find_i12_stale()))
+
     # ── 反例自检（防空集恒真）──────────────────────────────────────────────
     def test_selfcheck_copy_is_detected(self):
         """把一段合成的副本塞进扫描范围 ⇒ 必须被报出来。"""
@@ -163,6 +210,18 @@ class PredicateTruthSourceTest(unittest.TestCase):
         sample2 = "structural_difference(o₁, o₂) ⇔ a ≠ b\n"
         self.assertTrue(any(f in sample2 for f in GUARDED_FORMS["G-g"]),
                         "G-g 的匹配规则未能命中合成副本")
+
+    def test_selfcheck_activation_drift_is_detected(self):
+        """反例自检：只改一侧 / 残留旧写法，都必须被抓出来（否则这条是空判据）。"""
+        good = f"… {I12_CANON} …"
+        self.assertEqual([], i12_activation_violations([("a.md", good)] * 3, []))
+        stale_doc = "I12 … S4 激活 ①②；G2 之后激活全部 …"
+        self.assertTrue(i12_activation_violations([("truth.md", stale_doc), ("adr10.md", good),
+                                                   ("adr09.md", good)], []),
+                        "真源未同步的形态未被抓出")
+        for stale in I12_STALE:
+            self.assertTrue(i12_activation_violations([("a.md", good)] * 3, [("x.md", stale)]),
+                            f"旧写法 {stale!r} 未被抓出")
 
     def test_selfcheck_d_reference_check_catches_missing(self):
         registered = registered_d_numbers()

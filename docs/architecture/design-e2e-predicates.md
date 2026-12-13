@@ -20,7 +20,7 @@ ADR-010 走了 4 轮、ADR-008 走了 3 版，**每一轮都发现「上一轮�
 | **P2c** | `V_cur` 当前图口径的硬违反候选集 | 评估层（**当前图**，不含 `rejected_in` 子句） | 偏离 **D24**；用于 010 I12⑤ | §3 | 010 I12⑤（阻断 `recommendation` / `chosen`）、stage-validation §3.5 判定方 |
 | **P3** | `verdict` | 披露分级（EXT × 强度） | ADR-008 §2 | §4 | I14、`disclosed[]` 渲染 |
 | **P4** | `basis` 白名单 | 确认准入（强度 × basis） | ADR-009 决策三 | §5 | I13（010 §4）、009 条件 6(c)、stage-validation §3.6、patch-protocol §4 |
-| **P5** | 阶段激活表 | 逐子句 | ADR-009 决策一；I12/I13/I14 的激活阶段见 ADR-010 §4、ADR-008 §3 | §6 | stage-validation §2/§3.4、009 决策二条件 7 |
+| **P5** | 阶段激活表 | 逐子句 | ADR-009 决策一；I12/I13/I14 的激活阶段见 ADR-010 §4、ADR-008 §3；I12⑤ 的 S4 半边由 ADR-010 §6 的 `ARCH_RECOMMENDATION_VIOLATED` 消费（偏离 **D24**） | §6 | stage-validation §2/§3.4、009 决策二条件 7、010 §6 |
 | **P6** | `stale` 谓词 | 节点级失效 | ADR-009「stale 的定义」 | §7 | 009 条件 7、stage-validation §4 条件 7、stage-validation §3.7 |
 | **P7** | 定义 D `is_arch_choice` | 架构选型题识别 | ADR-010 §3；偏离 **D19** | §8 | I12①（010 §4）、ADR-003 §2、投影器取载体、`apply_patch` 内核写权判定 |
 | **P8** | 关系与约定 | 横切 | 见 §9 | §9 | 全部 |
@@ -182,7 +182,7 @@ verdict(item) := ① blocked_disclose   若 ext_supported(req)          ← firs
 
 | 不变量 | 激活阶段 | 出处 |
 |---|---|---|
-| **I12** 架构选型唯一性与一致性 | **S4 激活 ①②；G2 之后激活全部** | ADR-010 §4 |
+| **I12** 架构选型唯一性与一致性 | **S4 激活 ①② 与 ⑤ 的 `recommendation` 合取项**；`chosen` 合取项与 ③④ 在 G2 之后激活全部 | ADR-010 §4、§6 |
 | **I13** 放宽确认闭环（经 `--events` 读台账） | **仅 S7 终态** | ADR-010 §4 |
 | **I14** 披露完整性（`disclosed[]` 双向判谎） | **G1、G2、S7 复跑** | ADR-008 §3 |
 
