@@ -189,7 +189,11 @@ def identify_steps():
     if step_0 is not None:
         order = commit_list()
         start = order.index(step_0)
-        end = order.index(step_reproj) if step_reproj in order else len(order)
+        rp = order.index(step_reproj) if step_reproj in order else None
+        # ⚠️ 右界必须**严格晚于**左界：若关闭提交反常地早于 change 0（顺序被打破），
+        # 取 end=len 而不是 end=rp —— 否则窗口为空 ⇒ 内容判据静默 skip，把该红的东西判成不可判定。
+        # （顺序违规本身另有 order_violations 兜住，但内容判据不得因此闭口。）
+        end = rp if (rp is not None and rp > start) else len(order)
         step_0_all = [sha for sha in order[start:end]
                       if any(commit_paths(sha).get(pg) in ("M", "R") for pg in MAIN_GRAPHS)]
     return {"012": step_012, "A": a_commits[-1] if a_commits else None,
