@@ -1,6 +1,6 @@
 {
   "plan_version": "1.0",
-  "design_hash": "sha256:70be2a533312e3c3",
+  "design_hash": "sha256:e25e569e9b57b243",
   "horizon_days": 57,
   "work_packages": [
     {
@@ -404,7 +404,7 @@
   ],
   "critical_path": {
     "derived": true,
-    "computed_from": "sha256:70be2a533312e3c3",
+    "computed_from": "sha256:e25e569e9b57b243",
     "path": [
       "WP-003",
       "WP-002",

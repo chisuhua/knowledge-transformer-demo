@@ -167,7 +167,21 @@ class SingleImplBoundaryTest(unittest.TestCase):
         self.assertEqual([], self._scan(check_domain_imports))
 
     def test_ii_no_semantic_judge_functions(self):
-        self.assertEqual([], self._scan(check_semantic_judge))
+        """AC2(ii)。
+
+        ⚠️ 作用域：**不含** `compiler/tests/**` —— 测试辅助函数天然会提到域词汇
+        （例：`option_branch()` 只是去 schema 里取 OPTION 分支），但它**不是运行时判定**。
+        「测试里藏第二份判定」的风险由 `test_runtime_does_not_import_tests` 兜
+        （运行时不得 import 测试 ⇒ 测试里的判定不会被生产路径调用）。
+        """
+        offenders = []
+        for p in iter_py(COMPILER):
+            if rel(p).startswith("compiler/tests/"):
+                continue
+            tree = ast.parse(p.read_text(encoding="utf-8"), filename=str(p))
+            for h in check_semantic_judge(tree):
+                offenders.append(f"{rel(p)}:{h}")
+        self.assertEqual([], offenders)
 
     def test_iii_no_py_under_domains(self):
         # 平铺规则：compiler/domains/** 下不得存在任何 .py（ADR-011 AC2(iii)）
