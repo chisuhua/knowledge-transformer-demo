@@ -19,6 +19,7 @@
 | 运行台账 | `compiler/runs/<run_id>/{events.jsonl,raw/,input_snapshot.json}` | 重放唯一输入源；目录整体 gitignore（ADR-011 §3） |
 | handoff | `compiler/runs/<run_id>/handoff.json` | 是否 S7 必过见 ADR-design-005 |
 | 只读输入图 | `compiler/fixtures/<case>/graph.json` | 入 git，受完整 SHA-256 字节守卫（ADR-011 §5） |
+| **权威 schema 原件** | `workflow-transformer/design/schema/graph.schema.json` | 入 git，受**同一份** SHA-256 字节守卫覆盖（ADR-011 §5 三类来源之二）。**不得复制副本进 `compiler/fixtures/`**——副本会让守卫只覆盖副本、权威文件改了不红 |
 
 **禁止**落回旧布局 `design/<req-id>/doc|adr`（方案 §5.5 的历史写法）。
 

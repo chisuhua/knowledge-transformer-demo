@@ -44,7 +44,7 @@
 P3 有两个正交问题：
 
 - **(a) 投影器不得自己选推荐**（删除 `alive[0]` 兜底）——本文裁决，立即可做。
-- **(b) 图内没有「架构推荐」的同空间载体**：`CHOICE.recommendation.option` 取 `options[].option_id`（`a`/`b`），而 DecisionMatrix 推荐需要 `OPTION.id`（`O-001`），两者无绑定边。**载体的表示形式（加边 / 加字段 / 根字段）由 `ADR-design-010` 裁决**，本文不规定。
+- **(b) 图内没有「架构推荐」的同空间载体**：`CHOICE.recommendation.option` 取 `options[].option_id`（`a`/`b`），而 DecisionMatrix 推荐需要 `OPTION.id`（`O-001`），两者无绑定边。**载体的表示形式（加边 / 加字段 / 根字段）由 `ADR-design-010` 裁决**（选定：**内核在 S4 物化「架构选型 CHOICE」**，其 `options[].option_id` 直接取 `OPTION.id`），**架构选型题的识别式见 `docs/architecture/design-e2e-predicates.md` P7**；本文不规定载体长什么样，只规定「缺载体即失败」。
 
 因此本文只规定行为：无同空间推荐载体时投影**必须失败**，**整次投影中止、不写出任何 artifact**（与现状 `project.py:62-65` 的 fail-closed 粒度一致），并返回结构化错误 `{code:"MISSING_ARCH_RECOMMENDATION", affected:[...]}`（不是 `SystemExit` 文本，不得部分写出 artifact 后再失败）。**不得**回退到首个存活候选，**也不得**把 `a`/`b` 改写成看起来像 `O-001` 的值——后者同样是代行 ADR-010 的决策。
 
@@ -55,6 +55,14 @@ P3 有两个正交问题：
 - `recommendation.top3_regrets` 改为取**被推荐 OPTION 的 `costs` 前 3 项**。
 - `costs` 缺失 ⇒ 失败；**不足 3 条时取全部，不补位**（删除 `project.py:201` 的通用套话）。因此 G2 展示面标题由「Top-3 最可能后悔」改为「最可能后悔（≤3 项）」——该展示面收窄已在 ADR-001 偏离 **D12** 内登记。
 - 不再使用 `top3_regrets.provisional`（该字段是数组，schema 不允许挂属性）。
+- **与 ADR-design-010 的分工（两个错误码不得混用）**：
+
+  | 阶段 | 校验对象 | 错误码 | 失败去向 |
+  |---|---|---|---|
+  | **物化期**（S4，内核物化架构选型 CHOICE） | **全部**候选的 `costs` 非空 | `MISSING_OPTION_COSTS` | 回 **S3** 由 Architect 补 `costs`；不 reopen G2、不消耗用户额度，不得降级为 WARN |
+  | **投影期**（终态 `project()`） | **被推荐**候选的 `costs` 非空 | `MISSING_ARCH_RECOMMENDATION`（见 §2） | 整次投影中止、零 artifact 写出 |
+
+  两者**同因但不同时触发**（物化先于投影）：物化期拦下 ⇒ 该候选根本不会进入 `options[]` ⇒ 投影期无该候选可检查。
 
 ### 4. P4：时钟是强制契约
 

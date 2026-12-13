@@ -11,6 +11,7 @@
 | 关联 change | 无独立 change；被 `design-gate-machine`（C）消费 |
 | AC 映射 | 本文 Verification 章 AC1–AC11（其中 3 条标注「待夹具」） |
 | 审稿报告 | `.rddf/reviews/ADR-design-008-gate-disclosure.md` |
+| 谓词真源 | `docs/architecture/design-e2e-predicates.md` — 本文涉及的判定式（`E_disclose` / `E_unselect` / `verdict`）**一律只引用编号 P1–P8，不重述定义式** |
 
 ## 背景与问题
 
@@ -63,18 +64,12 @@
 
 ### 2. 披露集合与 `verdict`（first-match，互斥）
 
-```
-E_disclose = { (c.id, o.option_id, im.req_id, im.effect)
-             | c.status ≠ pending, o = c.options[c.chosen],
-               im ∈ o.impact, im.effect = undermine }     # 不按 strength、不按 EXT 过滤
+**决策**：披露**全量导出 + `verdict` 分级**。期望集**不按 `strength`、不按 EXT 支撑过滤**——过滤会把「应当披露」变成「禁止披露」（v1 的 F1 即此缺陷）；分级必须 **first-match 互斥**（用 `∪` 并列会让「软 ∧ EXT 支撑」同时命中两级）。
 
-verdict(item) := ① blocked_disclose   若 ext_supported(req)         ← first-match
-                  ② soft_disclose     否则若 REQ.strength = soft
-                  ③ hard_disclose     其余（hard 且非 EXT）
-```
+**判定式真源**：`docs/architecture/design-e2e-predicates.md` **P1**（`E_disclose`）与 **P3**（`verdict`）—— 本文不保留副本。
 
 - 与 ADR-010 I13 **期望集同源**（同一 `E_disclose`），仅判据不同：I13 判「有没有确认」，I14 判「有没有披露」；
-- **`verdict` 是必要不充分条件**：`verdict` 只决定该条**必须被披露**，能否被确认仍由 **ADR-009 决策三的 `basis` 白名单**裁决（hard 仅 `user_chosen`；soft 允许 `user_chosen|self_approved`；EXT 支撑一律不可放宽；`silent_default` 一律拒绝）。两轴正交，v2 那句「`verdict` 决定能不能确认」是错的；
+- **`verdict` 是必要不充分条件**：`verdict` 只决定该条**必须被披露**，能否被确认仍由 **P4**（`basis` 白名单）裁决。两轴正交，v2 那句「`verdict` 决定能不能确认」是错的；
 - `blocked_disclose` 项**必须出现**且**不得被任何确认引用** ⇒ 闸门必红、用户必须改选（兑现 ADR-009 条件 6(d) 的可达性；v2 把它剔出期望集，等于让这条阻断永久不可达）。
 
 ### 3. I14
@@ -88,6 +83,8 @@ I14 通过 ⇔ 对每个 status ≠ pending 的 CHOICE c：
 ∧ ev.covers 满足 §1 的一致性判据
 ```
 
+（`E_disclose` = **P1**；`E_unselect` = **P2**。两者定义均见 `docs/architecture/design-e2e-predicates.md`，本文不保留副本。）
+
 激活：**G1、G2、S7 复跑**。`--stage` 取值集合需扩展出 `G1/G2`（v2 沿用 010 的 `S0..S7`，使 G1 无处执行），已进 §8。
 
 ### 4. 文本保真：两条基准（v2 只有一条且恒真）
@@ -95,7 +92,7 @@ I14 通过 ⇔ 对每个 status ≠ pending 的 CHOICE c：
 | CHOICE 类型 | 判据 |
 |---|---|
 | **价值层题**（`option_id ∉ OPTION.id`，即 `E_disclose` 的真实来源） | `disclosed[]` 的 `label/difference/consequence` 必须**逐字等于图内** `CHOICE.options[chosen]` 的同名字段 |
-| **架构选型题**（满足 010 定义 D，`impact[]` 恒空 ⇒ 不产生 `E_disclose` 行） | 其候选文本按 **010 §2 派生规则**校验，归 010 的 AC5，**不由 I14 判** |
+| **架构选型题**（满足 **P7** 定义 D，`impact[]` 恒空 ⇒ 不产生 `E_disclose` 行） | 其候选文本按 **010 §2 派生规则**校验，归 010 的 AC5，**不由 I14 判** |
 
 v2 把保真基准写成「等于 010 §2 派生值」，而 010 的派生只作用于架构选型题、其 `impact[]` 恒空 ⇒ 该基准在 `E_disclose` 上**是空集判据、恒真**，且示例行恰好举了一个永不出现的架构形态。v3 拆成两条，示例改用价值层形态。
 
@@ -107,6 +104,8 @@ v2 把保真基准写成「等于 010 §2 派生值」，而 010 的派生只作
 expected_hash = h( set(E_disclose) ∪ set(E_unselect) )
 ```
 
+（`E_disclose` = **P1**；`E_unselect` = **P2**；定义见 `docs/architecture/design-e2e-predicates.md`。）
+
 | 变化 | 后果 |
 |---|---|
 | `graph_hash` 变、`expected_hash` 不变 | 仅重渲染 + 台账追加 `snapshot_reanchored`；**不重确认** |
@@ -115,12 +114,9 @@ expected_hash = h( set(E_disclose) ∪ set(E_unselect) )
 
 ### 6. `E_unselect` 的时效与权威
 
-```
-E_unselect = { (o, d) | assesses(d→o).impact=violated ∧ d.kind=constraint
-                       ∧ o 未被 rejected_in ∧ 该 assesses 边仍在图中 }
-```
+**唯一权威定义见 `docs/architecture/design-e2e-predicates.md` P2**（含阶段相对性说明：`rejected_in` 边在 **S5** 才生成 ⇒ G2 阶段「o 未被 `rejected_in`」子句恒真）。
 
-**本文是 `E_unselect` 的唯一权威定义**；ADR-009 条件 4 与 `design-e2e-stage-validation.md` 对应条目改为委托引用（现存在三份并行定义）。
+**权威归属**：P2 是 `E_unselect` 的**唯一**权威处；ADR-009 条件 4 与 `design-e2e-stage-validation.md` 对应条目**均为委托引用**（此前并存三份并行定义，本批已收敛为一处）。
 
 `superseded` 标志**无图侧载体**（`supersedes` 边是 ADR→ADR）⇒ 显式标为 **`advisory`**：I14 不核验其真值，「仅出现一次」按事件行数判定。v2 把它当可校验字段，属超额宣称。
 
@@ -162,14 +158,14 @@ D9（条件 6 是新增要求）归属仍为 **ADR-009**，本文不接管。
 
 ## 9. 同批原子同步清单
 
-| 文件 | 改动（可直接替换的完整句） | 角色 |
-|---|---|---|
-| `ADR-design-001` | D1 归属改为「已由 ADR-008 §7 裁决」；D9 保持归 009；约束 3 增「`CHOICE.info_snapshot_hash` 为内核可写（重指时）」；未决项行去掉「008 未起草」；约束 8 注明渲染缓存复用 `diagnostics/` 子路径、无新类别 | architect |
-| `ADR-design-009` | 条件 6 的 (b) 整句替换为：**「该冲突项出现在 `CHOICE.info_snapshot_hash` 所指向的 `gate_decision` 事件的 `disclosed[]` 中，且该四元组与图侧 `E_disclose` 去重集合相等（定义见 ADR-008 §2/§3）」**；条件 4 的期望集改为**委托引用** ADR-008 §6 的 `E_unselect`；决策一激活表增 I14 行（标注 G1/G2/S7）；AC6 的激活子集字段须含 I14 | architect |
-| `ADR-design-010` | §5 的 `--stage` 取值集合扩展出 `G1/G2`；§4 注明「I13 与 I14 期望集同源（`E_disclose`），分别判确认与披露」；已知限制的 `verdict`/`basis` 分工引用本文 §2 | architect |
-| `ADR-design-011` | §1 的 run 目录清单补 `diagnostics/renders/` 子路径说明（不新增顶层类别）；§5 的 `SHA256SUMS` 不增来源；§6/AC7 计数不变 | architect |
-| `design-e2e-patch-protocol` | §4 `gate_decision` 事件结构按本文 §1 更新（新增 `snapshot_hash`/`covers[]`/`disclosed[]`/`unselectable[]`/`expected_hash`/`rev`）；`snapshot_frozen` 改为可选的渲染缓存登记；事件名用 `snapshot_reanchored` | architect |
-| `design-e2e-stage-validation` | §3.6 与 §4 条件 6 的 (b) 升级为 I14（删除「hash 等式降级」口径）；GATE 行增「签发披露事件并回填 `info_snapshot_hash`」；`E_unselect` 改委托 | architect |
+| 文件 | 改动（可直接替换的完整句） | 角色 | 状态 |
+|---|---|---|---|
+| `ADR-design-001` | D1 归属改为「已由 ADR-008 §7 裁决」；D9 保持归 009；约束 3 增「`CHOICE.info_snapshot_hash` 为内核可写（重指时）」；未决项行去掉「008 未起草」；约束 8 注明渲染缓存复用 `diagnostics/` 子路径、无新类别 | architect | **本批已完成** |
+| `ADR-design-009` | 条件 6 的 (b) 整句替换为：**「该冲突项出现在 `CHOICE.info_snapshot_hash` 所指向的 `gate_decision` 事件的 `disclosed[]` 中，且该四元组与图侧 `E_disclose` 去重集合相等（定义见 `docs/architecture/design-e2e-predicates.md` P1，判定与绑定见 ADR-008 §1/§3）」**；条件 4 的期望集改为**委托引用** `E_unselect`（唯一权威见 **P2**）；决策一激活表增 I12/I13/I14 行（表体见 **P5.2**）；AC6 的激活子集字段须含 I12/I13/I14 | architect | **本批已完成** |
+| `ADR-design-010` | §5 的 `--stage` 取值集合扩展出 `G1/G2`；§4 注明「I13 与 I14 期望集同源（`E_disclose`），分别判确认与披露」；已知限制的 `verdict`/`basis` 分工引用本文 §2 | architect | **本批已完成** |
+| `ADR-design-011` | §1 的 run 目录清单补 `diagnostics/renders/` 子路径说明（不新增顶层类别）；§5 的 `SHA256SUMS` 不增来源；§6/AC7 计数随 §6 表行数更新（9→10，并登记「共享谓词真源」行） | architect | **本批已完成** |
+| `design-e2e-patch-protocol` | §4 `gate_decision` 事件结构按本文 §1 更新（新增 `snapshot_hash`/`covers[]`/`disclosed[]`/`unselectable[]`/`expected_hash`/`rev`）；`snapshot_frozen` 改为可选的渲染缓存登记；事件名用 `snapshot_reanchored` | architect | **本批已完成** |
+| `design-e2e-stage-validation` | §3.6 与 §4 条件 6 的 (b) 升级为 I14（删除「hash 等式降级」口径）；GATE 行增「签发披露事件并回填 `info_snapshot_hash`」；`E_unselect` 改委托 | architect | **本批已完成**（§3.5/§3.6/§4 的判定式一并改为引用 **P1–P6**） |
 
 ## 已知限制
 

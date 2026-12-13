@@ -33,7 +33,9 @@
 - ADR-design-007：产物命名空间与落盘布局（生成物落在 `docs/architecture` / `docs/adr` 会与治理序列重叠，多项目只剩 slug 区分）
 - ADR-design-008：G1 展示面是否含推荐（源方案 §7.2/§9.3 要求含推荐，但推荐由 S4 生成）
 - ADR-design-009：G2 闸门强度（已起草 Draft：源方案 §7.3 条件 6「十二条不变量通过」改为**逐子句激活 + 七条条件**，见 `docs/adr/ADR-design-009-g2-gate.md`）
-- ADR-design-010：**选择与确认的机判载体**。裁决结果（第 4 版）：① 绑定不用加边/加根字段，改由**内核在 S4 物化「架构选型 CHOICE」**、其 `options[].option_id` 直接取 `OPTION.id`；② 架构推荐载体 = 该题的 `recommendation.option`；③ `relaxes` 的确认引用**不入图**，由校验器经 `--events` 直读台账（I13）；④ 条件 4/6 优先级的图上表达**已由 I12⑤ 承接**。**不含**「数据归属」维度载体（D11）——它需要给 OPTION 增领域字段，属 schema 增量演进 ⇒ 另立 **ADR-design-012**。010 仍是 **ADR-003 与 009 的硬前置**
+- ADR-design-010：**选择与确认的机判载体**。裁决结果（第 4 版）：① 绑定不用加边/加根字段，改由**内核在 S4 物化「架构选型 CHOICE」**、其 `options[].option_id` 直接取 `OPTION.id`；② 架构推荐载体 = 该题的 `recommendation.option`；③ `relaxes` 的确认引用**不入图**，由校验器经 `--events` 直读台账（I13）；④ 条件 4/6 优先级的图上表达**已由 I12⑤ 承接**。**不含**「数据归属」维度载体（D11）——它需要给 OPTION 增领域字段，属 schema 增量演进 ⇒ 另立 **ADR-design-012**
+- ADR-design-012：**「数据归属」维度的载体与 G2 条件 1 的判据形状**（D11 的归属对象）。裁决结果：在 **`OPTION` 层新增 `data_ownership` 字段**（必填、`minItems ≥ 1`），G2 条件 1 升为**三维析取**（`decomposition` ∨ `mechanisms` ∨ `data_ownership`，真源 **P9**）。源方案在该维度上**无载体定义**（条件 1 写成 OPTION 层判据，但 OPTION/DESIGN 两处节点定义都没有对应字段，性质同 **D3**）⇒ 本仓**选定载体并登记为 D23**；**D11 由此闭合**。其落地 change 的排序约束见 ADR-012 §5（**必须排在 change 0 之前**）。
+- **010 仍是 ADR-003 与 009 的硬前置**（ADR-012 不改变该依赖关系）。
 
 ## 对源方案的偏离登记
 
@@ -41,7 +43,7 @@
 
 | # | 源方案条目 | 本文取舍 | 理由 | 归属 |
 |---|---|---|---|---|
-| D1 | §7.2 G1 展示面含推荐；§9.3 台账模板「待你决定（含推荐）」 | G1 **不展示推荐** | 推荐由 S4 Evaluator 生成，S4 在 G2 前；G1 展示推荐需把 S4 前移，违反「先冻结需求再发散方案」 | **ADR-design-008** |
+| D1 | §7.2 G1 展示面含推荐；§9.3 台账模板「待你决定（含推荐）」 | G1 **不展示推荐** | 推荐由 S4 Evaluator 生成，S4 在 G2 前；G1 展示推荐需把 S4 前移，违反「先冻结需求再发散方案」 | **已由 ADR-design-008 §7 裁决**（D9 仍归 009） |
 | D2 | §7.3 G2 条件 6「十二条不变量通过」 | G2 的检查范围改为**逐子句激活表**（见 `ADR-design-009` 决策一）：I0 / I1-refines / I4-DRIVER / I5 / I6 / I8 / I9 / I10 激活；I2、I7 整条关闭；I3、I11 为空集；I1-realizes 延 S6 | I2/I7 需 ADR/DESIGN（S5 才有）、`realizes`/I3/I11 需 ELEM（S6 才有）。**禁止再用「I0–I6」区间写法**，该写法会把已关闭的 I2 包含进去 | **ADR-design-009** |
 | D3 | §2 拓扑 G1 位于 S1 与 S2 之间；§4.5 S2 补 consequence | 新增 **S1.5 CONSEQUENCE** 子阶段（G1 前） | 三处原文无法同时成立：G1 在 S2 前、consequence 由 S2 产、schema 要求 consequence 必填 | 本文约束 2（已登记） |
 | D4 | §5.5 落盘 `design/<req-id>/doc|adr` | 产物落 `docs/architecture/`、`docs/adr/` | 与既有投影器布局解耦 | **ADR-design-007**（因与治理序列重叠，需独立裁决） |
@@ -51,7 +53,7 @@
 | D8 | §7.3 G2 条件 4「有 violated 硬驱动因子的候选已 rejected_in」 | G2 改判「violated 候选须有 `assesses.note` 依据并列入展示面不可选清单」；`rejected_in` 归属校验移到 S5，并**收紧为「须有 `rejected_in` 且无 `selected_as`」**（源方案未言明的收紧） | `rejected_in` 在 S5 才生成；`CHOICE.options[].option_id` 与 `OPTION.id` 是两个标识空间且无 `selects` 绑定边，任何跨空间比较恒真 | **ADR-design-009** |
 | D9 | §7.3 G2 无「已选选项削弱硬需求须用户知情确认」这条条件 | G2 **新增条件 6**：覆盖全部非 pending 的 CHOICE（含 G1 已决项），冲突须有内核签发的确认记录，且被放宽的 REQ 不得由 EXT 支撑 | 源方案把 I7 的补救留给 Author 写 `relaxes`，等于模型替用户决定硬需求可放宽；确认权必须回到用户 | **ADR-design-009** |
 | D10 | §5.2 拓扑列有 `CHOICE ──selects──▶ OPTION`，但 schema 边枚举与 ETYPE 均未落地 | **不需要该边**：由内核在 S3 之后物化「架构选型 CHOICE」，令其 `options[].option_id` 直接取 `OPTION` 节点 id（详见 D19），绑定即成立；实施方仍不得自行加 `selects` 边 | 无绑定时「G2 冻结了哪个候选」与「ADR 选中的是用户批准的那个」均不可机判；而 `option_id` 本是无约束自由字符串，故绑定可在不改 schema 下表达 | **ADR-design-010** |
-| D11 | §7.3 条件 1「组件划分 / 通信机制 / 数据归属任一维度不同」 | G2 只判 `decomposition` **或** `mechanisms` 两个集合维度；**数据归属维度无图内载体**，不纳入判定 | OPTION 节点无数据归属字段，且相关 ADR 均要求不改 `graph.schema.json`；若忽略该维度会导致合法候选被误杀，故显式登记为收窄 | **ADR-design-012**（需给 OPTION 增领域字段，属 schema 增量演进；不再指派给 010） |
+| D11 | §7.3 条件 1「组件划分 / 通信机制 / 数据归属任一维度不同」 | ~~G2 只判 `decomposition` **或** `mechanisms` 两个集合维度；**数据归属维度无图内载体**，不纳入判定~~ —— **本条由 ADR-design-012 闭合**：第三维的载体已在 `OPTION` 层补齐（`data_ownership`，必填），G2 条件 1 升为三维析取（见 **D23**）。本行保留为缺口的历史登记 | `OPTION` 节点原无数据归属字段，且相关 ADR 均要求不改 `graph.schema.json`（**历史理由；schema 增量已由 ADR-012 授权**）；若忽略该维度会导致合法候选被误杀，故先登记为收窄 | **已由 ADR-design-012 闭合**（D23 为其替代条目） |
 | D12 | §9 / `project.py:189,201`：`top3_regrets` 取首个 ADR 的负面后果，不足三条补通用套话 | 改为取**被推荐 OPTION 的 `costs` 前 3 项**；缺失即失败、不足三条取全部、删除套话补位；展示面标题由「Top-3」改为「最可能后悔（≤3 项）」 | 用户改选后「首个 ADR 的后果」与「Evaluator 的推荐」会拼接错对象；套话使占位值进入事实产物 | **ADR-design-003** |
 | D13 | §7.3 条件 2 字面写 `constrains`（v1.1 changelog 已把 DRIVER→OPTION 改判为 `assesses`，但 §7.3 未同步） | G2 条件 2 以 `assesses` 边判定 | 沿用 §7.3 字面会实现成错误的边类型 | **ADR-design-009** |
 | D14 | §7.5「G2 第二次驳回 → 接受推荐 或 回 G1」 | 保留两个出口，但**「接受推荐」要求推荐项自身不触发条件 4** | 否则恒 violated 的候选可借「接受推荐」绕过闸门 | **ADR-design-009** |
@@ -63,6 +65,7 @@
 | D20 | I0–I11 为既有集合 | 新增 **I12（架构选型唯一性与一致性）** 与 **I13（放宽确认闭环，经 `--events` 读台账）**，均为**附加**不变量，不改 I0–I11 的语义与判定内容 | 无绑定时 AC9 恒真、`relaxes` 无引用载体；仅靠事件台账自觉不足以机判 | **ADR-design-010** |
 | D21 | 约束 2 规定 `CHOICE.options[].consequence` 归 Driver（S1.5）、约束 7 规定 `options[].impact[]` 归 Specifier（S1），且「禁止空占位通过」 | **架构选型题是例外**：其 `options[]` 的 `label`/`difference`/`consequence` 由**内核在 S4 从 OPTION 既有字段按规范化规则派生**（`label` 含 `OPTION.id` 以保证同题内唯一；`difference` 分段输出并按字典序规范化；`consequence` 按 `costs` 原序拼接）；`costs` 为空数组 ⇒ 不建该候选并 FAIL 回 S3，不得占位 | 该题在 S3 之后才存在，Driver/Specifier 的时点均已过去，且阶段鉴权会拒 S4 提交；强行让它们补写等于把架构候选属性冒充用户价值后果 | **ADR-design-010** |
 | D22 | §7.3 / ADR-009 条件 6 声称覆盖**全部**非 pending 的 CHOICE | **架构选型题不参与 REQ 削弱判定**：其 `options[].impact[]` 固定为空，削弱关系由 `assesses`（OPTION × DRIVER）表达；**值层题的 `impact[]` 通道不变** | 两个来源并存会造成同一削弱双写且可能互相矛盾；但若不显式登记，等同于静默掏空条件 6 在架构题上的适用范围 | **ADR-design-010** |
+| D23 | §7.3 条件 1「组件划分 / 通信机制 / **数据归属** 任一维度不同」 | G2 条件 1 **升为三维析取**（`decomposition` ∨ `mechanisms` ∨ `data_ownership`；真源 **P9**）；第三维载体 = **本仓在 `OPTION` 层新增的 `data_ownership` 字段**（必填、`minItems ≥ 1`）。**三维度同一判定口径**：集合相等比较，**禁止**语义分类式比较（真源 **P9**） | 源方案把该维度写成 **OPTION 层**判据，但 OPTION 行（只给风格/划分/机制/代价）与 DESIGN 行都**无对应字段** ⇒ **源方案在该维度上无载体定义**（内部不一致，性质同 **D3**）⇒ 本仓**选定载体并显式登记**，不继承不存在的时序安排。载体只能落在**候选层**：条件 1 问的是候选之间的差异，而 `DESIGN` 在 S5 按**已选定的单个 ADR** 创建，结构上无法表达候选间比较。代价：一次 schema 增量 + 五份夹具补字段 + 一个新 change + planner 修订 improvement 的五处约束 | **ADR-design-012** |
 
 **未登记即视为不存在**：任何实施方若发现本文与源方案的其他冲突，须先回报 architect 补登，不得自行取舍。
 
@@ -70,6 +73,7 @@
 - `docs/architecture/design-e2e-stage-validation.md` — 阶段校验矩阵与 GATE 阻断判据
 - `docs/architecture/design-e2e-patch-protocol.md` — patch 信封、原子提交、事件台账、隔离契约
 - `docs/architecture/design-e2e-projections.md` — 投影、哈希链、重放分层、接缝消费者矩阵
+- `docs/architecture/design-e2e-predicates.md` — **共享谓词真源**（`E_disclose` / `E_unselect` / `verdict` / `basis` 白名单 / 阶段激活表 / `stale` 谓词 / 定义 D；编号 P1–P8）。**各 ADR 与机制文档只引用编号、不重述定义式**——谓词重复是 ADR-008 / ADR-010 多轮返工的共性根因，同一谓词多份定义必然漂移。
 
 **实施与发布的前置依赖**（不满足则 E2E 项目不得宣布完成，也不得声称产出可信 ADR）：
 1. `ADR-design-004`（`created_at` 规范化）与 `ADR-design-005`（handoff 是否 S7 必过）是**参数化开关**，不改变本文决策形状，可并行裁决；在它们裁决前 AC6 / S7 终态只能按条件验收。
@@ -92,12 +96,12 @@ raw_requirement → [内核] VOICE/SH → [RoleExecutor] 语义 patch
 
 1. **阶段校验子集化**：中间态不能调用要求最终图合法的全量校验器。G1 前 CHOICE 允许 `pending`；`REQ.realizes` 只在 **S6 / 终态**检查；完整 I2 / I7 在 ADR 与 DESIGN 生成后（S5）检查；GATE 放行必须逐条判定 8 / 7 条条件，不能只看 FAIL 退出码（现有校验器把低置信、候选不足、TENSION 未处置只报 WARN）。
 2. **G1 选项后果**：`CHOICE.options[].consequence` 由 Driver 在 **S1.5 CONSEQUENCE 子阶段、G1 之前**生成；S2 只产 DRIVER / TENSION。G1 展示必须等后果齐备；禁止 Specifier 越权填写或空占位通过。
-3. **运行协议**（细节见 `docs/architecture/design-e2e-patch-protocol.md`）：`RolePatchEnvelope{run_id,stage,role,instance,base_graph_hash,context_hash,provider,model,prompt_hash,ops,finish_reason,raw_output_hash}`；流式 token 只作传输，完整解析后在临时图原子应用；patch 幂等、Architect 独立 ID 命名空间、禁止根替换与过期基线提交。
+3. **运行协议**（细节见 `docs/architecture/design-e2e-patch-protocol.md`）：`RolePatchEnvelope{run_id,stage,role,instance,base_graph_hash,context_hash,provider,model,prompt_hash,ops,finish_reason,raw_output_hash}`；流式 token 只作传输，完整解析后在临时图原子应用；patch 幂等、Architect 独立 ID 命名空间、禁止根替换与过期基线提交。**`CHOICE.info_snapshot_hash` 为内核可写字段**（`rev` 递增时的重指需要改写它，见 `ADR-design-008` §1；该字段不是模型可写字段）。
 4. **隔离必须可验证**：fresh session、只收 allowlist 上下文、不挂共享工作区/文件与会话搜索工具、patch 走独立 stdout 通道；用 canary 断言实际请求与工具轨迹未越权，记录真实 provider/model 后才允许声称异构。
 5. **投影 fail-closed（本文前提，不是 ADR-003 的待决项）**：投影器**不得**用默认值替代缺失字段（`neutral`、`首个存活候选`、`note` 兜底 `how`）；缺失即投影失败，交回角色补齐。ADR-design-003 只裁决「改内核还是另建 E2E 投影链」，不裁决这条语义。
 6. **延后校验必须有回流动线**：每个延后项（I2 / I7 / `realizes` / I6 盲区）在阶段矩阵里都要有「阻断什么 → 回哪个阶段 → 谁复算 → 用户是否需重新确认」。**没有回退去向的阻断等于死锁**；S5/S6 的失败必须有合法出路，或明确声明「不回流＝整条重跑」并计入代价。
 7. **`options[].impact[]` 归 Specifier 写**：I7 只读该字段；若无人负责，I7 在 E2E 路径恒不触发，或被迫由 Author 越权代写（违反源方案 §6.4「Author 写文档时倒推需求」）。
-8. **文档与产物落盘约定**：架构文档 → `docs/architecture/<slug>.md`；决策文档 → `docs/adr/ADR-<category>-<nnn>-<slug>.md`；ADR 唯一编号、禁止覆盖；生成物不得落回旧 `design/<req-id>/doc|adr` 布局。**E2E 运行产物一律落 `compiler/runs/<run_id>/`**（图快照、artifact、handoff、双台账、`raw/`、`events.jsonl`、`diagnostics/`），该目录 gitignore；`compiler/fixtures/` 只存只读输入图。三类投影落点：终态 artifact（run 目录内）、阶段视图（带 `stage_view`，检出即拒绝发布）、诊断输出（`compiler/runs/<run_id>/diagnostics/`，不是 artifact，见 D16/D17）。**治理文档目录与生成物的最终命名空间以 ADR-design-007 为准**（见偏离登记 D4）。
+8. **文档与产物落盘约定**：架构文档 → `docs/architecture/<slug>.md`；决策文档 → `docs/adr/ADR-<category>-<nnn>-<slug>.md`；ADR 唯一编号、禁止覆盖；生成物不得落回旧 `design/<req-id>/doc|adr` 布局。**E2E 运行产物一律落 `compiler/runs/<run_id>/`**（图快照、artifact、handoff、双台账、`raw/`、`events.jsonl`、`diagnostics/`），该目录 gitignore；`compiler/fixtures/` 只存只读输入图。三类投影落点：终态 artifact（run 目录内）、阶段视图（带 `stage_view`，检出即拒绝发布）、诊断输出（`compiler/runs/<run_id>/diagnostics/`，不是 artifact，见 D16/D17）。**渲染缓存（`render_ref` / `render_hash`）落 `compiler/runs/<run_id>/diagnostics/renders/`** —— 复用**已登记**的第三类落点的子路径，**不新增顶层落点类别**（见 `ADR-design-008` §8）。**治理文档目录与生成物的最终命名空间以 ADR-design-007 为准**（见偏离登记 D4）。
 
 **内核契约不变的范围**：I0–I11 的**语义**不变、34 项回归必须保持绿（**唯一例外**：`ADR-design-003` 登记的「`Positive.test_all_cases_pipeline` 中 DecisionMatrix 因缺同空间推荐载体而阻塞失败」属预期阻塞红，不计为回归失败）；但 `validate.py` 允许按不变量拆分为可独立调用的单元以支持子集调用（现为单函数顺序执行），这属于实现重构成本，已计入「后果 / 代价」。投影器处置已由 `ADR-design-003` 选定选项 A，本文**不承诺「零改动」**。
 
@@ -173,4 +177,4 @@ raw_requirement → [内核] VOICE/SH → [RoleExecutor] 语义 patch
 
 - 无真实模型执行记录；状态保持 Draft。真实模型垂直切片是**阻塞转 Accepted 的硬前置**，不是「Accepted 后的首关」。
 - AC1–AC10 中除 AC6 可按近似验收外，其余当前均不可验收（见上表）。
-- 未决项：ADR-design-002 ～ ADR-design-010（008/010 尚未起草，且分别是条件 6 的 (b) 半边与 S5 侧引用闭环的前置）。
+- 未决项：ADR-design-002 ～ ADR-design-007（执行后端 / `created_at` 规范化 / handoff 是否 S7 必过 / 落盘命名空间等）。**ADR-design-003**（投影器）、**ADR-design-008**（闸门披露）、**ADR-design-010**（选择载体）、**ADR-design-012**（数据归属载体）**均已起草**；其中 008 与 010 分别是条件 6 的 (b) 半边与 S5 侧引用闭环的前置，012 已补齐数据归属维度（D11 闭合 / D23 登记）。

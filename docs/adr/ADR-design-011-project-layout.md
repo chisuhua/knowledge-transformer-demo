@@ -62,6 +62,8 @@ compiler/
   runs/<run_id>/               单个 run 的自包含产物（gitignore）：
                                input_snapshot.json · graph.json · artifacts/ ·
                                handoff.json · 台账 · raw/ · events.jsonl · diagnostics/
+                                （diagnostics/ 内含 renders/ 渲染缓存子路径——复用已登记的第三类落点，
+                                **不新增顶层落点类别**，见 ADR-design-008 §8）
   tests/                       e2e 编排测试、check_e2e、六类对抗场景
 docs/adr/ docs/architecture/ openspec/ .rddf/    治理与规划层（落点命名空间待 ADR-007）
 ```
@@ -113,11 +115,12 @@ docs/adr/ docs/architecture/ openspec/ .rddf/    治理与规划层（落点命�
 
 | 文件 | 需要的改动 | 执行角色 |
 |---|---|---|
-| `docs/adr/ADR-design-003-projector.md` | 决策首段声明实施落点仍在 `workflow-transformer/design/`；`check_artifacts.py` 两条判定由**修正后的参考实现**承担；`project_diagnose` 落点加 run 前缀（**已完成**） | architect |
-| `docs/adr/ADR-design-001-e2e-flow.md` | 约束 8 落点补 `compiler/runs/`；新增偏离登记（E2E 运行时与域实现分目录） | architect |
-| `docs/architecture/design-e2e-projections.md` | §1 产物去向表改指 `compiler/runs/<run_id>/`、`:59` 已统一（**已完成**）；剩余：§1 补一行 schema 字节守卫（与 §5 的三类来源一致，避免只记夹具） | architect |
-| `docs/architecture/design-e2e-stage-validation.md` | `:42`「draft 校验**只在 runner 内生效**」易被读成实现位置。改为：「draft 校验只在 runner 流程内**被调用**，其实现仍在 `workflow-transformer/design/validate.py`（见本文 §1 边界表）」 | architect |
-| `docs/architecture/design-e2e-patch-protocol.md` | 全部 `runs/<run_id>/…` 路径统一加 `compiler/` 前缀（`:56` 的 `events.jsonl`、`:80` 的 `raw/*`；行号因本轮新增 `.pyc` 抑制条目而后移）；`run_clock` 适用范围写明「所有加载域实现的进程」 | architect |
+| `docs/adr/ADR-design-003-projector.md` | 决策首段声明实施落点仍在 `workflow-transformer/design/`；`check_artifacts.py` 两条判定由**修正后的参考实现**承担；`project_diagnose` 落点加 run 前缀（**已完成**）。本批另按 `ADR-design-010` §8 补：§2 载体指向 010 与 P7、两个 `costs` 错误码的分工（**本批已完成**） | architect |
+| `docs/adr/ADR-design-001-e2e-flow.md` | 约束 8 落点补 `compiler/runs/`；新增偏离登记（E2E 运行时与域实现分目录）（**已完成**）。本批另按 `ADR-design-008` §9 补：渲染缓存子路径、`info_snapshot_hash` 内核可写、D1 归属改写、未决项过期表述（**本批已完成**） | architect |
+| `docs/architecture/design-e2e-projections.md` | §1 产物去向表改指 `compiler/runs/<run_id>/`、`:59` 已统一（**已完成**）；剩余：§1 补一行 schema 字节守卫（与 §5 的三类来源一致，避免只记夹具）（**本批已完成**） | architect |
+| `docs/architecture/design-e2e-stage-validation.md` | `:42`「draft 校验**只在 runner 内生效**」易被读成实现位置。改为：「draft 校验只在 runner 流程内**被调用**，其实现仍在 `workflow-transformer/design/validate.py`（见本文 §1 边界表）」；S4/G2 行补内核物化 CHOICE 与派生；§3.5/§3.6/§4 的判定式改为引用共享谓词真源（**本批已完成**） | architect |
+| `docs/architecture/design-e2e-patch-protocol.md` | 全部 `runs/<run_id>/…` 路径统一加 `compiler/` 前缀（`:56` 的 `events.jsonl`、`:80` 的 `raw/*`；行号因本轮新增 `.pyc` 抑制条目而后移）；`run_clock` 适用范围写明「所有加载域实现的进程」（**本批已完成**）。本批另按 `ADR-design-008` §9 / `ADR-design-010` §8 补：`gate_decision` 事件结构、`snapshot_reanchored`、`kernel_writes` 的 `add_node` 形态、「含 `relaxes` 的提交批必须带 `g2_rev`」（**本批已完成**） | architect |
+| `docs/architecture/design-e2e-predicates.md` | **本批新增**：共享谓词真源（编号 P1–P8）。本表登记它以避免两种误读：① 它是**文档**、不是运行时代码 ⇒ **不违反** AC2(iii)（`compiler/domains/**` 不得有任何 `.py`）与 AC6（无 `gates/` 或等价可执行判定物）；② 谓词**定义**不得被复制进 `compiler/**` 的任何可执行判定物——判定逻辑仍在域实现（**本批已完成**） | architect |
 | `.gitignore`（仓库根，**当前不存在**） | 新增 `__pycache__/`、`*.pyc`、`compiler/runs/`。**注意**：该文件一旦落地，`--untracked-files=all` 就看不到 `.pyc`，因此 AC1 的差分必须带 `--ignored=traditional`；该文件创建属 builder 动作 | builder |
 | `.rddf/improvements/design-e2e-flow.md` | Change A 范围、A2/A13/A16/A22、Capabilities、Impact 的落点表述；**全文裸 `runs/<…>` 统一加 `compiler/` 前缀（含 A1 的 `runs/<id>/raw/*.txt`）**；**A22 的实施基线集合由「三份 ADR」更新为四份（含 ADR-design-011，且仅在其 `Accepted` 后计入）**，并补登本批 ADR-001/003 修订的「实现影响评估」条目；`:97` 的 capability 归类需与 §1 边界表一致（投影能力矩阵属 design 声明数据，不得归入维度无关 seam） | planner |
 | `.rddf/roadmap.md` | `design-projection-hardening` → `blocked`（直到本清单完成） | planner |
@@ -125,7 +128,13 @@ docs/adr/ docs/architecture/ openspec/ .rddf/    治理与规划层（落点命�
 
 **同步未完成前，`design-projection-hardening` 视为 `blocked`**，不得按旧 proposal 改参考树，也不得按旧 ADR-011 建外部 gate 兜底。
 
-**blocked 必须落进「进入路径」文件**：builder 实际读的是 `roadmap.md`、`proposal.md`、`improvement` 三处，只在 ADR 内写一句不算生效。因此**本文转 `Accepted` 的前置条件 = §6 表中全部条目（当前 9 项，已按表行数核对）完成**；planner 侧未落地前，change A 在上述三份文件中一律标 `blocked`。
+**blocked 必须落进「进入路径」文件**：builder 实际读的是 `roadmap.md`、`proposal.md`、`improvement` 三处，只在 ADR 内写一句不算生效。因此**本文转 `Accepted` 的前置条件 = §6 表中全部条目（当前 10 项，已按表行数核对）完成**；planner 侧未落地前，change A 在上述三份文件中一律标 `blocked`。
+
+> **⚠️ 计数冲突的处置（必须留痕，不得静默取一个数）**：`ADR-design-008` §9 记「§6/AC7 计数不变」，`ADR-design-010` §8 记「AC7 计数增补（010 条目）」——**两者不可同时成立**。本批的实际结果是**计数由 9 增至 10**，增项是「共享谓词真源」一行（`docs/architecture/design-e2e-predicates.md`）——它是 011 起草之后新增的架构文档，必须在本文的边界口径下被登记，否则它会落在「既不在 `arch_paths` 的受管目录、也不在 `compiler/` 的边界表内」的盲区。008 §9 的「计数不变」按**其起草时点**（008 起草时本表仍为 9 行）理解，不与本批结果矛盾。
+
+> **⚠️ 「同一批」的执行口径（不改判据）**：AC7 的「同一批变更内完成」**按字面执行，不放宽**——本批把 §6 全部条目作为**一次交付批次**落地（architect 侧已完成；planner 3 项与 builder 1 项在本批后续完成），落地顺序与完成度登记在 `.rddf/roadmap.md` 的「开工门禁」段。**若任一项未能落在本批内，change 保持 `blocked`**（判据不变、门槛不降）。
+>
+> ⚠️ **本文的审稿预算已耗尽**（oracle 2 轮尽、critic 3 轮，第 3 轮经用户批准，结论 `APPROVE_WITH_CONDITIONS` / `mergeable: yes`，且明示不再申请第 4 轮）⇒ 本批对 011 的改动**只做事实性更正**（§6 表行数与增行、AC7 计数、§1 渲染缓存子路径、冲突留痕），**不触碰任何判据的松紧**；若日后确需改判据，须另获用户批准开新一轮审稿。
 
 **A22 基线次序**：`ADR-design-011` **生效后**才计入实施基线集合；在 `Accepted` 之前，improvement 的 A22 基线仍是原三份 ADR，避免把未生效决策记成实施依据。
 
@@ -175,7 +184,7 @@ docs/adr/ docs/architecture/ openspec/ .rddf/    治理与规划层（落点命�
   - **禁止**为凑绿 (b) 而私设载体或绕过 P3 fail-closed（这正是 ADR-003 第 2 轮否决的过渡降级路线）。
 - [ ] **AC5** 无任何自动化脚本对 `workflow-transformer/` 执行 `git checkout` / `git clean`（CI 与 E2E 入口静态检查）。
 - [ ] **AC6** `compiler/kernel/` 不含 design 域词汇；**design 专属的可执行门禁一律在域实现 `workflow-transformer/design/`**（与 §1 边界裁决表逐条对齐），`compiler/domains/design/` **只提供其声明式输入**（激活表、阈值与清单、能力矩阵），**不存在 `gates/` 目录或等价的可执行判定物**。**且 `apply_patch` 的角色写集与受保护根字段（`raw_requirement` / `VOICE` / `SH`）必须由 `domains/design/` 以配置注入**，不得硬编码进 `kernel/`——否则泛化到 plan/exec 时通用层会带走 design 语义。
-- [ ] **AC7** §6 同步清单的**全部条目（当前 9 项，与表行数一致）**在同一批变更内完成；未完成时 `design-projection-hardening` 保持 `blocked`。
+- [ ] **AC7** §6 同步清单的**全部条目（当前 10 项，与表行数一致）**在同一批变更内完成；未完成时 `design-projection-hardening` 保持 `blocked`。
 - [ ] **AC8** AC1 只证明「E2E 不外泄写入」，不证明交付包内已提交的旧 artifact 已刷新；change A 仍须按 `proposal.md` 落实**一次独立的 11 份 artifact 重投影迁移提交**（与时钟注入同批、与逻辑改动分提交）。
 
 ## 已知限制

@@ -62,20 +62,33 @@
 {"ts":"…","event":"patch_applied","run_id":"…","graph_hash_before":"…","graph_hash_after":"…","ops":[...完整 ops 数组，与信封一致...]}
 {"ts":"…","event":"patch_rejected","run_id":"…","graph_hash_before":"…","ops":[...],"error":{"code":"AUTH","offending_op":3,"reason":"…"}}
 {"ts":"…","event":"stage_validated","stage":"…","result":"pass|fail","fails":[]}
-{"ts":"…","event":"gate_decision","gate":"G2","decision":"approve","by":"user","info_snapshot_hash":"…","kernel_issued":true,"graph_hash_before":"…","kernel_writes":[{"node":"C-001","field":"chosen","value":"a"},{"node":"C-001","field":"status","value":"user_chosen"}],"confirmed_conflicts":[{"choice":"C-001","chosen_option_id":"a","req":"R-002","effect":"undermine","ext_supported":false,"basis":"user_chosen","graph_hash":"…","snapshot_hash":"…"}],"graph_hash_after":"…"}
-{"ts":"…","event":"snapshot_frozen","gate":"G1","path":"snapshots/G1.json","graph_hash":"…"}
+{"ts":"…","event":"gate_decision","gate":"G2","decision":"approve","by":"user","kernel_issued":true,"rev":1,"g2_rev":2,
+ "snapshot_hash":"sha256:s1","graph_hash":"sha256:g7","expected_hash":"sha256:e3",
+ "covers":["C-001","C-002","C-003"],
+ "disclosed":[{"choice":"C-002","chosen_option_id":"b","req":"R-002","effect":"undermine","req_strength":"hard","ext_supported":false,"verdict":"hard_disclose","label":"账单自动归类","difference":"全自动 vs 手动确认","consequence":"误归类需逐条回退"}],
+ "unselectable":[],
+ "confirmed_conflicts":[{"choice":"C-002","chosen_option_id":"b","req":"R-002","effect":"undermine","ext_supported":false,"basis":"user_chosen","snapshot_hash":"sha256:s1"}],
+ "render_ref":"diagnostics/renders/G2.rev1.md","render_hash":"sha256:r9",
+ "kernel_writes":[{"op":"add_node","node":{"id":"C-ARCH","type":"CHOICE"}},{"node":"C-002","field":"chosen","value":"b"},{"node":"C-002","field":"status","value":"user_chosen"}],
+ "graph_hash_before":"…","graph_hash_after":"…"}
+{"ts":"…","event":"snapshot_frozen","gate":"G1","path":"diagnostics/renders/G1.rev1.md","graph_hash":"…","render_hash":"…"}
+{"ts":"…","event":"snapshot_reanchored","gate":"G1","rev":1,"snapshot_hash":"sha256:s1","expected_hash":"sha256:e3","reason":"graph_hash_changed"}
 ```
 
 **关键约束**（回应复审 B2）：
 
-- **run 级时钟载体 = `run_clock` 事件**：每个 run 至多一条，`clock` 即本次所有 artifact `created_at` 的唯一取值来源；`source=injected` 表示由调用方传入（当前约定注入名为 `PROJECT_CLOCK`，**变量名由实现选定，载体语义不变**），`source=restored` 表示重放时从台账恢复。**缺 `run_clock` 且无显式注入 ⇒ 投影失败**（`ADR-design-003` §4）。artifact 时钟不得从 `ts` 推导（`ts` 是事件时间，非投影时间）。
+- **run 级时钟载体 = `run_clock` 事件**：每个 run 至多一条，`clock` 即本次所有 artifact `created_at` 的唯一取值来源；`source=injected` 表示由调用方传入（当前约定注入名为 `PROJECT_CLOCK`，**变量名由实现选定，载体语义不变**），`source=restored` 表示重放时从台账恢复。**缺 `run_clock` 且无显式注入 ⇒ 投影失败**（`ADR-design-003` §4）。artifact 时钟不得从 `ts` 推导（`ts` 是事件时间，非投影时间）。**适用范围**：注入 / 恢复必须覆盖**所有加载域实现的进程**（含 `compiler/` 经 CLI 调用域实现时派生的子进程），不只沙箱回归。
 - **`.pyc` 抑制范围**：`PYTHONDONTWRITEBYTECODE=1` 必须施加于**每一个会加载 `workflow-transformer/**/*.py` 的进程**，包括 `compiler/` 经 CLI 调用域实现时派生的子进程；只给沙箱回归设置不足以让参考树保持零写入（`project.py:19-21` 自身 import 即会生成 `design/__pycache__/validate.*.pyc`）。参见 `ADR-design-011` §4 与 AC1。
 - **内核/用户的写也必须记完整值**。GATE 决策的 `kernel_writes` 必须列出 `chosen/status` 的目标节点、字段与值（`chosen` 取 `options[].option_id`，**不是** `OPTION` 节点 id）；`ADR.status` 的变更同样记入（`event=status_set`）。不能只记 `approve/reject` 这个词 —— 否则模型 raw 输出无法补回这些非模型决策，录像重放不成立。
-- **`confirmed_conflicts[]` 必填且字段完整**：每条必须含 `{choice, chosen_option_id, req, effect, ext_supported, basis, graph_hash, snapshot_hash}`，事件级另带 `kernel_issued: true`。`basis ∈ {user_chosen, silent_default, self_approved}`（语义与判定见 `ADR-design-009` 决策三的模式表）。缺 `chosen_option_id` 则无法把确认绑定到用户实际选的那个选项；缺 `ext_supported` 则无法在 G2 挡住「确认放宽法规约束的 REQ」；缺 `basis` 则「系统代决」会伪装成「用户确认」。
-- **`relaxes` 的引用白名单（唯一口径，与 `ADR-design-009` 决策三一致）**：被放宽 REQ 为 `strength=hard` 时**只接受 `basis=user_chosen`**；为 `soft` 时接受 `user_chosen | self_approved`；**EXT 支撑的 REQ 一律不可放宽**（I8）；`silent_default` **一律**不得作为任何 `relaxes` 的依据。
-- **`self_approved` 必须附证据子对象**：`gate_decision.self_approval{must_ask_zero:true, assumptions_le_5:true, all_high_confidence:true, snapshot_ref:"snapshots/G1.json"}`。`must_ask` 不在 graph schema 中（只在 `spec.schema.json`），因此该证据**从 G1 冻结快照取并以 `snapshot_ref` 引用**，不得凭空填写。
+- **`kernel_writes` 的两种形态**：字段写 = `{"node":…,"field":…,"value":…}`；**内核建节点必须以 `add_node` 形态记录** = `{"op":"add_node","node":{…}}`（`ADR-design-010` §7）。内核物化的架构选型 CHOICE 只以 `add_node` 形态出现 ⇒ 仅凭 `events.jsonl` + `raw/` 可重建该节点（`ADR-design-010` AC9）。
+- **`gate_decision` 的披露字段（`ADR-design-008` §1）**：事件必含 `snapshot_hash`、`covers[]`、`disclosed[]`、`unselectable[]`、`expected_hash`、`rev`；`render_ref` 存在时 `render_hash` 必填。**绑定键 = 事件级 `snapshot_hash`**：一条 CHOICE 的披露责任归「`CHOICE.info_snapshot_hash == 事件.snapshot_hash`」的那个事件；`covers[]` 与该绑定必须**双向一致**。`rev` 递增时内核**必须**把 `covers[]` 内所有 CHOICE 的 `info_snapshot_hash` 改写为新事件的 `snapshot_hash`（⇒ `info_snapshot_hash` 是**内核可写**字段）。
+- **失效锚与重锚事件**：`expected_hash = h(set(E_disclose) ∪ set(E_unselect))`（`E_disclose`/`E_unselect` 定义见 `docs/architecture/design-e2e-predicates.md` **P1**/**P2**）。`graph_hash` 变而 `expected_hash` 不变 ⇒ **仅重渲染 + 追加 `snapshot_reanchored` 事件，不重确认**；`expected_hash` 变 ⇒ `rev` 递增 + 重指 `info_snapshot_hash` + 旧 `confirmed_conflicts` 作废 + 重确认。
+- **`confirmed_conflicts[]` 必填且字段完整**：每条必须含 `{choice, chosen_option_id, req, effect, ext_supported, basis, graph_hash, snapshot_hash}`，事件级另带 `kernel_issued: true`。`basis ∈ {user_chosen, silent_default, self_approved}`（语义与判定见 `docs/architecture/design-e2e-predicates.md` **P4**）。缺 `chosen_option_id` 则无法把确认绑定到用户实际选的那个选项；缺 `ext_supported` 则无法在 G2 挡住「确认放宽法规约束的 REQ」；缺 `basis` 则「系统代决」会伪装成「用户确认」。
+- **`relaxes` 的引用白名单（唯一口径）**：见 `docs/architecture/design-e2e-predicates.md` **P4**（本文不保留副本）。
+- **信封规则（含 `relaxes` 的提交批必须带 `g2_rev`）**：提交批内出现 `relaxes` 边 ⇒ 该批的 `RolePatchEnvelope` 必须携带 `g2_rev` 引用（`ADR-design-010` §6）。`relaxes` 边在 graph schema 中只能携带 `note`、**没有引用字段**，故这条只能作**协议级**校验，不能由图内字段机判。
+- **`self_approved` 必须附证据子对象**：`gate_decision.self_approval{must_ask_zero:true, assumptions_le_5:true, all_high_confidence:true, snapshot_ref:"<run_dir>/snapshots/G1.json"}`。`must_ask` 不在 graph schema 中（只在 `spec.schema.json`），因此该证据**从 G1 冻结快照取并以 `snapshot_ref` 引用**，不得凭空填写。**⚠ 载体落点未定**：`snapshot_ref` 必须指向**同一 run 目录内、机器可读**的 G1 冻结快照载体，**不得**指向 Markdown 渲染缓存（缓存被手改不影响判定，见 `ADR-design-008` §8）；其具体目录随 `compiler/` 骨架落地时确定，属实现细节，不影响本文的事件结构。
 - **`decision` 取值**：`approve | modify | reject`；G1/G2 同构，示例仅示 G2。
-- **⚠ 已知缺口**：`relaxes` 边目前只能携带 `note`（`graph.schema.json` 的 relaxes 分支），**没有可机判的确认事件引用字段**。因此「S5 的 relaxes 必须引用 G2 确认」在 ADR-design-010 落地前**无法闭环验证**，只能做存在性检查；不得声称已防造假。
+- **⚠ 已知缺口**：`relaxes` 边目前只能携带 `note`（`graph.schema.json` 的 relaxes 分支），**没有可机判的确认事件引用字段**。因此「S5 的 relaxes 必须引用 G2 确认」只能靠**协议级**规则落实（提交批含 `relaxes` ⇒ 信封必须携带 `g2_rev`，见上），在该规则被实现前**无法闭环验证**，只能做存在性检查；不得声称已防造假。
 - **每条 patch 记录 `graph_hash_before/after`**，与 `ops` 一起构成可重放的最小编码；重放时校验前后哈希。
 - **raw 输出另存** `compiler/runs/<run_id>/raw/<role>-<n>.txt`，事件里存 `raw_ref` 与 `raw_output_hash`。
 
