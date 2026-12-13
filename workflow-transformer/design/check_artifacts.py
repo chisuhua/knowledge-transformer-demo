@@ -93,13 +93,18 @@ def main():
     check({x["id"] for x in ds["drivers"]} == g_drv, "DriverSet.drivers 与图 DRIVER 一致")
     check(set(opts.keys()).__len__() == len(g_opt), "Option 份数与图 OPTION 数一致")
 
-    # 决策矩阵无空格
-    cells = sum(len(r) for r in dm["matrix"].values())
-    check(cells == len(g_opt) * len(g_drv), f"决策矩阵无空格（{cells}）")
-    # 被否候选完整
-    rejected = {a["option_id"] for ad in adr["adrs"] for a in ad["alternatives"]}
-    selected = {dm["recommendation"]["option"]}
-    check((rejected | selected) >= g_opt, "所有候选均被归属（ADR alternatives + 推荐项）")
+    # 决策矩阵覆盖：以**源图 assesses 边集合**为准（ADR-003 §1）——
+    # 不得以「投影器刚写出的矩阵」自证（那会把「投影器漏写一格」判成通过）。
+    g_pairs = {(e["from"], e["to"]) for e in g["edges"] if e["type"] == "assesses"}
+    art_pairs = {(d, o) for o, row in dm["matrix"].items() for d in row}
+    check(art_pairs == g_pairs,
+          f"决策矩阵单元格集合与源图 assesses 一致（{len(art_pairs)} vs {len(g_pairs)}）")
+    # 候选归属：以**源图 selected_as / rejected_in 边集合**为准（ADR-003 §1 / AC9）——
+    # 不得用 `dm.recommendation.option` 代替「被选中」：那会在「推荐 A、用户选 B」时误报 FAIL。
+    g_selected = {e["from"] for e in g["edges"] if e["type"] == "selected_as"}
+    g_rejected = {e["from"] for e in g["edges"] if e["type"] == "rejected_in"}
+    check((g_selected | g_rejected) >= g_opt,
+          "所有候选均被归属（源图 selected_as / rejected_in）")
     # 架构元素与图一致，且都有依据
     check({e["id"] for e in arch["elements"]} == g_elem, "ArchDoc.elements 与图 ELEM 一致")
     check(all(e["justified_by"] for e in arch["elements"]), "每个架构元素都有 ADR 依据")

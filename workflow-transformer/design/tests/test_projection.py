@@ -15,6 +15,7 @@ import json
 import os
 import pathlib
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -404,6 +405,70 @@ class Top3RegretsTest(unittest.TestCase):
         src = pathlib.Path(project_module.__file__).read_text(encoding="utf-8")
         self.assertNotIn('["consequences"]["negative"]', src)
         self.assertNotIn("长期规模增长后需要重新评估", src)
+
+
+# ---------------------------------------------------------------- Task 5：check_artifacts 解耦
+def run_check_artifacts(graph_path):
+    """在工作树外运行 `check_artifacts.py`（它按图路径推断 artifacts 目录）。"""
+    r = subprocess.run([sys.executable, str(DESIGN / "check_artifacts.py"), str(graph_path)],
+                       capture_output=True, text=True)
+    return r.returncode, r.stdout + r.stderr
+
+
+class CheckArtifactsDecouplingTest(unittest.TestCase):
+    """ADR-003 §1 / AC9：两条判定各从**源图**独立计算。"""
+
+    def test_candidate_attribution_uses_edges_not_the_recommendation(self):
+        """推荐 A、用户选 B、A 与 C 被否 ⇒ **不得**误报「未归属」。
+
+        旧实现用 `dm.recommendation.option` 当「被选中」⇒ 把 B 判成未归属。
+        """
+        g = carrier_graph()                      # 推荐 O-001
+        # 改成：用户选 O-002；O-001 与 O-003 被否
+        g["edges"] = [e for e in g["edges"]
+                      if not (e["type"] in ("selected_as", "rejected_in") and e["to"] == "ADR-001")]
+        g["edges"].append({"from": "O-002", "to": "ADR-001", "type": "selected_as"})
+        g["edges"].append({"from": "O-001", "to": "ADR-001", "type": "rejected_in",
+                           "note": "用户改选了 O-002"})
+        g["edges"].append({"from": "O-003", "to": "ADR-001", "type": "rejected_in",
+                           "note": "违反零出站"})
+        with tempfile.TemporaryDirectory() as t:
+            p = write_graph(g, t)
+            project(p, clock=CLOCK)
+            rc, out = run_check_artifacts(p)
+        self.assertEqual(0, rc, f"check_artifacts 不应误报：\n{out[-800:]}")
+        self.assertNotIn("[FAIL] 所有候选均被归属", out)
+
+    def test_matrix_coverage_compares_pairs_not_counts(self):
+        """矩阵覆盖以**源图边集合**为准：单元格数相同但**配对错位** ⇒ 必须判红。"""
+        with tempfile.TemporaryDirectory() as t:
+            p = write_graph(carrier_graph(), t)
+            project(p, clock=CLOCK)
+            dm_path = pathlib.Path(p).parent / "artifacts" / "decision-matrix.json"
+            dm = json.loads(dm_path.read_text(encoding="utf-8"))
+            # 保持单元格**数量**不变，只把一格挪到另一个 (option, driver) 上
+            opt = next(iter(dm["matrix"]))
+            drv = next(iter(dm["matrix"][opt]))
+            val = dm["matrix"][opt].pop(drv)
+            other_opt = next(o for o in dm["matrix"] if o != opt)
+            dm["matrix"][other_opt]["伪造-D-999"] = val        # 源图没有这条 assesses
+            dm_path.write_text(json.dumps(dm, ensure_ascii=False, indent=2), encoding="utf-8")
+            rc, out = run_check_artifacts(p)
+        self.assertNotEqual(0, rc, f"配对错位未被发现：\n{out[-600:]}")
+        self.assertIn("决策矩阵单元格集合与源图 assesses 一致", out)
+
+    def test_clean_carrier_graph_passes(self):
+        """正向对照：不改产物时两条判定都通过（否则上面的红可能是恒红）。"""
+        with tempfile.TemporaryDirectory() as t:
+            p = write_graph(carrier_graph(), t)
+            project(p, clock=CLOCK)
+            rc, out = run_check_artifacts(p)
+        self.assertEqual(0, rc, f"干净图应通过：\n{out[-800:]}")
+
+    def test_no_recommendation_based_attribution_in_source(self):
+        """反例自检：源码里不得再用推荐值充当「被选中」。"""
+        src = (DESIGN / "check_artifacts.py").read_text(encoding="utf-8")
+        self.assertNotIn('selected = {dm["recommendation"]["option"]}', src)
 
 
 if __name__ == "__main__":
