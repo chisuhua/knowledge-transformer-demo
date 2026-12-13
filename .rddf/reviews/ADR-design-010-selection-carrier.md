@@ -199,9 +199,14 @@ oracle 同时给出**选项 F**（确认记录不入图、校验器直读台账�
 
 我原先声明「只动 AC1、不动 AC2–AC10」。**该边界守不住**：采纳 (g) 后 AC2 第 5 反例（「题内含 violated 候选 ⇒ FAIL」）与新口径直接对立、AC10（「该候选不在 `options[]`」）直接为假 ⇒ 不存在不动 AC2/AC10 的等价写法。本批因此触及 AC2/AC10/§1/I12⑤/§6/选项表/已知限制/§8，并连带 008、009、stage-validation、ADR-001、真源、两份 proposal、roadmap、两份守卫测试。
 
-## 本批实际落点（7 个提交，含本台账自身）
+## 本批实际落点
 
-`686c95a` 真源 + D24 + 三处引用方 + G-b/G-h 守卫 ｜ `650e60e` `test_change0_path_set` 改路径集**相等** + 两条解析级判据 + 9 条反例自检 + `is_delivery_path` ｜ `d6eadde` ADR-010 第 5 版 + ADR-012 §5 + 两份 proposal ｜ `eb176d0` roadmap（BL-1/2 改判 + BL-8/BL-9）+ 本台账首版 ｜ `f9720ea` 修 `0_ALL` 窗口右界（关闭提交早于 change 0 时不得静默 skip）｜ `3397e88` 交接文档取代横幅 ｜ 本台账的去重提交 —— 共 7 个。
+完整序列用 `git log --oneline 788af17..HEAD` 取（本批评审额度已用完，不再手写哈希清单以免与实际不符）。按用途分四组：
+
+1. **真源与偏离**：`686c95a` = D24 登记 + P2 求值图参数 + 新增 P2c + 三处引用方钉图 + 守卫 G-b/G-h；
+2. **可执行判据**：`650e60e` = `test_change0_path_set` 改**路径集相等** + 两条解析级内容判据 + 9 条反例自检 + `is_delivery_path`；`f9720ea` = `0_ALL` 窗口右界（关闭提交反常早于 change 0 时不得静默 skip）；
+3. **文档改写**：`d6eadde` = ADR-010 第 5 版 + ADR-012 §5 + 两份 proposal；`eb176d0` = roadmap（BL-1/BL-2 改判、BL-8/BL-9 登记）+ 本台账首版；`3397e88` = 交接文档取代横幅；`bf0a9b9` = 本台账去重（同一轮记录曾被我追加两遍，见下）；
+4. **复审轮（B-1）**：`699f3c5` = `design/tests/test_cascade.py` + AC1(b)⑤/AC-C0-8 的具名断言与生成流程；其后是守卫 I12⑤ 半边、窗口加宽、`forbid_text` 摘除、§8 重行合并、D21 措辞、BL-10/BL-11 登记与本复审记录。
 
 ⚠️ **本台账自身返工一次**：`eb176d0` 与 `bf0a9b9` 各追加了一份「第 5 版」记录（同一轮写了两遍，且两份措辞略有差异）⇒ 本批把重复的那份删除、只留一份，并把被删段落里独有的两条事实（M0、critic 的两条 SHOULD_FIX 归属）补回。⇒ 记此条不是为了流程漂亮：**审稿台账自己出现两份同轮记录，正是本仓反复强调的「副本即漂移源」**，下一轮若两份不一致会被当作两个事实来源引用。
 
@@ -212,9 +217,50 @@ oracle 同时给出**选项 F**（确认记录不入图、校验器直读台账�
 
 写完 ADR-010 §8 后 `test_no_definition_copies_outside_truth_source` **报红**：我在描述守卫改动时把 `E_unselect(G) =` / `V_cur(G) =` 两个定义式写进了 ADR（引用方），正好命中 G-b/G-h。⇒ 改为不带 `=` 的指称写法。**连改文档的人都会顺手抄定义** ⇒ 单靠散文纪律不够，G-* 守卫是必要的。
 
+## oracle 复审（第 3 轮，用户批准的闭合确认）
+
+判定：`REJECT` —— **BL-8 闭合、BL-1 闭合、BL-2 未闭合**（新 BLOCKER **B-1** 与 BL-2 同源）。额度：oracle 已用 3 轮（本批不再申请第 4 轮）。
+
+**B-1：AC1(b)⑤ 的「等于 `h(g)` 由 plan 层回归承载」是伪委托。** 我逐条复现，事实成立，且比 oracle 列的更硬：
+
+| 复现 | 结果 |
+|---|---|
+| `plan.design_hash` vs `h(当前图)`（`project.h`） | **相等**（两例皆是）⇒ 66befd0 那次是按 `h(g)` 重算的，plan 侧本身没错 |
+| `plan.design_hash` vs `handoff.design_hash` | **不等**（`handoff` 停在 `b274e5a`，即 BL-6 窗口） |
+| `git archive HEAD` 纯净树跑 `plan/tests` | **FAILED (failures=4)**：`同步: 计划的 design_hash 与当前设计不一致，需重算` ⇒ 全系统回归之所以绿，是 `run_regression.sh:19` 先就地重写了 handoff（= ADR-011:202 点名的自证） |
+| `gen_fixtures.py:8` 的哈希源 | 读**磁盘上的** `design/<case>/handoff.json` ⇒ 窗口内直接跑生成器会把**旧哈希**抄进 plan（实测 `sha256:a9ffd9b1…` / `sha256:70be2a53…` ≠ `h(g)`），**且 `validate_plan` 因此变绿** —— 也就是「窗口被假绿方式关掉」，这是 oracle 没提到的更坏分支 |
+
+⇒ 真正缺的不是「plan↔handoff 的等式」，而是一条**不依赖 handoff** 的 `plan.design_hash == h(g)` 断言。
+
+### 处置（B-1 三件式 + oracle 的 9 条 SHOULD_FIX）
+
+| 项 | 处置 |
+|---|---|
+| ① 具名断言 | 新增 `workflow-transformer/design/tests/test_cascade.py`：`PlanBindingTest.test_plan_bound_to_current_graph` 用 `project.h` 的**唯一实现**、只读图与 plan 夹具、**不读 handoff**；配 5 条 `PlanBindingSelfTest` 反例自检（旧哈希 / 只改一半 / `computed_from` 写成列表 / 空串 / 阴性对照）。⇒ 落在 `h` 的所有者层，不在 `compiler/` 写第二份 `h()`（守 ADR-011 AC2/AC6） |
+| ② 生成方式 | 已把**实测过的流程与陷阱**写进 AC1(b)⑤ 与 `AC-C0-8`：临时树内按固定注入串重算 handoff → 跑生成器 → 取回两份 plan；仓库内 `handoff.json` 不动；禁止手改哈希 |
+| ③ 窗口态登记 | 已写进 AC1(b)⑤，并在 roadmap **BL-6** 记下「纯净树 plan 4 红」的证据与其被 `run_regression.sh` 掩盖的机制 |
+| SF1 §4 激活列与 §6 不自洽 | **采纳**：激活列改「S4 激活 ①② 与 ⑤ 的 `recommendation` 合取项」；§6 把错误码的前件从「全集」改成「`recommendation ∈ V_cur`（全集是其退化情形）」，并新增「G2 `chosen ∈ V_cur`」一行 |
+| SF2 change 0 无 `chosen` 守卫 | **采纳**：`change0_content_violations` 增加 `recommendation` / `chosen` 命中硬违反集即红（守卫侧独立导出期望集，符合真源 §9.7 的双判定原则），配 1 条反例自检 |
+| SF3 `forbid_text` 会误红 | **采纳**：change 0 的断言去掉关键字网（整文件重格式化 ⇒ 全部行都是新增行 ⇒ 误红），只保留内容判据；change A 无内容判据 ⇒ 该网留着 |
+| SF4 §8 重复行 | **采纳**：`ADR-001` 与 `ADR-009` 各合并为一行（S1 现在可唯一复核） |
+| SF5 D21 是第八处过滤残留 | **采纳**：`ADR-001` D21 的「`costs` 为空 ⇒ 不建该候选」改为「整次物化 FAIL、不得跳过单个候选」 |
+| SF6 AC1(b)1 文本与实现对齐 | **采纳**：文本改成实现的原话（每提交 ⊆ 冻结集 ∧ 并集 ==） |
+| SF7 窗口漏非改图提交 | **采纳**（选了严格侧）：`0_ALL` = 窗口内**全部**提交，代价（窗口夹入别的 change 的提交会误红）已在 AC1(b)1 写明 |
+| SF8 G-b 跳过代码围栏 | **不阻塞、已登记 BL-10**：覆盖围栏需先确认 `patch-protocol` 等示例围栏不误红 |
+| SF9 提交工作树的 5 行 | **已完成**：`f9720ea`（oracle 看到的是我提交前的瞬时状态） |
+| 008 AC7 第一半恒不适用 | **不阻塞、已登记 BL-11**（属 ADR-008 下次修订） |
+| 撤销 G-i | oracle 本轮**确认撤销正确**，并给出残余缺口的弱判据方案（本轮不做） |
+
+### 复审后的验证
+
+- 守卫 `compiler/tests`：**77 项 / 7 skipped**（本批累计 +15）；`design/tests`：**88 项全绿**（新增 `test_cascade.py` 6 项）；`sha256sum -c`：**6/6**；沙箱全系统回归：**88 / 21 / 16 全绿**。
+- 已知红（登记在案、非本批引入）：纯净树 `plan/tests` **4 红** = BL-6 窗口态。
+- 状态未变：`ADR-design-010` 仍 `Draft`，change 0 / change A 仍 `blocked`，BL-9 仍是 change 0 的硬前置。critic 复审额度（1 次）仍未消耗，留作 B-1 修复后的独立复核。
+
+
 ## 验证与状态
 
-- 守卫 `python3 -m unittest discover -s compiler/tests`：**75 项 / 6 skipped**（本批 +13 项、+2 skip）；`sha256sum -c compiler/fixtures/SHA256SUMS`：**6/6 OK**（夹具与 schema 本批零改动）；design 测试 **82 项全绿**；沙箱全系统回归 **82 / 21 / 16 全绿**。
+- 守卫（本批首版整改后）：`compiler/tests` 75 项 / 6 skipped；`sha256sum -c compiler/fixtures/SHA256SUMS` 6/6 OK（夹具与 schema 零改动）；design 82 全绿；沙箱全系统回归 82 / 21 / 16 全绿。**⇒ 复审判出 B-1 后已再修一轮，最终数字见下一节的「复审后的验证」（compiler 77 / 7 skip、design 88）。**
 - `ADR-design-010`：**维持 `Draft`**（路径 B）。change 0 / change A：**维持 `blocked`**。BL-6 stale 窗口：**仍开启**（本批不动夹具 ⇒ 无关闭提交）。提交序列末位（本条台账之前）为 `3397e88`。
 
 ## 残留（本批不做）
@@ -222,7 +268,7 @@ oracle 同时给出**选项 F**（确认记录不入图、校验器直读台账�
 | # | 内容 | owner |
 |---|---|---|
 | R1 | **BL-9**：CHOICE 节点自身 6 个字段的取值来源（是否需再登记一条 D）⇒ change 0 的硬前置 | architect |
-| R2 | oracle + critic 各 1 次**闭合确认**（只验本批 BLOCKER）——额度已批、**未消耗** | architect |
+| R2 | 复审额度消耗：**oracle 已用 3 轮**（第 3 轮 = 闭合确认，判 B-1，已修）；**critic 的 1 次复审未用**，留作 B-1 修复后的独立复核 | architect |
 | R3 | improvement 的状态标记与 change 0 范围表述（现未含 D24 的全候选口径） | planner |
 | R4 | 010 的 Status 转换（签批判据 S1–S4）与解除 change 0 blocked | architect |
 | R5 | BL-7（ADR-012 三处文本与 ADR-011 AC8 第 6 条的漂移） | architect |
