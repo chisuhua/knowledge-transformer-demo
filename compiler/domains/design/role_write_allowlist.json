@@ -1,0 +1,70 @@
+{
+  "_meta": {
+    "purpose": "角色可写字段/节点类型的声明式清单（ADR-design-011 §1：domains/ 只放数据，判定逻辑一律在域实现）",
+    "source": "docs/architecture/design-e2e-patch-protocol.md §3 鉴权矩阵 + ADR-design-009 决策一 + ADR-design-012 §2",
+    "note": "本文件不含任何谓词定义；谓词真源是 docs/architecture/design-e2e-predicates.md（P1–P9）"
+  },
+  "roles": {
+    "specifier": {
+      "stage": "S1_SPEC_DRAFT",
+      "node_types": ["NEED", "REQ", "ASSUME", "CHOICE"],
+      "fields": [
+        "CHOICE.question",
+        "CHOICE.options[].label",
+        "CHOICE.options[].difference",
+        "CHOICE.options[].impact[]",
+        "CHOICE.deadline_stage",
+        "CHOICE.default_if_silent"
+      ],
+      "rationale": "I7 只读 options[].impact[]；无归属则 I7 恒不触发，或被迫由 Author 越权代写（ADR-001 D7）"
+    },
+    "driver": {
+      "stage": "S1.5 / S2_DRIVER",
+      "node_types": ["DRIVER", "TENSION"],
+      "fields": ["CHOICE.options[].consequence"],
+      "rationale": "后果须在 G1 之前备齐；G1 展示必须等后果齐备（ADR-001 约束 2）"
+    },
+    "architect": {
+      "stage": "S3_DIVERGE",
+      "node_types": ["OPTION"],
+      "fields": [
+        "OPTION.instance",
+        "OPTION.style",
+        "OPTION.decomposition",
+        "OPTION.mechanisms",
+        "OPTION.costs",
+        "OPTION.claims",
+        "OPTION.serves",
+        "OPTION.data_ownership"
+      ],
+      "rationale": "OPTION 字段属 Architect 写集；OPTION.data_ownership 为 ADR-012（D23）新增的第三维载体，同为 Architect 写（ADR-012 §2 写入者行）"
+    },
+    "evaluator": {
+      "stage": "S4_EVALUATE",
+      "node_types": ["FINDING"],
+      "edges": ["assesses"],
+      "fields": ["CHOICE.recommendation"],
+      "rationale": "推荐由 S4 生成（G1 不得展示，见 ADR-008 §7）"
+    },
+    "author": {
+      "stage": "S5_AUTHOR / S6_STRUCT",
+      "node_types": ["ADR", "DESIGN", "ELEM", "SCENARIO", "MS"],
+      "edges": ["selected_as", "rejected_in", "relaxes", "specifies", "decomposes", "justifies", "realizes", "verifies"],
+      "fields": [],
+      "rationale": "Author 不得写 NEED / DRIVER / OPTION（阶段鉴权）"
+    },
+    "auditor": {
+      "stage": "S7_AUDIT",
+      "node_types": [],
+      "fields": [],
+      "rationale": "只读图"
+    }
+  },
+  "kernel_only_fields": [
+    "CHOICE.info_snapshot_hash",
+    "CHOICE.chosen",
+    "CHOICE.status",
+    "ADR.status"
+  ],
+  "kernel_only_note": "CHOICE.info_snapshot_hash 为内核可写（rev 递增时的重指需要改写它，见 ADR-001 约束 3 与 ADR-008 §1）；chosen/status 仅内核可写（ADR-010 §7）"
+}

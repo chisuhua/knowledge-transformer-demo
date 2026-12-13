@@ -1,0 +1,13 @@
+# Python 字节码与缓存产物
+__pycache__/
+*.pyc
+*.pyo
+
+# E2E 运行产物（每次 run 自包含；不入 git；见 ADR-design-011 §3）
+compiler/runs/
+
+# 运行时状态（角色身份 / 租约 / 台账；见 ADR-role-session-identity）
+.rddf/state/
+
+# 方法论快照（MANIFEST 自述非安装介质；不入 git）
+compiler-design-method-skill/

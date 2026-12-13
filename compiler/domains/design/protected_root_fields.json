@@ -1,0 +1,28 @@
+{
+  "_meta": {
+    "purpose": "受保护根字段清单（不可被任何模型角色改写；ADR-011 §1 的 domains/design 声明式数据之一）",
+    "source": "docs/adr/ADR-design-001-e2e-flow.md 约束 3 + docs/architecture/design-e2e-patch-protocol.md §2「禁止根替换」",
+    "note": "本文件不含任何谓词定义"
+  },
+  "protected_root_fields": [
+    {
+      "path": "raw_requirement",
+      "reason": "用户原话；任何角色改写它 = 模型重写用户输入",
+      "enforced_by": "patch-protocol §2「禁止根替换」"
+    },
+    {
+      "path": "VOICE",
+      "reason": "原话片段；span 必须与 raw_requirement 精确对应（ADR-001 AC5）",
+      "enforced_by": "VOICE span 保真"
+    },
+    {
+      "path": "SH",
+      "reason": "共享上下文；冻结后不可替换",
+      "enforced_by": "patch-protocol §2"
+    }
+  ],
+  "frozen_snapshot_policy": {
+    "note": "冻结快照（如 G1 渲染缓存）被手改不影响判定：校验器读台账 + 图，从不读 Markdown（ADR-008 §8）",
+    "snapshot_ref_semantics": "self_approval.snapshot_ref 必须指向同一 run 目录内、机器可读的 G1 冻结快照载体，不得指向 Markdown 渲染缓存（ADR-012 §已知限制项的相邻约束）"
+  }
+}

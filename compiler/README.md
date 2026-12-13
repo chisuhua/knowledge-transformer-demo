@@ -1,0 +1,28 @@
+# compiler/ · E2E 运行时（维度无关）
+
+> 配套决策：`docs/adr/ADR-design-011-project-layout.md`（目录边界）、`ADR-design-001-e2e-flow.md`（执行架构）
+
+## 边界（一句话）
+
+**搬走的是 E2E 运行时，不是域实现；冻结的是「新增代码的位置」，不是「缺陷」。**
+
+| 目录 | 装什么 | 不装什么 |
+|---|---|---|
+| `compiler/kernel/` | **维度无关**的运行时：runner、`RolePatchEnvelope`、`apply_patch` 鉴权执行器、`events.jsonl` 与重放、GATE 状态机骨架、结构化错误码信封、canonical hash 副本 | **任何 design 域词汇**（`assesses` / `CHOICE` / `OPTION` / `REQ` …）——AC6 禁 |
+| `compiler/domains/design/` | **只有声明式数据**（`.json` / `.yaml`）：角色可见范围 allowlist、受保护根字段清单、门禁阈值与清单、错误码目录 | **任何 `.py`**（AC2(iii) 平铺规则）——判定逻辑一律在域实现 |
+| `compiler/fixtures/` | 只读输入图 + `SHA256SUMS` 字节守卫基线 | run 产物 |
+| `compiler/runs/<run_id>/` | 单个 run 的自包含产物（图快照、artifacts、handoff、双台账、`raw/`、`events.jsonl`、`diagnostics/`） | ——（**gitignore**） |
+| `compiler/tests/` | e2e 编排测试、落点边界断言（AST）、谓词真源守卫、文档一致性守卫 | —— |
+
+## 硬约束（AC2 / AC6）
+
+1. **单实现**：投影与不变量的实现**全局只有一份**，在 `workflow-transformer/design/`。`compiler/` **不得**另写投影或不变量实现，**不得** import `workflow-transformer/**` 的符号。
+2. **`domains/**` 只放数据**：不得存在任何 `.py`。
+3. **数据驱动逃逸口封堵**：`compiler/` 读 `domains/**` 的数据**只允许用于配置注入**（allowlist、受保护字段、阈值透传给域实现的 CLI 参数）；**不得据其返回不变量/门禁判定结果**。允许「读 `domains/**` 并输出判定/抛违规」的模块**必须**逐路径列入白名单：**`compiler/kernel/patch_auth.py`** 与 **`compiler/kernel/gate_machine.py`**（新增须改 ADR-011）。
+4. **判定实体在域实现**：I0–I14 / `validate_stage` 与 P1/P2/P3/P5 fail-closed 全部在 `workflow-transformer/design/`；`compiler/` 只调用。
+5. **不复制谓词**：`docs/architecture/design-e2e-predicates.md` 是**全部机判谓词的唯一真源**（P1–P9）。`compiler/**` 里的任何代码**不得**复制谓词定义；`domains/design/` 里也**不得**存谓词的第二份表达。
+
+## 本目录当前状态（2026-12-13）
+
+骨架已建立，**实现尚未落地**：`kernel/` 与 `domains/design/` 只有边界说明与声明式配置；`tests/` 只有**守卫**（落点边界 / 谓词真源 / 文档一致性），没有 e2e 编排测试。
+落地的第一个 change = `design-adr012-data-ownership`（schema 增量 + 全部图补字段 + 建立 `compiler/fixtures/SHA256SUMS` 基线）。

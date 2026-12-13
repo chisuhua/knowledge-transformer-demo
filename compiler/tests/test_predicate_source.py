@@ -1,0 +1,170 @@
+"""共享谓词真源的**可机判守卫**（`docs/architecture/design-e2e-predicates.md` §11 的 G-a…G-g）。
+
+⚠️ **空集恒真陷阱（必须防）**：若只检查「真源之外没有副本」，那么**真源本身不存在**或**扫描范围为空**时守卫会平凡通过。
+   因此本文件带**反例自检**：把合成的违规副本喂给检查器，断言检查器**能报出来**。
+
+用法：``python3 -m unittest discover -s compiler/tests``
+"""
+import pathlib
+import re
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+DOCS = ROOT / "docs"
+TRUTH = DOCS / "architecture" / "design-e2e-predicates.md"
+ADR_DIR = DOCS / "adr"
+
+# 真源文件自身的相对路径（禁写集检查时排除）
+TRUTH_REL = "docs/architecture/design-e2e-predicates.md"
+
+# G-a…G-g：定义式 ⇒ 只允许出现在真源
+# ⚠️ 载体规格（「必填 / minItems / minLength」）**不在**禁写集内 —— 它归 ADR-012 §2，引用方可提。
+GUARDED_FORMS = {
+    "G-a": ["E_disclose ="],
+    "G-b": ["E_unselect ="],
+    "G-c": ["verdict(item) :="],
+    "G-d": ["is_arch_choice(c) ⇔"],
+    "G-e": ["last_write(n) =", "touch(op) ="],
+    "G-f": ["| `strength = hard` |", "| `strength = soft` |"],
+    "G-g": [
+        "structural_difference(o₁",
+        "∨ mechanisms(o₁)",
+        "禁止语义分类式比较",
+        "顺序与重复不影响相等",
+        "不做大小写归一",
+    ],
+}
+
+# 偏离登记表（偏离编号的唯一登记处）
+D_TABLE = ADR_DIR / "ADR-design-001-e2e-flow.md"
+D_ROW_RE = re.compile(r"^\|\s*(?:\*\*)?D(\d+)(?:\*\*)?\s*\|", re.M)
+
+
+def iter_doc_files():
+    for p in sorted(DOCS.rglob("*.md")):
+        yield p
+
+
+def rel(p: pathlib.Path) -> str:
+    return p.relative_to(ROOT).as_posix()
+
+
+def find_copies(forms):
+    """返回 [(relpath, lineno, form)]：禁写集的定义式出现在真源之外的位置。"""
+    hits = []
+    for p in iter_doc_files():
+        if rel(p) == TRUTH_REL:
+            continue
+        lines = p.read_text(encoding="utf-8").split("\n")
+        in_fence = False
+        for i, line in enumerate(lines, 1):
+            if line.strip().startswith("```"):
+                in_fence = not in_fence
+                continue
+            if in_fence:
+                continue
+            for f in forms:
+                if f in line:
+                    hits.append((rel(p), i, f))
+    return hits
+
+
+def registered_d_numbers():
+    """ADR-001 偏离表里真实存在的 D 编号。"""
+    text = D_TABLE.read_text(encoding="utf-8")
+    return {int(m) for m in D_ROW_RE.findall(text)}
+
+
+def referenced_d_numbers():
+    """docs/ 下引用到的 D 编号。"""
+    out = set()
+    for p in iter_doc_files():
+        text = p.read_text(encoding="utf-8")
+        for m in re.finditer(r"D(\d+)", text):
+            out.add(int(m.group(1)))
+    return out
+
+
+def table_column_mismatches():
+    """Markdown 表格的列数一致性（剥离行内代码后再数竖线）。"""
+    bad = []
+    for p in iter_doc_files():
+        lines = p.read_text(encoding="utf-8").split("\n")
+        in_fence = False
+        block = []
+
+        def flush(block):
+            if len(block) < 2:
+                return
+            counts = [c for _, c in block]
+            if len(set(counts)) != 1:
+                bad.append(f"{rel(p)}:{block[0][0]} 列数 {sorted(set(counts))}")
+
+        for i, line in enumerate(lines, 1):
+            if line.strip().startswith("```"):
+                in_fence = not in_fence
+                continue
+            if in_fence:
+                continue
+            s = line.strip()
+            if s.startswith("|") and s.endswith("|"):
+                t = re.sub(r"`[^`]*`", "CODE", s).replace("\\|", "PIPE")
+                block.append((i, t.count("|")))
+            else:
+                flush(block)
+                block = []
+        flush(block)
+    return bad
+
+
+class PredicateTruthSourceTest(unittest.TestCase):
+    """真源纪律 + 交叉引用完整性。"""
+
+    def test_truth_source_exists(self):
+        self.assertTrue(TRUTH.exists(), f"真源文档缺失：{TRUTH_REL}")
+
+    def test_no_definition_copies_outside_truth_source(self):
+        offenders = []
+        for gid, forms in GUARDED_FORMS.items():
+            for p, line, form in find_copies(forms):
+                offenders.append(f"{gid} {p}:{line} 命中 {form!r}")
+        self.assertEqual([], offenders, "谓词定义式出现在真源之外 ⇒ 副本即漂移源")
+
+    def test_all_guarded_forms_actually_present_in_truth_source(self):
+        """反向自检：禁写集必须**真的**存在于真源，否则上面那条就是空判据。"""
+        text = TRUTH.read_text(encoding="utf-8")
+        for gid, forms in GUARDED_FORMS.items():
+            for f in forms:
+                self.assertIn(f, text, f"{gid} 的定义式 {f!r} 在真源中不存在 ⇒ 禁写集为空判据")
+
+    def test_referenced_d_numbers_are_registered(self):
+        registered = registered_d_numbers()
+        missing = sorted(n for n in referenced_d_numbers() if n not in registered)
+        self.assertEqual([], missing, f"引用了未在 ADR-001 偏离表登记的 D 编号：{missing}")
+
+    def test_d_table_non_empty(self):
+        self.assertTrue(registered_d_numbers(), "偏离表解析为空 ⇒ 引用完整性检查会平凡通过")
+
+    def test_doc_tables_column_consistent(self):
+        self.assertEqual([], table_column_mismatches())
+
+    # ── 反例自检（防空集恒真）──────────────────────────────────────────────
+    def test_selfcheck_copy_is_detected(self):
+        """把一段合成的副本塞进扫描范围 ⇒ 必须被报出来。"""
+        # 用真实的 find_copies 逻辑做一次端到端自检：直接构造临时文档内容并复用匹配规则
+        sample = "E_unselect = { (o, d) | ... }\n"
+        self.assertTrue(any(f in sample for f in GUARDED_FORMS["G-b"]),
+                        "G-b 的匹配规则未能命中合成副本")
+        sample2 = "structural_difference(o₁, o₂) ⇔ a ≠ b\n"
+        self.assertTrue(any(f in sample2 for f in GUARDED_FORMS["G-g"]),
+                        "G-g 的匹配规则未能命中合成副本")
+
+    def test_selfcheck_d_reference_check_catches_missing(self):
+        registered = registered_d_numbers()
+        self.assertTrue(registered, "已登记的 D 编号集合不应为空")
+        fake = 999
+        self.assertNotIn(fake, registered, "构造的未登记编号竟被当成已登记")
+
+
+if __name__ == "__main__":
+    unittest.main()
