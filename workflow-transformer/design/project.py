@@ -104,8 +104,8 @@ def find_arch_choice(g):
             and all(o.get("option_id") in opt_ids for o in c["options"])]
 
 
-def resolve_arch_recommendation(g):
-    """取被推荐的 `OPTION.id`；无载体 / 歧义 / 值不合法 ⇒ 结构化失败。
+def resolve_arch_selection(g):
+    """返回 `(option_id, reason)`：推荐项**与理由**都取自同空间载体。
 
     ADR-design-003 §2 / AC3：**不得**回退到首个存活候选，**也不得**把 `a`/`b`
     改写成看起来像 `O-001` 的值（那是代行 ADR-010 的决策）。
@@ -121,12 +121,18 @@ def resolve_arch_recommendation(g):
         raise ProjectionError("MISSING_ARCH_RECOMMENDATION",
                               [{"reason": "multiple_arch_choices",
                                 "choices": [c["id"] for c in hits]}])
-    rec = (hits[0].get("recommendation") or {}).get("option")
+    rec = hits[0].get("recommendation") or {}
     opt_ids = {n["id"] for n in g["nodes"] if n.get("type") == "OPTION"}
-    if rec not in opt_ids:
+    if rec.get("option") not in opt_ids:
         raise ProjectionError("MISSING_ARCH_RECOMMENDATION",
-                              [{"reason": "recommendation_not_an_option_id", "value": rec}])
-    return rec
+                              [{"reason": "recommendation_not_an_option_id",
+                                "value": rec.get("option")}])
+    return rec["option"], rec.get("reason", "")
+
+
+def resolve_arch_recommendation(g):
+    """只要被推荐的 `OPTION.id`（见 `resolve_arch_selection`）。"""
+    return resolve_arch_selection(g)[0]
 
 
 def project(graph_path, clock=None):
@@ -276,8 +282,15 @@ def project(graph_path, clock=None):
 
     # P3：推荐必须取自**同空间载体**（ADR-003 §2）。缺失 / 歧义 / 值不合法 ⇒ 整次中止，
     # 不写出任何 artifact。**不得**回退到首个存活候选（那是 P3 的缺陷本身）。
-    chosen = resolve_arch_recommendation(g)
-    adr_neg = [n for n in by_type(g, "ADR")][0]["consequences"]["negative"]
+    chosen, chosen_reason = resolve_arch_selection(g)
+
+    # P5（ADR-003 AC5）：top3_regrets = **被推荐候选**的 costs 前 3 项（不足取全部），
+    # 不补套话、不读 ADR 的负面后果。costs 为空 ⇒ 整次中止（ADR-003 §3 的表）。
+    chosen_costs = nodes_by[chosen].get("costs") or []
+    if not chosen_costs:
+        raise ProjectionError("MISSING_ARCH_RECOMMENDATION",
+                              [{"reason": "recommended_option_has_no_costs",
+                                "option": chosen}])
 
     dm = env("DM-001", "DecisionMatrix", "evaluator",
              [{"artifact_id": ds["id"], "hash": h(ds)}] +
@@ -288,8 +301,10 @@ def project(graph_path, clock=None):
         "deal_breakers": breakers,
         "recommendation": {
             "option": chosen,
-            "reason": f"唯一同时未违反任何硬约束（{', '.join(sorted(hard))}）的候选",
-            "top3_regrets": adr_neg[:3] if len(adr_neg) >= 3 else adr_neg + ["长期规模增长后需要重新评估"],
+            # 理由也取自载体（`recommendation.reason`）；凭空造一句「唯一未违反…」与 P3 同类。
+            "reason": chosen_reason,
+            # P5：逐字取被推荐候选的 costs 前 3 项；不足 3 条取全部，**不补位**。
+            "top3_regrets": chosen_costs[:3],
         },
     })
     out.append(("decision-matrix", dm))

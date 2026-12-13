@@ -339,5 +339,72 @@ class AssessesCompletenessTest(unittest.TestCase):
         self.assertNotIn('else "neutral"', src)
 
 
+# ---------------------------------------------------------------- Task 4：P5
+class Top3RegretsTest(unittest.TestCase):
+    """ADR-003 AC5：`top3_regrets` 逐字等于被推荐 OPTION 的 `costs` 前 3 项。"""
+
+    def _dm(self, g, tmp):
+        p = write_graph(g, tmp)
+        project(p, clock=CLOCK)
+        return json.loads((pathlib.Path(p).parent / "artifacts" / "decision-matrix.json")
+                          .read_text(encoding="utf-8"))
+
+    def test_regrets_are_the_recommended_options_costs(self):
+        g = carrier_graph()
+        opts = {n["id"]: n for n in g["nodes"] if n.get("type") == "OPTION"}
+        recommended = "O-002"                       # 换一个非首项，避免与 alive[0] 巧合
+        for c in g["nodes"]:
+            if c.get("type") == "CHOICE" and c["id"] == CARRIER_ID:
+                c["recommendation"]["option"] = recommended
+                c["recommendation"]["reason"] = "载体给出的理由"
+        with tempfile.TemporaryDirectory() as t:
+            dm = self._dm(g, t)
+        self.assertEqual(recommended, dm["recommendation"]["option"])
+        self.assertEqual(opts[recommended]["costs"][:3], dm["recommendation"]["top3_regrets"])
+
+    def test_reason_also_comes_from_the_carrier(self):
+        with tempfile.TemporaryDirectory() as t:
+            dm = self._dm(carrier_graph(), t)
+        self.assertEqual("唯一不违反硬约束", dm["recommendation"]["reason"],
+                         "理由必须取自载体，不得凭空生成")
+
+    def test_fewer_than_three_costs_are_not_padded(self):
+        """不足 3 条取全部，**不补位**（旧实现会追加一句套话）。"""
+        g = carrier_graph()
+        for n in g["nodes"]:
+            if n.get("type") == "OPTION" and n["id"] == "O-001":
+                n["costs"] = ["代价甲"]
+        with tempfile.TemporaryDirectory() as t:
+            dm = self._dm(g, t)
+        self.assertEqual(["代价甲"], dm["recommendation"]["top3_regrets"])
+
+    def test_no_boilerplate_filler(self):
+        with tempfile.TemporaryDirectory() as t:
+            dm = self._dm(carrier_graph(), t)
+        self.assertNotIn("长期规模增长后需要重新评估",
+                         json.dumps(dm, ensure_ascii=False))
+
+    def test_empty_costs_abort_the_whole_projection(self):
+        """ADR-003 §3：投影期被推荐候选 `costs` 为空 ⇒ 整次中止、零写出。"""
+        g = carrier_graph()
+        for n in g["nodes"]:
+            if n.get("type") == "OPTION" and n["id"] == "O-001":
+                n["costs"] = []
+        with tempfile.TemporaryDirectory() as t:
+            p = write_graph(g, t)
+            with self.assertRaises(ProjectionError) as cm:
+                project(p, clock=CLOCK)
+            self.assertEqual("recommended_option_has_no_costs",
+                             cm.exception.affected[0]["reason"])
+            self.assertFalse((pathlib.Path(p).parent / "artifacts").exists(),
+                             "失败时不得写出任何 artifact")
+
+    def test_no_adr_side_effects_in_source(self):
+        """反例自检：不得再读 ADR 的负面后果充当 regrets。"""
+        src = pathlib.Path(project_module.__file__).read_text(encoding="utf-8")
+        self.assertNotIn('["consequences"]["negative"]', src)
+        self.assertNotIn("长期规模增长后需要重新评估", src)
+
+
 if __name__ == "__main__":
     unittest.main()
