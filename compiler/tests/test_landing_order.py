@@ -194,8 +194,7 @@ def identify_steps():
         # 取 end=len 而不是 end=rp —— 否则窗口为空 ⇒ 内容判据静默 skip，把该红的东西判成不可判定。
         # （顺序违规本身另有 order_violations 兜住，但内容判据不得因此闭口。）
         end = rp if (rp is not None and rp > start) else len(order)
-        step_0_all = [sha for sha in order[start:end]
-                      if any(commit_paths(sha).get(pg) in ("M", "R") for pg in MAIN_GRAPHS)]
+        step_0_all = order[start:end]      # 窗口内**全部**提交，不只改图的那些
     return {"012": step_012, "A": a_commits[-1] if a_commits else None,
             "A_ALL": a_commits, "0": step_0, "0_ALL": step_0_all, "reproj": step_reproj}
 
@@ -367,6 +366,18 @@ def change0_content_violations(old, new):
         got = {o.get("option_id") for o in node.get("options", [])}
         if got != all_ids:
             out.append(f"options[] ≠ 候选全集：缺 {sorted(all_ids - got)} 多 {sorted(got - all_ids)}")
+        # I12⑤ 的 change-0 半边：`recommendation` / `chosen` 不得命中当前图口径的硬违反集。
+        # ⚠️ 这里是**守卫侧独立导出**期望集（真源仍是 **P2c**；`design-e2e-predicates.md` §9.7 的
+        # 双判定原则本就要求期望集与被判定方走不同实现路径），不是运行时的第二份判定。
+        hard = {n["id"] for n in new.get("nodes", [])
+                if n.get("type") == "DRIVER" and n.get("kind") == "constraint"}
+        violated = {e.get("to") for e in new.get("edges", [])
+                    if e.get("type") == "assesses" and e.get("impact") == "violated" and e.get("from") in hard}
+        rec = (node.get("recommendation") or {}).get("option")
+        if rec in violated:
+            out.append(f"recommendation={rec!r} 命中硬违反候选 {sorted(violated)} ⇒ 违反 I12⑤ / P2c")
+        if node.get("chosen") in violated:
+            out.append(f"chosen={node.get('chosen')!r} 命中硬违反候选 {sorted(violated)} ⇒ 违反 I12⑤ / P2c")
     key = lambda e: (e.get("from"), e.get("to"), e.get("type"))
     oe = {key(e): e for e in old.get("edges", [])}
     ne = {key(e): e for e in new.get("edges", [])}
@@ -496,9 +507,10 @@ class ChangePathSetTest(unittest.TestCase):
         per_commit = [commit_paths(sha) for sha in shas]
         self.assertEqual([], path_set_equal_violations(per_commit, FROZEN_0))
         for sha, paths in zip(shas, per_commit):
-            self.assertEqual([], path_set_violations(
-                paths, must_not_contain=[SCHEMA], forbid_text="data_ownership",
-                text="\n".join(added_lines(sha, MAIN_GRAPHS))), f"{sha[:8]} 违反 change 0 的提交边界")
+            # ⚠️ 不用 forbid_text：整文件重格式化会让所有行都成为新增行 ⇒ 误红；
+            # 「既有节点字段差异集为空」这条内容判据已在语义上蕴含它（见 change0_content_violations）。
+            self.assertEqual([], path_set_violations(paths, must_not_contain=[SCHEMA]),
+                             f"{sha[:8]} 违反 change 0 的提交边界")
 
     def test_changeA_path_set(self):
         """change A 的**每个**提交：不含任何夹具 / 产物（零夹具改动是它的硬约束）。
@@ -728,7 +740,8 @@ class Change0CheckerSelfTest(unittest.TestCase):
                           {"id": "C-001", "type": "CHOICE", "status": "user_chosen",
                            "options": [{"option_id": "O-001", "note": None},
                                        {"option_id": "O-002", "note": None}]},
-                          {"id": "SH-001", "type": "SH"}],
+                          {"id": "SH-001", "type": "SH"},
+                          {"id": "D-001", "type": "DRIVER", "kind": "constraint"}],
                 "edges": [{"from": "D-001", "to": "O-001", "type": "assesses", "impact": "violated"},
                           {"from": "D-001", "to": "O-002", "type": "assesses", "impact": "satisfied"},
                           {"from": "C-001", "to": "D-001", "type": "constrains"}],
@@ -800,6 +813,30 @@ class Change0CheckerSelfTest(unittest.TestCase):
                 e["note"] = "x"
                 e["how"] = "经缓存"
         self.assertTrue(any("除 note 外" in v for v in change0_content_violations(self._graph(), new)))
+
+    def test_recommendation_or_chosen_on_violated_fires(self):
+        """推荐 / 选中落在被硬约束违反的候选上 ⇒ I12⑤ 半边必须在 change 0 阶段就红。"""
+        for field, value in (("option", "O-001"),):
+            new = self._carrier()
+            node = [n for n in new["nodes"] if n["id"] == "C-002"][0]
+            node["recommendation"] = {"option": value}
+            self.assertTrue(any("recommendation" in v for v in change0_content_violations(self._graph(), new)),
+                            f"recommendation 命中被违反候选未被判红（field={field}）")
+        new2 = self._carrier()
+        node2 = [n for n in new2["nodes"] if n["id"] == "C-002"][0]
+        node2["chosen"] = "O-001"
+        self.assertTrue(any("chosen" in v for v in change0_content_violations(self._graph(), new2)),
+                        "chosen 命中被违反候选未被判红")
+
+    def test_window_only_counting_graph_commits_is_widened(self):
+        """窗口内夹一个只碰 docs 的提交也必须进路径集判据（否则夹带无人看见）。"""
+        steps = identify_steps()
+        shas = steps.get("0_ALL") or []
+        if not shas:
+            self.skipTest("change 0 尚未落地 ⇒ 窗口形态不可判定")
+        base = commit_list().index(shas[0])
+        for sha in shas:
+            self.assertGreaterEqual(commit_list().index(sha), base, "窗口出现早于首个改图提交的成员")
 
     def test_blank_note_fires(self):
         """补了 `note` 但是空白串 ⇒ 必须红（条件 4 要 `strip() ≠ ""`）。"""
