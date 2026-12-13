@@ -2,7 +2,9 @@
 
 > **状态：`blocked`（未解锁）** — 本提案的旧版写「不依赖任何未决 ADR，可立即开工」，该结论已被 `ADR-design-011` 推翻：目录边界（域实现留原处、E2E 运行时落 `compiler/`）与参考树运行方式（沙箱快照、禁止 `git checkout`）是开工前置。**解锁条件** = `ADR-design-011` §6 的 **10 项**同步清单全部完成并转 `Accepted`（见 `.rddf/roadmap.md` 的「开工门禁」）。在此之前不得按本提案改动任何代码。
 >
-> ⚠️ **追加前置（2026-12-13）**：本 change 的执行**必须排在** change `design-adr012-data-ownership` **之后**（schema 增量 + 五份夹具 15 个 OPTION 补 `data_ownership` 先落，夹具基线才稳定），且**必须早于** change `design-adr010-carrier`（载体落地）——理由：`ADR-003` **AC7** 要求本 change 验收时 `Positive.test_all_cases_pipeline` 的 DecisionMatrix 步骤**唯一失败原因是 `MISSING_ARCH_RECOMMENDATION`** ⇒ **本 change 执行时夹具里必须还没有载体**；而 **AC7′** 要求载体落地后 DecisionMatrix **成功** ⇒ 投影器必须先按 P3 读同空间载体。完整顺序与破坏后果见 `.rddf/roadmap.md` 的「落地顺序」。此外，本 change 的 **11 份 artifact 重投影提交必须排在最后一次夹具改动之后**（即 change 0 之后），见 `.rddf/roadmap.md` 的 **BL-3**。
+> ⚠️ **追加前置（2026-12-13）**：本 change 的执行**必须排在** change `design-adr012-data-ownership` **之后**（schema 增量 + **8 份图 / 24 个 OPTION** 补 `data_ownership` 先落，夹具基线才稳定；注：该相对次序**不是**硬约束，硬约束只有「本 change **早于** `design-adr010-carrier`」），且**必须早于** change `design-adr010-carrier`（载体落地）——理由：`ADR-003` **AC7** 要求本 change 验收时 `Positive.test_all_cases_pipeline` 的 DecisionMatrix 步骤**唯一失败原因是 `MISSING_ARCH_RECOMMENDATION`** ⇒ **本 change 执行时夹具里必须还没有载体**；而 **AC7′** 要求载体落地后 DecisionMatrix **成功** ⇒ 投影器必须先按 P3 读同空间载体。完整顺序与破坏后果见 `.rddf/roadmap.md` 的「落地顺序」。
+>
+> ⚠️ **重投影的位置（2026-12-13 事实更正，X6）**：**本 change 处不存在可重投影的产物** —— `ADR-003` **AC3** 规定「推荐源缺失 ⇒ **整次中止、零 artifact 写出**」，而本 change 的执行前提正是「夹具里还没有载体」⇒ 此时重投影会写出 **0 份**（提交是空的 ⇒ `ADR-011` AC8 的「旧 artifact 已刷新」**静默不成立**）。⇒ 重投影必须落在**载体落地之后**（change `design-adr010-carrier` 之后）的独立提交。其在 `ADR-011` AC8 下的**归属冲突**（AC8 现挂在 change A 名下）登记为 `.rddf/roadmap.md` 的 **BL-4**，待 architect 裁决；本提案的 Impact 段按「重投影 = 载体落地之后的独立提交」执行。
 
 ## Why
 
@@ -49,5 +51,5 @@
 
 - 代码：`workflow-transformer/design/{validate,project,check_artifacts}.py` + 新增阶段投影模块与 `tests/`
 - 夹具：**零改动**
-- 提交纪律：时钟改造导致 11 份 artifact 重投影 diff，必须**单独一次提交**，不与逻辑改动混提
+- 提交纪律：**本 change 自身不产生 artifact 重投影 diff** —— 执行时夹具里没有载体，投影按 `ADR-003` AC3 **整次中止、零 artifact 写出**（⇒ 「时钟改造导致 11 份 artifact 全部 diff」这个旧前提**不成立**）。真正的重投影发生在**载体落地之后**的独立提交（见首段「重投影的位置」与 `.rddf/roadmap.md` 的 **BL-4**）。**逻辑改动与时钟改造仍须分提交**（小步归因）
 - 风险：M1 若一次大 diff 完成，32 项红灯无法归因 ⇒ 实施必须按「时钟 → P1/P2 → P3 → P5 → check_artifacts 拆分」小步推进，每步保持可判定

@@ -2,9 +2,9 @@
 
 | change | 范围 | 状态 | 进入条件 |
 |---|---|---|---|
-| `design-adr012-data-ownership` | ADR-design-012 落地：`OPTION` 增必填 `data_ownership`（schema 增量）+ **8 份图 / 24 个 OPTION** 补齐 + **首次建立** `compiler/fixtures/SHA256SUMS` | **可开工**（`ADR-design-012` 已转 `Proposed`；critic 复审 `APPROVE_WITH_CONDITIONS` / 零 BLOCKER）。**必须排在 `design-projection-hardening` 与 `design-adr010-carrier` 之前**（见「落地顺序」） |
-| `design-adr010-carrier` | ADR-design-010 落地：内核物化架构选型 CHOICE + 五案例夹具补该 CHOICE 与 `assesses.note` | **blocked** | architect 裁决 010（**已起草**，Status `Draft`）；**必须在 `design-projection-hardening` 之后**（否则投影器已 fail-closed 而夹具尚无载体 ⇒ `Positive` 真红） |
-| `design-projection-hardening` | 投影 fail-closed、`validate` 拆分、强制时钟、阶段视图与诊断通道、`check_artifacts` 双判定 | **blocked** | ~~无外部前置~~ → **待 `ADR-design-011` 转 Accepted**（其 §6 同步清单 **10 项**完成，含本行、`improvement`、`proposal`、根目录 `.gitignore` 与共享谓词真源）；**必须排在 `design-adr012-data-ownership` 之后**（schema 增量先落，夹具基线才稳定） |
+| `design-adr012-data-ownership` | ADR-design-012 落地：`OPTION` 增必填 `data_ownership`（schema 增量）+ **8 份图 / 24 个 OPTION** 补齐 + **首次建立** `compiler/fixtures/SHA256SUMS` + 同批重算 2 份 plan 夹具的 `design_hash` | **已实施**（commit `66befd0`；守卫 39 项绿、`sha256sum -c` 6/6、D5 语义差分 8/8、沙箱回归 71/71 绿）。⚠️ **D7 判红**：红因 = 三份反例图**自始** schema 拦截（既存缺陷 ⇒ 判别力为零）⇒ **载体本身已落地**，**门禁演示断言的修复**待 **BL-5** |
+| `design-adr010-carrier` | ADR-design-010 落地：内核物化架构选型 CHOICE + 五案例夹具补该 CHOICE 与 `assesses.note` + 同批重算 2 份 plan 夹具的 `design_hash` | **blocked** | architect 裁决 010（**已起草**，Status `Draft`）；**必须在 `design-projection-hardening` 之后**（否则投影器已 fail-closed 而夹具尚无载体 ⇒ `Positive` 真红）；**且重投影迁移提交必须晚于它**（载体落地后投影才恢复成功） |
+| `design-projection-hardening` | 投影 fail-closed、`validate` 拆分、强制时钟、阶段视图与诊断通道、`check_artifacts` 双判定 | **blocked**（**仅剩一个非技术门禁**） | ~~无外部前置~~ → **待 `ADR-design-011` 转 `Accepted`**。⚠️ 其 §6 同步清单 **10 项已全部完成**（architect 6 / planner 3 / builder 1 ✅，builder 侧 = 根目录 `.gitignore`，已在 `5fd5b3a` 落地）⇒ **门禁的技术部分已解，只差 Status 转换**。**必须早于 `design-adr010-carrier`**（AC7 / AC7′） |
 | `design-e2e-runtime` | runner、`RoleExecutor`、patch 鉴权、事件台账与重放 | backlog | `design-projection-hardening`；真后端待 ADR-002 |
 | `design-gate-machine` | G1/G2 状态机、逐子句激活、七条件、有界回退、stale 生命周期 | backlog | runtime 完成；**G2 条件 1 的第三维反例依赖 `design-adr012-data-ownership`** |
 | `design-doc-projection` | 架构文档与 ADR Markdown 投影、漂移检测、输出根与编号 | backlog | projection 完成；正式落点待 ADR-007 |
@@ -13,13 +13,21 @@
 ## 落地顺序（**硬约束**，来源 `ADR-012` §5 + `ADR-003` AC7 / AC7′）
 
 ```
-design-adr012-data-ownership  →  design-projection-hardening  →  design-adr010-carrier
-   （schema + 24 处 data_ownership      （投影器 fail-closed + 时钟）        （架构选型 CHOICE + assesses.note）
+design-adr012-data-ownership  →  design-projection-hardening  →  design-adr010-carrier  →  artifact 重投影迁移提交
+   （schema + 24 处 data_ownership      （投影器 fail-closed + 时钟）        （架构选型 CHOICE + assesses.note）   （五案例 × 11 份 = 55 份 artifacts）
      + 首次建立 SHA256SUMS
-     + 下游 plan 夹具 design_hash 重算）
+     + 同批重算 2 份 plan 夹具 design_hash）                              ↑ 载体落地后投影才恢复成功 ⇒ 重投影只能在这里
 ```
 
-⚠️ **每个改动夹具的 change 必须同批携带自己的级联刷新**（2026-12-13 builder 实施期证实）：改 design 图 ⇒ `h(g)` 变 ⇒ **plan 层夹具内嵌的 `design_hash` / `critical_path.computed_from` 失效**（实测：plan 层回归报「计划的 design_hash 与当前设计不一致，需重算」）⇒ 该重算必须与夹具改动**同批**，否则仓库处于「回归红」状态。**BL-3 由此解法**：「同批」的锚点从「**时钟注入**」改为「**该 change 自己造成的失效**」（夹具改动 or 时钟注入）——两个锚点可能落在不同 change，不能绑死在时钟注入上。
+⚠️ **下游级联分两类（2026-12-13 builder 实施期实测，X5 → X6 两版）**：
+
+| 类别 | 触发源 | 失效表现 | 处置 |
+|---|---|---|---|
+| **输入侧**（plan 夹具的 `design_hash` / `critical_path.computed_from`） | 改 design 图 ⇒ `h(g)` 变 | plan 层回归报「计划的 design_hash 与当前设计不一致，需重算」 | **同批重算**（012 的 change 已做；change 0 的 change **必须**做 ⇒ 其 AC-C0-8 的冻结路径集须补这 2 份） |
+| **输出侧**（`artifacts/**`） | 改 design 图 ⇒ `h(g)` 变 | 已提交的产物与源图脱节 | **只能在载体落地后**执行一次 ⇒ 归**最后一步**。⚠️ **change A 处不可执行**（`ADR-003` AC3：推荐源缺失 ⇒ 整次中止、**零 artifact 写出**）⇒ 「产物刷新并入每个改夹具的 change」（X5 的解法）**被证伪** |
+
+⇒ ⇒ **BL-3 的解法（修订）**：「同批」的锚点 = **该 change 自己造成的失效**，但**只对输入侧级联成立**；输出侧级联的锚点是「**载体已落地**」⇒ **不得并入「同批」**。
+⇒ ⇒ **哪一段顺序是硬的**：「change A 早于 change 0」（`ADR-003` AC7 / AC7′）与「012 早于 change 0」（`ADR-010` AC1(b)）是硬的；**012 与 change A 之间的相对次序未被任何 AC 约束** ⇒ 不得当作硬约束。
 
 **为什么是这个顺序**（两条硬判据交叉得出）：
 
@@ -28,23 +36,25 @@ design-adr012-data-ownership  →  design-projection-hardening  →  design-adr0
 | `ADR-003` **AC7**（change A 的验收）：`Positive.test_all_cases_pipeline` 的 DecisionMatrix 步骤的**唯一**失败原因必须是 `MISSING_ARCH_RECOMMENDATION` ⇒ **change A 执行时夹具里必须还没有载体** | ⇒ **change A 必须早于 change 0** |
 | `ADR-003` **AC7′**（载体落地后）：五案例 DecisionMatrix 投影**成功**且 34 项全绿 ⇒ 载体落地时投影器必须**已经**按 P3 读同空间载体 | ⇒ **change A 必须早于 change 0** |
 | `ADR-010` AC1(b)：「change 0 时五份 `graph.json` **仅**新增该 CHOICE」 ⇒ change 0 的 diff 不得含第三维补齐 | ⇒ **012 的 change 必须早于 change 0** |
-| `ADR-011` §5 / ADR-003 AC8：11 份 artifact 必须在**最后一次夹具改动之后**重投影 | ⇒ **重投影提交最后** |
+| `ADR-003` **AC3**（推荐源缺失 ⇒ **整次中止、零 artifact 写出**）+ `ADR-011` **AC8**（已提交的旧 artifact 必须被刷新一次） | ⇒ **重投影只能在载体落地后** ⇒ ⇒ **重投影晚于 change 0** |
 
 | 破坏方式 | 先红的判据 |
 |---|---|
 | change 0 排在 change A **之前** | 投影器已 fail-closed 而夹具已有载体 ⇒ `Positive` 的 DecisionMatrix **成功** ⇒ **ADR-003 AC7 先红**（且 32 项非 Positive 仍绿，红得「不显眼」） |
-| 012 的 change 排在 change 0 **之后** | change 0 的提交 diff 同时含「CHOICE 节点」与「15 处第三维补齐」⇒ **ADR-010 AC1(b) 字面读法失真**，两个 change 的归因不可分离 |
+| 012 的 change 排在 change 0 **之后** | change 0 的提交 diff 会**同时**含「CHOICE 节点」与「24 处第三维补齐」⇒ **ADR-010 AC1(b) 字面读法失真** + **ADR-012 AC1 的提交序断言先红**，两个 change 的归因不可分离 |
 | 012 的 change 与 change 0 **同批** | 两个 change 的 diff 混在一起 ⇒ 两个 ADR 的 AC **归因不可分离** |
-| 重投影排在任何夹具改动**之前** | artifact 基线与夹具不一致 ⇒ **回归红** |
-| 012 的 change 排在 change A **之后** | 夹具已变而 artifact 已按旧夹具重投影 ⇒ 基线不一致 ⇒ 回归红 |
+| 重投影排在任何夹具改动**之前** | artifact 基线与夹具不一致 ⇒ **回归红**（**ADR-011 AC8**） |
+| 重投影排在 change 0 **之前** | 载体未落地 ⇒ 投影整次中止 ⇒ 重投影写出 **0 份** ⇒ **提交为空** ⇒ 「旧 artifact 已刷新」**静默不成立**（无判据先红 ⇒ 只能靠人读提交发现） |
+| 012 的 change 排在 change A **之后** / 两者互换 | **无判据先红**（该相对次序不是硬约束）⇒ **不得把惯例当硬约束** |
 
-**该顺序须在 builder 批次落成可执行断言**（提交序检查 + `git diff --name-status` 检查：change 0 的 diff **不含** `data_ownership`、change A 的 diff **不含** `graph.json`），不得只靠流程约定。
+**该顺序须在 builder 批次落成可执行断言**（提交序检查 + `git diff --name-status` 检查：change 0 的 diff **不含** `data_ownership`、change A 的 diff **不含** `graph.json`、重投影提交**晚于** change 0 的提交），不得只靠流程约定。
 
 ## 开工门禁（ADR-design-011 §6 / AC7）
 
 `design-projection-hardening` 现为 **blocked**，原因不是技术不确定，而是**同一决策存在两份互斥的落点口径**：旧 proposal 写「就地改参考树、可立即开工」，新 ADR-011 写「域实现留原处但 E2E 运行时落 `compiler/`」。两条路线同时合法会导致第一个 commit 就写错目录。解锁条件 = ADR-011 的 **10 项**同步清单全部完成并转 `Accepted`。
 
-**当前完成度（2026-12-13）**：architect 侧 **6 项已完成**（ADR-001 / ADR-003 / projections.md / stage-validation.md / patch-protocol.md / 共享谓词真源）；**planner 侧 3 项**（本文件、`improvement`、`design-projection-hardening/proposal.md`）**在本批完成**；**builder 侧 1 项**（根目录 `.gitignore`）**待 builder 批次**。
+**当前完成度（2026-12-13 核实）**：**10 项已全部完成** —— architect 侧 **6 项**（ADR-001 / ADR-003 / projections.md / stage-validation.md / patch-protocol.md / 共享谓词真源）、planner 侧 **3 项**（本文件、`improvement`、`design-projection-hardening/proposal.md`）、builder 侧 **1 项**（根目录 `.gitignore`，commit `5fd5b3a`）✅。
+⇒ ⇒ **门禁的技术部分已解**：`design-projection-hardening` 现在**只差** `ADR-design-011` 的 **Status 转换**（`Draft` → `Accepted`），而 Status 转换是 **architect** 动作（须用户口令切角色后由 architect 执行）。⚠️ ADR-011 §6 的 `.gitignore` 行原写「（仓库根，**当前不存在**）」，本批已按事实改为「**已存在**」（该行是**完成度标记**，非决策内容）。
 
 ## backlog（登记项，来源 `ADR-design-012` §5 / critic 复审 SF5）
 
@@ -52,11 +62,14 @@ design-adr012-data-ownership  →  design-projection-hardening  →  design-adr0
 |---|---|---|---|---|
 | **BL-1** | `ADR-design-010` AC1(a)「采纳时 `graph.schema.json` 字节不变」的**基准未定义**（相对「010 起草时」还是相对「010 自己的落地 change」？）。`ADR-design-012` §5 自采读法：AC1(a) 约束的是 **010 自身的落地 change 不改 schema**，D23 授权的增量不计入 ⇒ **该读法不放宽 AC1(a) 的意图**，但措辞歧义必须写死 | ADR-010 的下一轮审稿 | 010 获批开新一轮审稿额度时 | 若下一轮选定读法 (a)（相对 010 起草时），则 **§5 的落地顺序与 change 0 的先后须重新裁决**（012 的 change 可能需要推迟到 010 采纳之后） |
 | **BL-2** | `ADR-design-010` AC1(b)「change 0 时五份 `graph.json` **仅**新增该 CHOICE」与 change 0 的既有范围（补 `assesses.note`）**字面互斥**（实测五份夹具 `assesses` 边 12/15/21/12/15，**当前均无** `note`）⇒ 该 AC 的字面读法**本来就不可能全绿** | ADR-010 的下一轮审稿 | 同上 | 若须走字面读法，则 change 0 的范围须拆成两个提交（CHOICE 节点 / `assesses.note`），并同步改 AC1(b) 措辞 |
-| **BL-3** | `ADR-design-003` AC8 要求 11 份 artifact 的重投影「**与时钟注入同批**」，但重投影还会被**夹具改动**触发 ⇒ 「同批」的锚点必须覆盖两种来源 | ADR-003 的下一轮审稿 | 003 获批开新一轮审稿额度时 | **解法（2026-12-13 builder 实施期证实）**：锚点改为「**该 change 自己造成的失效**」——夹具改动 ⇒ 同批重算下游 plan 夹具的 `design_hash` 并刷新产物；时钟注入 ⇒ 同批刷新产物。**不**再要求「重投影排在最后一次夹具改动之后」（那会让每个改夹具的 change 之间留一段红） |
+| **BL-3** | `ADR-design-011` **AC8** 要求 11 份 artifact 的重投影「**与时钟注入同批**」，但重投影还会被**夹具改动**触发 ⇒ 「同批」的锚点必须覆盖两种来源 | ADR-011 的下一轮审稿 | 011 获批开新一轮审稿额度时 | **解法（2026-12-13 builder 实施期实测，X6 修订）**：把级联**拆成两类** —— **输入侧**（plan 夹具的 `design_hash`）锚点 = 「该 change 自己造成的失效」⇒ **同批重算**；**输出侧**（`artifacts/**`）锚点 = 「**载体已落地**」⇒ **只能在 change 0 之后**执行一次（**不得**并入「同批」：change A 处投影整次中止、零写出 ⇒ 重投影提交会是空的） |
+| **BL-4** | **`ADR-design-011` AC8 的归属与 `ADR-design-003` AC3 / AC7 冲突**：AC8 把「一次独立的 11 份 artifact 重投影迁移提交」挂在 **change A** 名下，但 change A 的执行前提（AC7）正是「夹具里还没有载体」，而 AC3 规定「推荐源缺失 ⇒ **整次中止、零 artifact 写出**」⇒ **change A 处写不出任何产物** ⇒ AC8 的目的「旧 artifact 已刷新」**静默不成立** | **architect**（决策面：改 AC 的归属） | ADR-011 获批开新一轮审稿额度时 | **建议的归属修正** = 第 5 步（**change 0 之后的独立提交**），而「独立一次提交」「与逻辑改动分提交」两项要求不变。⚠️ 在裁决前，落地顺序按 `ADR-012` §5 第 5 步执行（该步已被 builder 回改并标注待确认） |
+| **BL-5** | **三份反例图自始 schema 拦截 ⇒ 门禁演示断言自始假绿**：`sample/graph-pregate.json` / `sample/graph-broken.json` / `case/graph-nodegate.json` 自创建起（`b274e5a`）就缺 `attributed_to` 等当前 schema 必需字段 ⇒ `validate.py:142` 提前返回、**不变量根本不执行** ⇒ 三份图的 FAIL **全是** schema 错误（18 / 17 / 22 条），**没有一条**是它们各自的指定缺陷 ⇒ `run_regression.sh` 第三节只判退出码 ⇒ **判别力为零**（`ADR-012` 的 **D7 因此判红**） | **planner / architect**（先定「指定缺陷码清单」，再交 builder 实施） | `design-adr012-data-ownership` 的 D7 闭合前 | **解法**：① **先写下**三份反例图各自应触发的**具体缺陷码**（该清单从未存在 ⇒ 正是假绿的根因）；② 由**独立 change** 基于**当前**主夹具**重建**三图并各自注入**单点缺陷**（不是给旧副本打补丁——旧副本是 schema 演进前的化石）；③ 断言**具体缺陷码**而非退出码；④ 该 change **不改** 5 份主夹具与 `SHA256SUMS`（反例图不在 ADR-011 §5 的清单内）⇒ 不与 ADR-010 AC1(b) 冲突 |
 
 ## 外部待决（architect）
 
 - **尚未起草**：ADR-design-002（执行后端）、ADR-design-004（`created_at` 规范化）、ADR-design-005（handoff 是否 S7 必过）、ADR-design-007（落盘命名空间）。其中 **002 与 004 会实际阻塞 change B / E**。
-- **已起草、Status 仍 `Draft`**：ADR-design-003 / 008 / 010 / 011 / 012。
-  - **008**（闸门披露）决定条件 6 的 (b) 半边；**010**（选择载体）是 change 0 的内容；**012**（数据归属载体）是 change `design-adr012-data-ownership` 的内容；**011**（目录边界）的 §6 清单是 change A 的开工门禁。
-- ⚠️ **本轮不推进 008 / 010 的 Status 变更**：按「不用加审轮次收敛、用落地红灯判分」的方针，二者的审稿额度均已耗尽（010：oracle 1 + critic 3；011：oracle 2 + critic 3，第 3 轮经用户批准），**BLOCKER 的闭合未经复审确认** ⇒ 维持 `Draft`，靠实现判分。其条款在各自 `Accepted` 前只按 improvement 的降级口径引用，且**不计入** A22 的实施基线集合。
+- **已起草、Status 仍 `Draft`**：ADR-design-003 / 008 / 010 / 011。（**012** 为 `Proposed`，**已落地**。）
+  - **008**（闸门披露）决定条件 6 的 (b) 半边；**010**（选择载体）是 change 0 的内容；**012**（数据归属载体）是 change `design-adr012-data-ownership` 的内容（**已实施**）；**011**（目录边界）的 §6 清单是 change A 的开工门禁（**10 项已全部完成 ⇒ 只差 Status 转换**）。
+- ⚠️ **本轮不推进 003 / 008 / 010 的 Status 变更**：按「不用加审轮次收敛、用落地红灯判分」的方针，二者的审稿额度均已耗尽（010：oracle 1 + critic 3；011：oracle 2 + critic 3，第 3 轮经用户批准；003：oracle 2 + critic 3），**BLOCKER 的闭合未经复审确认** ⇒ 维持 `Draft`，靠实现判分。其条款在各自 `Accepted` 前只按 improvement 的降级口径引用，且**不计入** A22 的实施基线集合。
+  - ⚠️ **011 是例外**：它的 §6 清单**已全部完成**（不只是技术项），且它的 AC8 归属冲突（**BL-4**）需要一次审稿才能裁决 ⇒ **若要转 `Accepted`，须同时开一轮审稿**（额度已尽 ⇒ 须用户批准）⇒ 本批**只**登记 BL-4，**不**自行转 Status。

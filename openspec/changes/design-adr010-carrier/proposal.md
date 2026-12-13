@@ -43,12 +43,13 @@
 - [ ] **AC-C0-5** **I12 反例五条**（两个满足 D 的 CHOICE / `recommendation.option` 非 `OPTION.id` / `chosen` 不在该题 `options` 内 / 同一 ADR 被两个 OPTION `selected_as` / 题内含 violated 候选）⇒ 均 FAIL。断言对象 = **校验器输出**（实现方到位前本条**被 change `design-gate-machine` 阻塞**，须显式标注）。
 - [ ] **AC-C0-6** **物化期过滤**：含 violated 候选的图（`case` 图的对应 OPTION）该候选**不在** `options[]`，且出现在**不可选清单**；某候选 `costs` 为空数组 ⇒ FAIL `MISSING_OPTION_COSTS` 并**回 S3**（不 reopen G2、不消耗用户额度、不得降级为 WARN）。
 - [ ] **AC-C0-7** **回归**：34 项测试的**名称集合**不变；`Negative`(22) + `Contract`(8) + `LedgerGuards`(2) 全绿；**因 change `design-projection-hardening` 已先行落地**，`Positive.test_all_cases_pipeline` 的 DecisionMatrix 步骤**成功**（ADR-003 **AC7′**），且其产物**等于**被推荐 OPTION 的 `costs` 前 3 项（不足 3 条取全部，**无套话**）。
-- [ ] **AC-C0-8** **提交边界**：本 change 的提交 diff **只含**五份 `graph.json` 与 `compiler/fixtures/SHA256SUMS`；**不含** `graph.schema.json`、**不含**任何 `data_ownership` 字段。断言对象 = **提交 diff**（`git diff --name-status`）。
+- [ ] **AC-C0-8** **提交边界**：本 change 的提交 diff **只含**五份 `graph.json`、**2 份 plan 夹具**（`workflow-transformer/plan/{case2,case4}/plan.json` 的 `design_hash` + `critical_path.computed_from` **重算**）与 `compiler/fixtures/SHA256SUMS`；**不含** `graph.schema.json`、**不含**任何 `data_ownership` 字段、**不含** `artifacts/**`。断言对象 = **提交 diff**（`git diff --name-status`）。
+  > ⚠️ **plan 夹具为何必须在路径集内**（2026-12-13 实施期实测，X6）：本 change 改 design 图 ⇒ `h(g)` 变 ⇒ plan 层夹具内嵌的 `design_hash` 失效 ⇒ plan 层回归报「计划的 design_hash 与当前设计不一致，需重算」⇒ **输入侧级联必须与夹具改动同批**，否则仓库停在红态。**不含 `artifacts/**` 的理由**：产物属**输出侧级联**，只能在**载体落地后**由独立提交重投影（载体正是在本 change 落地）⇒ 归第 5 步（见 `.rddf/roadmap.md` 的「落地顺序」；其在 `ADR-011` AC8 下的归属见 **BL-4**）。
 
 ## Impact
 
 - **代码**：**零**（本 change 不写任何 `.py`）。
 - **夹具**：五份 `graph.json`（新增一道 CHOICE + 补 `assesses.note`）+ `SHA256SUMS`。
 - **schema**：**零改动**。
-- **产物**：11 份 artifact 会因夹具变化而与源图脱节 ⇒ **重投影提交必须排在最后一次夹具改动之后**（即本 change 之后），归属 change `design-projection-hardening` 的 **AC8** 执行体（见 `.rddf/roadmap.md` 的 **BL-3**）。
+- **产物**：五案例 × 11 份 = **55 份** artifact 会因夹具变化而与源图脱节 ⇒ **重投影提交必须排在本 change 之后**（载体落地 ⇒ 投影恢复成功 ⇒ 重投影才写得出产物；在载体落地前，`ADR-003` AC3 规定投影**整次中止、零 artifact 写出** ⇒ 重投影会是空提交）；该提交的**归属**（`ADR-011` AC8 现挂在 change A 名下，与此冲突）见 `.rddf/roadmap.md` 的 **BL-4**（待 architect 裁决）。
 - **风险**：夹具手写值与派生规则**不一致** ⇒ 投影器读到的不是规则产物 ⇒ 判据失效。**缓解**：AC-C0-1/AC-C0-2 的逐字节断言。
