@@ -123,27 +123,8 @@ def cycle(nodes, edges, etype):
                 return r
     return None
 
-
-def validate(path):
-    rep = Report()
-    with open(path, encoding="utf-8") as f:
-        g = json.load(f)
-
-    # ---- 1. JSON Schema ----
-    registry = load_registry()
-    with open(os.path.join(SCHEMA_DIR, "graph.schema.json"), encoding="utf-8") as f:
-        schema = json.load(f)
-    errs = sorted(Draft202012Validator(schema, registry=registry,
-                                       format_checker=FormatChecker()).iter_errors(g),
-                  key=lambda e: list(e.absolute_path))
-    if errs:
-        for e in errs:
-            rep.fail("Schema", f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}")
-        return rep            # 结构都不对，不变量没意义
-    rep.ok("Schema", "图结构通过 graph.schema.json")
-
-    nodes, out, inc = build_index(g)
-
+def _check_refs(g, nodes, out, inc, rep, partial=False):
+    """不变量段落（提取自原 `validate()`，逐字保持不变）。"""
     # ---- 2. 引用完整性 + 端点类型 ----
     for e in g["edges"]:
         for side in ("from", "to"):
@@ -157,6 +138,9 @@ def validate(path):
     if rep.count("FAIL") == 0:
         rep.ok("引用完整性", f"{len(g['edges'])} 条边引用全部有效且端点类型合法")
 
+
+def _check_verbatim(g, nodes, out, inc, rep, partial=False):
+    """不变量段落（提取自原 `validate()`，逐字保持不变）。"""
     # ---- 原话保真：span 必须命中 raw_requirement ----
     raw = g.get("raw_requirement", "")
     for n in g["nodes"]:
@@ -166,6 +150,9 @@ def validate(path):
             if got != n["text"]:
                 rep.fail("原话保真", f"VOICE {n['id']} 的 span 截出的是 {got!r}，与登记的 text {n['text']!r} 不一致")
 
+
+def _check_i0(g, nodes, out, inc, rep, partial=False):
+    """不变量段落（提取自原 `validate()`，逐字保持不变）。"""
     # ---- 不变量 0：推断必须有出处 ----
     f0 = rep.count("FAIL")
     for n in g["nodes"]:
@@ -200,11 +187,20 @@ def validate(path):
                 if r not in nodes or nodes[r]["type"] != "REQ":
                     rep.fail("引用完整性", f"{n['id']}.source_reqs 指向非 REQ 节点 {r}")
 
+
+def _check_i1(g, nodes, out, inc, rep, partial=False):
+    """不变量段落（提取自原 `validate()`，逐字保持不变）。
+
+    `partial=True`（G2，见 P5.1）：**只跑** `NEED→REQ(refines)` 子句；
+    `REQ←ELEM(realizes)` 与 `ELEM.source_reqs ↔ realizes` 的落点是 **S6**。
+    """
     # ---- 不变量 1：覆盖性 ----
     f0 = rep.count("FAIL")
     for n in g["nodes"]:
         if n["type"] == "NEED" and not any(e["type"] == "refines" for e in out.get(n["id"], [])):
             rep.fail("I1 覆盖性", f"NEED {n['id']} 没有派生任何 REQ")
+        if partial:
+            continue
         if n["type"] == "REQ" and not any(e["type"] == "realizes" for e in inc.get(n["id"], [])):
             rep.fail("I1 覆盖性", f"REQ {n['id']} 没有任何 ELEM 承载（缺 realizes 入边）")
         if n["type"] == "ELEM":
@@ -214,8 +210,12 @@ def validate(path):
                 rep.fail("I1 覆盖性",
                          f"ELEM {n['id']} 的 source_reqs {sorted(declared)} 与 realizes 边 {sorted(actual)} 不一致")
     if rep.count("FAIL") == f0:
-        rep.ok("I1 覆盖性", "每个 NEED 都派生了 REQ，每个 REQ 都有 ELEM 承载")
+        rep.ok("I1 覆盖性",
+               "每个 NEED 都派生了 REQ" + ("" if partial else "，每个 REQ 都有 ELEM 承载"))
 
+
+def _check_i2(g, nodes, out, inc, rep, partial=False):
+    """不变量段落（提取自原 `validate()`，逐字保持不变）。"""
     # ---- 不变量 2：依据性（ADR → DESIGN → ELEM 三级链）---
     f0 = rep.count("FAIL")
     for n in g["nodes"]:
@@ -251,6 +251,9 @@ def validate(path):
     if rep.count("FAIL") == f0:
         rep.ok("I2 依据性", "每个 ELEM 可追到 DESIGN 再追到 ADR；负面后果全部有缓解；候选均已归属")
 
+
+def _check_i3(g, nodes, out, inc, rep, partial=False):
+    """不变量段落（提取自原 `validate()`，逐字保持不变）。"""
     # ---- 不变量 3：闭合性 ----
     f0 = rep.count("FAIL")
     # 3a 接口配对
@@ -284,18 +287,30 @@ def validate(path):
     if rep.count("FAIL") == f0:
         rep.ok("I3 闭合性", "接口双向配对，依赖与 supersedes 均无环")
 
+
+def _check_i4(g, nodes, out, inc, rep, partial=False):
+    """不变量段落（提取自原 `validate()`，逐字保持不变）。
+
+    `partial=True`（G2，见 P5.1）：只跑 `DRIVER 可上溯`；`MS.verifies` 的落点是 **S6**。
+    """
     # ---- 不变量 4：来源性 ----
     f0 = rep.count("FAIL")
     for n in g["nodes"]:
         if n["type"] == "DRIVER":
             if not any(e["type"] in ("derives", "conditions", "obligates") for e in inc.get(n["id"], [])):
                 rep.fail("I4 来源性", f"DRIVER {n['id']} 无法上溯到任何 REQ/ASSUME")
+        if partial:
+            continue
         if n["type"] == "MS":
             if not any(e["type"] == "verifies" for e in out.get(n["id"], [])):
                 rep.fail("I4 来源性", f"MS {n['id']} 未绑定任何验收判据（缺 verifies 出边）")
     if rep.count("FAIL") == f0:
-        rep.ok("I4 来源性", "每个 DRIVER 可上溯需求，每个 MS 都绑定验收判据")
+        rep.ok("I4 来源性",
+               "每个 DRIVER 可上溯需求" + ("" if partial else "，每个 MS 都绑定验收判据"))
 
+
+def _check_i5(g, nodes, out, inc, rep, partial=False):
+    """不变量段落（提取自原 `validate()`，逐字保持不变）。"""
     # ---- 不变量 5：归属性 ----
     f0 = rep.count("FAIL")
     for n in g["nodes"]:
@@ -309,6 +324,9 @@ def validate(path):
     if rep.count("FAIL") == f0:
         rep.ok("I5 归属性", "所有关键选择均已归属，推断均带依据与置信度")
 
+
+def _check_i6(g, nodes, out, inc, rep, partial=False):
+    """不变量段落（提取自原 `validate()`，逐字保持不变）。"""
     # ---- 不变量 6：意图承接 ----
     f0 = rep.count("FAIL")
     for n in g["nodes"]:
@@ -328,6 +346,9 @@ def validate(path):
     if rep.count("FAIL") == f0:
         rep.ok("I6 意图承接", "每个真需求都有候选方案承接")
 
+
+def _check_i7(g, nodes, out, inc, rep, partial=False):
+    """不变量段落（提取自原 `validate()`，逐字保持不变）。"""
     # ---- 不变量 7：选择不悄悄削弱硬需求 ----
     f0 = rep.count("FAIL")
     relaxed = {(e["from"], e["to"]) for e in g["edges"] if e["type"] == "relaxes"}
@@ -352,20 +373,32 @@ def validate(path):
     if rep.count("FAIL") == f0:
         rep.ok("I7 约束一致性", "已做出的选择没有悄悄削弱任何硬需求")
 
+
+def _check_i8(g, nodes, out, inc, rep, partial=False):
+    """不变量段落（提取自原 `validate()`，逐字保持不变）。
+
+    `partial=True`（G2，见 P5.1）：只跑「EXT 必须有 citation」；
+    与 `relaxes` 边相关的分支在 **S5** 复跑（G2 时 `rejected_in`/`relaxes` 尚不存在）。
+    """
     # ---- 不变量 8：外部约束不可协商 ----
     f0 = rep.count("FAIL")
     for n in g["nodes"]:
         if n["type"] == "EXT" and not n.get("citation", "").strip():
             rep.fail("I8 外部约束", f"EXT {n['id']} 外部约束必须有出处（citation 为空）")
-    ext_drv = {e["to"] for e in g["edges"] if e["type"] == "obligates"}
-    ext_req = {e["from"] for e in g["edges"] if e["type"] == "derives" and e["to"] in ext_drv}
-    for e in g["edges"]:
-        if e["type"] == "relaxes" and e["to"] in ext_req:
-            rep.fail("I8 外部约束",
-                     f"ADR {e['from']} 试图放宽 {e['to']}，但它由外部约束支撑，外部约束不可放宽")
+    if not partial:
+        ext_drv = {e["to"] for e in g["edges"] if e["type"] == "obligates"}
+        ext_req = {e["from"] for e in g["edges"] if e["type"] == "derives" and e["to"] in ext_drv}
+        for e in g["edges"]:
+            if e["type"] == "relaxes" and e["to"] in ext_req:
+                rep.fail("I8 外部约束",
+                         f"ADR {e['from']} 试图放宽 {e['to']}，但它由外部约束支撑，外部约束不可放宽")
     if rep.count("FAIL") == f0:
-        rep.ok("I8 外部约束", "外部约束均有出处，且未被任何决策放宽")
+        rep.ok("I8 外部约束",
+               "外部约束均有出处" + ("" if partial else "，且未被任何决策放宽"))
 
+
+def _check_i9(g, nodes, out, inc, rep, partial=False):
+    """不变量段落（提取自原 `validate()`，逐字保持不变）。"""
     # ---- 不变量 9：主体归属 ----
     f0 = rep.count("FAIL")
     for n in g["nodes"]:
@@ -384,6 +417,9 @@ def validate(path):
     if rep.count("FAIL") == f0:
         rep.ok("I9 主体归属", "需求主体明确，代他人决策均已说明依据")
 
+
+def _check_i10(g, nodes, out, inc, rep, partial=False):
+    """不变量段落（提取自原 `validate()`，逐字保持不变）。"""
     # ---- 不变量 10：目标可测 ----
     f0 = rep.count("FAIL")
     for n in g["nodes"]:
@@ -397,6 +433,9 @@ def validate(path):
     if rep.count("FAIL") == f0:
         rep.ok("I10 可测性", "每个目标都有测量方式，不可测的已给代理指标")
 
+
+def _check_i11(g, nodes, out, inc, rep, partial=False):
+    """不变量段落（提取自原 `validate()`，逐字保持不变）。"""
     # ---- 不变量 11：外部资产来源 ----
     f0 = rep.count("FAIL")
     for n in g["nodes"]:
@@ -407,6 +446,9 @@ def validate(path):
     if rep.count("FAIL") == f0:
         rep.ok("I11 资产来源", "外部引入的资产均登记来源、授权与复核方式")
 
+
+def _check_gate_prechecks(g, nodes, out, inc, rep, partial=False):
+    """不变量段落（提取自原 `validate()`，逐字保持不变）。"""
     # ---- 附加：GATE 前检查 ----
     for n in g["nodes"]:
         if n["type"] == "TENSION" and not n.get("disposition"):
@@ -414,7 +456,75 @@ def validate(path):
     opt = [n for n in g["nodes"] if n["type"] == "OPTION"]
     if len(opt) < 2:
         rep.warn("GATE2", f"候选方案只有 {len(opt)} 个，无法构成架构决策")
+
+
+_ALL_CHECKS = [
+    ("_check_refs", _check_refs),
+    ("_check_verbatim", _check_verbatim),
+    ("_check_i0", _check_i0),
+    ("_check_i1", _check_i1),
+    ("_check_i2", _check_i2),
+    ("_check_i3", _check_i3),
+    ("_check_i4", _check_i4),
+    ("_check_i5", _check_i5),
+    ("_check_i6", _check_i6),
+    ("_check_i7", _check_i7),
+    ("_check_i8", _check_i8),
+    ("_check_i9", _check_i9),
+    ("_check_i10", _check_i10),
+    ("_check_i11", _check_i11),
+    ("_check_gate_prechecks", _check_gate_prechecks),
+]
+
+# G2 阶段**整条关闭**的不变量（真源 = `docs/architecture/design-e2e-predicates.md` **P5.1**）
+G2_CLOSED = ("_check_i2", "_check_i3", "_check_i7", "_check_i11")
+# G2 阶段**只跑部分子句**的不变量（同上表）
+G2_PARTIAL = ("_check_i1", "_check_i4", "_check_i8")
+
+
+def _run(path, stage=None):
+    rep = Report()
+    with open(path, encoding="utf-8") as f:
+        g = json.load(f)
+
+    # ---- 1. JSON Schema ----
+    registry = load_registry()
+    with open(os.path.join(SCHEMA_DIR, "graph.schema.json"), encoding="utf-8") as f:
+        schema = json.load(f)
+    errs = sorted(Draft202012Validator(schema, registry=registry,
+                                       format_checker=FormatChecker()).iter_errors(g),
+                  key=lambda e: list(e.absolute_path))
+    if errs:
+        for e in errs:
+            rep.fail("Schema", f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}")
+        return rep            # 结构都不对，不变量没意义
+    rep.ok("Schema", "图结构通过 graph.schema.json")
+
+    nodes, out, inc = build_index(g)
+
+    for name, fn in _ALL_CHECKS:
+        if stage is not None and name in G2_CLOSED:
+            continue
+        fn(g, nodes, out, inc, rep, partial=(stage is not None and name in G2_PARTIAL))
     return rep
+
+
+def validate(path):
+    """全量入口：跑 I0–I11 全部子句 + GATE 前检查。"""
+    return _run(path, stage=None)
+
+
+def validate_stage(stage, path):
+    """按阶段的**激活子集**跑不变量（真源 = `design-e2e-predicates.md` P5.1）。
+
+    ⚠️ 目前只实现 **`G2`**：整条关闭 I2 / I3 / I7 / I11，部分关闭 I1 / I4 / I8。
+    其余阶段（S1…S7 / G1）的激活表尚未落成 ⇒ **显式报错**，不静默退化成全量
+    （静默回退会让「只跑子集」的调用方拿到一个看似通过、实际更严的结果）。
+    """
+    if stage != "G2":
+        raise ValueError(f"validate_stage: 阶段 {stage!r} 的激活表尚未实现（当前只有 'G2'）")
+    return _run(path, stage=stage)
+
 
 
 def render(rep, path):

@@ -25,6 +25,7 @@ DESIGN = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(DESIGN))
 
 import project as project_module                       # noqa: E402
+import validate as validate_module                     # noqa: E402
 from project import ProjectionError, project, resolve_clock   # noqa: E402
 
 CLOCK = "1970-01-01T00:00:00Z"
@@ -469,6 +470,71 @@ class CheckArtifactsDecouplingTest(unittest.TestCase):
         """反例自检：源码里不得再用推荐值充当「被选中」。"""
         src = (DESIGN / "check_artifacts.py").read_text(encoding="utf-8")
         self.assertNotIn('selected = {dm["recommendation"]["option"]}', src)
+
+
+# ---------------------------------------------------------------- Task 6：validate 拆分
+def validate_file(g, tmp, name="graph.json"):
+    p = pathlib.Path(tmp) / name
+    p.write_text(json.dumps(g, ensure_ascii=False), encoding="utf-8")
+    return p
+
+
+def fail_sections(rep):
+    return sorted({sec for lvl, sec, _ in rep.items if lvl == "FAIL"})
+
+
+class ValidateStageTest(unittest.TestCase):
+    """ADR-009 P5.1：G2 只跑激活子集；全量入口行为不变。"""
+
+    def test_full_validate_still_runs_i2(self):
+        """基线：全量入口在「ADR 缺 selected_as」时必须报 I2（否则下面的差分无意义）。"""
+        g = carrier_graph()
+        g["edges"] = [e for e in g["edges"]
+                      if not (e["type"] == "selected_as" and e["to"] == "ADR-001")]
+        with tempfile.TemporaryDirectory() as t:
+            rep = project_module.graph_validate(str(validate_file(g, t)))
+        self.assertTrue(any(s.startswith("I2") for s in fail_sections(rep)),
+                        f"全量入口应报 I2，实际 {fail_sections(rep)}")
+
+    def test_g2_closes_i2(self):
+        """同一张图：全量报 I2，`validate_stage('G2')` **不**报 I2（I2 整条关闭）。"""
+        g = carrier_graph()
+        g["edges"] = [e for e in g["edges"]
+                      if not (e["type"] == "selected_as" and e["to"] == "ADR-001")]
+        with tempfile.TemporaryDirectory() as t:
+            p = str(validate_file(g, t))
+            full = project_module.graph_validate(p)
+            g2 = validate_module.validate_stage("G2", p)
+        self.assertTrue(any(s.startswith("I2") for s in fail_sections(full)))
+        self.assertFalse(any(s.startswith("I2") for s in fail_sections(g2)),
+                         "G2 下 I2 必须整条关闭")
+        self.assertEqual([], fail_sections(g2), f"G2 下不应有其它失败：{fail_sections(g2)}")
+
+    def test_g2_does_not_report_closed_invariants_as_ok(self):
+        """关闭的不变量**不得**留下 OK 行（否则「未跑」被伪装成「通过」）。"""
+        with tempfile.TemporaryDirectory() as t:
+            g2 = validate_module.validate_stage("G2", str(validate_file(carrier_graph(), t)))
+        sections = {sec for _, sec, _ in g2.items}
+        for closed in ("I2 依据性", "I3 闭合性", "I7 约束一致性", "I11 资产来源"):
+            self.assertNotIn(closed, sections, f"{closed} 在 G2 下必须完全不出现")
+
+    def test_g2_still_runs_activated_invariants(self):
+        """G2 仍跑 I0/I5/I6/I9/I10 —— 删掉某个 NEED 的**全部** serves 边，G2 下必须报 I6。"""
+        g = carrier_graph()
+        target = next(e["to"] for e in g["edges"] if e["type"] == "serves")
+        g["edges"] = [e for e in g["edges"]
+                      if not (e["type"] == "serves" and e["to"] == target)]
+        with tempfile.TemporaryDirectory() as t:
+            p = str(validate_file(g, t))
+            g2 = validate_module.validate_stage("G2", p)
+        self.assertTrue(any(lvl == "FAIL" and s.startswith("I6")
+                            for lvl, s, _ in g2.items),
+                        f"G2 下 I6 应报失败（{target} 已无候选承接），实际 {fail_sections(g2)}")
+
+    def test_unknown_stage_is_rejected_not_silently_full(self):
+        """未实现的阶段必须**显式报错**：静默退化成全量会让「只跑子集」的调用方误判。"""
+        with self.assertRaises(ValueError):
+            validate_module.validate_stage("S4", "whatever.json")
 
 
 if __name__ == "__main__":
