@@ -121,7 +121,7 @@ docs/adr/ docs/architecture/ openspec/ .rddf/    治理与规划层（落点命�
 | `docs/architecture/design-e2e-stage-validation.md` | `:42`「draft 校验**只在 runner 内生效**」易被读成实现位置。改为：「draft 校验只在 runner 流程内**被调用**，其实现仍在 `workflow-transformer/design/validate.py`（见本文 §1 边界表）」；S4/G2 行补内核物化 CHOICE 与派生；§3.5/§3.6/§4 的判定式改为引用共享谓词真源（**本批已完成**） | architect |
 | `docs/architecture/design-e2e-patch-protocol.md` | 全部 `runs/<run_id>/…` 路径统一加 `compiler/` 前缀（`:56` 的 `events.jsonl`、`:80` 的 `raw/*`；行号因本轮新增 `.pyc` 抑制条目而后移）；`run_clock` 适用范围写明「所有加载域实现的进程」（**本批已完成**）。本批另按 `ADR-design-008` §9 / `ADR-design-010` §8 补：`gate_decision` 事件结构、`snapshot_reanchored`、`kernel_writes` 的 `add_node` 形态、「含 `relaxes` 的提交批必须带 `g2_rev`」（**本批已完成**） | architect |
 | `docs/architecture/design-e2e-predicates.md` | **本批新增**：共享谓词真源（编号 P1–P8）。本表登记它以避免两种误读：① 它是**文档**、不是运行时代码 ⇒ **不违反** AC2(iii)（`compiler/domains/**` 不得有任何 `.py`）与 AC6（无 `gates/` 或等价可执行判定物）；② 谓词**定义**不得被复制进 `compiler/**` 的任何可执行判定物——判定逻辑仍在域实现（**本批已完成**） | architect |
-| `.gitignore`（仓库根，**当前不存在**） | 新增 `__pycache__/`、`*.pyc`、`compiler/runs/`。**注意**：该文件一旦落地，`--untracked-files=all` 就看不到 `.pyc`，因此 AC1 的差分必须带 `--ignored=traditional`；该文件创建属 builder 动作 | builder |
+| `.gitignore`（仓库根，**已存在** — 2026-12-13 commit `5fd5b3a`） | 新增 `__pycache__/`、`*.pyc`、`compiler/runs/`。**注意**：该文件一旦落地，`--untracked-files=all` 就看不到 `.pyc`，因此 AC1 的差分必须带 `--ignored=traditional`；该文件创建属 builder 动作 | builder |
 | `.rddf/improvements/design-e2e-flow.md` | Change A 范围、A2/A13/A16/A22、Capabilities、Impact 的落点表述；**全文裸 `runs/<…>` 统一加 `compiler/` 前缀（含 A1 的 `runs/<id>/raw/*.txt`）**；**A22 的实施基线集合由「三份 ADR」更新为四份（含 ADR-design-011，且仅在其 `Accepted` 后计入）**，并补登本批 ADR-001/003 修订的「实现影响评估」条目；`:97` 的 capability 归类需与 §1 边界表一致（投影能力矩阵属 design 声明数据，不得归入维度无关 seam） | planner |
 | `.rddf/roadmap.md` | `design-projection-hardening` → `blocked`（直到本清单完成） | planner |
 | `openspec/changes/design-projection-hardening/proposal.md` | 「可立即开工」改为依赖本清单；文件落点与 Out of Scope 更新 | planner |
@@ -186,6 +186,8 @@ docs/adr/ docs/architecture/ openspec/ .rddf/    治理与规划层（落点命�
 - [ ] **AC6** `compiler/kernel/` 不含 design 域词汇；**design 专属的可执行门禁一律在域实现 `workflow-transformer/design/`**（与 §1 边界裁决表逐条对齐），`compiler/domains/design/` **只提供其声明式输入**（激活表、阈值与清单、能力矩阵），**不存在 `gates/` 目录或等价的可执行判定物**。**且 `apply_patch` 的角色写集与受保护根字段（`raw_requirement` / `VOICE` / `SH`）必须由 `domains/design/` 以配置注入**，不得硬编码进 `kernel/`——否则泛化到 plan/exec 时通用层会带走 design 语义。
 - [ ] **AC7** §6 同步清单的**全部条目（当前 10 项，与表行数一致）**在同一批变更内完成；未完成时 `design-projection-hardening` 保持 `blocked`。
 - [ ] **AC8** AC1 只证明「E2E 不外泄写入」，不证明交付包内已提交的旧 artifact 已刷新；change A 仍须按 `proposal.md` 落实**一次独立的 11 份 artifact 重投影迁移提交**（与时钟注入同批、与逻辑改动分提交）。
+  - ⚠️ **实施期事实注记（2026-12-13 builder 发现，登记为 backlog BL-4；**本 AC 的归属**待 architect 裁决**，本文不自行改写**）：本 AC 把重投影挂在 **change A** 名下，但 `ADR-003` **AC3** 规定「推荐源缺失 ⇒ 整次中止、**零 artifact 写出**」，而 change A 的执行前提（`ADR-003` **AC7**）正是「夹具里还没有载体」⇒ **change A 处重投影写不出任何产物**（提交会是空的 ⇒ 本 AC 的目的「旧 artifact 已刷新」**静默不成立**）。⇒ 重投影只能在载体落地（change `design-adr010-carrier`）后执行 ⇒ **建议的归属修正 = 第 5 步（change 0 之后的独立提交）**，而「独立一次提交」「与逻辑改动分提交」两项要求不变。**该修正会改动本文 AC8 的归属 ⇒ 属决策面 ⇒ 须由 architect 在下一轮审稿时裁决（BL-4）；在此之前，落地顺序按 `ADR-012` §5 的第 5 步执行**。
+  - ⚠️ **数量口径**：「11 份」是**每图 11 份**（`design/<case>/artifacts/*.json`）；五案例合计 **55 份**。
 
 ## 已知限制
 

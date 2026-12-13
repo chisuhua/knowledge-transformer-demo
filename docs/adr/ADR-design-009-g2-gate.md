@@ -108,7 +108,7 @@
 
 **风险**：
 - 条件 6 的 **G2 侧已可实现**（载体为 `gate_decision.confirmed_conflicts[]`）；**S5 侧的闭环判据在 S7 执行**（I13 仅 S7 激活，见 P5.2）——`relaxes` 边只能携带 `note`，无引用字段。因此 010 落地前只能验「G2 知情确认已发生」，不能验「S5 写的 relaxes 确实对应那条确认」。
-- 条件 1 已升为**三维析取**（真源 **P9**）；第三维载体 = `OPTION.data_ownership`（必填、`minItems ≥ 1`），由 **ADR-design-012** 裁决（**D23**；**D11 由该 ADR 闭合**）。代价 = 一次 schema 增量 + 五份夹具 15 个 OPTION 补字段 + 一个新 change（落地顺序见 ADR-012 §5）。
+- 条件 1 已升为**三维析取**（真源 **P9**）；第三维载体 = `OPTION.data_ownership`（必填、`minItems ≥ 1`），由 **ADR-design-012** 裁决（**D23**；**D11 由该 ADR 闭合**）。代价 = 一次 schema 增量 + **8 份图 / 24 个 OPTION** 补字段 + 一个新 change（该 change **已实施**，commit `66befd0`；落地顺序见 ADR-012 §5）。
 - 有界回退会让部分项目在额度耗尽后 `BLOCKED`，这是期望行为，需在交付说明中明确。
 
 ## Verification（前瞻判据）
