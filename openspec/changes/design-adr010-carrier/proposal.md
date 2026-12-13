@@ -1,15 +1,14 @@
 # design-adr010-carrier
 
-> **状态：`blocked`** — 三道门：
-> 1. `ADR-design-010` 仍为 `Draft`（本轮**不**推 Status：其审稿额度已尽、BLOCKER 闭合未经复审确认，按「用落地红灯判分」的方针处理）；
-> 2. **必须排在 change `design-adr012-data-ownership` 之后**（否则本 change 的提交 diff 会夹带第三维补齐 ⇒ ADR-010 的 AC1(b) 字面读法失真）；
-> 3. **必须排在 change `design-projection-hardening` 之后**（否则投影器已按 P3 fail-closed 实现，而夹具里还没有载体 ⇒ `Positive.test_all_cases_pipeline` 的 DecisionMatrix 步骤会**真红**而非「预期阻塞红」；见 ADR-003 AC7 与 AC7′ 的状态翻转）。
+> **状态：`blocked`** — 剩余两道门：
+> 1. `ADR-design-010` 仍为 `Draft`：其第 5 版已修完 AC1 与 §1/I12⑤ 的判据缺陷（BL-1 / BL-2 / BL-8），但签批判据 S1–S4 还有两道门未闭 ⇒ 按 010 §8 末段维持 `blocked`；
+> 2. **BL-9 未闭**：010 §2 只规定 `options[]` 四字段的派生，**未规定** CHOICE 节点自身的 `question` / `deadline_stage` / `default_if_silent` / `decider` / `beneficiary` / `proxy_note` 取值来源，而它们既被 schema 强制（`required` + `additionalProperties:false` + `$defs/id` 的 `C-0NN` 形态）又被 **I9** 判定 ⇒ 本 change 若自行填值就是「发明」，与 010 §1 的立身前提冲突。
 >
-> **本提案不修改 `graph.schema.json`**（那是 `design-adr012-data-ownership` 的范围）。
+> **已满足的前置（不再作为门禁，改由机器判据守）**：本 change 排在 `design-adr012-data-ownership`（`66befd0`）与 `design-projection-hardening`（`bdc5ccf`…`b33d653`）之后 —— 该先后关系现由 `compiler/tests/test_landing_order.py` 的 `CONSTRAINTS` + `prefix_violations` 断言，不靠本提案的散文。
 
 ## Why
 
-`ADR-design-010` 裁决了「选择与确认的机判载体」：**内核在 S4 物化一道「架构选型 CHOICE」**，其 `options[].option_id` 直接取 `OPTION.id`，四个字段按确定性规则派生；被硬驱动因子判 `violated` 的候选在物化时即被过滤；确认记录不入图，由校验器经 `--events` 直读台账。
+`ADR-design-010`（第 5 版）裁决了「选择与确认的机判载体」：**内核在 S4 物化一道「架构选型 CHOICE」**，其 `options[].option_id` **直接取 `OPTION.id` 且 = `OPTION` 全集（不做物化期过滤，偏离 D24）**，四个字段按确定性规则派生；被硬约束违反的候选**留在题内、在选择期被阻断**（`recommendation` / `chosen` 均不得命中 `V_cur(当前图)`，真源 **P2c**），并由 ADR-008 的不可选清单披露；确认记录不入图，由校验器经 `--events` 直读台账。
 
 没有这个载体 ⇒ `ADR-001` 的 AC9「选择一致」恒真、ADR-009 条件 6「G2 冻结了用户批准的候选」不可证明、`relaxes` 无字段引用用户确认 ⇒ E2E 的整条闸门链建在流沙上。
 
@@ -18,17 +17,18 @@
 ## What Changes
 
 1. **五份夹具** `workflow-transformer/design/{sample,case,case2,case3,case4}/graph.json` 各新增**恰好一道**架构选型 CHOICE：
-   - `options[].option_id` = 该图全部 OPTION 的 id（**排除**被 `assesses(d→o).impact=violated ∧ d.kind=constraint` 命中的候选）；
-   - `recommendation.option` ∈ `OPTION.id`；
+   - `options[].option_id` = 该图 **`OPTION` 全集**（**不排除** violated 候选；理由见 010 §1 的三条互斥依据与偏离 **D24**）；
+   - `recommendation.option` ∈ `OPTION.id` 且 `∉ V_cur(当前图)`；
    - `label` / `difference` / `consequence` **等于** ADR-010 §2 派生规则的输出（逐字节）；`impact[]` 固定为 `[]`；
-   - `status` / `chosen` 由内核在 G2 写入 ⇒ 夹具侧留 `pending`。
+   - **节点自身的其余必填字段（`question` / `deadline_stage` / `default_if_silent` / `decider` / `beneficiary` / `proxy_note`，以及 `id` 的 `C-0NN` 形态）取值来源待 BL-9 裁决** ⇒ BL-9 闭合前本条**不可实施**，不得由实施方自选。
 2. **五份夹具的 `assesses` 边补 `note`**：12 / 15 / 21 / 12 / 15 条边全部补非空 `note`（ADR-009 条件 4 的第一合取要求 `note.strip() ≠ ""`；当前**全部缺失**）。
-3. **`compiler/fixtures/SHA256SUMS` 重算**：条目相对仓库根，覆盖五份夹具 + 权威 schema `workflow-transformer/design/schema/graph.schema.json` + `compiler/fixtures/**`（ADR-011 §5 三类来源，缺一则守卫平凡满足）。
+3. **两份 plan 夹具同批重算**（输入侧级联）：`workflow-transformer/plan/{case2,case4}/plan.json` 的 `design_hash` 与 `critical_path.computed_from`（字符串相等口径，见 AC-C0-8）。
+4. **`compiler/fixtures/SHA256SUMS` 重算**：条目相对仓库根，覆盖五份夹具 + 权威 schema `workflow-transformer/design/schema/graph.schema.json` + `compiler/fixtures/**`（ADR-011 §5 三类来源，缺一则守卫平凡满足）。⚠️ 它是**重算**，且**不得**充当 AC-C0-8 的证据。
 
 ## Out of Scope
 
 - **不改 `graph.schema.json`**（`OPTION.data_ownership` 增量属 `design-adr012-data-ownership`）。
-- **不实现内核物化**（`add_node` + 派生 + 物化期过滤的实现属 `design-e2e-runtime` / `design-gate-machine`）。
+- **不实现内核物化**（`add_node` + 派生 + **选择期阻断**的实现属 `design-e2e-runtime` / `design-gate-machine`）。
 - **不改投影器**（`project.py` 的 P1/P2/P3/P5 属 `design-projection-hardening`）。
 - **不改 I0–I11 的语义**；新增的 I12 / I13 属 ADR-010，其**执行**属 `design-gate-machine`。
 - **不改 `DESIGN.data_flow`** 的取值词表（ADR-012 明示不裁决）。
@@ -36,20 +36,25 @@
 
 ## 验收标准
 
-- [ ] **AC-C0-1** 五份夹具各含**恰好一道**满足定义 D 的 CHOICE（`docs/architecture/design-e2e-predicates.md` **P7**）；其 `options[].option_id` 集合 == 该图「OPTION 全集 − 被 violated 硬驱动因子命中的候选」；`recommendation.option` ∈ `OPTION.id`；`label`/`difference`/`consequence` 与 ADR-010 §2 派生输出**逐字节相等**；`impact[]` == `[]`。断言对象 = **夹具内容**。
+- [ ] **AC-C0-1** 五份夹具各含**恰好一道**满足定义 D 的 CHOICE（`docs/architecture/design-e2e-predicates.md` **P7**）；其 `options[].option_id` 集合 == 该图 **`OPTION` 全集**（**不做过滤**，偏离 **D24**）；`recommendation.option` ∈ `OPTION.id` 且不在当前图的硬违反集内（真源 **P2c**）；`label`/`difference`/`consequence` 与 ADR-010 §2 派生输出**逐字节相等**；`impact[]` == `[]`。断言对象 = **夹具内容**。
+  > ⚠️ **夹具侧 `status` / `chosen` 不得留 `pending`**（原提案此处写「留 `pending`」是错的，2026-12-14 实测）：夹具是终态快照，`validate.py` 的 **I5** 对 `status=pending` 的 CHOICE 直接判 FAIL ⇒ `Positive.test_all_cases_validate_clean` 五案例全红（把该题改成 `user_chosen` + `chosen` 即 FAIL=0）。终态取值与 §2 未覆盖的六个必填字段一并**归 BL-9**，闭合前本条不可判。
 - [ ] **AC-C0-2** **派生确定性**：对同一组图，把 `decomposition` / `mechanisms` 的数组声明顺序**颠倒**后按 §2 规范化 ⇒ 派生输出**逐字节相同**；推荐项自身输出 `"基准项(推荐)"`；空段仍输出 `+[] -[]`。断言对象 = **派生输出**。
-- [ ] **AC-C0-3** 五份夹具的 `assesses` 边（12 / 15 / 21 / 12 / 15 条）**全部**带非空 `note`。断言对象 = **夹具内容**。
-- [ ] **AC-C0-4** `SHA256SUMS` 是**重算**而非**重新生成**：以**已提交**的清单为基线逐条比对，只有**确实变更**的条目其哈希被更新，**条目数不变**（除新增/删除条目外不得增删），条目路径相对仓库根。断言对象 = **清单 diff**（`git diff` 的增删行数 == 实际变更文件的条数）。**反例**：实现方「重新生成一份清单」⇒ 未变更条目的哈希被无理由改写 ⇒ 红。
-- [ ] **AC-C0-5** **I12 反例五条**（两个满足 D 的 CHOICE / `recommendation.option` 非 `OPTION.id` / `chosen` 不在该题 `options` 内 / 同一 ADR 被两个 OPTION `selected_as` / 题内含 violated 候选）⇒ 均 FAIL。断言对象 = **校验器输出**（实现方到位前本条**被 change `design-gate-machine` 阻塞**，须显式标注）。
-- [ ] **AC-C0-6** **物化期过滤**：含 violated 候选的图（`case` 图的对应 OPTION）该候选**不在** `options[]`，且出现在**不可选清单**；某候选 `costs` 为空数组 ⇒ FAIL `MISSING_OPTION_COSTS` 并**回 S3**（不 reopen G2、不消耗用户额度、不得降级为 WARN）。
-- [ ] **AC-C0-7** **回归**：34 项测试的**名称集合**不变；`Negative`(22) + `Contract`(8) + `LedgerGuards`(2) 全绿；**因 change `design-projection-hardening` 已先行落地**，`Positive.test_all_cases_pipeline` 的 DecisionMatrix 步骤**成功**（ADR-003 **AC7′**），且其产物**等于**被推荐 OPTION 的 `costs` 前 3 项（不足 3 条取全部，**无套话**）。
-- [ ] **AC-C0-8** **提交边界**：本 change 的提交 diff **只含**五份 `graph.json`、**2 份 plan 夹具**（`workflow-transformer/plan/{case2,case4}/plan.json` 的 `design_hash` + `critical_path.computed_from` **重算**）与 `compiler/fixtures/SHA256SUMS`；**不含** `graph.schema.json`、**不含**任何 `data_ownership` 字段、**不含** `artifacts/**`。断言对象 = **提交 diff**（`git diff --name-status`）。
-  > ⚠️ **plan 夹具为何必须在路径集内**（2026-12-13 实施期实测，X6）：本 change 改 design 图 ⇒ `h(g)` 变 ⇒ plan 层夹具内嵌的 `design_hash` 失效 ⇒ plan 层回归报「计划的 design_hash 与当前设计不一致，需重算」⇒ **输入侧级联必须与夹具改动同批**，否则仓库停在红态。**不含 `artifacts/**` 的理由**：产物属**输出侧级联**，只能在**载体落地后**由独立提交重投影（载体正是在本 change 落地）⇒ 归第 5 步（见 `.rddf/roadmap.md` 的「落地顺序」；其在 `ADR-011` AC8 下的归属见 **BL-4**）。
+- [ ] **AC-C0-3** 五份夹具的 `assesses` 边（12 / 15 / 21 / 12 / 15 条）**全部**带非空 `note`。断言对象 = **夹具内容**。⚠️ **计数必须配内容**：同时断言「`assesses` 边的**条数**与改动前相同、且**除 `note` 外无其他键差异**」——只数条数挡不住「删一条补一条」或顺手加别的合法键（条数不变 ≠ 判别力不变，见 roadmap **BL-5** 的教训）。
+- [ ] **AC-C0-4** `SHA256SUMS` 是**重算**而非**重新生成**：以**已提交**的清单为基线逐条比对，只有**确实变更**的条目其哈希被更新，**条目数与条目路径集均不变**，条目路径相对仓库根。断言对象 = **清单 diff**。**反例**：实现方「重新生成一份清单」⇒ 未变更条目的哈希被无理由改写 ⇒ 红。⚠️ 本清单**不得**充当 AC-C0-8 的证据（只有哈希、且本 change 会重算它 ⇒ 既不能证有也不能证无）。
+- [ ] **AC-C0-5** **I12 反例六条**（两个满足 D 的 CHOICE / `recommendation.option` 非 `OPTION.id` / `chosen` 不在该题 `options` 内 / 同一 ADR 被两个 OPTION `selected_as` / **`recommendation.option` 命中 P2c** / **`chosen` 命中 P2c**）⇒ 均 FAIL。⚠️ 后两条须**在同一张图补出 `rejected_in` 之后再跑一次仍红**——证明用的是 **P2c**（当前图口径）而非会被 `rejected_in` 架空的 **P2**。原第 5 条反例「题内含 violated 候选 ⇒ FAIL」已被偏离 **D24** 反转，**不得保留**。断言对象 = **校验器输出**（实现方到位前本条**被 change `design-gate-machine` 阻塞**，须显式标注）。
+- [ ] **AC-C0-6** **候选入题 + 选择期阻断**（取代原「物化期过滤」）：含 violated 候选的图（`case` / `case2` / `case3` / `case4`）该候选**仍在** `options[]` 内，且 (i) 不落在 `recommendation.option` / `chosen` 上；(ii) 出现在**不可选清单**且 `assesses.note.strip() ≠ ""`；(iii) 补 `rejected_in` 后按当前图再跑仍判红。另：某候选 `costs` 为空数组 ⇒ FAIL `MISSING_OPTION_COSTS` 并**回 S3**（不 reopen G2、不消耗用户额度、不得降级为 WARN）；硬违反集覆盖全部候选 ⇒ FAIL `ARCH_RECOMMENDATION_VIOLATED` 并**回 S4 EVALUATE**（不消耗用户额度、不得任选一项）。
+- [ ] **AC-C0-7** **回归与状态翻转面**（比原提案列得更宽，2026-12-14 实测）：
+  1. 34 项基线测试的**名称集合**不变（`Negative` 22 + `Contract` 8 + `LedgerGuards` 2 + `Positive` 2）；非 `Positive` 的 32 项全绿；
+  2. `Positive.test_all_cases_pipeline` 的 DecisionMatrix 步骤由「预期 fail-closed」**翻成成功**（ADR-003 **AC7′**），且产物**等于**被推荐 OPTION 的 `costs` 前 3 项（不足 3 条取全部，**无套话**）；**方法名不得改**；
+  3. ⚠️ **另有两条以「夹具无载体」为前提的测试同时失效**，必须同批改写（它们**不在** 34 项基线名集合内）：`test_projection.py:204 test_fixtures_have_no_carrier_and_abort_with_zero_artifacts`、`test_projection.py:218 test_no_carrier_reason_is_reported`。改写方向 = 改用**合成的无载体图**（把该图的架构题候选标识换成自由串）以**保留原判据语义**，**不得**直接删（`openspec/changes/design-projection-hardening/proposal.md:46` 把它们记为 change A 的 AC 证据，须同步注记）；
+  4. `design/run_all.sh` 的三态判定须自动落到「投影成功 ⇒ 跑满四级」分支（`:25-30`），并复核该分支里 `check_artifacts.py` **真的被调用**（不是被 `set -e` 静默跳过）。
+- [ ] **AC-C0-8** **提交边界（路径集相等 + 解析级内容判据，两者同时成立）**：本 change 的**全部提交**的 diff 路径集**恰等于** {五份 `graph.json`、2 份 plan 夹具、`compiler/fixtures/SHA256SUMS`}（**不是** `must_contain` 子集语义），且逐提交满足：不含 `graph.schema.json`；**既有节点的字段差异集为空**（任何 `data_ownership` 类补齐都命中此条）；`edges` 增删集为空且差异只落在 `assesses` 边的 `note` 键；`nodes` 增集恰为 1 个满足 D 的 CHOICE 且删集为空；plan 夹具差异只落在 `design_hash` 与 `critical_path.computed_from`，二者相对基线均已变且按**字符串**互相相等（`computed_from == design_hash`）；⚠️「等于活图的 `h(g)`」归 plan 层回归判（关闭提交前 `handoff.json` 是旧值，此处若按 `== handoff.design_hash` 判会恒假）；不含 `artifacts/**` 与 `handoff.json`。断言对象 = **提交 diff**（`git diff-tree --no-commit-id --name-status -r <sha>`；⚠️ 不带 rev 的 `git diff` 是「工作树 vs 索引」⇒ 恒空 ⇒ 判据恒假）+ **解析后的 JSON 键级差分**。
+  > ⚠️ **plan 夹具为何必须在路径集内**（2026-12-13 实施期实测，X6）：本 change 改 design 图 ⇒ `h(g)` 变 ⇒ plan 层夹具内嵌的 `design_hash` 失效 ⇒ plan 层回归报「计划的 design_hash 与当前设计不一致，需重算」⇒ **输入侧级联必须与夹具改动同批**，否则仓库停在红态。**不含 `artifacts/**` / `handoff.json` 的理由**：产物属**输出侧级联**，只能在**载体落地后**由**恰好一个**独立关闭提交重投影（`ADR-011` **AC8** 第 2/6 条，即 roadmap **BL-6** 的关闭提交；载体正是在本 change 落地）。
 
 ## Impact
 
-- **代码**：**零**（本 change 不写任何 `.py`）。
-- **夹具**：五份 `graph.json`（新增一道 CHOICE + 补 `assesses.note`）+ `SHA256SUMS`。
+- **代码**：**投影器 / 校验器 / 台账零改动**；仅测试侧必须同批改 —— `design/tests/test_projection.py` 的两条「夹具无载体」前提（AC-C0-7 第 3 项）与 `design/tests/test_regression.py::Positive.test_all_cases_pipeline` 的断言体（方法名不变）。`design/run_all.sh` 只复核、预期不改（其三分支已覆盖「投影成功 ⇒ 跑满四级」）。
+- **夹具**：五份 `graph.json`（新增一道 CHOICE + 补既有 `assesses` 边的 `note`）+ 2 份 plan 夹具（输入侧级联）+ `SHA256SUMS`（重算）。
 - **schema**：**零改动**。
-- **产物**：五案例 × 11 份 = **55 份** artifact 会因夹具变化而与源图脱节 ⇒ **重投影提交必须排在本 change 之后**（载体落地 ⇒ 投影恢复成功 ⇒ 重投影才写得出产物；在载体落地前，`ADR-003` AC3 规定投影**整次中止、零 artifact 写出** ⇒ 重投影会是空提交）；该提交的**归属**（`ADR-011` AC8 现挂在 change A 名下，与此冲突）见 `.rddf/roadmap.md` 的 **BL-4**（待 architect 裁决）。
-- **风险**：夹具手写值与派生规则**不一致** ⇒ 投影器读到的不是规则产物 ⇒ 判据失效。**缓解**：AC-C0-1/AC-C0-2 的逐字节断言。
+- **产物**：交付包 = 五案例 × 11 份 artifacts **+ 5 份 `handoff.json` = 60 份**（口径按 `ADR-design-011` **AC8** 第 5/6 条，以 `git ls-files` 的 glob 全集为准、不写死数字）会因夹具变化而与源图脱节 ⇒ **重投影提交必须排在本 change 之后**（载体落地 ⇒ 投影恢复成功 ⇒ 才写得出产物；载体落地前 `ADR-003` AC3 规定投影**整次中止、零 artifact 写出** ⇒ 重投影会是空提交）。✅ 该提交**归属已裁决**（roadmap **BL-4**）：`handoff.json` **并入**该独立关闭提交，**不得**并入 change 0 或 change A ⇒ 本 change 的路径集里出现 `handoff.json` 即判红。
+- **风险**：① 夹具手写值与派生规则**不一致** ⇒ 投影器读到的不是规则产物 ⇒ 判据失效。缓解 = AC-C0-1/AC-C0-2 的逐字节断言。② BL-9 未闭 ⇒ 实施方若自行填 CHOICE 的六个必填字段，等于在数据侧「发明」，I9 / I5 可能假绿或恒红。缓解 = 本 change 在 BL-9 闭合前不实施。

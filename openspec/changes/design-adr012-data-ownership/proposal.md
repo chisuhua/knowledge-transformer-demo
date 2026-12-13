@@ -1,7 +1,7 @@
 # design-adr012-data-ownership
 
 > **状态：已实施**（commit `66befd0`，2026-12-13）—— `ADR-design-012` 为 `Proposed`（critic 复审 `APPROVE_WITH_CONDITIONS` / `mergeable: yes` / 零 BLOCKER）。⚠️ **D7 判红**（红因 = 三份反例图**自始** schema 拦截的既存缺陷 ⇒ 判别力为零；见下方 D7 与 roadmap **BL-5**）⇒ **载体本身已落地**，**门禁演示断言的修复**待独立 change。
-> ⚠️ **本 change 必须排在 change `design-projection-hardening` 之前**（`ADR-003` **AC7** 要求投影器 fail-closed 先落地时**夹具里必须还没有载体**，否则 `Positive` 的 DecisionMatrix 会**真红**而非「预期阻塞红」）；**且必须排在 change `design-adr010-carrier` 之前**（`ADR-010` AC1(b)：「change 0 时五份 `graph.json` 仅新增该 CHOICE」⇒ change 0 的 diff 不得含本 change 的字段补齐）。完整顺序见 `.rddf/roadmap.md` 的「落地顺序」。
+> ⚠️ **本 change 必须排在 change `design-projection-hardening` 之前**（`ADR-003` **AC7** 要求投影器 fail-closed 先落地时**夹具里必须还没有载体**，否则 `Positive` 的 DecisionMatrix 会**真红**而非「预期阻塞红」）；**且必须排在 change `design-adr010-carrier` 之前**（`ADR-010` **AC1(b)**（2026-12-14 第 5 版口径）：change 0 的提交路径集**恰等于**其冻结集且**既有节点字段差异集为空** ⇒ change 0 的 diff 不得含本 change 的字段补齐）。完整顺序见 `.rddf/roadmap.md` 的「落地顺序」。
 > ⚠️ **本 change 只交付「载体」**：G2 条件 1 的**三维行为**由 improvement **A3** / change `design-gate-machine` 验收；`ADR-012` 的 **AC5 / AC7 在本 change 保持未勾选**。**禁止**在本 change 新增任何「以 ADR 文本为断言对象」的条件 1 测试。
 
 ## Why

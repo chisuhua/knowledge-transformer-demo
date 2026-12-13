@@ -89,10 +89,10 @@ v1 曾要求「Architect 必须让两维体现数据归属差异」⇒ oracle R4
 
 | 序 | 动作 | 为什么必须这个序 |
 |---|---|---|
-| 1 | `ADR-design-010` 走完 §8 同步清单（**其 Status 本轮不变更**：按「不用加审轮次收敛、用落地红灯判分」的方针，010 / 008 维持 `Draft`） | 见下方「⚠️ 关于 ADR-010 的 AC1(a)」——本文**不**把 012 的落地压在「010 转 Accepted」上 |
+| 1 | `ADR-design-010` 走完 §8 同步清单（**其 Status 仍不变更**，但依据已换：010 第 5 版已修完判据、只剩 BL-9 与 planner 状态标记两道门 ⇒ 不再是「额度已尽、靠落地红灯判分」） | 010 的 AC1 已在第 5 版把基准与提交边界**写死**（见下三段）⇒ 本文**不再自采读法**，也不再替 010 解释 AC1 |
 | 2 | 新 change `design-adr012-data-ownership`：改 schema（`OPTION` 增 `data_ownership`）+ **全部 8 份图**（5 份主夹具 + 3 份反例图）的 **24 个 OPTION 节点**补该字段 + **首次建立** `compiler/fixtures/SHA256SUMS` + **下游级联同批刷新**（见下方「⚠️ 下游级联」） | ① schema 与夹具**必须同批**，否则中间态 schema 与夹具不一致 ⇒ 34 项回归红；② **反例图也必须补**（`graph-broken.json` / `graph-pregate.json` / `graph-nodegate.json`）——否则它们会**先在 schema 层被拦**，旧的门禁演示断言**假绿**；③ `compiler/` 此前不存在 ⇒ 清单是**首次建立**而非「重算」（无基线可比），建立后即为后续 change 的字节守卫基线 |
 | 3 | change `design-projection-hardening`（投影器 fail-closed + 时钟 + `validate` 拆分） | **ADR-003 AC7** 要求该 change 验收时 `Positive.test_all_cases_pipeline` 的 DecisionMatrix 步骤**唯一失败原因是 `MISSING_ARCH_RECOMMENDATION`** ⇒ **它执行时夹具里必须还没有载体** ⇒ **必须早于 change 0** |
-| 4 | change `design-adr010-carrier`：五份主夹具**仅**新增架构选型 CHOICE（及 `assesses.note`）+ **同批重算下游 plan 夹具的 `design_hash`** | ADR-010 AC1(b)：「change 0 时五份 `graph.json` **仅**新增该 CHOICE」⇒ 必须排在第 2 步**之后**，否则该 AC 再失真一次 |
+| 4 | change `design-adr010-carrier`：五份主夹具新增**恰好一道**架构选型 CHOICE（`options[]` = `OPTION` 全集，**不过滤**，见 010 偏离 **D24**）+ 给既有 `assesses` 边补 `note` + **同批重算下游 plan 夹具的 `design_hash`** | 010 **AC1(b)**（第 5 版已改写）要求 change 0 的提交路径集**恰等于** {五份 `graph.json`、2 份 plan 夹具、`compiler/fixtures/SHA256SUMS`}，且**既有节点字段差异集为空** ⇒ 第 2 步的 `data_ownership` 补齐若排在后面，就会落进本条的差异集 ⇒ **必须排在第 2 步之后** |
 | 5 | **artifact 重投影迁移提交**（五案例 × 11 份 = **55 份** `artifacts/*.json`；**独立一次提交**，与逻辑改动分提交） | ⚠️ **只能在 change 0 之后**：`ADR-003` **AC3** 规定「推荐源缺失 ⇒ 整次中止、**零 artifact 写出**」，而 change A 执行时夹具里**还没有载体**（AC7 的前提）⇒ **change A 处不存在可重投影的产物**（重投影写出 0 份 ⇒ 提交是空的）⇒ 重投影必须等载体落地（change 0）后执行。⇒ 载体落地后投影恢复成功 ⇒ 此处才可重投影 |
 
 ⚠️ **下游级联分两类（2026-12-13 builder 实施期事实更正，X5 → X6 两版；待 architect 确认）**：
@@ -106,17 +106,18 @@ v1 曾要求「Architect 必须让两维体现数据归属差异」⇒ oracle R4
 ⇒ ⇒ **BL-3 的解法（修订）**：「同批」的锚点 = **该 change 自己造成的失效**，但**只对输入侧级联成立**；输出侧级联的锚点是「**载体已落地**」⇒ **不得并入「同批」**。
 ⇒ ⇒ **哪一段顺序是硬的**：「change A 早于 change 0」（ADR-003 AC7/AC7′）与「012 早于 change 0」（ADR-010 AC1(b)）是硬的；**012 与 change A 之间的相对次序未被任何 AC 约束** ⇒ 不得当作硬约束（见下方「顺序被打破时哪一条先红」末行）。
 
-⚠️ **关于 ADR-010 的 AC1(a)（「采纳时 `graph.schema.json` 字节不变」）**：该句的**基准未定义**——「不变」是相对「010 起草时的 schema」还是相对「010 自己的落地 change」？两者结论不同。
-**本文采用的读法**：**AC1(a) 约束的是 010 自身的落地 change 不改 schema**；经 D23 授权、由 ADR-012 实施的增量**不计入** 010 的 AC1 ⇒ 010 可在增量之后采纳。
-**该读法不放宽 AC1(a) 的意图**（它的意图就是阻止 010 夹带 schema 变更），但**措辞歧义本身是 010 的判据缺陷** ⇒ 登记为 **backlog BL-1**（须在 010 的下一轮审稿时把基准写死；其审稿额度已尽，本轮不开新轮）。**回滚路径**：若下一轮选定读法 (a)（相对 010 起草时），则**本文 §5 的顺序须重新裁决**（012 的 change 可能须推迟到 010 采纳之后）。
-⚠️ **AC1(b) 的字面读法**（「change 0 时五份 `graph.json` **仅**新增该 CHOICE」）与 change 0 的既有范围（补 `assesses.note`，实测五份夹具 12/15/21/12/15 条 `assesses` 边**当前均无** `note`）**本就互斥** ⇒ 登记为 **backlog BL-2**；本文不代其修。
+✅ **关于 ADR-010 的 AC1(a)（BL-1，已由 010 第 5 版裁决闭合）**：本文此前自采的读法已被 010 自己的 **AC1(a)** 取代——**基线 = 010 落地 change 首个提交的父提交**，且 AC1(a) 定性为**落地期判据**、不是签批判据。本文不再代其解释。⚠️ 另一侧事实同时写死：读法「相对 010 起草时不变」自 `66befd0` 起**恒假且不可恢复**（历史不可改写）⇒ 它不是候选读法，roadmap BL-1 的「回滚路径：改选读法 (a) 则本文 §5 顺序须重新裁决」**同时作废**。
+
+✅ **关于 ADR-010 的 AC1(b)（BL-2，已由 010 第 5 版裁决闭合）**：原「change 0 时五份 `graph.json` **仅**新增该 CHOICE」的字面读法与 change 0 的既有范围（补 `assesses.note`，实测五份夹具 12/15/21/12/15 条 `assesses` 边**当前均无** `note`）互斥 ⇒ 010 已把它改写为**路径集相等 + 解析级内容判据**，并绑定到 `compiler/tests/test_landing_order.py` 的具体断言。**本文 §5 的排序结论不变**：承载从「仅」字面迁到「既有节点字段差异集为空」+ `CONSTRAINTS` 的顺序断言。
+
+⚠️ **BL-8（第 5 版新增，反转 010 v4 的物化期过滤）**：010 §1 原要求「被硬驱动因子判 violated 的候选在物化时即被过滤」，但按 S4 口径求值时 `case2`/`case3`/`case4` 各只剩 **1 个**候选，与 `graph.schema.json` 的 `options.minItems = 2` 和 **P7** 定义 D 的 `len ≥ 2` 互斥；且被过滤的候选永远拿不到 `rejected_in` 边 ⇒ 与 **P2b** 互灭。⇒ 010 第 5 版改为「全候选入题 + 选择期阻断」，并给 **P2** 加求值图参数、新增 **P2c**（真源均在 `docs/architecture/design-e2e-predicates.md`）。**对本文的影响：无**——`data_ownership` 的载体与 P9 三维判据不受该反转影响；第 2 步已落地的 24 处补齐仍按原冻结路径集判定。
 
 **顺序被打破时哪一条先红**：
 
 | 破坏方式 | 先红的判据 |
 |---|---|
 | change 0 排在 change A **之前** | 投影器已 fail-closed 而夹具已有载体 ⇒ `Positive` 的 DecisionMatrix **成功** ⇒ **ADR-003 AC7 先红**（且 32 项非 Positive 仍绿 ⇒ 红得「不显眼」） |
-| 012 的 change 排在 change 0 **之后** | change 0 的提交 diff 会**同时**含「CHOICE 节点」与「24 处第三维补齐」⇒ **ADR-010 AC1(b) 字面读法失真** + **本文 AC1 的提交序断言先红**，两个 change 的归因不可分离 |
+| 012 的 change 排在 change 0 **之后** | change 0 的提交 diff 会**同时**含「CHOICE 节点」与「24 处第三维补齐」⇒ 命中 **ADR-010 AC1(b)** 的「既有节点字段差异集为空」+ **本文 AC1 的提交序断言先红**，两个 change 的归因不可分离 |
 | 012 的 change 与 change 0 **同批** | 两个 change 的 diff 混在一起 ⇒ 两个 ADR 的 AC **归因不可分离** |
 | 重投影排在任何夹具改动**之前** | artifact 基线与夹具不一致 ⇒ **回归红**（ADR-011 AC8） |
 | 重投影排在 change 0 **之前** | 载体未落地 ⇒ 投影按 ADR-003 AC3 **整次中止、零 artifact 写出** ⇒ 重投影写出 0 份 ⇒ **提交为空**，ADR-011 AC8 的「旧 artifact 已刷新」**不成立**（无判据先红 ⇒ 只能靠人工读提交发现 ⇒ 属「静默失效」） |

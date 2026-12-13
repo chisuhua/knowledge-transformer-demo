@@ -4,12 +4,12 @@
 
 | 项 | 值 |
 |---|---|
-| Status | Draft（第 4 版；v1 根结构、v2 字段所有权、v3 派生规格与 I13 适用域均经复审否决） |
-| Date | 2026-12-13 |
-| Author | architect session（本仓库） |
-| Parent | `ADR-design-001`（D10/D19/D20/D21/D22、约束 2/5/7、AC9）、`ADR-design-003`（P3/P5）、`ADR-design-009`（条件 4/6、决策三白名单） |
-| 关联 change | `design-adr010-carrier`（`blocked`） |
-| AC 映射 | 本文 Verification 章 AC1–AC10 |
+| Status | Draft（第 5 版；v1 根结构、v2 字段所有权、v3 派生规格与 I13 适用域、v4 的物化期过滤均经复审否决或本批反转。**本批只修判据、不推 Status**：签批判据 S1–S4 尚有两道门未闭，见 §8 末段与本文末尾） |
+| Date | 2026-12-13（v5 修订 2026-12-14） |
+| Author | architect session（本仓库）；v5 修订在 `general` 门控下执行（见 `.rddf/reviews/` 台账的本轮角色记明） |
+| Parent | `ADR-design-001`（D10/D19/D20/D21/D22/**D24**、约束 2/5/7、AC9）、`ADR-design-003`（P3/P5）、`ADR-design-009`（条件 4/6、决策三白名单） |
+| 关联 change | `design-adr010-carrier`（**维持 `blocked`**：待 BL-9 与 planner 状态标记更正闭合后经另批签批） |
+| AC 映射 | 本文 Verification 章 AC1(a)(b)(c)、AC2–AC10；签批判据 S1–S4 单列（与 AC 不同类） |
 | 审稿报告 | `.rddf/reviews/ADR-design-010-selection-carrier.md` |
 | 谓词真源 | `docs/architecture/design-e2e-predicates.md` — 本文涉及的判定式（定义 D / `E_disclose` / `E_unselect` / `basis` 白名单 / 阶段激活表）**一律只引用编号 P1–P8，不重述定义式** |
 
@@ -32,27 +32,31 @@
 
 - **v1** 根结构：无对应 patch op、S4 无载体、要求预知候选、失去 schema 保护；
 - **v2** 物化 CHOICE 但未定字段来源：`label/difference/consequence` 的所有者时序均早于 S4 ⇒ 节点建不出来；
-- **v3** 派生规则不确定 + I13 适用域与 ADR-009 白名单不闭合（见下）。
+- **v3** 派生规则不确定 + I13 适用域与 ADR-009 白名单不闭合（见下）；
+- **v4 → v5**：v4 的「物化期过滤」经实测与 schema `minItems=2` / **P7** / **P2b** 三者互斥（见 §1 的三条依据）⇒ 第 5 版改为「全候选入题 + 选择期阻断」，登记为偏离 **D24**；同时写死 AC1 的 schema 基线与提交边界（BL-1 / BL-2）、新增 **P2c** 求值图分工（BL-8）。
 
 ## 决策
 
-由**内核在 S4 末尾物化一道「架构选型 CHOICE」**，`options[].option_id` 直接取 `OPTION.id`，四字段按**规范化的确定性规则**派生；被硬驱动因子判 violated 的候选**在物化时即被过滤**；确认记录**不入图**，由校验器经 `--events` 直读台账核验。全程零 schema 变更。
+由**内核在 S4 末尾物化一道「架构选型 CHOICE」**，`options[].option_id` 直接取 `OPTION.id`，四字段按**规范化的确定性规则**派生；**全部 `OPTION` 候选都入题**，被硬驱动因子判 violated 的候选**留在题内、在选择期被阻断**（不进 `recommendation` / `chosen`，并必须进不可选清单）——该改动由偏离 **D24** 裁决，反转的是本文第 3 轮审稿引入的「物化期过滤」；确认记录**不入图**，由校验器经 `--events` 直读台账核验。全程零 schema 变更。
 
-### 1. 物化时机
+### 1. 物化时机与候选入题
 
 | 时机 | 动作 |
 |---|---|
-| **S4 末（单次内核动作）** | `add_node` 创建该 CHOICE（`status=pending`）＋ 写入派生的 `options[]` ＋ 写 `recommendation.option` |
+| **S4 末（单次内核动作）** | `add_node` 创建该 CHOICE（`status=pending`）＋ 写入派生的 `options[]`（= 该图 `OPTION` 全集）＋ 写 `recommendation.option` |
 | G2 | 写 `chosen`（∈ `OPTION.id`）与 `status` |
 
 候选集合的登记不单独设「S3 末」步骤（无载体、重放不可见），统一并入 S4 这一次内核写入。
 
-**物化过滤（解 I12⑤ 与物化口径未对齐）**：
+**候选入题（解 BL-8；取代原「物化期过滤」）**：`options[]` = 该图 **`OPTION` 节点全集**，**不做任何过滤**。被硬约束违反的候选由 **P2c**（当前图口径的硬违反候选集 `V_cur`）在**选择期**拦截：`recommendation.option ∉ V_cur(当前图)` 且 `chosen ∉ V_cur(当前图)`。
 
-纳入 `options[]` 的候选 = `OPTION \ π_o(E_unselect)`（**补集在 `OPTION` 节点集合内取**），其中 `E_unselect` 的**唯一权威定义见 `docs/architecture/design-e2e-predicates.md` P2**。S4 时刻 `rejected_in` 边尚不存在 ⇒ 该子句不生效 ⇒ 等价于「被硬驱动因子判 violated 的候选不建候选项」。
+> **为什么不按「过滤」实现**（三条既有约束互斥，实测于五份主夹具）：
+> ① `graph.schema.json` 的 CHOICE 分支要求 `options.minItems = 2`，**P7** 定义 D 要求 `len(options) ≥ 2`；而按 S4 口径过滤后 `case2`/`case3`/`case4` **各只剩 1 个候选**（`O-002`）⇒ **造不出合法载体**；
+> ② **P2b** 要求被违反的候选在 S5 有 `rejected_in` 边 —— 而**被过滤出题的候选永远拿不到该边**，两条规则互相抵消；
+> ③ `E_unselect`（**P2**）含「未被 `rejected_in`」子句，一旦按**当前图**求值即在 S5 后恒空 ⇒ 009 条件 4 与 **I14** 双双静默真空（假绿）。⇒ 过滤方向无法同时满足三者；「全候选入题 + 选择期阻断」是本文与 **D8**（G2 侧义务是「有依据 + 进不可选清单」，不是「移出候选集」）一致的形状。
 
-- 被排除的候选**不静默消失**：必须由 ADR-009 条件 4 的「不可选清单」列出；该展示面结构属 **ADR-008**（已补入 §7 同步清单）。
-- 全部候选均被排除 ⇒ 走 ADR-009 决策三的「需求级冲突」：回 G1 谈范围，不得强行入选。
+- 被阻断的候选**不静默消失**：必须由 ADR-009 条件 4 的「不可选清单」列出（载体 = ADR-008 台账 `gate_decision.unselectable[]`，其期望集按 **P2** 在**事件快照图**上求值）；该展示面结构属 **ADR-008**（已补入 §8 同步清单）。
+- **全部**候选均被违反（`V_cur = OPTION` 全集 ⇒ 无合法推荐项）⇒ 走 §6 新增的 `ARCH_RECOMMENDATION_VIOLATED`（物化期 FAIL，回 S4 EVALUATE 重评）；若重评后仍为全集 ⇒ 走 ADR-009 决策三的「需求级冲突」：回 G1 谈范围，不得强行入选。
 
 ### 2. 字段派生规范（规范化到可重放）
 
@@ -64,9 +68,11 @@
 | `consequence` | `"代价: " + costs 按数组原序以 "; " 连接`（不排序、不去重，保留声明顺序） | `costs` 非空才建项（见下） |
 | `impact[]` | 固定为 `[]`（架构候选对硬需求的削弱由 `assesses` 表达，不在 impact 重复） | — |
 
-**`costs` 为空的处理**：`costs` 是 schema 必填，真实缺陷形态是**空数组**。此时**不建该候选项并报 `MISSING_OPTION_COSTS` = FAIL**，回退方向 = **回 S3 由 Architect 补 `costs`**（阶段内重试 ≤2 轮后升级人工），**不 reopen G2、不消耗用户额度**，也不得降级为 WARN 后静默少一个候选。与 ADR-003 P5 的分工：P5 是**投影期**校验被推荐候选的 `costs` 用于 `top3_regrets`，本条是**物化期**校验全部候选可入题；两者同因但不同时触发（物化先于投影）。
+**`costs` 为空的处理**：`costs` 是 schema 必填，真实缺陷形态是**空数组**。此时**整次物化 FAIL 并报 `MISSING_OPTION_COSTS`**，回退方向 = **回 S3 由 Architect 补 `costs`**（阶段内重试 ≤2 轮后升级人工），**不 reopen G2、不消耗用户额度**，也不得降级为 WARN。⚠️ **不得**「跳过该候选、其余照常入题」——那正是被偏离 **D24** 废掉的过滤形态（会让题内候选数偏离 `OPTION` 全集，进而撞 `minItems = 2` 或使 AC1(b) 的「候选全集」判据红）。与 ADR-003 P5 的分工：P5 是**投影期**校验被推荐候选的 `costs` 用于 `top3_regrets`，本条是**物化期**校验全部候选可入题；两者同因但不同时触发（物化先于投影）。
 
-> 该所有权例外登记为 ADR-001 **D21**；「架构选型题不参与 REQ 削弱判定」这一实质收窄单独登记为 **D22**，避免静默掏空 ADR-009 条件 6。
+> **该所有权例外登记为 ADR-001 D21**；「架构选型题不参与 REQ 削弱判定」这一实质收窄单独登记为 **D22**，避免静默掏空 ADR-009 条件 6。
+
+**§2 未覆盖的必填字段（缺口，不得由实施方自行发明）**：CHOICE 分支的 `required` 还含 `question` / `deadline_stage` / `default_if_silent` / `decider` / `beneficiary`（另有可选的 `info_snapshot_hash` / `proxy_note`），而 `additionalProperties: false` 与 `$defs/id` 的 `^(…|C|…)-[0-9]{3}$` 使节点 id 必须是 `C-0NN` 形态。实测这些字段**不是摆设**：`decider ≠ beneficiary` 且 `proxy_note` 为空 ⇒ 直接命中 **I9 主体归属** FAIL（`status=pending` 同理命中 **I5**）。⇒ 这六个字段的**取值来源与所有者**属新的方向性选择，已登记为 roadmap **BL-9**，须由 architect 裁决（含是否需再登记一条 D），**本批不代其拍板**；change 0 在 BL-9 闭合前不得按「看起来合理」的值手写这些字段。
 
 ### 3. 架构选型题的识别（唯一，三处共用）
 
@@ -80,7 +86,7 @@ I12①、投影器取载体、`apply_patch` 的内核专属写权判定，**三�
 
 | 编号 | 判定 | 激活阶段 |
 |---|---|---|
-| **I12** | ① 满足定义 D 的 CHOICE 恰有一个（0 ⇒ 见 §6；>1 ⇒ FAIL→BLOCKED）；② `recommendation.option ∈ OPTION.id`；③ `status≠pending` 时 `chosen ∈ OPTION.id` 且属于该题 `options[].option_id`；④ **`chosen` 经 `selected_as` 指向的那个 ADR，其架构决策归属由该 ADR 反查确定**——可机判口径：`chosen --selected_as--> ADR_x`，且**不存在**另一个 OPTION `≠ chosen` 也 `selected_as` 到 `ADR_x`；即「同一 ADR 不得同时选中两个架构候选」；⑤ 该题 `options[]` 不含被 violated 硬驱动因子命中的 OPTION（= ADR-009「I8 > 条件4 > 条件6」优先级在图上的表达） | S4 激活 ①②；G2 之后激活全部 |
+| **I12** | ① 满足定义 D 的 CHOICE 恰有一个（0 ⇒ 见 §6；>1 ⇒ FAIL→BLOCKED）；② `recommendation.option ∈ OPTION.id`；③ `status≠pending` 时 `chosen ∈ OPTION.id` 且属于该题 `options[].option_id`；④ **`chosen` 经 `selected_as` 指向的那个 ADR，其架构决策归属由该 ADR 反查确定**——可机判口径：`chosen --selected_as--> ADR_x`，且**不存在**另一个 OPTION `≠ chosen` 也 `selected_as` 到 `ADR_x`；即「同一 ADR 不得同时选中两个架构候选」；⑤ **`recommendation.option ∉ V_cur(当前图)` 且 `chosen ∉ V_cur(当前图)`**（`V_cur` 的真源见 `docs/architecture/design-e2e-predicates.md` **P2c**；**按当前图求值** ⇒ `rejected_in` 生成后义务**不消失**，reopen 后换选到被违反的候选同样拦下）= ADR-009「I8 > 条件4 > 条件6」优先级在图上的表达。**注意 ⑤ 与披露侧的分工**：本文不再判「题内含被违反候选」——那在 D24 之后是**被强制的配置**；「谁必须进不可选清单」由 **P2**（快照图口径）承担，归 009 条件 4 与 ADR-008 I14 | S4 激活 ①②；G2 之后激活全部 |
 | **I13** | `∀ ADR --relaxes--> REQ`：**先从图侧独立导出期望集** = **P1** `E_disclose` 在该 REQ 上的投影（`E_disclose` 的**唯一权威定义见 `docs/architecture/design-e2e-predicates.md` P1**；其推导**不按 `strength` 过滤**——硬/软都产出期望；字段名映射 `c.id`↔`choice`、`im.req_id`↔`req` 见 P1），得 `{choice, chosen_option_id, req, effect}`；再要求台账当前有效 `g2_rev` 的 `confirmed_conflicts[]` 中存在**逐字段相等**的指纹；`basis` 是否被接受**由 P4 白名单按 REQ 强度裁决**；`REQ.strength` 与 EXT 支撑链**按图重算**，禁止采信台账自报值 | 仅 **S7 终态**（激活阶段见 P5.2） |
 
 **CB5 的修法（v3 → v4）**：v3 在期望集推导里加了 `strength=hard` 过滤，导致「软 REQ 的合法放宽」要么被判 FAIL（字面读）、要么完全无人核验（宽读），两者都与 **P4** 的白名单不一致。v4 **去掉该过滤**，强度差异只在 `basis` 准入这一步体现；软 REQ 缺确认使用独立错误码 **`RELAX_CONFIRMATION_MISSING`**（区别于 `MISSING_ARCH_SELECTION`）。
@@ -104,6 +110,8 @@ python3 design/validate.py <graph.json> [--stage <S0..S7|G1|G2>] [--events <path
 |---|---|
 | S1–S3 无该 CHOICE | 正常 |
 | S4 缺 `recommendation.option` | `MISSING_ARCH_RECOMMENDATION`，整次投影中止零写出 |
+| **S4 物化时 `V_cur(当前图) = OPTION` 全集**（无合法推荐项） | FAIL **`ARCH_RECOMMENDATION_VIOLATED`** ⇒ 回 **S4 EVALUATE** 重评（阶段内 ≤2 轮后升级人工）；**不 reopen G2、不消耗用户额度、不得降级为 WARN 后任选一项**；重评后仍为全集 ⇒ 走 ADR-009 决策三「需求级冲突」回 G1 |
+| 该图 `OPTION` 节点数 < 2 | 无法物化（schema `options.minItems = 2`）⇒ **不建该题**，按「满足 D 的 CHOICE = 0」走上两行的既有分支，不得凭空补一个假候选凑数 |
 | S5/S6/S7 缺该 CHOICE 或其 `chosen` | FAIL `MISSING_ARCH_SELECTION` |
 | S7 存在 `relaxes` 但缺对应确认 | FAIL `RELAX_CONFIRMATION_MISSING` |
 | **发布链（S7）上 I13 = skipped** | **判为不可发布**；`skipped` 仅允许出现在夹具回归/离线校验，且必须显式标注 |
@@ -118,7 +126,8 @@ v3 曾写「S5 的 `relaxes` 写入须引用 G2 事件序号，由 `apply_patch`
 
 | 选项 | 结论 | 理由 |
 |---|---|---|
-| **A′. 内核物化 + 规范化派生 + 物化期过滤（选定）** | 采纳 | 零 schema 变更；复用既有 GATE/确认/代次机制；派生规则确定到可重放 |
+| **A″. 内核物化 + 规范化派生 + **全候选入题** + 选择期阻断（选定，第 5 版）** | 采纳 | 零 schema 变更；复用既有 GATE/确认/代次机制；派生规则确定到可重放；且是**唯一**同时满足 `options.minItems = 2`、**P7** 定义 D、**P2b** 与 ADR-001 **D8** 的形状 |
+| A′. 内核物化 + 规范化派生 + 物化期**过滤**（v4 曾选定，**本批被反转**） | 反转（登记为 **D24**） | 反转对象 = 第 3 轮审稿 `SF-物化未过滤` 的处置（台账 `.rddf/reviews/ADR-design-010-selection-carrier.md`）。反转依据（三条实测互斥）：① 过滤后 `case2`/`case3`/`case4` 各只剩 1 个候选 ⇒ 撞 schema `minItems=2` 与 P7 `len≥2`，**造不出合法载体**；② 被过滤的候选永远拿不到 `rejected_in` 边 ⇒ 与 **P2b** 互相抵消；③ `E_unselect` 若按当前图求值，S5 后恒空 ⇒ 009 条件 4 与 **I14** 双双真空。I12⑤ 原本要拦的东西（被违反的候选被推荐 / 被选中）**由 A″ 的 `V_cur(当前图)` 完整保留**，判别力未削减 |
 | A. 根结构 `selection` | 废弃 | 无对应 ops、S4 无载体、要求预知候选、根为开放对象失去保护 |
 | B. Specifier 在 S1 预填 OPTION id | 否决 | S1 早于 S3，真实预知与越权 |
 | C. 改 schema 追加 `selects` 边 | 不需要 | 复测确认枚举追加向后兼容（v1 的「无迁移器」理由作废），但 A′ 已达同等判定力 |
@@ -140,8 +149,14 @@ v3 曾写「S5 的 `relaxes` 写入须引用 G2 事件序号，由 `apply_patch`
 
 ## Verification（可勾选验收判据）
 
-- [ ] **AC1** 采纳时 `graph.schema.json` 字节不变；change 0 时五份 `graph.json` 仅新增该 CHOICE，`SHA256SUMS` 随该次提交重算。
-- [ ] **AC2** I12 反例五条：两个满足 D 的 CHOICE、`recommendation.option` 非 OPTION id、`chosen` 不在该题 options 内、**同一 ADR 被两个 OPTION `selected_as`**、题内含 violated 候选 ⇒ 均 FAIL。
+- [ ] **AC1(a) schema 基线（落地期判据，不是签批判据）** `graph.schema.json` 的字节基线 = **本文落地 change 首个提交的父提交**；本条约束的是**该 change 的全部提交**都不得改该文件，**不要求**它相对「010 起草时」不变——经 ADR-012 **D23** 授权的 `data_ownership` 增量已在 `66befd0` 落地，故「相对 010 起草时不变」这一读法**自该提交起恒假且不可恢复**，不作候选读法（历史登记见 `.rddf/roadmap.md` BL-1 的裁决）。断言载体 = `compiler/tests/test_landing_order.py` 对 change 0 **每个**提交的 `must_not_contain=[graph.schema.json]`。
+- [ ] **AC1(b) change 0 的提交边界（路径集相等 + 解析级内容判据，两者同时成立）**
+  1. **路径集相等**：change 0 的**全部提交**的 diff 路径集**恰等于** {五份 `graph.json`、2 份 plan 夹具、`compiler/fixtures/SHA256SUMS`}——照 `test_012_frozen_path_set` 的 `assertEqual(sorted(paths), FROZEN)` 形态，**不是** `must_contain` 子集语义（子集语义放行任何额外路径）。
+  2. **解析级内容判据**：① `nodes` 增集恰为「1 个满足 **P7** 定义 D 的 CHOICE」且删集为空；② `edges` 增删集为空，既有边的差异**只**落在 `type == "assesses"` 的 `note` 键；③ **既有节点的字段差异集为空**（给 `OPTION` 增字段一类改动必然命中此条）；④ 比较口径 = **解析 JSON 后按键级差分**，**键序 / 缩进 / 换行不算差异**（`h(g)` 以 `sort_keys` 规范化 ⇒ 重格式化不改 `design_hash`）；⑤ 2 份 plan 夹具的差异只落在 `design_hash` 与 `critical_path.computed_from` 两个键，且二者**相对基线均已变化**、并按**字符串**互相相等（`computed_from == design_hash`，非空）。⚠️ **「等于重算的 `h(g)`」不由本 AC 判**：`handoff.json` 在关闭提交之前仍是 BL-6 窗口内的旧值，按 `plan.design_hash == handoff.design_hash` 判会在 change 0 处**恒假**；该等式由 plan 层回归（`plan/validate_plan.py` 比对活的 `h(g)`）承载，本 AC 不得在 `compiler/` 里重写第二份 `h()`。
+  3. ⚠️ **`SHA256SUMS` 不得作为本条的证据**（清单只含哈希、且本 change 会重算它 ⇒ 既不能证有也不能证无）；`forbid_text="data_ownership"` 的扫描面写死为**五份主夹具的新增行**，只作冗余网，不得当主承载。
+  4. **排序约束的承载**：「012 早于 change 0」由 `test_landing_order.py` 的 `CONSTRAINTS` + `prefix_violations` 承担；内容断言与文本网是补充，**不是**唯一强制点。
+- [ ] **AC1(c)** `SHA256SUMS` 是**重算**而非**重新生成**：条目**数**与条目**路径集**均不变，仅确实变更的文件其哈希被更新。断言对象 = 清单 diff（未变更条目的哈希被无理由改写 ⇒ 红）。
+- [ ] **AC2** I12 反例**六条**：两个满足 D 的 CHOICE、`recommendation.option` 非 OPTION id、`chosen` 不在该题 options 内、**同一 ADR 被两个 OPTION `selected_as`**、**`recommendation.option ∈ V_cur(当前图)`**、**`chosen ∈ V_cur(当前图)`** ⇒ 均 FAIL。⚠️ 后两条必须**在同一张图上补出 `rejected_in` 之后再跑一次仍红**——这是 P2（快照口径）会真空、只有 **P2c**（当前图口径）拦得住的形态；只测「题内含 violated 候选 ⇒ FAIL」是**已被 D24 反转的旧反例**，不得保留。
 - [ ] **AC3** 改选场景：推荐 `O-001`、用户选 `O-002`、`selected_as(O-002→ADR)` ⇒ PASS 且 `recommendation` 不被重写。
 - [ ] **AC4** I13 反例六条：无台账、指纹不匹配、`basis` 与图内 `status` 冲突、`ext_supported` 与重算不符、非当前 `g2_rev`、**软 REQ 缺确认报 `RELAX_CONFIRMATION_MISSING`**；**正例：软 REQ + `basis=self_approved` 且满足白名单 ⇒ PASS**（CB5 的双向验证）。
 - [ ] **AC5 派生确定性**：对同一组图，以**不同数组声明顺序**的 `decomposition`/`mechanisms` 输入按 §2 规范化后 ⇒ 输出字节相同；推荐项自身输出 `"基准项(推荐)"`；夹具手写值必须等于规则输出。
@@ -149,7 +164,27 @@ v3 曾写「S5 的 `relaxes` 写入须引用 G2 事件序号，由 `apply_patch`
 - [ ] **AC7** 不传新参数时 34 项回归逐字节不变且全绿。
 - [ ] **AC8** 阶段感知四条缺失语义分别命中不同错误码；S7 发布链上 `I13=skipped` ⇒ 不可发布。
 - [ ] **AC9** 内核 `add_node` 记入 `kernel_writes`，仅凭 `events.jsonl` + `raw/` 可重建该 CHOICE。
-- [ ] **AC10** 物化过滤生效：含 violated 候选的图（如 `case:966`）中该候选**不在** `options[]`，且出现在不可选清单；`costs` 为空 ⇒ FAIL 并回 S3，不 reopen G2。
+- [ ] **AC10 候选入题与选择期阻断（取代原「物化过滤生效」）**：含 violated 候选的图（如 `case:966`）中该候选**仍在** `options[]` 内，且 (i) 不落在 `recommendation.option` / `chosen` 上；(ii) 出现在不可选清单（`unselectable[]`；期望集按 **P2** 在**事件快照图**上求值）且 `assesses.note.strip() ≠ ""`；(iii) **补上 `rejected_in` 之后按当前图再跑一次仍判红**（证明走的是 **P2c**，不是会被 `rejected_in` 架空的 P2）。另：某候选 `costs` 为空数组 ⇒ FAIL 并回 S3，不 reopen G2；`V_cur = OPTION` 全集 ⇒ FAIL `ARCH_RECOMMENDATION_VIOLATED` 并回 S4 EVALUATE（不得降级 WARN、不得任选一项）。
+
+## 本文自身的签批判据（「这份 ADR 能否转 `Accepted`」，与上面的 AC 不同类）
+
+> 本小节是 010 的**签批判据**，形态与 `ADR-design-011` 元数据段的先例一致：按**自身前置**判定，**不受** `ADR-design-001` §「本文档自身的签批判据」里「真实模型垂直切片完成」那条约束——该条的作用域是 001 自身；若读成全局规则，则 `010 → change 0 → 垂直切片 → Accepted → 010` 成环。
+
+- [ ] **S1** §8 同步清单全部条目完成（含 planner 行）。
+- [ ] **S2** BL-1 / BL-2 / BL-8 已在本文写死（分别是 AC1(a) 基线、AC1(b) 提交边界、§1 候选入题 + **D24**）。
+- [ ] **S3** 本批全部 BLOCKER 已经过**一次闭合确认**（复审只验闭合），且审稿台账**追加**了本轮条目。
+- [ ] **S4** 关联 change `design-adr010-carrier` 已落库且其 AC 与本文改写后的口径一致。
+
+**AC 的可判性三态（每条必须落在其中一格，不得留空）**：
+
+| 标签 | 含义 | 本文条目 |
+|---|---|---|
+| `[已可判]` | 断言载体已存在，可红可绿 | AC1(a)(b)(c)、AC3、AC5、AC6、AC7、AC9（`kernel_writes` 结构已定） |
+| `[待实现:design-gate-machine]` | 已签但依赖校验器 / 闸门机落地，现无断言载体 | AC2 六条、AC4 全部、AC8 各分支、AC10 的 (i)(iii) |
+| `[未可判:ADR-008]` | 已签但依赖 ADR-008 的台账展示面结构生效 | AC10 的 (ii) 半边、I13 的「知情」半边 |
+
+⚠️ **三态不可合并**：`[未可判:ADR-008]` 只用于**真依赖 008 结构**的条目——台账记录形状归 **ADR-009 条件 6(a)**、校验器 `--events`/`--stage` 归本仓实现，把它们一并标成「只差 008」会在 008 生效后留下一批**永久无人认领**的空洞判据。
+⚠️ **不可判定 ≠ 通过**（沿用 §6 末行纪律）：S7 发布链上只要存在 `[未可判:*]` 项未被满足 ⇒ 一律判**不可发布**，不得判「可发布」。
 
 ## 8. 同批原子同步清单（生效前置）
 
@@ -160,18 +195,26 @@ v3 曾写「S5 的 `relaxes` 写入须引用 G2 事件序号，由 `apply_patch`
 | `docs/adr/ADR-design-003-projector.md` | §2 载体指向本文与定义 D（**P7**）；`MISSING_ARCH_RECOMMENDATION` / `MISSING_OPTION_COSTS` 分工写明（物化期 vs 投影期） | architect | **本批已完成** |
 | `docs/adr/ADR-design-011-project-layout.md` | §6/AC7 计数增补（010 条目）——本批实际增项为「共享谓词真源」行，计数 9→10（冲突处置见 011 §6 的留痕段） | architect | **本批已完成** |
 | `docs/architecture/design-e2e-patch-protocol.md` | `kernel_writes` 增 `add_node` 形态；`gate_decision` 增 `g2_rev`；新增信封规则「含 `relaxes` 的提交批必须带 `g2_rev`」 | architect | **本批已完成** |
-| `docs/architecture/design-e2e-stage-validation.md` | S4/G2 行「允许创建」补内核物化 CHOICE 与派生；`:42` draft 校验措辞修正 | architect | **本批已完成** |
-| `docs/adr/ADR-design-008-gate-disclosure.md` | 已起草：披露载体在台账 `gate_decision.disclosed[]`；本文 §1 的「被排除候选不得静默消失」指向其 `unselectable[]`，I13 的期望集与 008 的 I14 **同源** | architect | **本批已完成** |
-| `docs/adr/ADR-design-012-data-ownership.md` | 已起草：`OPTION` 层新增 `data_ownership`（必填）⇒ G2 条件 1 升三维（真源 **P9**）；其落地 change 的**排序约束**（必须在 change 0 之前）**已**登记于本文 §8「明确不覆盖」段；**本文 AC1 文本不改**（其字面读法问题登记为 backlog，见 ADR-012 §5 与 `.rddf/roadmap.md` 的 BL-1 / BL-2） | architect | **本批已完成**（已转 `Proposed`） |
-| `.rddf/improvements/design-e2e-flow.md`、`.rddf/roadmap.md` | change 0 范围（补 CHOICE 节点 + `assesses.note` + SHA256SUMS 同提交重算）；解除「010 尚未起草」 | planner | **待 planner 批次** |
+| `docs/architecture/design-e2e-stage-validation.md` | S4/G2 行「允许创建」补内核物化 CHOICE 与派生；`:42` draft 校验措辞修正；**本批新增**：§3.5 G2 侧与 §4 条件 4 写明求值图 = 快照图、判定方 = **P2c**（当前图），消除同文档内并存的两种口径 | architect | **本批已完成** |
+| `docs/adr/ADR-design-008-gate-disclosure.md` | 已起草：披露载体在台账 `gate_decision.disclosed[]`；本文 §1 的「被阻断候选不得静默消失」指向其 `unselectable[]`，I13 的期望集与 008 的 I14 **同源**；**本批新增**：I14 与 §5 失效锚的求值图 = **本事件自己的快照图**、「候选域」措辞二义已写死为 `G` 内 `OPTION` 集合（不新增事件字段）、§6 补「快照图须可由 `events.jsonl` + `raw/` 重建」的新增义务 | architect | **本批已完成** |
+| `docs/adr/ADR-design-009-g2-gate.md` | 激活表增 I12/I13（连同 I14 一并归入真源 **P5.2**）；「S5 侧不可闭环」改为「闭环判据在 S7 执行」；显式声明「架构选型题不参与 REQ 削弱判定，值层题 `impact[]` 通道不变」；条件 4 的不可选清单义务与 ADR-008 的依赖写明；**本批新增**：条件 4 的期望集求值图 = 快照图（不按当前图，否则 S5 后恒真空） | architect | **本批已完成** |
+| `docs/adr/ADR-design-001-e2e-flow.md` | **本批新增**：偏离表登记 **D24**（反转本文 v4 的物化期过滤；同时覆盖 P2 求值图参数与新谓词 **P2c**） | architect | **本批已完成** |
+| `docs/architecture/design-e2e-predicates.md` | **本批新增**：P2 定义式加求值图参数 `G` 与其取值指派；新增 **P2c** `V_cur`；§1 总表增 P2c 行并改写 P2 行的引用方；§11 守卫 G-b 扩到缺参旧式、新增 **G-h** | architect | **本批已完成** |
+| `compiler/tests/test_predicate_source.py` | **本批新增**：守卫 G-b 扩到带参式（缺参旧式一并禁）、新增 G-h 覆盖 P2c；补三条反例自检（带参副本 / 裸调用不误报 / 谓词行锚点） | builder | **本批已完成** |
+| `compiler/tests/test_landing_order.py` | **本批新增**：`test_change0_path_set` 由子集语义改**路径集相等**并覆盖 change 0 的**全部**提交；`:389` 与 `:442` 的 `is_artifact_path` 改 `is_delivery_path`（否则「只碰 `handoff.json`」的提交绕过识别，与 ADR-011 AC8 第 6 条冲突）；补合成反例自检 | builder | **本批已完成** |
+| `openspec/changes/design-adr010-carrier/proposal.md` | **本批新增**：`options[]` = OPTION 全集（不再排除 violated）；`AC-C0-6` 改为「候选入题 + 选择期阻断」；`AC-C0-8` 的提交边界改路径集相等；夹具侧 `status` 不得留 `pending`（命中 I5，见 BL-9） | architect + planner | **本批已完成** |
+| `docs/adr/ADR-design-012-data-ownership.md` | 已起草：`OPTION` 层新增 `data_ownership`（必填）⇒ G2 条件 1 升三维（真源 **P9**）；其落地 change 的**排序约束**（必须在 change 0 之前）**已**登记于本文 §8「明确不覆盖」段；**本文 AC1 已在第 5 版按 BL-1 / BL-2 改写**（拆成 (a)(b)(c)，绑定到 `test_landing_order.py` 的具体断言）⇒ 012 §5 的对应引用同批改齐，不留两套口径 | architect | **本批已完成**（已转 `Proposed`） |
+| `.rddf/improvements/design-e2e-flow.md`、`.rddf/roadmap.md` | change 0 范围（补 CHOICE 节点 + `assesses.note` + SHA256SUMS 同提交重算）；解除「010 尚未起草」 | planner | **实质已完成，标记待更正**：improvement `:43` 与 roadmap `:6` 已含该范围、仓内已无「010 尚未起草」的过期表述；本批只改状态标记，不动其内容 |
 
-**明确不覆盖**：**D11 的「数据归属」维度载体**由 **ADR-design-012** 裁决——`OPTION` 层新增 `data_ownership` 字段（必填），属 **schema 增量演进**（此前 ADR-001 把 D11 指派给本文，**已改由 ADR-012 承接**）；本文不代其承诺。⚠️ **排序约束**：ADR-012 的落地 change（schema + 五份夹具补字段）**必须排在 change 0 之前**，否则本文 AC1 的「change 0 时五份 `graph.json` 仅新增该 CHOICE」失真（详见 ADR-012 §5）。
+**明确不覆盖**：**D11 的「数据归属」维度载体**由 **ADR-design-012** 裁决——`OPTION` 层新增 `data_ownership` 字段（必填），属 **schema 增量演进**（此前 ADR-001 把 D11 指派给本文，**已改由 ADR-012 承接**）；本文不代其承诺。⚠️ **排序约束**：ADR-012 的落地 change（schema + 五份夹具补字段）**必须排在 change 0 之前**，否则本文 **AC1(b)** 的提交边界判据（路径集相等 + 既有节点字段差异集为空）会把两个 change 的归因混在一起（详见 ADR-012 §5 与 `test_landing_order.py` 的 `CONSTRAINTS`）。
 
-**清单未完成前，本文保持 `Draft`，change 0 与 change A 维持 `blocked`。**
+**清单未完成前，本文保持 `Draft`，change 0 与 change A 维持 `blocked`。** ⇒ 本批之后 §8 的 architect / builder 行已全部完成，**仍留两条门**：planner 的状态标记更正（上表末行）与 **BL-9**（§2 未覆盖的必填字段）⇒ 二者闭合后才进入「签批判据 S1–S4 的判定」，本批**不**转 `Accepted`。
 
 ## 已知限制
 
 - 支持范围为单架构选型图；多架构/跨图需另立决策。
-- ADR-008 已起草（`ADR-design-008-gate-disclosure.md`，Draft）⇒ 不可选清单与冲突披露的结构落点已定（台账 `gate_decision.disclosed[]` / `unselectable[]`）；但两文均为 Draft，故本文 §1 的过滤义务与 I13 的「知情」半边**在两者生效前仍只有 hash 级校验**。
+- ADR-008 已起草（`ADR-design-008-gate-disclosure.md`，Draft）⇒ 不可选清单与冲突披露的结构落点已定（台账 `gate_decision.disclosed[]` / `unselectable[]`）；但两文均为 Draft，故本文 §1 的**选择期阻断与不可选清单展示面**与 I13 的「知情」半边**在两者生效前仍只有 hash 级校验**。
+- **P2c 的求值图分工是本批新增的机制**（偏离 **D24**）：`rejected_in` 生成后，`E_unselect`（快照口径）会收缩而 `V_cur`（当前口径）不会。⇒ 校验器若把两者写成同一个集合，**I12⑤ 会在 S5 之后恒真空**——这条只能靠 `AC2` 后两条反例「补 `rejected_in` 后仍红」来防，散文不构成证据。
+- §2 未覆盖 CHOICE 节点自身的六个必填 / 可选字段（见 §2 末段的 BL-9 说明）⇒ 本文对「夹具怎么写」仍不完整，**不得**由实施方按「看起来合理」填值。
 - I13 仅 S7 激活；`relaxes` 无字段承载引用，故无图内早失败。
 - `created_at` 规范化归 ADR-004；handoff 是否 S7 必过归 ADR-005。
