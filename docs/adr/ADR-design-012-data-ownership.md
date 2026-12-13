@@ -90,10 +90,14 @@ v1 曾要求「Architect 必须让两维体现数据归属差异」⇒ oracle R4
 | 序 | 动作 | 为什么必须这个序 |
 |---|---|---|
 | 1 | `ADR-design-010` 走完 §8 同步清单（**其 Status 本轮不变更**：按「不用加审轮次收敛、用落地红灯判分」的方针，010 / 008 维持 `Draft`） | 见下方「⚠️ 关于 ADR-010 的 AC1(a)」——本文**不**把 012 的落地压在「010 转 Accepted」上 |
-| 2 | 新 change `design-adr012-data-ownership`：改 schema（`OPTION` 增 `data_ownership`）+ **全部 8 份图**（5 份主夹具 + 3 份反例图）的 **24 个 OPTION 节点**补该字段 + **首次建立** `compiler/fixtures/SHA256SUMS` | ① schema 与夹具**必须同批**，否则中间态 schema 与夹具不一致 ⇒ 34 项回归红；② **反例图也必须补**（`graph-broken.json` / `graph-pregate.json` / `graph-nodegate.json`）——否则它们会**先在 schema 层被拦**，旧的门禁演示断言**假绿**；③ `compiler/` 此前不存在 ⇒ 清单是**首次建立**而非「重算」（无基线可比），建立后即为后续 change 的字节守卫基线 |
+| 2 | 新 change `design-adr012-data-ownership`：改 schema（`OPTION` 增 `data_ownership`）+ **全部 8 份图**（5 份主夹具 + 3 份反例图）的 **24 个 OPTION 节点**补该字段 + **首次建立** `compiler/fixtures/SHA256SUMS` + **下游级联同批刷新**（见下方「⚠️ 下游级联」） | ① schema 与夹具**必须同批**，否则中间态 schema 与夹具不一致 ⇒ 34 项回归红；② **反例图也必须补**（`graph-broken.json` / `graph-pregate.json` / `graph-nodegate.json`）——否则它们会**先在 schema 层被拦**，旧的门禁演示断言**假绿**；③ `compiler/` 此前不存在 ⇒ 清单是**首次建立**而非「重算」（无基线可比），建立后即为后续 change 的字节守卫基线 |
 | 3 | change `design-projection-hardening`（投影器 fail-closed + 时钟 + `validate` 拆分） | **ADR-003 AC7** 要求该 change 验收时 `Positive.test_all_cases_pipeline` 的 DecisionMatrix 步骤**唯一失败原因是 `MISSING_ARCH_RECOMMENDATION`** ⇒ **它执行时夹具里必须还没有载体** ⇒ **必须早于 change 0** |
-| 4 | change `design-adr010-carrier`：五份主夹具**仅**新增架构选型 CHOICE（及 `assesses.note`） | ADR-010 AC1(b)：「change 0 时五份 `graph.json` **仅**新增该 CHOICE」⇒ 必须排在第 2 步**之后**，否则该 AC 再失真一次 |
-| 5 | **11 份 artifact 重投影提交**（一次独立提交，归属 change `design-projection-hardening` 的 **AC8** 执行体） | 重投影必须发生在**最后一次夹具改动之后**（= change 0 之后）⇒ 与 ADR-003 AC8 的「与时钟注入同批」字面互斥 ⇒ 登记为 **BL-3**（见 `.rddf/roadmap.md`） |
+| 4 | change `design-adr010-carrier`：五份主夹具**仅**新增架构选型 CHOICE（及 `assesses.note`）+ **同批下游级联刷新** | ADR-010 AC1(b)：「change 0 时五份 `graph.json` **仅**新增该 CHOICE」⇒ 必须排在第 2 步**之后**，否则该 AC 再失真一次 |
+
+⚠️ **下游级联（2026-12-13 builder 实施期事实更正，待 architect 确认）**：改 design 图 ⇒ `h(g)` 变 ⇒ **plan 层的夹具内嵌的 `design_hash` 失效**（实测 `workflow-transformer/plan/{case2,case4}/plan.json` 的 `design_hash` 与 `critical_path.computed_from` 须同步重算，否则 plan 层回归报「计划的 design_hash 与当前设计不一致，需重算」）；同时已提交的 `artifacts/**` 与 `handoff.json` 的 `graph_hash`/`design_hash` 失配。
+⇒ ⇒ **每个改动夹具的 change 必须同批携带自己的级联刷新**（下游 plan 夹具的 `design_hash` + `critical_path.computed_from`；产物刷新归 change A 的 AC8 执行体）。
+⇒ ⇒ 本条**取代**原先「11 份 artifact 重投影作为顺序的最后一步」的安排 ⇒ 原顺序的第 5 步**删除**（不是推迟，是**合并进各自的 change**）。
+⇒ ⇒ **BL-3 的解法**：「同批」的锚点从「**时钟注入**」改为「**该 change 自己造成的失效**」（夹具改动 or 时钟注入）——两个锚点都可能出现在不同 change 里，不能绑死在时钟注入上。
 
 ⚠️ **关于 ADR-010 的 AC1(a)（「采纳时 `graph.schema.json` 字节不变」）**：该句的**基准未定义**——「不变」是相对「010 起草时的 schema」还是相对「010 自己的落地 change」？两者结论不同。
 **本文采用的读法**：**AC1(a) 约束的是 010 自身的落地 change 不改 schema**；经 D23 授权、由 ADR-012 实施的增量**不计入** 010 的 AC1 ⇒ 010 可在增量之后采纳。
@@ -162,7 +166,7 @@ A″ 在「用户知情」目标上**优于** B/E/F：差异以**带标签**的�
 
 ## Verification（前瞻判据）
 
-- [ ] **AC1** **落地顺序可判定**：本 ADR 的落地 change（schema 增量 + 五份夹具补字段 + `SHA256SUMS`）的提交**早于** change `design-adr010-carrier` 的提交、**早于** change `design-projection-hardening` 的提交；且 change 0 的提交相对其父提交**只新增该 CHOICE 节点**（`assesses.note` 的补齐按 improvement 拆分表属 change 0 既有范围；ADR-010 AC1(b) 的字面读法问题单列为 **backlog**）。断言对象 = **提交序列与提交 diff**（`git log` / `git diff --name-status`），**不是 ADR 文本**。
+- [ ] **AC1** **落地顺序 + 级联可判定**：本 ADR 的落地 change 的提交**早于** change `design-adr010-carrier` 的提交、**早于** change `design-projection-hardening` 的提交；且该提交**同批**含：schema 增量 + 全部 8 份图的 24 处补齐 + `compiler/fixtures/SHA256SUMS` 首次建立 + **下游 plan 夹具的 `design_hash` / `critical_path.computed_from` 重算**（实测：不带则 plan 层回归报「计划的 design_hash 与当前设计不一致，需重算」）。断言对象 = **提交序列与提交 diff**（`git log` / `git diff --name-status`），**不是 ADR 文本**。
 - [ ] **AC2** **schema 形状 + 取值覆盖**：
   - **形状**：解析 `graph.schema.json` 的 OPTION 分支 ⇒ `required` 恰为原 7 键 + `data_ownership`；`properties` 键集合恰为原 7 键 + `data_ownership`；`data_ownership` 子 schema **深等于** `{"type":"array","items":{"type":"string","minLength":1},"minItems":1}`；`additionalProperties` 仍为 `false`。
   - **取值覆盖**：**8 份图**（5 份主夹具 + `sample/graph-broken.json` / `sample/graph-pregate.json` / `case/graph-nodegate.json`）的**全部 24 个 OPTION 节点**都有 `data_ownership`，且每个元素为非空串、`strip()` 后非空、不在占位黑名单（`无` / `N/A` / `-` / `TBD` / `待定`）。

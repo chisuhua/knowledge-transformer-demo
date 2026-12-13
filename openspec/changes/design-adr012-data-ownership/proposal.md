@@ -38,11 +38,12 @@
 - [ ] **D2 必填 / 非空 / 元素非空的负向校验**：**直接对 OPTION 子 schema** 验证候选节点（**不得**只断言顶层 `oneOf` 的泛化文本）：删键 ⇒ `validator == "required"`；值 `[]` ⇒ `validator == "minItems"` 且 `validator_value == 1`；值 `[""]` ⇒ `validator == "minLength"`。
 - [ ] **D3 取值覆盖与值质量**：24 个 OPTION 节点**全部**有 `data_ownership`；每个元素非空串、`strip()` 后非空、长度 ≥ 6、不在占位黑名单；无重复项。**反例**：任一节点写 `["无"]` / `[""]` / `["N/A"]` ⇒ 红。
 - [ ] **D4 维度不是死的**：`case4` 的 `O-001` 与 `O-002` 集合**不相等**；每份主夹具**至少两个** OPTION 的集合不同（豁免须逐案写明理由并进本提案）。**反例**：24 处全写同一数组 ⇒ 红。
-- [ ] **D5 无附带改动（语义差分）**：对父提交与新提交**逐图**做语义差分 —— 从新图**删掉** `data_ownership` 后，与父提交图的解析结果**完全相等**（相等 ⇒ 抓不到重排 / 误改 / 丢字段）；提交路径集恰为「schema + 8 份 `graph.json` + `SHA256SUMS` + 新增测试文件」，**不含** `project.py` / `validate.py` / `option.schema.json` / `artifacts/**` / `handoff.json`。**反例**：顺带重排某份夹具或改 `costs` ⇒ 红。
+- [ ] **D5 无附带改动（语义差分）**：对父提交与新提交**逐图**做语义差分 —— 从新图**删掉** `data_ownership` 后，与父提交图的解析结果**完全相等**（相等 ⇒ 抓不到重排 / 误改 / 丢字段）；提交路径集恰为「schema + 8 份 `graph.json` + **2 份 plan 夹具（`workflow-transformer/plan/{case2,case4}/plan.json` 的 `design_hash` + `critical_path.computed_from` 重算）** + `SHA256SUMS` + 新增测试文件」，**不含** `project.py` / `validate.py` / `option.schema.json` / `artifacts/**` / `handoff.json` / 其余 plan 夹具。**反例**：顺带重排某份夹具或改 `costs` ⇒ 红。
+  > ⚠️ **plan 夹具为何在路径集内**：改 design 图 ⇒ `h(g)` 变 ⇒ plan 层夹具内嵌的 `design_hash` 失效 ⇒ plan 层回归报「计划的 design_hash 与当前设计不一致，需重算」。⇒ **下游级联必须与夹具改动同批**，否则仓库停在红态（2026-12-13 实施期实测）。
 - [ ] **D6 清单完整性**：新清单的**路径集合**恰为 ADR-011 §5 的三类来源（域条目 6 条 + `compiler/fixtures/**` 当前 0 条），**无增无减**；逐条哈希由**同一提交的 `git cat-file blob`** 复算相等（**不得**读工作树）；`sha256sum -c` 从仓库根通过；清单**不含自身**；`compiler/fixtures/` 下除清单外无未登记文件。⚠️ **「首次建立」而非「重算」**：父提交**不存在**该清单 ⇒ 本 AC 的基线是「路径集合 + git blob 复算」，**不是**「与旧清单逐条比对」。
 - [ ] **D7 反例图仍有判别力**：`run_regression.sh` 第三节**不得只看退出码** —— 断言 `graph-pregate.json` 仍报 `I5 归属性`、`graph-nodegate.json` 仍报其原定门禁项、`graph-broken.json` 的 8 处缺陷仍**可达**（不能先被 schema 拦掉）。**反例**：三份图因缺 `data_ownership` 先在 schema 层被拦、退出码仍非零 ⇒ 旧断言**假绿** ⇒ 红。
 - [ ] **D8 回归与沙箱**：既有 **34 项**（`Negative 22 + Contract 8 + LedgerGuards 2` + `Positive` 的 **2 个**方法）全绿，**在临时沙箱中**运行（`tar --exclude='__pycache__' | tar -x` + `PYTHONDONTWRITEBYTECODE=1`，**禁止** `git checkout` / `git clean`）；既有 34 项的**名称作为子集**保留（新增测试另计，**不得**删除或改名）。**反例**：为凑绿删掉 `test_I2_orphan_option` ⇒ 红。
-- [ ] **D9 提交原子性**：schema、24 处 OPTION 补齐、清单**同属一次提交**；父提交三者皆无；`git diff --name-only <sha>^ <sha>` 等于冻结路径集。**反例**：schema 一个提交、夹具下一个提交 ⇒ 红。
+- [ ] **D9 提交原子性**：schema、24 处 OPTION 补齐、清单、**2 份 plan 夹具的 `design_hash` 重算** **同属一次提交**；父提交三者皆无；`git diff --name-only <sha>^ <sha>` 等于冻结路径集。**反例**：schema 一个提交、夹具下一个提交 ⇒ 红。
 - [ ] **D10 后续 handoff**：本提案与 tasks 明确写「条件 1 的三维行为由 A3 / change `design-gate-machine` 验收」，`ADR-012` 的 **AC5 / AC7 在本 change 保持未勾选**；improvement **A3** 增补三条边界用例：`["a","b"]` vs `["b","a"]` ⇒ **无差异**；`["a","a"]` vs `["a"]` ⇒ **无差异**；`["A"]` vs `["a"]`、`["a "]` vs `["a"]` ⇒ **有差异**（不做 casefold / trim）。
 
 ## Impact
