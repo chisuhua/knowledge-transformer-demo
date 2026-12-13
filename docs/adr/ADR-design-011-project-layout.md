@@ -4,12 +4,12 @@
 
 | 项 | 值 |
 |---|---|
-| Status | Draft |
-| Date | 2026-12-12（2026-12-13 按 oracle 第 1 轮重写） |
+| Status | **Accepted**（§6 同步清单 **10 项全部完成**（architect 6 / planner 3 / builder 1 ✅）；审稿：oracle 2 轮 + critic 3 轮（第 3 轮经用户批准）**已尽**，另有**用户批准的预算例外**：oracle 第 3 轮（BL-4 定向裁决，`APPROVE`）+ critic 第 4 轮（`REJECT`，1 BLOCKER）+ 复审 1 轮（**`APPROVE_WITH_CONDITIONS` / `mergeable: yes`**，B-1 闭合、零 BLOCKER）。⚠️ **转 Accepted 的前置**：本文 §6 与 AC7（十项全部完成 ✅）+ 审稿闭合 ✅ + 关联 change 已落库 ✅；**不**受「真实模型垂直切片」约束 —— 该条是 `ADR-001` **自身**的签批判据（其 §「本文档自身的签批判据」明写自指），且 oracle 的裁定范围为 **ADR-001/003/009**；若读成全局规则则 `design-projection-hardening` → 垂直切片 → `Accepted` → `design-projection-hardening` **成环**，整条链无法启动 |
+| Date | 2026-12-12（2026-12-13 按 oracle 第 1 轮重写；2026-12-13 按 BL-4 定向裁决改写 AC8） |
 | Author | architect session（本仓库） |
 | Parent | `ADR-design-001`（约束 8 落点）、`ADR-design-003`（选项 A 的实施手段） |
 | 与既有决策的关系 | **不取代** ADR-003 选项 A；反而**依赖**它——投影与不变量的唯一实现仍是 `workflow-transformer/design/`，并按 ADR-003 修正 |
-| 关联 change | `design-projection-hardening`（**状态待 planner 改为 `blocked`**，直至本文 §6 的同步清单落地） |
+| 关联 change | `design-projection-hardening`（**§6 同步清单已全部完成 ⇒ 门禁已解，可开工**；落地顺序见 `ADR-design-012` §5 与 `.rddf/roadmap.md`） |
 | AC 映射 | 本文 Verification 章 AC1–AC8 |
 | 审稿报告 | `.rddf/reviews/ADR-design-011-project-layout.md` |
 
@@ -135,6 +135,8 @@ docs/adr/ docs/architecture/ openspec/ .rddf/    治理与规划层（落点命�
 > **⚠️ 「同一批」的执行口径（不改判据）**：AC7 的「同一批变更内完成」**按字面执行，不放宽**——本批把 §6 全部条目作为**一次交付批次**落地（architect 侧已完成；planner 3 项与 builder 1 项在本批后续完成），落地顺序与完成度登记在 `.rddf/roadmap.md` 的「开工门禁」段。**若任一项未能落在本批内，change 保持 `blocked`**（判据不变、门槛不降）。
 >
 > ⚠️ **本文的审稿预算已耗尽**（oracle 2 轮尽、critic 3 轮，第 3 轮经用户批准，结论 `APPROVE_WITH_CONDITIONS` / `mergeable: yes`，且明示不再申请第 4 轮）⇒ 本批对 011 的改动**只做事实性更正**（§6 表行数与增行、AC7 计数、§1 渲染缓存子路径、冲突留痕），**不触碰任何判据的松紧**；若日后确需改判据，须另获用户批准开新一轮审稿。
+>
+> ✅ **AC8 修订经用户批准**：本次 AC8 修订取代本文 §6 处的预算声明（「不再申请新轮」指不再**自行**开轮，不排除经用户批准的开轮）。本例外**只覆盖 AC8**；AC1–AC7 的松紧**不动**。
 
 **A22 基线次序**：`ADR-design-011` **生效后**才计入实施基线集合；在 `Accepted` 之前，improvement 的 A22 基线仍是原三份 ADR，避免把未生效决策记成实施依据。
 
@@ -185,12 +187,17 @@ docs/adr/ docs/architecture/ openspec/ .rddf/    治理与规划层（落点命�
 - [ ] **AC5** 无任何自动化脚本对 `workflow-transformer/` 执行 `git checkout` / `git clean`（CI 与 E2E 入口静态检查）。
 - [ ] **AC6** `compiler/kernel/` 不含 design 域词汇；**design 专属的可执行门禁一律在域实现 `workflow-transformer/design/`**（与 §1 边界裁决表逐条对齐），`compiler/domains/design/` **只提供其声明式输入**（激活表、阈值与清单、能力矩阵），**不存在 `gates/` 目录或等价的可执行判定物**。**且 `apply_patch` 的角色写集与受保护根字段（`raw_requirement` / `VOICE` / `SH`）必须由 `domains/design/` 以配置注入**，不得硬编码进 `kernel/`——否则泛化到 plan/exec 时通用层会带走 design 语义。
 - [ ] **AC7** §6 同步清单的**全部条目（当前 10 项，与表行数一致）**在同一批变更内完成；未完成时 `design-projection-hardening` 保持 `blocked`。
-- [ ] **AC8** AC1 只证明「E2E 不外泄写入」，不证明交付包内已提交的旧 artifact 已刷新；change A 仍须按 `proposal.md` 落实**一次独立的 11 份 artifact 重投影迁移提交**（与时钟注入同批、与逻辑改动分提交）。
-  - ⚠️ **实施期事实注记（2026-12-13 builder 发现，登记为 backlog BL-4；**本 AC 的归属**待 architect 裁决**，本文不自行改写**）：本 AC 把重投影挂在 **change A** 名下，但 `ADR-003` **AC3** 规定「推荐源缺失 ⇒ 整次中止、**零 artifact 写出**」，而 change A 的执行前提（`ADR-003` **AC7**）正是「夹具里还没有载体」⇒ **change A 处重投影写不出任何产物**（提交会是空的 ⇒ 本 AC 的目的「旧 artifact 已刷新」**静默不成立**）。⇒ 重投影只能在载体落地（change `design-adr010-carrier`）后执行 ⇒ **建议的归属修正 = 第 5 步（change 0 之后的独立提交）**，而「独立一次提交」「与逻辑改动分提交」两项要求不变。**该修正会改动本文 AC8 的归属 ⇒ 属决策面 ⇒ 须由 architect 在下一轮审稿时裁决（BL-4）；在此之前，落地顺序按 `ADR-012` §5 的第 5 步执行**。
-  - ⚠️ **数量口径**：「11 份」是**每图 11 份**（`design/<case>/artifacts/*.json`）；五案例合计 **55 份**。
+- [ ] **AC8（交付包新鲜度；判据对象 = 提交内容，不是「某阶段做过一件刷新的事」）** AC1 只证明「E2E 不外泄写入」，不证明交付包内**已提交**的旧 artifact 已刷新；本 AC 判后者。
+  1. **状态性质（本体）**：对**关闭提交**（第 2 条定义）与 **HEAD**，以固定注入串 `PROJECT_CLOCK=1970-01-01T00:00:00Z` 在其源图上运行终态投影（**两个入口**：`project.py` 与 `handoff.py`）**成功**时，已提交的 `workflow-transformer/design/*/artifacts/*.json` 与 `workflow-transformer/design/*/handoff.json` 必须**逐字节等于**该次运行的输出。该结论**只在同一注入串下成立**，不得外推为「同图重放逐字节一致」（ADR-003 AC4；ADR-004 未决）。⚠️ **依赖**：强制时钟（ADR-003 P4 / 本文 AC4(a)）须**先于**关闭提交落地 ⇒ 关闭提交**晚于** change A（顺序由 ADR-012 §5 保证）；在强制时钟落地前第 1 条**不可判定**（已提交产物的 `created_at` 是真实挂钟）。
+  2. **窗口关闭义务**：由**首次改动源图或投影器实现**（以产物字节是否变化为准）的提交开启的 stale 窗口，必须在投影恢复成功之后、**第一个触及交付包路径（artifacts / handoff）的提交**上，由**恰好一个**独立提交关闭；该提交的 `git diff-tree --no-commit-id --name-status -r <sha>` 的路径集**恰为** `git ls-files 'workflow-transformer/design/*/artifacts/*.json' 'workflow-transformer/design/*/handoff.json'` 的**全集**、状态全为 `M`；**不得产生空提交**、不得只刷子集、不得增删条目、不得与夹具或代码改动同批。（**新案例的产物在其引入提交入库**；关闭提交只改**已入库**的产物。）
+  3. **禁止手改**：内容必须由运行投影器产生。手写 `graph_hash` 会跳过 7 级 `inputs[].hash` 派生链，属本文选项 4 已否决的「外部后置修正产物」；判别方式 = 重跑投影逐字节相等。
+  4. **时序不写副本**：「关闭提交晚于载体落地」的顺序事实，真源是 `ADR-design-012` §5 第 5 步与 **AC1**，可执行断言在 `compiler/tests/test_landing_order.py`；本条只留指针。
+  5. **数量口径**：每图 **11 份** artifact（`design/<case>/artifacts/*.json`）+ **1 份** `handoff.json`；当前五案例 = 55 份 + 5 份 = **60 份**。判据**以 glob 全集为准，不写死数字**（否则新增案例或 OPTION 数变化时判据静默少检）。
+  6. **`handoff.json` 的归属（本轮显式裁决 = 并入）**：它与 artifacts **同因**（`h(g)` 变 ⇒ artifact 信封内的 `graph_hash` 与 `handoff.json` 内的 `design_hash` 分别失配），且 `handoff.py` **不读挂钟**（给定图 ⇒ 确定性）⇒ 纳入同一次逐字节判据。**优先级声明**：**本文第 2 条优先于** `ADR-design-012` §5 第 5 步的「55 份」描述、其 §后果风险与 §已知限制中「`handoff.json` 的重导出**当前无 owner**」及其 owner 登记 ⇒ **`handoff.json` 的重导出归本文第 2 条的独立关闭提交**，**不得**并入 change 0 / change A（那与第 2 条「不得与夹具或代码改动同批」互斥）。**若将来改为不并入**，必须在 `.rddf/roadmap.md` 为「`handoff.json` 的重导出」指定 owner 与判据（**不得**指向 `ADR-012` 审稿台账里的 `X3` —— roadmap 用 `BL-*` 编号，无对应项）。⚠️ **ADR-012 的三处同步**（「55 份」描述、§后果风险、§已知限制的 owner 登记）登记为 **BL-7**，待其下一次修订时一并改齐。
 
 ## 已知限制
 
 - 本文不裁决 `docs/adr`、`docs/architecture` 作为生成物落点的命名空间问题（ADR-design-007），也不裁决 `compiler/` 的打包形态（已核对 `compiler`、`kernel`、`fixtures`、`runs` 在当前环境不与已安装包同名，无 import 遮蔽；`gates` 已随边界裁决取消，不再需要）。
 - 选项 3（单点迁移）作为可行备选保留：若将来「交付包永不再变」的优先级高于「零迁移成本」，应改选它并显式 supersede ADR-003 选项 A。**其边界当前不完整**：在现行 AC2(iii)（`compiler/domains/**` 不得有任何 `.py`）、AC6（无 `gates/` 或等价可执行判定物）与 ADR-003:30（`compiler/` 不得另写投影或不变量实现）之下，迁入的域实现（`validate.py` / `project.py` 本质就是可执行判定）**在 `compiler/` 内没有合法落点**。因此该备选**当前不可执行**：若将来改选它，必须先修订上述三条约束（允许 `compiler/domains/**` 存在可执行域实现）再另行裁决落点目录；本文不为它预设布局。
+- **stale 窗口当前处于开启态（2026-12-13 实测）**：产物最后一次改动停在 `b274e5a`，而源图在 `66befd0`（新增 `data_ownership`）被改 ⇒ **HEAD 的 artifacts / handoff 已失配**（五案例实测：artifact 信封内的 `graph_hash` 与 `handoff.json` 内的 `design_hash` 全部与当前 `h(g)` 不等）。既有判据（`check_artifacts` 的 `graph_hash` 断言只在**就地投影之后**跑；回归只判 returncode）**自证** ⇒ 该失配从未先红。⇒ 窗口的**起点** = `66befd0`，**终点** = AC8 第 2 条的关闭提交（登记为 **BL-6**）。
 - 参考树自身的测试卫生（`test_regression.py` 就地写盘）不在本文修复范围，由 §4 的沙箱运行方式在外部规避；若要根治，应另立 improvement。
