@@ -5,6 +5,12 @@
 
 ═══ 提示词 ═══
 
+> ⚠️ **本交接已被 2026-12-14 的审稿轮部分取代**（原文照留、不改写）。差异三处，以 `.rddf/roadmap.md` 的 BL 表 + `.rddf/reviews/ADR-design-010-selection-carrier.md` 的「第 5 版」段为准：
+> ① **任务 1 已做**（用户批准开轮：oracle 第 2 轮 + critic 第 4 轮，均 `REJECT`；整改按**路径 B** ⇒ `ADR-010` 仍 `Draft`、change 0 仍 `blocked`）。
+> ② **BL-1 / BL-2 已裁决**；新发现 **BL-8**（已由偏离 **D24** 闭合）与 **BL-9**（**未闭**）。
+> ③ 下文「任务 2」写的**夹具侧留 `status: pending`** 是错的 —— 实测命中 **I5** ⇒ `test_all_cases_validate_clean` 五案例全红；且 `options[]` 不再是「排除 violated」，而是 **`OPTION` 全集**（D24）。
+> ⇒ 动手前先读 **BL-9**：010 §2 未规定 CHOICE 节点自身六个必填字段的取值来源，闭合前 change 0 不得实施。
+
 ## 你的任务
 
 在仓库 `/workspace/main/knowledge-tranformer` 继续推进 **design 维度的端到端（E2E）智能体**：输入一句用户需求 → 输出架构设计 + ADR。
