@@ -1,4 +1,4 @@
-"""共享谓词真源的**可机判守卫**（`docs/architecture/design-e2e-predicates.md` §11 的 G-a…G-g）。
+"""共享谓词真源的**可机判守卫**（`docs/architecture/design-e2e-predicates.md` §11 的 G-a…G-h）。
 
 ⚠️ **空集恒真陷阱（必须防）**：若只检查「真源之外没有副本」，那么**真源本身不存在**或**扫描范围为空**时守卫会平凡通过。
    因此本文件带**反例自检**：把合成的违规副本喂给检查器，断言检查器**能报出来**。
@@ -17,8 +17,9 @@ ADR_DIR = DOCS / "adr"
 # 真源文件自身的相对路径（禁写集检查时排除）
 TRUTH_REL = "docs/architecture/design-e2e-predicates.md"
 
-# G-a…G-g：定义式 ⇒ 只允许出现在真源
+# G-a…G-h：定义式 ⇒ 只允许出现在真源
 # ⚠️ 载体规格（「必填 / minItems / minLength」）**不在**禁写集内 —— 它归 ADR-012 §2，引用方可提。
+# ⚠️ G-b 列**两种**写法：带求值图参数的现行式，与 D24 之前的缺参旧式（引用方出现任一都算副本）。
 GUARDED_FORMS = {
     "G-a": ["E_disclose ="],
     "G-b": ["E_unselect ="],
@@ -33,7 +34,11 @@ GUARDED_FORMS = {
         "顺序与重复不影响相等",
         "不做大小写归一",
     ],
+    "G-h": ["V_cur(G) ="],
 }
+
+# P2 自偏离 D24 起**必须**带求值图参数 ⇒ 带参定义式也算禁写副本（真源之外出现即红）
+GUARDED_FORMS["G-b"].append("E_unselect(G) =")
 
 # 偏离登记表（偏离编号的唯一登记处）
 D_TABLE = ADR_DIR / "ADR-design-001-e2e-flow.md"

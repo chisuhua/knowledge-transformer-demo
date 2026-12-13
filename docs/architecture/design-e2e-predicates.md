@@ -15,8 +15,9 @@ ADR-010 走了 4 轮、ADR-008 走了 3 版，**每一轮都发现「上一轮�
 | 编号 | 名称 | 维度 | 决策出处（ADR 条款） | 真源小节 | 主要引用方 |
 |---|---|---|---|---|---|
 | **P1** | `E_disclose` | 值层：CHOICE × REQ 的削弱 | ADR-008 §2 | §2 | I14（008 §3）、I13 期望集（010 §4） |
-| **P2** | `E_unselect` | 评估层：OPTION × 硬 DRIVER 的违反 | ADR-008 §6 | §3 | 009 决策二条件 4、stage-validation §4 条件 4、010 §1 物化过滤 |
+| **P2** | `E_unselect` | 评估层：OPTION × 硬 DRIVER 的违反（**带求值图参数**） | ADR-008 §6；求值图锚定见偏离 **D24** | §3 | 009 决策二条件 4（求值图 = 快照图）、stage-validation §4 条件 4（同上）、008 §5 失效锚与 I14（同上）、010 §1 候选入题说明（**不再用于过滤**） |
 | **P2b** | S5 侧「被否候选归属」判据 | 评估层（S5） | ADR-001 **D8**、009 决策二条件 4 | §3 | stage-validation §3.5 |
+| **P2c** | `V_cur` 当前图口径的硬违反候选集 | 评估层（**当前图**，不含 `rejected_in` 子句） | 偏离 **D24**；用于 010 I12⑤ | §3 | 010 I12⑤（阻断 `recommendation` / `chosen`）、stage-validation §3.5 判定方 |
 | **P3** | `verdict` | 披露分级（EXT × 强度） | ADR-008 §2 | §4 | I14、`disclosed[]` 渲染 |
 | **P4** | `basis` 白名单 | 确认准入（强度 × basis） | ADR-009 决策三 | §5 | I13（010 §4）、009 条件 6(c)、stage-validation §3.6、patch-protocol §4 |
 | **P5** | 阶段激活表 | 逐子句 | ADR-009 决策一；I12/I13/I14 的激活阶段见 ADR-010 §4、ADR-008 §3 | §6 | stage-validation §2/§3.4、009 决策二条件 7 |
@@ -62,24 +63,28 @@ E_disclose = { (c.id, o.option_id, im.req_id, im.effect)
 
 ---
 
-## 3. P2 · `E_unselect`（不可选候选集）
+## 3. P2 · `E_unselect`（不可选候选集，**带求值图参数**）
 
 ```
-E_unselect = { (o, d) | assesses(d→o).impact = violated ∧ d.kind = constraint
-                         ∧ o 未被 rejected_in
-                         ∧ 该 assesses 边仍在图中 }
+E_unselect(G) = { (o, d) | assesses(d→o).impact = violated ∧ d.kind = constraint
+                          ∧ o 在 G 中未被 rejected_in
+                          ∧ 该 assesses 边在 G 中 }
 ```
 
 **本文是 `E_unselect` 的唯一权威定义**（ADR-008 §6 已声明权威，此处把权威落到唯一可引用处）。
 
 | 项 | 规定 |
 |---|---|
-| 阶段相对性 | `rejected_in` 边**在 S5 才生成** ⇒ 在 G2 阶段「o 未被 `rejected_in`」**恒真**（图中不存在该类边）；S5 复跑时该子句才生效 |
-| `o` 投影 | `π_o(E_unselect) = { o | ∃d：violated ∧ constraint ∧ o 未被 rejected_in }` |
-| 与 ADR-010 §1 的关系 | 010 §1 的物化过滤 = `OPTION \ π_o(E_unselect)`（**补集在 `OPTION` 节点集合内取**）。S4 时 `rejected_in` 边不存在 ⇒ 该子句不生效 ⇒ 物化过滤 ≡「被硬约束违反的候选不建候选项」 |
+| **求值图 `G`（必填）** | 由**调用方显式给定**，**不得默认成「当前图」**。只有两个合法取值：① **事件绑定的快照图** —— `CHOICE.info_snapshot_hash` / `gate_decision.snapshot_hash` 指向的 gate 快照，按 ADR-011 §3 由 `events.jsonl` + `raw/` 重建 ⇒ 用于**披露与确认侧**（009 决策二条件 4、008 I14、008 §5 失效锚）；② **当前图** ⇒ 只用于 **P2b** 的 S5 归属校验 |
+| **为什么必须带参数** | 实测五份主夹具：被硬驱动因子判 `violated` 的候选**全部已是 `rejected_in` 的主体**（`sample`/`case` 为 `O-003`，`case2`/`case3`/`case4` 为 `O-001`+`O-003`）⇒ 在**当前图**上求值 `E_unselect = ∅` ⇒ 009 条件 4 与 I14 **恒真空**（义务静默消失 = 假绿）；同一谓词在 **G2 快照图**上（`rejected_in` 尚未生成）等值于「`violated ∧ constraint`」⇒ 义务真实存在。⇒ 不写求值图，同一句判据在 S5 前后给出两个答案（偏离登记 **D24**） |
+| 阶段相对性 | `rejected_in` 边**在 S5 才生成** ⇒ 在 G2 快照图上「o 未被 `rejected_in`」**恒真**；在 S5+ 的当前图上该子句才可能为假 |
+| `o` 投影 | `π_o(E_unselect(G)) = { o | ∃d：violated ∧ constraint ∧ o 在 G 中未被 rejected_in }` |
+| **与 P2c 的关系** | **两者不得共用定义**（求值图与子句都不同）：P2c 按**当前图**求值且**不含** `¬rejected_in` 子句，专供 010 **I12⑤** 判「被违反的候选不得被推荐 / 选中」——该义务必须在 `rejected_in` 出现**之后依然成立**（reopen 后换选到 violated 候选也要拦），故不能复用带 `¬rejected_in` 的 P2 |
+| 与 ADR-010 §1 的关系 | **010 §1 不再用本谓词过滤 `options[]`**：架构选型题的 `options[]` = `OPTION` 全集（偏离 **D24**，理由见该条）；本谓词只服务**披露 / 确认 / 归属**三处 |
 | 与 P1 的关系 | **不同维度，互不替代**：P1 = 值层（CHOICE × REQ 削弱）；P2 = 评估层（OPTION × 硬 DRIVER 违反）。ADR-009 决策二「条件 4 与条件 6 的优先级」即建立在此区分上 |
 
-> ⚠️ **不得**在引用方把 P2 写成「`assesses(d→o).impact = violated ∧ d.kind = constraint`」的**简写**而丢掉「o 未被 `rejected_in`」与「该 `assesses` 边仍在图中」两个子句——那两个子句正是 reopen 后「被取代的旧候选退出集合」的实现依据（ADR-008 §5 第三行）。
+> ⚠️ **不得**在引用方把 P2 写成「`assesses(d→o).impact = violated ∧ d.kind = constraint`」的**简写**而丢掉「o 未被 `rejected_in`」与「该 `assesses` 边在 `G` 中」两个子句——那两个子句正是 reopen 后「被取代的旧候选退出集合」的实现依据（ADR-008 §5 第三行）。
+> ⚠️ 同样**不得**在引用方**省略求值图参数**或自行规定 `G` 的取值。旧写法 `E_unselect = {…}`（无 `G`）自偏离 **D24** 起作废，在引用方出现即按缺参副本判红（守卫 **G-b**）。
 
 ### P2b · S5 侧「被否候选归属」判据
 
@@ -92,6 +97,20 @@ E_unselect = { (o, d) | assesses(d→o).impact = violated ∧ d.kind = constrain
 - 出处：ADR-001 偏离 **D8**（源方案 §7.3 条件 4「G2 时 violated 候选已 `rejected_in`」在 G2 **不可判定**，本处置是它的偏离）；ADR-009 决策二条件 4。
 - **量词是 `∀o∀d`**（存在式只出现在**前件**内）—— 不是 `∀o∃d (P ⇒ Q)`（后者恒真、无判别力）。
 - **边界**：若**所有**候选都被违反 ⇒ 「不得 `selected_as`」与 I2「每份 ADR 至少一条 `selected_as`」互斥 ⇒ 唯一合法出路是**回 G1 谈范围**；`Proposed` 降级**不是**出口（ADR-009 决策三「需求级冲突」）。此时终态 `BLOCKED` 交人工裁决。
+
+### P2c · `V_cur`（当前图口径的硬违反候选集）
+
+```
+V_cur(G) = { o | ∃ d：G 中 assesses(d→o).impact = violated ∧ d.kind = constraint }
+```
+
+| 项 | 规定 |
+|---|---|
+| 与 P2 的差别（**刻意**） | **不含**「o 未被 `rejected_in`」子句 ⇒ `rejected_in` 生成后本集合**不收缩**。这是 I12⑤ 需要的语义：候选一旦被硬约束违反，**不能反过来因为它已被否过就重新变成可推荐 / 可选中** |
+| 合法消费方 | **仅**两处：① ADR-010 **I12⑤**（`recommendation.option ∉ V_cur(当前图) ∧ chosen ∉ V_cur(当前图)`）；② stage-validation §3.5 的「判定方」图遍历期望集 |
+| **禁止**用途 | **不得**用它生成披露期望集（`unselectable[]` / `expected_hash` 一律用 **P2 + 快照图**）——否则被否候选会永久挂在不可选清单上，与 ADR-008 AC8「被取代候选退出 `E_unselect`、不因历史累积 FAIL」直接冲突 |
+| 空集与满集边界 | `V_cur = ∅` ⇒ 无候选被阻断（正常）；`V_cur = OPTION 全集` ⇒ **无合法推荐项**，走 ADR-010 §6 的 `ARCH_RECOMMENDATION_VIOLATED`（物化期 FAIL，回 S4 EVALUATE 重评，不消耗用户额度），**不得**降级为 WARN 后任选一项 |
+| 出处 | 偏离 **D24**（`ADR-design-001` 偏离表）；本文是该谓词的唯一权威定义处 |
 
 ---
 
@@ -290,12 +309,13 @@ structural_difference(o₁, o₂) ⇔
 | # | 守卫 | 红的样子（反例） |
 |---|---|---|
 | G-a | 定义式 `E_disclose =` 只出现在本文 | 把 P1 的定义式抄进 ADR-009 ⇒ 红 |
-| G-b | 定义式 `E_unselect =` 只出现在本文 | 把 P2 抄进 stage-validation §4 ⇒ 红 |
+| G-b | 定义式 `E_unselect(G) =` 只出现在本文；**缺参写法 `E_unselect =` 亦只允许出现在本文的作废说明里** | 把 P2 抄进 stage-validation §4 ⇒ 红；引用方写不带求值图参数的旧式（D24 前形态）⇒ 同样判红 |
 | G-c | 定义式 `verdict(item) :=` 只出现在本文 | 把 P3 抄进 ADR-008 §2 ⇒ 红 |
 | G-d | 定义式 `is_arch_choice(c) ⇔` 只出现在本文 | 把 P7 抄进 ADR-010 §3 ⇒ 红 |
 | G-e | `last_write(n) =` / `touch(op) =` 只出现在本文 | 把 P6 抄进 ADR-009 ⇒ 红 |
 | G-f | `basis` 白名单表只出现在本文 | 在 ADR-010 §4 重建一张强度→basis 表 ⇒ 红 |
 | G-g | **P9 的定义式、以及 P9 的三维析取形状与**比较**口径（集合相等 / 禁止语义分类式比较 / 顺序与重复不影响相等 / 不做大小写与空白归一）**只出现在本文** | 把 P9 的形状或口径抄进 ADR-009 决策二条件 1 / stage-validation §4 条件 1 ⇒ 红。⚠️ **载体规格不算副本**：`data_ownership` 的「必填 / `minItems` / `minLength`」属 **ADR-012 §2 的载体规格**，引用方（如 ADR-009 条件 1 行）**可以**提它 ⇒ 不在禁写集内 |
+| G-h | 定义式 `V_cur(G) =` 只出现在本文 | 把 P2c 的定义式抄进 ADR-010 §4（I12⑤）或 stage-validation §3.5 ⇒ 红。⚠️ 引用方**可以**写「`V_cur(当前图)`」这类**带参数的调用**（不是定义式），但不得展开成 `∃d：violated ∧ constraint` 的集合构造 |
 
 **与 ADR-009 AC6 的关系**（防误判为冲突）：AC6 禁的是「拿 ADR 文本当**闸门是否通过**的证据」（断言对象必须是校验器输出字段）；本守卫判的是「**文档间是否重复定义同一谓词**」（断言对象是文件内容）。两件事的对象与目的都不同，**不冲突**。
 

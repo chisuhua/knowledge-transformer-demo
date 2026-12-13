@@ -77,13 +77,17 @@
 ```
 I14 通过 ⇔ 对每个 status ≠ pending 的 CHOICE c：
    设 ev = c.info_snapshot_hash 指向的 gate_decision 事件
+   设 G = ev.snapshot_hash 绑定的快照图（求值图锚点见真源 P2）
    则 set(ev.disclosed 的 {choice, option_id, req, effect})
      == E_disclose(c)                        # 双向：漏则隐瞒，多则虚构
-∧ set(ev.unselectable 投影) == E_unselect(ev 声明的候选域)
+∧ set(ev.unselectable 投影) == π_o(E_unselect(G)) # 候选域 = G 内的 OPTION 节点集合
 ∧ ev.covers 满足 §1 的一致性判据
 ```
 
-（`E_disclose` = **P1**；`E_unselect` = **P2**。两者定义均见 `docs/architecture/design-e2e-predicates.md`，本文不保留副本。）
+（`E_disclose` = **P1**；`E_unselect` = **P2**。两者定义与**求值图 `G` 的指派**均见 `docs/architecture/design-e2e-predicates.md`，本文不保留副本。）
+
+> ⚠️ **「候选域」不再有独立含义**：v2 写的「`ev 声明的候选域`」二义（是 `options[]`？还是事件字段？），而 `options[]` 在偏离 **D24** 之后**恒等于** `OPTION` 全集 ⇒ 该措辞会把披露期望集裁成与题内候选绑定、从而与被阻断候选必须进清单的义务互斥。现统一取「**快照图 `G` 内的 `OPTION` 节点集合**」，不新增事件字段（保住 AC9 的零新增面）。
+> ⚠️ **求值图必须是 `ev` 自己的快照图**，不得用当前图：`rejected_in` 在 S5 生成后，当前图上的 `E_unselect` 即为空 ⇒ I14 会把已披露的不可选项判成「多则虚构」（不可发布的假红），或反向把义务判成真空（假绿）。指派见真源 P2（偏离 **D24**）。
 
 激活：**G1、G2、S7 复跑**。`--stage` 取值集合需扩展出 `G1/G2`（v2 沿用 010 的 `S0..S7`，使 G1 无处执行），已进 §8。
 
@@ -101,22 +105,24 @@ v2 把保真基准写成「等于 010 §2 派生值」，而 010 的派生只作
 ### 5. 失效锚
 
 ```
-expected_hash = h( set(E_disclose) ∪ set(E_unselect) )
+expected_hash = h( set(E_disclose) ∪ set(E_unselect(G = 本事件的快照图)) )
 ```
 
-（`E_disclose` = **P1**；`E_unselect` = **P2**；定义见 `docs/architecture/design-e2e-predicates.md`。）
+（`E_disclose` = **P1**；`E_unselect` = **P2**；定义与**求值图 `G` 的指派**见 `docs/architecture/design-e2e-predicates.md`。⚠️ 求值图**固定为本事件自己的快照图**，不是当前图（偏离 **D24**）：`rejected_in` 在 S5 生成后按当前图求值即为空，会使本锚点在正常推进时静默归零。）
 
 | 变化 | 后果 |
 |---|---|
 | `graph_hash` 变、`expected_hash` 不变 | 仅重渲染 + 台账追加 `snapshot_reanchored`；**不重确认** |
 | `expected_hash` 变 | `rev` 递增 + 按 §1 重指 `info_snapshot_hash` + 旧 `confirmed_conflicts` 作废 + 重确认 |
-| reopen 走 010 §6 路径 (ii)（移除 `assesses` 边 + 补 `rejected_in`） | `E_unselect` 收缩 ⇒ `expected_hash` 变 ⇒ **只重确认受影响的 CHOICE**（按新 `covers[]`），G1 已决且语义未变者不重问 |
+| reopen 走 010 §6 路径 (ii)（移除 `assesses` 边 + 补 `rejected_in`） | **新快照**里被取代候选已有 `rejected_in` ⇒ `E_unselect(新快照)` 相对**旧事件**的取值收缩 ⇒ `expected_hash` 变 ⇒ **只重确认受影响的 CHOICE**（按新 `covers[]`），G1 已决且语义未变者不重问。⚠️ 收缩来自「新旧快照不同」，**不是**「同一事件在两个时点求值得到两个答案」——后者会让 `expected_hash` 随时间漂移、AC7 无法成立 |
 
 ### 6. `E_unselect` 的时效与权威
 
 **唯一权威定义见 `docs/architecture/design-e2e-predicates.md` P2**（含阶段相对性说明：`rejected_in` 边在 **S5** 才生成 ⇒ G2 阶段「o 未被 `rejected_in`」子句恒真）。
 
 **权威归属**：P2 是 `E_unselect` 的**唯一**权威处；ADR-009 条件 4 与 `design-e2e-stage-validation.md` 对应条目**均为委托引用**（此前并存三份并行定义，本批已收敛为一处）。
+
+**求值图与重建义务（偏离 D24 的配套）**：本文所有 `E_unselect` 的求值对象**一律是该事件自己的快照图**，取值口径由真源 P2 的「求值图 `G`」行给出，本文不复述。由此产生一条**新增的可执行义务**：S7 复跑 I14 与重算 `expected_hash` 时，校验器必须能仅凭 `events.jsonl` + `raw/` **重建出该历史快照图**（ADR-011 §3 只承诺「一个 run 目录自包含」，未承诺可重建任意中间态）。该义务的执行属 change `design-gate-machine`；在其落地前，本文 I14 与 AC7 **不可判**，只能记 `skipped`（不得按「已生效」计入发布判据）。
 
 `superseded` 标志**无图侧载体**（`supersedes` 边是 ADR→ADR）⇒ 显式标为 **`advisory`**：I14 不核验其真值，「仅出现一次」按事件行数判定。v2 把它当可校验字段，属超额宣称。
 

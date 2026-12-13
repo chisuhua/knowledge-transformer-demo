@@ -59,9 +59,9 @@ G2 的检查范围以**逐子句激活表**为准：**表体见 `docs/architectu
 
 裁决（不改 schema、不新增边）：
 
-- **G2 侧**：只检查「被硬驱动因子判 violated 的候选**有依据、且展示面明确呈现其不可选**」。期望集 = **P2** `E_unselect`（唯一权威定义见 `docs/architecture/design-e2e-predicates.md` P2）；判定式为 `∀o ∀d：(o,d) ∈ E_unselect ⇒ (assesses(d→o).note ≠ "" ∧ o ∈ 展示面「不可选」清单)`。注意量词顺序：是 `∀o ∀d (条件 ⇒ 义务)`，**不是** `∀o ∃d (条件 ⇒ 义务)`——后者恒真、无判别力。
+- **G2 侧**：只检查「被硬驱动因子判 violated 的候选**有依据、且展示面明确呈现其不可选**」。期望集 = **P2** `E_unselect(G)`，**求值图 `G` = 该 CHOICE 绑定的 gate 快照图**（唯一权威见 `docs/architecture/design-e2e-predicates.md` P2 的「求值图 `G`」行；⚠️ 按当前图求值会在 S5 `rejected_in` 生成后恒空 ⇒ 本条件静默真空，偏离 **D24**）；判定式为 `∀o ∀d：(o,d) ∈ E_unselect(快照图) ⇒ (assesses(d→o).note ≠ "" ∧ o ∈ 展示面「不可选」清单)`。注意量词顺序：是 `∀o ∀d (条件 ⇒ 义务)`，**不是** `∀o ∃d (条件 ⇒ 义务)`——后者恒真、无判别力。
 - **S5 侧**：检查被否归属（此时 `rejected_in` 已存在）——判据见 **P2b**（`docs/architecture/design-e2e-predicates.md` §3）。
-- **条件 4 第二合取的判定依据**：判定方 = 「从图遍历得出的期望集合」（`violated ∧ constraint`）；被判定方 = 「内核在 G2 渲染出的展示面集合」（走投影路径）。**两者必须走不同路径**，否则该断言只能测出渲染 bug，测不出图状态。
+- **条件 4 第二合取的判定依据**：判定方 = 从**当前图**遍历得出的硬违反集（**P2c** `V_cur(当前图)`，与快照口径的期望集**刻意不同**：`rejected_in` 出现后 P2 收缩而 P2c 不收缩）；被判定方 = 「内核在 G2 渲染出的展示面集合」（走投影路径）。**两者必须走不同路径**，否则该断言只能测出渲染 bug，测不出图状态。
 - **S5 的边界规则**：若**所有**候选都被硬约束违反，则「不得 `selected_as`」与 I2「每份 ADR 至少一条 `selected_as`」互斥。此时**唯一合法出路是回 G1 谈范围**；`Proposed` 降级**不是**出口——I2 对所有 ADR 状态都要求归属，降级不解除互斥。无解时终态 `BLOCKED` 交人工裁决（详见 `ADR-design-009` 决策三）。
 - 源方案 §7.3 条件 4「G2 时 violated 候选已 rejected_in」**在 G2 不可判定**，本处置是对它的偏离，登记为 D8，归属 `ADR-design-009`。
 - 若未来要恢复「G2 直接判候选去留」，需先落地 `selects` 绑定边 —— 那是新决策，须另立 ADR，不得由实施方自行加边。
@@ -111,7 +111,7 @@ ELEM 在 S6 创建。S5 的入边要求是 `OPTION→ADR`（selected_as/rejected
 1. OPTION≥2 且至少一对满足 **P9** `structural_difference`（**唯一真源见 `docs/architecture/design-e2e-predicates.md` §10**；本文只留指针，不保留表达式副本。第三维载体由 **ADR-design-012** 裁决为 `OPTION` 新增的 `data_ownership` 字段（必填、`minItems ≥ 1`））
 2. `DRIVER` 非空，且每个 `(OPTION, DRIVER)` 对**恰好一条** `assesses` 边（缺失 / 重复 / impact 冲突均失败）
 3. 每个 TENSION 的 `disposition.strip() ≠ ""`
-4. 凡被硬驱动因子判 `violated` 的候选：`assesses.note.strip() ≠ ""`，且该候选出现在**内核签发的结构化「不可选清单」gate snapshot**（带 `graph_hash`，非 Markdown 匹配）。期望集 = **P2** `E_unselect`；判定式为 `∀o ∀d：(o,d) ∈ E_unselect ⇒ (assesses(d→o).note.strip() ≠ "" ∧ o ∈ 不可选清单)`。
+4. 凡被硬驱动因子判 `violated` 的候选：`assesses.note.strip() ≠ ""`，且该候选出现在**内核签发的结构化「不可选清单」gate snapshot**（带 `graph_hash`，非 Markdown 匹配）。期望集 = **P2** `E_unselect(G)`，**求值图 `G` = 该事件绑定的快照图**（指派见真源 P2；按当前图求值即空 ⇒ 本条件静默真空，偏离 **D24**）；判定式为 `∀o ∀d：(o,d) ∈ E_unselect(快照图) ⇒ (assesses(d→o).note.strip() ≠ "" ∧ o ∈ 不可选清单)`。
    量词是 `∀o ∀d (条件⇒义务)`，不得写成 `∀o ∃d`（恒真）；清单由图遍历生成期望集、由展示面渲染另行核对，两者走不同实现以避免自证。
    （真实 `rejected_in` 归属在 S5 检查，见 §3.5 与 **P2b**）
 5. `deadline_stage=GATE2` 的 CHOICE 非 pending，且 `chosen` **唯一命中** `options[].option_id`
