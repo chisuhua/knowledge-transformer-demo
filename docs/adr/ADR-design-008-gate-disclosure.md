@@ -1,0 +1,179 @@
+# ADR-design-008 · 闸门披露：载体在台账，绑定按 CHOICE
+
+## 元数据
+
+| 项 | 值 |
+|---|---|
+| Status | Draft（第 3 版；v1 独立快照文件、v2 的绑定键与保真基准均经复审否决） |
+| Date | 2026-12-13 |
+| Author | architect session（本仓库） |
+| Parent | `ADR-design-001`（D1 本文裁决、D9 归 009）、`ADR-design-009`（条件 4/6）、`ADR-design-010`（I13 同源） |
+| 关联 change | 无独立 change；被 `design-gate-machine`（C）消费 |
+| AC 映射 | 本文 Verification 章 AC1–AC11（其中 3 条标注「待夹具」） |
+| 审稿报告 | `.rddf/reviews/ADR-design-008-gate-disclosure.md` |
+
+## 背景与问题
+
+`CHOICE.info_snapshot_hash` 是自由字符串 ⇒「用户看到了什么」不可校验。ADR-009 条件 6 的 (b) 半边与 ADR-010 §1「被过滤候选不得静默消失」都缺落点。
+
+### 前两版废弃原因
+
+- **v1（独立快照文件）**：`strength`/EXT 过滤器把「应当披露」变成「禁止披露」（与 010 v4 的 CB5 修法方向相反）；per-gate 与 per-CHOICE 绑定冲突；不判披露文本；新增第四类落点 + 新 schema + 新 CLI 参数，且与 010 选项 F「不入图」构成双源；`graph_hash` 作失效锚令闸门在 S5 写图后永久作废。
+- **v2（台账承载）**：载体方向被接受（F4 闭合），但 `verdict` 未定义互斥优先级、I14 的**责任事件无法定位**（缺绑定键）、文本保真基准落在**永不进入期望集**的对象上（恒真）、与 009 条件 6(b) 的目标事件冲突、且 §8 打算宣称 D1 已解而正文从未裁决 D1。
+
+### 本文实测更正（前一轮的错误前提）
+
+| 断言 | 复测结果 |
+|---|---|
+| 「全库不存在 EXT 支撑的 REQ」 | **错**。`case3` R-004、`case4` R-005 按 `validate.py:360-361` 即 EXT 支撑，且均为 `hard` |
+| 正确的缺口表述 | 全库**不存在「已选选项削弱 EXT 支撑 REQ」**的组合 ⇒ AC4 待夹具，但原因不是「没有 EXT 支撑 REQ」 |
+| 额外发现 | 全库**唯一的 `undermine`** 是 `case` 的 C-002→R-002（hard）；不存在对软 REQ 或对 EXT-REQ 的削弱 ⇒ **AC3 与 AC4 同样待夹具** |
+
+## 决策
+
+披露记录进台账 `gate_decision.disclosed[]`；**绑定以 `snapshot_hash` 为键、按 CHOICE 定位责任事件**；披露集合**全量导出 + `verdict` 分级（first-match 优先级）**；文本保真按 CHOICE 类型分两条基准；失效锚用 `expected_hash`。
+
+### 1. 事件结构（绑定键 = `snapshot_hash`）
+
+```json
+{"event":"gate_decision","gate":"G1","rev":1,
+ "snapshot_hash":"sha256:s1","graph_hash":"sha256:g7","expected_hash":"sha256:e3",
+ "covers":["C-001","C-002","C-003"],
+ "disclosed":[
+   {"choice":"C-002","chosen_option_id":"b","req":"R-002","effect":"undermine",
+    "req_strength":"hard","ext_supported":false,"verdict":"hard_disclose",
+    "label":"账单自动归类","difference":"全自动 vs 手动确认","consequence":"误归类需逐条回退"}],
+ "unselectable":[],
+ "confirmed_conflicts":[
+   {"choice":"C-002","chosen_option_id":"b","req":"R-002","effect":"undermine",
+    "ext_supported":false,"basis":"user_chosen","snapshot_hash":"sha256:s1"}],
+ "render_ref":"diagnostics/renders/G1.rev1.md","render_hash":"sha256:r9"}
+```
+
+**绑定规则（规范句）**：
+
+> `CHOICE.info_snapshot_hash == 某 gate_decision 的 snapshot_hash` ⇔ **该 CHOICE 的披露责任归该事件**。
+
+三条配套判据：
+
+- **B2-一致性**：`covers[] == { c | c.info_snapshot_hash == 本事件 snapshot_hash 且 c.status ≠ pending }`，双向相等 ⇒ 事件宣称覆盖了没覆盖的 CHOICE、或 CHOICE 指向了不覆盖它的事件，都能被发现（v2 的 `covers[]` 不被任何判据消费，是摆设）；
+- **B2-同构澄清**：`disclosed[]` 与 `confirmed_conflicts[]** **共享键 `{choice, chosen_option_id, req, effect}`**，但**不是同构**——`basis`/`ext_supported(用于准入)` 只属于确认记录，`verdict`/披露文本只属于披露记录。v2 写「字段同构」是错的；
+- **B2-重指**：`rev` 递增（`expected_hash` 变化）时，内核**必须**把 `covers[]` 内所有 CHOICE 的 `info_snapshot_hash` 改写为新事件的 `snapshot_hash`；因此 `info_snapshot_hash` 需登记为**内核可写**字段（进 §8 同步 ADR-001 约束 3 与 patch-protocol §3）。
+- **集合口径**：I14 两侧均按四元组**去重后取集合**比较（非多重集），重复行不产生额外义务。
+
+### 2. 披露集合与 `verdict`（first-match，互斥）
+
+```
+E_disclose = { (c.id, o.option_id, im.req_id, im.effect)
+             | c.status ≠ pending, o = c.options[c.chosen],
+               im ∈ o.impact, im.effect = undermine }     # 不按 strength、不按 EXT 过滤
+
+verdict(item) := ① blocked_disclose   若 ext_supported(req)         ← first-match
+                  ② soft_disclose     否则若 REQ.strength = soft
+                  ③ hard_disclose     其余（hard 且非 EXT）
+```
+
+- 与 ADR-010 I13 **期望集同源**（同一 `E_disclose`），仅判据不同：I13 判「有没有确认」，I14 判「有没有披露」；
+- **`verdict` 是必要不充分条件**：`verdict` 只决定该条**必须被披露**，能否被确认仍由 **ADR-009 决策三的 `basis` 白名单**裁决（hard 仅 `user_chosen`；soft 允许 `user_chosen|self_approved`；EXT 支撑一律不可放宽；`silent_default` 一律拒绝）。两轴正交，v2 那句「`verdict` 决定能不能确认」是错的；
+- `blocked_disclose` 项**必须出现**且**不得被任何确认引用** ⇒ 闸门必红、用户必须改选（兑现 ADR-009 条件 6(d) 的可达性；v2 把它剔出期望集，等于让这条阻断永久不可达）。
+
+### 3. I14
+
+```
+I14 通过 ⇔ 对每个 status ≠ pending 的 CHOICE c：
+   设 ev = c.info_snapshot_hash 指向的 gate_decision 事件
+   则 set(ev.disclosed 的 {choice, option_id, req, effect})
+     == E_disclose(c)                        # 双向：漏则隐瞒，多则虚构
+∧ set(ev.unselectable 投影) == E_unselect(ev 声明的候选域)
+∧ ev.covers 满足 §1 的一致性判据
+```
+
+激活：**G1、G2、S7 复跑**。`--stage` 取值集合需扩展出 `G1/G2`（v2 沿用 010 的 `S0..S7`，使 G1 无处执行），已进 §8。
+
+### 4. 文本保真：两条基准（v2 只有一条且恒真）
+
+| CHOICE 类型 | 判据 |
+|---|---|
+| **价值层题**（`option_id ∉ OPTION.id`，即 `E_disclose` 的真实来源） | `disclosed[]` 的 `label/difference/consequence` 必须**逐字等于图内** `CHOICE.options[chosen]` 的同名字段 |
+| **架构选型题**（满足 010 定义 D，`impact[]` 恒空 ⇒ 不产生 `E_disclose` 行） | 其候选文本按 **010 §2 派生规则**校验，归 010 的 AC5，**不由 I14 判** |
+
+v2 把保真基准写成「等于 010 §2 派生值」，而 010 的派生只作用于架构选型题、其 `impact[]` 恒空 ⇒ 该基准在 `E_disclose` 上**是空集判据、恒真**，且示例行恰好举了一个永不出现的架构形态。v3 拆成两条，示例改用价值层形态。
+
+`goal`、`top3_guess_risks` 显式标 **`advisory`**：无图侧来源，I14 不覆盖。本文只主张「冲突条目与其文本保真可判」，不主张「用户看到的一切可判」。
+
+### 5. 失效锚
+
+```
+expected_hash = h( set(E_disclose) ∪ set(E_unselect) )
+```
+
+| 变化 | 后果 |
+|---|---|
+| `graph_hash` 变、`expected_hash` 不变 | 仅重渲染 + 台账追加 `snapshot_reanchored`；**不重确认** |
+| `expected_hash` 变 | `rev` 递增 + 按 §1 重指 `info_snapshot_hash` + 旧 `confirmed_conflicts` 作废 + 重确认 |
+| reopen 走 010 §6 路径 (ii)（移除 `assesses` 边 + 补 `rejected_in`） | `E_unselect` 收缩 ⇒ `expected_hash` 变 ⇒ **只重确认受影响的 CHOICE**（按新 `covers[]`），G1 已决且语义未变者不重问 |
+
+### 6. `E_unselect` 的时效与权威
+
+```
+E_unselect = { (o, d) | assesses(d→o).impact=violated ∧ d.kind=constraint
+                       ∧ o 未被 rejected_in ∧ 该 assesses 边仍在图中 }
+```
+
+**本文是 `E_unselect` 的唯一权威定义**；ADR-009 条件 4 与 `design-e2e-stage-validation.md` 对应条目改为委托引用（现存在三份并行定义）。
+
+`superseded` 标志**无图侧载体**（`supersedes` 边是 ADR→ADR）⇒ 显式标为 **`advisory`**：I14 不核验其真值，「仅出现一次」按事件行数判定。v2 把它当可校验字段，属超额宣称。
+
+### 7. D1 裁决（本文正文裁决，不再口头转交）
+
+**G1 展示面不含推荐**：`gate_decision(gate=G1).disclosed[*]` 无 `recommendation` 字段；G2 事件才允许携带。理由：推荐由 S4 Evaluator 生成，G1 在其之前；且台账事件字段集本身即为展示契约，无需另立文件。
+D9（条件 6 是新增要求）归属仍为 **ADR-009**，本文不接管。
+
+### 8. 渲染与校验分离
+
+- 渲染器为**词汇中立**的 JSON→Markdown 通用渲染（只读键序，不识别域语义），落 `compiler/kernel/`；域相关部分以 `.json` 布局数据置于 `compiler/domains/design/`（满足 011 AC2(iii)/AC6）；
+- 渲染缓存落 **`compiler/runs/<run_id>/diagnostics/renders/`**——复用已登记的第三类落点，**不新增顶层类别**；
+- 校验器读台账 + 图，从不读 Markdown；缓存被手改不影响判定，`render_hash` 不符仅令缓存作废。
+
+## 选项对比表
+
+| 选项 | 结论 | 理由 |
+|---|---|---|
+| **F′. 台账即披露载体（选定）** | 采纳 | 零新增 schema 文件/落点类别/CLI 参数；append-only 免费给不可变性；与 010 选项 F 同构 |
+| A. 独立 JSON 快照文件 | 废弃 | 与台账双源（010 已否决过同类）；新增第四类落点、新 schema 文件；且 `validate.py:25-36` 会无条件装载 `schema/` 下所有文件，破坏 010「不传新参数行为逐字节不变」的承诺 |
+| B. Markdown 文本匹配 | 否决 | 违反 009 的双路径原则 |
+| C. 复用 `arch-doc.json` | 否决 | 终态投影，且污染 `stage_view` 边界；但它提醒了正确纪律：新落点必须像 D16 那样登记（v3 已按此处理） |
+| D. 维持现状（自由 hash） | 否决 | 不可校验 |
+| E. 披露写进 CHOICE 节点 | 否决（**理由修正**） | 真实理由不是「要改 schema」（010 对 schema 增量持开放态度），而是：①「用户看到过什么」进事实源即自报字段；② 期望集与披露同树同源 ⇒ **I14 自证**，双路径原则当场失效 |
+
+## Verification（可勾选验收判据）
+
+- [ ] **AC1** 每条 `gate_decision` 必含 `snapshot_hash`、`covers[]`、`disclosed[]`、`unselectable[]`、`expected_hash`、`rev`，且 `render_hash` 在存在 `render_ref` 时必填；缺任一 ⇒ 闸门不得判通过。
+- [ ] **AC2** I14 双向（**去重集合**口径）：漏披露、多披露各 FAIL；`covers[]` 与 `info_snapshot_hash` 指向不一致 ⇒ FAIL（v2 无此判据，绑定形同虚设）。
+- [ ] **AC3** 软 REQ 冲突必须披露且 `verdict=soft_disclose`。⚠ **待夹具**：全库不存在对软 REQ 的 `undermine`（实测唯一 `undermine` 是 `case` C-002→hard R-002）。
+- [ ] **AC4** EXT 支撑冲突必须披露、`verdict=blocked_disclose`、且被确认引用时 I13 FAIL。⚠ **待夹具**：`case3` R-004 / `case4` R-005 确为 EXT 支撑的 hard REQ，但无已选选项削弱它们。
+- [ ] **AC5** 价值层题：`disclosed[]` 文本逐字等于图内 `options[chosen]` 同名字段（改一个字 ⇒ FAIL）；架构选型题的派生校验归 010 AC5，不由 I14 判。
+- [ ] **AC6** `case` 的 C-002（GATE1 已决、削弱 hard R-002）由 G1 事件满足 I14；G2 事件不含它 ⇒ 不判漏披露。**图侧已可验**；台账侧 ⚠ **待夹具**（全库无 `events.jsonl`）。
+- [ ] **AC7** 失效锚：S5 仅新增 ADR/DESIGN 节点 ⇒ `expected_hash` 不变、G2 快照仍有效；改一条 `impact.effect` ⇒ `rev` 递增且**仅受影响 CHOICE** 需重确认。
+- [ ] **AC8** reopen 走 `remove_edge + rejected_in` 路径时，被取代候选退出 `E_unselect`，不因历史累积 FAIL；`superseded` 仅作 advisory。
+- [ ] **AC9** 零新增面：不新增 schema 文件、顶层落点类别或 CLI 参数（`--stage` 取值扩展不算新增参数）；`graph.schema.json` 与五份 `graph.json` 除 010 change 0 外字节不变。
+- [ ] **AC10** 渲染器词汇中立（源码无 `CHOICE`/`REQ`/`OPTION` 字面量）；手改 Markdown 不影响判定。
+- [ ] **AC11** `verdict` 三级 first-match 唯一确定：构造「软 ∧ EXT 支撑」的组合 ⇒ 必须得 `blocked_disclose`，且 AC3 的断言不适用于该行（v2 在此组合下 AC3/AC4 互斥）。
+
+## 9. 同批原子同步清单
+
+| 文件 | 改动（可直接替换的完整句） | 角色 |
+|---|---|---|
+| `ADR-design-001` | D1 归属改为「已由 ADR-008 §7 裁决」；D9 保持归 009；约束 3 增「`CHOICE.info_snapshot_hash` 为内核可写（重指时）」；未决项行去掉「008 未起草」；约束 8 注明渲染缓存复用 `diagnostics/` 子路径、无新类别 | architect |
+| `ADR-design-009` | 条件 6 的 (b) 整句替换为：**「该冲突项出现在 `CHOICE.info_snapshot_hash` 所指向的 `gate_decision` 事件的 `disclosed[]` 中，且该四元组与图侧 `E_disclose` 去重集合相等（定义见 ADR-008 §2/§3）」**；条件 4 的期望集改为**委托引用** ADR-008 §6 的 `E_unselect`；决策一激活表增 I14 行（标注 G1/G2/S7）；AC6 的激活子集字段须含 I14 | architect |
+| `ADR-design-010` | §5 的 `--stage` 取值集合扩展出 `G1/G2`；§4 注明「I13 与 I14 期望集同源（`E_disclose`），分别判确认与披露」；已知限制的 `verdict`/`basis` 分工引用本文 §2 | architect |
+| `ADR-design-011` | §1 的 run 目录清单补 `diagnostics/renders/` 子路径说明（不新增顶层类别）；§5 的 `SHA256SUMS` 不增来源；§6/AC7 计数不变 | architect |
+| `design-e2e-patch-protocol` | §4 `gate_decision` 事件结构按本文 §1 更新（新增 `snapshot_hash`/`covers[]`/`disclosed[]`/`unselectable[]`/`expected_hash`/`rev`）；`snapshot_frozen` 改为可选的渲染缓存登记；事件名用 `snapshot_reanchored` | architect |
+| `design-e2e-stage-validation` | §3.6 与 §4 条件 6 的 (b) 升级为 I14（删除「hash 等式降级」口径）；GATE 行增「签发披露事件并回填 `info_snapshot_hash`」；`E_unselect` 改委托 | architect |
+
+## 已知限制
+
+- **AC3/AC4/AC6 的台账侧均「待夹具」**：全库不存在 `events.jsonl`，且不存在对软 REQ / EXT 支撑 REQ 的已选削弱。这三条在夹具补齐前**不得计入已通过**（v1/v2 都曾把它们当可验项列出，属超额宣称）。
+- `advisory` 字段（`goal`、`top3_guess_risks`、`superseded`）不可校验，I14 明确不覆盖。
+- 本文只裁决披露载体、绑定、`verdict` 与 G1 是否展示推荐；G2 展示面的其余视觉形态、Markdown 模板样式不在范围。
+- EXT 支撑链的权威算法沿用 `validate.py:360-361`（`obligates` → `derives` 反查），本文不重定义。

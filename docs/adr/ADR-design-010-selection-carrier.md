@@ -161,7 +161,7 @@ v3 曾写「S5 的 `relaxes` 写入须引用 G2 事件序号，由 `apply_patch`
 | `docs/adr/ADR-design-011-project-layout.md` | §7/AC7 计数增补（010 条目） | architect |
 | `docs/architecture/design-e2e-patch-protocol.md` | `kernel_writes` 增 `add_node` 形态；`gate_decision` 增 `g2_rev`；新增信封规则「含 `relaxes` 的提交批必须带 `g2_rev`」 | architect |
 | `docs/architecture/design-e2e-stage-validation.md` | S4/G2 行「允许创建」补内核物化 CHOICE 与派生；`:42` draft 校验措辞修正 | architect |
-| `docs/adr/ADR-design-008-display-surface.md` | **尚未起草**：需定义展示面的「不可选清单」与「冲突披露列表」结构，否则本文 §1 的过滤义务与 I13 的「知情」半边无落点 | architect（新建） |
+| `docs/adr/ADR-design-008-gate-disclosure.md` | 已起草：披露载体在台账 `gate_decision.disclosed[]`；本文 §1 的「被排除候选不得静默消失」指向其 `unselectable[]`，I13 的期望集与 008 的 I14 **同源** | architect |
 | `.rddf/improvements/design-e2e-flow.md`、`.rddf/roadmap.md` | change 0 范围（补 CHOICE 节点 + `assesses.note` + SHA256SUMS 同提交重算）；解除「010 尚未起草」 | planner |
 
 **明确不覆盖**：**D11 的「数据归属」维度载体**需给 OPTION 增加领域字段，属 schema 增量演进，另立 **ADR-design-012**；本文不代其承诺。（此前 ADR-001 把 D11 指派给本文，**本批已改回 ADR-012**。）
@@ -171,6 +171,6 @@ v3 曾写「S5 的 `relaxes` 写入须引用 G2 事件序号，由 `apply_patch`
 ## 已知限制
 
 - 支持范围为单架构选型图；多架构/跨图需另立决策。
-- ADR-008 未起草 ⇒ 不可选清单与冲突披露列表的结构缺位，本文 §1 的过滤义务与 I13 的「知情」半边暂时只有 hash 级校验。
+- ADR-008 已起草（`ADR-design-008-gate-disclosure.md`，Draft）⇒ 不可选清单与冲突披露的结构落点已定（台账 `gate_decision.disclosed[]` / `unselectable[]`）；但两文均为 Draft，故本文 §1 的过滤义务与 I13 的「知情」半边**在两者生效前仍只有 hash 级校验**。
 - I13 仅 S7 激活；`relaxes` 无字段承载引用，故无图内早失败。
 - `created_at` 规范化归 ADR-004；handoff 是否 S7 必过归 ADR-005。
