@@ -43,8 +43,10 @@
 
 | 时机 | 动作 |
 |---|---|
-| **S4 末（三步，见 patch-protocol §3 的两步序列）** | ① **内核 `add_node`**：建该 CHOICE（`id` + 派生的 `options[]`（= 该图 `OPTION` 全集）+ `deadline_stage` + `status=pending`）② **Evaluator `set_field`**：写 `recommendation`（含 `option`/`reason`/`flip_condition`）与 C 类四字段（`question`/`decider`/`beneficiary`/`proxy_note`）③ **内核 `set_field`**：写 `default_if_silent` := `recommendation.option`（**定义式**，此时 `recommendation` 已存在） |
+| **S4 末（三步，见 patch-protocol §3）** | ① **内核 `add_node`**：建该 CHOICE（`id` + 派生的 `options[]`（= 该图 `OPTION` 全集）+ `deadline_stage` + `status=pending`），并以**空串占位**满足 schema 的 CHOICE `required`（`question`/`default_if_silent`/`decider`/`beneficiary`）② **Evaluator `set_field`**：写 `recommendation`（含 `option`/`reason`/`flip_condition`）与 C 类四字段（`question`/`decider`/`beneficiary`/`proxy_note`）③ **内核 `set_field`**：写 `default_if_silent` := `recommendation.option`（**定义式**，此时 `recommendation` 已存在） |
 | G2 | 写 `chosen`（∈ `OPTION.id`）与 `status` |
+
+> ⚠️ **每步提交后跑什么（中间态规则，与 patch-protocol §3 同表）**：① 之后图处于**物化中**（`default_if_silent` 为空 ⇒ 载体未完整）⇒ **I12⑥⑦⑧ 记 `skipped`、不判**；② 之后 ⑤ 的 `recommendation` 合取项开始判；③ 之后判全集。空串占位保证 ① 的节点**满足 schema** ⇒ L1 过（同型先例：S1 的 `draft` 校验，见 `design-e2e-stage-validation.md` §3.2）。**「不可判定 ≠ 通过」**：③ 之后必须判，`skipped` 不等于通过。
 
 候选集合的登记不单独设「S3 末」步骤（无载体、重放不可见），统一并入 S4 这一次内核写入。
 
@@ -78,7 +80,8 @@
 
 | 类 | 字段 | **写入者** | 判据载体 | 规则 |
 |---|---|---|---|---|
-| **A 机械派生** | `id`、`options[]` 的 `option_id`/`label`/`difference`/`consequence`、`options[].impact[]`（**省略或恒为 `[]`**，见 **D22**）、`deadline_stage`、`default_if_silent` | **内核**（条件化写集 `writer=kernel` ∧ 节点满足 **P7**） | **AC5**（夹具 == 规则输出） | `id` = 重开时按 **P7** 复用既有架构题的 id，否则**从 `C-001` 起**取该图未占用的最小号（**不得 `C-000`**）；覆写用 `set_field`（协议无 `remove_node`）⇒ `pending` 期间 **I12③ 不激活**（`chosen` 无法清空，G2 必然覆写）。`deadline_stage` = `GATE2`。`default_if_silent` := `recommendation.option`（**定义式**，见 D26） |
+| **A 机械派生** | `id`、`options[]` 的 `option_id`/`label`/`difference`/`consequence`、`deadline_stage`、`default_if_silent` | **内核**（条件化写集 `writer=kernel` ∧ 节点满足 **P7**） | **AC5**（夹具 == 规则输出） | `id` = 重开时按 **P7** 复用既有架构题的 id，否则**从 `C-001` 起**取该图未占用的最小号（**不得 `C-000`**）；覆写用 `set_field`（协议无 `remove_node`）⇒ `pending` 期间 **I12③ 不激活**（`chosen` 无法清空，G2 必然覆写）。`deadline_stage` = `GATE2`。`default_if_silent` := `recommendation.option`（**定义式**，见 D26） |
+| **—（不授写权）** | `options[].impact[]`（架构选型题） | **无**（任何角色写它 ⇒ 鉴权失败） | **D22**（架构题 `impact[]` 固定为空）+ I12⑤ | **省略或恒为 `[]`**；条件化写集**不授**该字段（授它等于掏空 D22 的唯一执行手段） |
 | **B 事件写入** | `chosen`、`status`、`info_snapshot_hash` | **内核**（`kernel_only_fields`，无条件） | **AC9**（仅凭 `events.jsonl` + `raw/` 可重建）+ **I12⑨** | 内核专属。`status` 的口径见 D26（`defaulted` **仅当** G2 事件 `basis=self_approved`） |
 | **C 语义内容** | `recommendation.option`、`recommendation.reason`、`recommendation.flip_condition`、`question`、`decider`、`beneficiary`、`proxy_note` | **S4 Evaluator**（`recommendation` 已在 `roles.evaluator` 内；C 类四字段走条件化写集 `writer=evaluator` ∧ 节点满足 **P7**） | **AC11**（形态 + 引用完整性）+ **I12⑦**（主体准入）+ **AC9**（重放一致） | **不模板化**：由 S4 Evaluator 写，与它已在写的 `recommendation` 同作者、同时点、同一 `kernel_writes` 载荷 ⇒ **零新造文案、单一真源**；代价 = AC5 不再对它们断言「等于规则输出」，改由 AC11/AC9 承担 |
 
@@ -93,7 +96,7 @@
 > ⚠️ **`proxy_note` 引用判据的作用域必须限 P7**：既有 **6 条**非空 `proxy_note`（`case2:292/338/384`、`case3:300/346`、`case4:396`）**不含**任何 id ⇒ 全局生效会把它们判红，而 **AC-C0-8 禁止改动既有节点** ⇒ 死锁。值层题的 `proxy_note` **维持现状（无内容判据）**。
 > ⚠️ **其余内容的「语义正确性」标 `advisory`**（⚠️ **不得**读成「C 类不受任何判据约束」——形态与引用仍由 AC11/I12⑦⑧ 判，AC9 另保重放一致）——沿用 ADR-008 §9.6 的先例，不新造语义；**「不可判定 ≠ 通过」**：S7 发布链上存在未满足的 `[advisory]` 依赖 ⇒ 一律判**不可发布**。⚠️ **本文只裁决架构选型题的 C 类字段**；值层题同类字段**无内容判据**这一事实登记为 **BL-14**（与 **BL-13** 同族）—— 本文无权替值层题裁决其判据状态。
 
-**写权载体（偏离 D25 的第一项）**：`compiler/domains/design/role_write_allowlist.json` 的写集是**字段级、无节点实例条件**的 ⇒ 表达不了「内核仅对架构题可写」。⇒ 本次落地**新增条件化写集**（数据形状，判定逻辑仍在域实现，遵 ADR-011 §1）：`writer = kernel` ∧ 节点满足 **P7** ⇒ 内核可写 `id` / `options[]` 全子字段（`option_id`/`label`/`difference`/`consequence`/`impact[]`）/ 六个节点级字段。**值层题的同名字段维持 specifier / driver 不变**（时序正确，不该被一并改判）。⇒ 该形状的**实现**属 change `design-e2e-runtime`；本条只把**规格**写死。
+**写权载体（偏离 D25 的第一项）**：`compiler/domains/design/role_write_allowlist.json` 的写集是**字段级、无节点实例条件**的 ⇒ 表达不了「内核仅对架构题可写」。⇒ 本次落地**新增条件化写集**（数据形状，判定逻辑仍在域实现，遵 ADR-011 §1），**两条**、写入者互斥不重叠：① `writer = kernel` ∧ 节点满足 **P7** ⇒ 内核可写 `id` / `options[]` 的 `option_id`/`label`/`difference`/`consequence` / `deadline_stage` / `default_if_silent`（**不含** `options[].impact[]`：D22 规定架构题 `impact[]` 固定为空 ⇒ 省略即可；**不含** C 类四字段）；② `writer = evaluator` ∧ 节点满足 **P7** ⇒ Evaluator 可写 C 类四字段（`question`/`decider`/`beneficiary`/`proxy_note`；`recommendation` 已在 `roles.evaluator` 内，无条件）。**每个字段只有一个合法写入者**（鉴权模型要求「拒得掉错误的那个」）。**值层题的同名字段维持 specifier / driver 不变**（时序正确，不该被一并改判）。⇒ 该形状的**实现**属 change `design-e2e-runtime`；本条只把**规格**写死。
 
 ## 3. 架构选型题的识别（唯一，三处共用）
 
@@ -144,7 +147,7 @@ v3 曾写「S5 的 `relaxes` 写入须引用 G2 事件序号，由 `apply_patch`
 
 ### 7. 权限
 
-**写权按「节点类别」而非「字段」判定**（偏离 **D25**）：**内核**与 **S4 Evaluator** 各有一份**条件化写集**（`writer` ∧ 节点满足 **P7**）—— 内核写 A 类与 `default_if_silent`，Evaluator 写 C 类（`recommendation` 与四字段）； `id` / `options[]` 全子字段 / `question` / `deadline_stage` / `default_if_silent` / `decider` / `beneficiary` / `proxy_note`；**值层题的同名字段维持 specifier / driver**。`chosen` / `status` / `info_snapshot_hash` 仍**内核专属**（allowlist `kernel_only_fields`）。⚠️ **`recommendation` 由 S4 Evaluator 写**（它本就在 S4 写 `assesses` 与 `recommendation`）——本文旧文「`recommendation` 仅内核可写」与 `role_write_allowlist.json` 的现状冲突（allowlist 判 evaluator），本版以 **Evaluator** 为准并同步该数据文件。内核建节点须以 `add_node` 形态写入 `kernel_writes`，以支撑无 LLM 重放（**含 `question`/`proxy_note` 等 C 类内容** ⇒ AC9 覆盖它们）。
+**写权按「节点类别」而非「字段」判定**（偏离 **D25**）：**内核**与 **S4 Evaluator** 各有一份**条件化写集**（`writer` ∧ 节点满足 **P7**）—— 内核写 **A 类**（`id` / `options[]` 的 `option_id`/`label`/`difference`/`consequence` / `deadline_stage`）与 `default_if_silent`；**S4 Evaluator 写 C 类**（`recommendation` 与 `question`/`decider`/`beneficiary`/`proxy_note`）⇒ **每个字段只有一个合法写入者**（鉴权模型要求「拒得掉错误的那个」）；**值层题的同名字段维持 specifier / driver**。`chosen` / `status` / `info_snapshot_hash` 仍**内核专属**（allowlist `kernel_only_fields`）。⚠️ **`recommendation` 由 S4 Evaluator 写**（它本就在 S4 写 `assesses` 与 `recommendation`）——本文旧文「`recommendation` 仅内核可写」与 `role_write_allowlist.json` 的现状冲突（allowlist 判 evaluator），本版以 **Evaluator** 为准并同步该数据文件。内核建节点须以 `add_node` 形态写入 `kernel_writes`，以支撑无 LLM 重放（**含 `question`/`proxy_note` 等 C 类内容** ⇒ AC9 覆盖它们）。
 
 ## 选项对比表
 
@@ -232,6 +235,8 @@ v3 曾写「S5 的 `relaxes` 写入须引用 G2 事件序号，由 `apply_patch`
 | `openspec/changes/design-adr010-carrier/proposal.md` | **本批新增**：`options[]` = OPTION 全集（不再排除 violated）；`AC-C0-6` 改为「候选入题 + 选择期阻断」；`AC-C0-8` 的提交边界改路径集相等；夹具侧 `status` 不得留 `pending`（命中 I5，见 BL-9） | architect + planner | **本批已完成** |
 | `docs/adr/ADR-design-012-data-ownership.md` | 已起草：`OPTION` 层新增 `data_ownership`（必填）⇒ G2 条件 1 升三维（真源 **P9**）；其落地 change 的**排序约束**（必须在 change 0 之前）**已**登记于本文 §8「明确不覆盖」段；**本文 AC1 已在第 5 版按 BL-1 / BL-2 改写**（拆成 (a)(b)(c)，绑定到 `test_landing_order.py` 的具体断言）⇒ 012 §5 的对应引用同批改齐，不留两套口径 | architect | **本批已完成**（已转 `Proposed`） |
 | `.rddf/improvements/design-e2e-flow.md`、`.rddf/roadmap.md` | change 0 范围（补 CHOICE 节点 + `assesses.note` + SHA256SUMS 同提交重算）；解除「010 尚未起草」 | planner | **实质已完成，标记待更正**：improvement `:43` 与 roadmap `:6` 已含该范围、仓内已无「010 尚未起草」的过期表述；本批只改状态标记，不动其内容 |
+
+| **本批（第 7 轮审稿后的修正）** | ① 四处激活串与 §11 **G-i** 规格串**逐字同形**（含「、⑥⑦⑧」与「③④⑨」）；② 阶段矩阵 S4 行补**两子态**；③ patch-protocol 落**三步序列 + 每步校验的中间态规则**；④ `role_write_allowlist.json` 重建为**单一** `conditional_grants`（kernel / evaluator 互斥，**每字段只有一个写入者**）；⑤ proposal 的字段映射（`V` → `attributed_to`）与「**6 条**非空 `proxy_note`」计数；⑥ 守卫新增：**JSON 无重复键**、**条件化写集单写入者**、**I12⑦ 的 `proxy_note` 引用子句**（各配反例自检） | architect + builder | **本批已完成** |
 
 **明确不覆盖**：**D11 的「数据归属」维度载体**由 **ADR-design-012** 裁决——`OPTION` 层新增 `data_ownership` 字段（必填），属 **schema 增量演进**（此前 ADR-001 把 D11 指派给本文，**已改由 ADR-012 承接**）；本文不代其承诺。⚠️ **排序约束**：ADR-012 的落地 change（schema + 五份夹具补字段）**必须排在 change 0 之前**，否则本文 **AC1(b)** 的提交边界判据（路径集相等 + 既有节点字段差异集为空）会把两个 change 的归因混在一起（详见 ADR-012 §5 与 `test_landing_order.py` 的 `CONSTRAINTS`）。
 

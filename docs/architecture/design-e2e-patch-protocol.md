@@ -46,14 +46,22 @@
 
 1. `stage` 是否允许该 `role` 执行（如 S3 只收 Architect）
 2. `ops` 触及的节点类型 / 边类型是否在该角色写集内（**含条件化写集**：`role_write_allowlist.json` 的 `conditional_grants` —— `writer=kernel` ∧ 节点满足 **P7** ⇒ 内核可写该架构选型题的载体字段；同一字段在**值层题**上仍归原写集，偏离 **D25**）（Specifier：NEED/REQ/ASSUME/`CHOICE.question|options[].label|options[].difference|options[].impact[]|deadline_stage|default_if_silent`；Driver：DRIVER/TENSION/`CHOICE.options[].consequence`；Evaluator：assesses/recommendation）。**`options[].impact[]` 必须归 Specifier**：I7 只读该字段，无归属则 I7 恒不触发，或被迫由 Author 越权代写（违反源方案 §6.4）。
-3. **架构选型题的两步序列（偏离 D25 / D26；顺序不可颠倒）**：该题由**内核**建骨架、再由 **Evaluator** 写语义内容、最后内核回填派生字段 ——
+3. **架构选型题的三步序列（偏离 D25 / D26；顺序不可颠倒；三个信封）**：该题由**内核**建骨架、再由 **Evaluator** 写语义内容、最后内核回填派生字段 ——
    ① **内核 `add_node`**：`id` / `options[]`（含 §2 派生四字段）/`deadline_stage` / `status=pending`（`default_if_silent` 此刻**不可写**：它等于 `recommendation.option`，而 `recommendation` 还不存在）；
    ② **Evaluator `set_field`**：`recommendation`（含 `option`/`reason`/`flip_condition`）+ C 类四字段（`question`/`decider`/`beneficiary`/`proxy_note`）；
    ③ **内核 `set_field`**：`default_if_silent` := `recommendation.option`（**定义式**）。
    ⇒ **重评时 ③ 必须与 ② 同批重抄**（`recommendation` 一变，`default` 若不同步即违反 **I12⑥**）；
    ⇒ **同一提交的信封只允许一个 `role`**（本协议 §2）⇒ ①②③ 必须是**三个信封**，顺序即上表。
+   - **每步提交后跑什么（中间态规则，偏离 D25 / D26）**：
+     | 步 | 该信封后图的状态 | 该步提交后应跑的校验 |
+     |---|---|---|
+     | ① | **物化中**（`default_if_silent` 为空 ⇒ 载体未完整） | L1 只校验**本信封已写字段的类型与授权**；**S4 的 I12⑥⑦⑧ 记 `skipped`（不判）** |
+     | ② | **物化中** | 同上；**I12⑤ 的 `recommendation` 合取项此刻开始判** |
+     | ③ | **物化完成**（`default_if_silent` 非空） | L1 + `validate_stage("S4")` **全集**（含 ⑥⑦⑧） |
+     ⇒ ① 必须让节点满足 **schema 的 CHOICE `required`**：`question`/`default_if_silent`/`decider`/`beneficiary` 以**空串占位**写入（⇒ L1 过），占位期 ⑥⑦⑧ 不判（**不可判定 ≠ 通过**：③ 之后必须判）。
+     ⇒ **同型先例**：S1 的「`consequence` 未填 ⇒ 不满足最终 schema」由 `validate_stage("SPEC_DRAFT")` 的 draft 校验兜住（`design-e2e-stage-validation.md` §3.2）⇒ S4 的同型规则即本条。
 4. `chosen`/`status` 是否只有内核算写
-4. 是否触碰冻结快照或根字段
+5. 是否触碰冻结快照或根字段
 
 任一不满足 → 整包拒绝，返回结构化错误（`{code, stage, role, offending_op, reason}`），供 runner 决定重试或升级。
 
