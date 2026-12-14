@@ -45,7 +45,7 @@
 字段级权限直接取自 `设计编译器架构方案.md` §6.1 / §6.2，落到 `apply_patch` 的判定顺序：
 
 1. `stage` 是否允许该 `role` 执行（如 S3 只收 Architect）
-2. `ops` 触及的节点类型 / 边类型是否在该角色写集内（Specifier：NEED/REQ/ASSUME/`CHOICE.question|options[].label|options[].difference|options[].impact[]|deadline_stage|default_if_silent`；Driver：DRIVER/TENSION/`CHOICE.options[].consequence`；Evaluator：assesses/recommendation）。**`options[].impact[]` 必须归 Specifier**：I7 只读该字段，无归属则 I7 恒不触发，或被迫由 Author 越权代写（违反源方案 §6.4）。
+2. `ops` 触及的节点类型 / 边类型是否在该角色写集内（**含条件化写集**：`role_write_allowlist.json` 的 `conditional_grants` —— `writer=kernel` ∧ 节点满足 **P7** ⇒ 内核可写该架构选型题的载体字段；同一字段在**值层题**上仍归原写集，偏离 **D25**）（Specifier：NEED/REQ/ASSUME/`CHOICE.question|options[].label|options[].difference|options[].impact[]|deadline_stage|default_if_silent`；Driver：DRIVER/TENSION/`CHOICE.options[].consequence`；Evaluator：assesses/recommendation）。**`options[].impact[]` 必须归 Specifier**：I7 只读该字段，无归属则 I7 恒不触发，或被迫由 Author 越权代写（违反源方案 §6.4）。
 3. `chosen`/`status` 是否只有内核算写
 4. 是否触碰冻结快照或根字段
 
@@ -69,7 +69,7 @@
  "unselectable":[],
  "confirmed_conflicts":[{"choice":"C-002","chosen_option_id":"b","req":"R-002","effect":"undermine","ext_supported":false,"basis":"user_chosen","snapshot_hash":"sha256:s1"}],
  "render_ref":"diagnostics/renders/G2.rev1.md","render_hash":"sha256:r9",
- "kernel_writes":[{"op":"add_node","node":{"id":"C-ARCH","type":"CHOICE"}},{"node":"C-002","field":"chosen","value":"b"},{"node":"C-002","field":"status","value":"user_chosen"}],
+ "kernel_writes":[{"op":"add_node","node":{"id":"C-004","type":"CHOICE"}},{"node":"C-002","field":"chosen","value":"b"},{"node":"C-002","field":"status","value":"user_chosen"}],
  "graph_hash_before":"…","graph_hash_after":"…"}
 {"ts":"…","event":"snapshot_frozen","gate":"G1","path":"diagnostics/renders/G1.rev1.md","graph_hash":"…","render_hash":"…"}
 {"ts":"…","event":"snapshot_reanchored","gate":"G1","rev":1,"snapshot_hash":"sha256:s1","expected_hash":"sha256:e3","reason":"graph_hash_changed"}
@@ -79,7 +79,7 @@
 
 - **run 级时钟载体 = `run_clock` 事件**：每个 run 至多一条，`clock` 即本次所有 artifact `created_at` 的唯一取值来源；`source=injected` 表示由调用方传入（当前约定注入名为 `PROJECT_CLOCK`，**变量名由实现选定，载体语义不变**），`source=restored` 表示重放时从台账恢复。**缺 `run_clock` 且无显式注入 ⇒ 投影失败**（`ADR-design-003` §4）。artifact 时钟不得从 `ts` 推导（`ts` 是事件时间，非投影时间）。**适用范围**：注入 / 恢复必须覆盖**所有加载域实现的进程**（含 `compiler/` 经 CLI 调用域实现时派生的子进程），不只沙箱回归。
 - **`.pyc` 抑制范围**：`PYTHONDONTWRITEBYTECODE=1` 必须施加于**每一个会加载 `workflow-transformer/**/*.py` 的进程**，包括 `compiler/` 经 CLI 调用域实现时派生的子进程；只给沙箱回归设置不足以让参考树保持零写入（`project.py:19-21` 自身 import 即会生成 `design/__pycache__/validate.*.pyc`）。参见 `ADR-design-011` §4 与 AC1。
-- **内核/用户的写也必须记完整值**。GATE 决策的 `kernel_writes` 必须列出 `chosen/status` 的目标节点、字段与值（`chosen` 取 `options[].option_id`，**不是** `OPTION` 节点 id）；`ADR.status` 的变更同样记入（`event=status_set`）。不能只记 `approve/reject` 这个词 —— 否则模型 raw 输出无法补回这些非模型决策，录像重放不成立。
+- **内核/用户的写也必须记完整值**。GATE 决策的 `kernel_writes` 必须列出 `chosen/status` 的目标节点、字段与值（`chosen` 取 `options[].option_id`；D19 之后架构选型题的 `option_id` **就是** `OPTION.id`，故「不是 `OPTION` 节点 id」的旧说法已作废 —— 见 **D19**）s_set`）。不能只记 `approve/reject` 这个词 —— 否则模型 raw 输出无法补回这些非模型决策，录像重放不成立。
 - **`kernel_writes` 的两种形态**：字段写 = `{"node":…,"field":…,"value":…}`；**内核建节点必须以 `add_node` 形态记录** = `{"op":"add_node","node":{…}}`（`ADR-design-010` §7）。内核物化的架构选型 CHOICE 只以 `add_node` 形态出现 ⇒ 仅凭 `events.jsonl` + `raw/` 可重建该节点（`ADR-design-010` AC9）。
 - **`gate_decision` 的披露字段（`ADR-design-008` §1）**：事件必含 `snapshot_hash`、`covers[]`、`disclosed[]`、`unselectable[]`、`expected_hash`、`rev`；`render_ref` 存在时 `render_hash` 必填。**绑定键 = 事件级 `snapshot_hash`**：一条 CHOICE 的披露责任归「`CHOICE.info_snapshot_hash == 事件.snapshot_hash`」的那个事件；`covers[]` 与该绑定必须**双向一致**。`rev` 递增时内核**必须**把 `covers[]` 内所有 CHOICE 的 `info_snapshot_hash` 改写为新事件的 `snapshot_hash`（⇒ `info_snapshot_hash` 是**内核可写**字段）。
 - **失效锚与重锚事件**：`expected_hash = h(set(E_disclose) ∪ set(E_unselect))`（`E_disclose`/`E_unselect` 定义见 `docs/architecture/design-e2e-predicates.md` **P1**/**P2**）。`graph_hash` 变而 `expected_hash` 不变 ⇒ **仅重渲染 + 追加 `snapshot_reanchored` 事件，不重确认**；`expected_hash` 变 ⇒ `rev` 递增 + 重指 `info_snapshot_hash` + 旧 `confirmed_conflicts` 作废 + 重确认。

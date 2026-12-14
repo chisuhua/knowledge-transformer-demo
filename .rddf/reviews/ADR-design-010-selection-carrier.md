@@ -341,3 +341,25 @@ oracle 同时给出**选项 F**（确认记录不入图、校验器直读台账�
 | L2 | **真源 bug**：`design-e2e-predicates.md:47` 的 P1 写成 `o = c.options[c.chosen]` —— `chosen` 是 `'a'`/`'O-001'` 而非数组下标 | ✅ 成立 ⇒ 登记 **BL-12**（真源 bug，不属方向性选择 ⇒ 不占 D，本批不修） |
 
 **我的重写稿**（已送 oracle 复审）：**两条 D**（**D25** 写权载体与主体口径 / **D26** 静默默认与 status，采纳 oracle 的拆条建议，理由是 D26 牵动 ADR-009、合在一条会被顺带放行）+ ADR-010 §2 的 **A/B/C 三类归属**小节；C 类（`question`/`recommendation.reason`/`flip_condition`/`decider`/`beneficiary`/`proxy_note`）**不模板化**、归 S4 作者写（采纳 oracle 的 (e)，代价由 AC9 重放承担）；新增 **I12⑥**（`default_if_silent` 也不得命中 V_cur —— oracle 指出的漏网：夹具写 `default_if_silent: "O-003"` 当前仍全绿）；`status` 取 (i)「架构选型题禁止 `defaulted`」；`id` 规则补「**从 `C-001` 起**」与「重评前先删旧节点」；`proxy_note` 只准引用受益人的 `V-*`/`N-*` id + 引用完整性；`question` 非空须显式 FAIL；非 pending 缺 `info_snapshot_hash` ⇒ FAIL。
+
+## D25 / D26（BL-9 的裁决）：oracle 第 4 轮 `REJECT` → 用户定案 → oracle 第 5 轮 `REJECT` → 重写稿
+
+**为什么需要两条 D**（不是一条）：D26（静默默认与 `status`）**牵动 ADR-009**（条件 5 与决策三的 delegated 档）⇒ 与 D25（写权与主体口径）合在一条里，D26 的同步义务会被「主体口径已定」的批准**顺带放行** ⇒ 拆开。
+
+**用户定案（2026-12-14）**：
+1. **N1（BLOCKER）**：架构选型题**允许代决** —— `status=defaulted` **仅当** G2 事件 `basis=self_approved`（图内 `defaulted` 与 `silent_default` 不可区分 ⇒ 校验器须带 `--events`；不带 ⇒ 记 `skipped` 而非通过）。`silent_default` 档**不适用**于架构题。
+2. **落地范围**：**连机制同步一起落**（可开工）⇒ 本批落 allowlist 条件写集、patch-protocol §3、009 条件 5 / 决策三、010 §2.1 / §4 / §6 / §7 / AC5 / AC9 / **AC11**、proposal 的 `AC-C0-1`/`AC-C0-8`/**`AC-C0-9`**、夹具侧守卫 I12⑥⑦⑧⑨、roadmap。
+
+**oracle 的两轮结论**：第 4 轮判我的草案 `REJECT`，根因 = 「这 7 个字段**既没有合法写入者、也没有任何判据消费它们**」，且我把三类性质不同的字段压进一张表；第 5 轮判重写稿仍 `REJECT`，但明写「**方向全部正确**（两条 D、三类拆分、取消启发式、C 类作者写）」，问题收敛为「把规则改成了**规则的名字**」+ 新 BLOCKER **N1**（我漏算了 `self_approved` 在图内必须写 `defaulted`，⇒ 禁 `defaulted` 会同时废掉两条代决通道）与 6 个 HIGH（判据类型错 / 写集漏字段 / 「删旧节点」无 op / 同步三处 / 新判据无编号与激活阶段 / 判据作用域会判红既有夹具）。
+
+**我据此重写的要点**（全部落盘）：
+- **写权**：allowlist 加 `conditional_grants`（`writer=kernel` ∧ 节点满足 **P7** ⇒ 内核可写 `id` / `options[]` 全子字段 / 六字段）；**值层题维持原写集**；`recommendation` 归 **S4 Evaluator**（010 §7 旧文「内核专属」与 allowlist 冲突，本版以 Evaluator 为准）。
+- **主体**：不做派生（取消「沿用既有题口径」与「最小 id 题」两条启发式）⇒ 归 S4 作者写 + 三条图侧判据（主体 ∈ `SH.id`、`decider.can_express=true`、代决时 `proxy_note` 非空且只引用受益人的 `V-*`/`N-*` id）⇒ **作用域限 P7**（否则既有 4 条无 id 的 `proxy_note` 会被判红，而 `AC-C0-8` 禁止改既有节点 ⇒ 死锁）。
+- **静默默认**：`default_if_silent` := `recommendation.option`（**等式**，不是「∉ V_cur」——后者是 I12⑤ 的推论，抓不到「两者都合法但不相等」）；新增 **I12⑥⑦⑧⑨** 并同步真源 P5.2 激活表（**激活阶段的改动连带三个引用方 + 守卫常量**，由 G-i 守卫兜住）。
+- **C 类不模板化**：由 S4 Evaluator 写、进入同一 `kernel_writes` 载荷 ⇒ 零新造文案、单一真源；代价 = AC5 不再对它们断言「等于规则输出」，改由 **AC11**（形态 + 引用）与 **AC9**（重放）承担；其余内容标 `advisory`（沿用 ADR-008 先例）。
+- **新错误码** `ARCH_SUBJECT_UNDERIVABLE`（**图级**触发：该图无 `can_express=true` 的 SH；回退 = 回 S1/G1 补 SH 或人工裁决；**不是** I12① 的 `BLOCKED`）。
+- **`id`**：重开时按 P7 **复用**既有 id，否则从 `C-001` 起取最小未占用（**不得 `C-000`**）；覆写用 `set_field`（协议**无 `remove_node`**）⇒ `pending` 期间 **I12③ 不激活**。
+
+**我实测补进 D25 的证据**（oracle 指出的「怎么填都绿」，我逐条复现）：把 `case2` 的题改成 `decider=beneficiary=SH-404`（不存在的主体）、`proxy_note='随便写点什么'`、`question=''` ⇒ **三种畸形状态 `validate.py` 全部判「通过」（FAIL=0）** ⇒ 这些字段确实无任何判据消费 ⇒ D25 必须补判据，而不是补散文。
+
+**新登记的残留**：**BL-12**（真源 P1 的 `o = c.options[c.chosen]` 是 bug —— `chosen` 是字符串不是下标）、**BL-13**（值层题的 `info_snapshot_hash` 缺失仍静默 skipped ⇒ 属 ADR-008 I14 的实现缺口）。

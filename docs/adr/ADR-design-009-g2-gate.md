@@ -26,7 +26,7 @@
 
 **表体真源**：`docs/architecture/design-e2e-predicates.md` **P5**（P5.1 = I0–I11 的逐子句激活；P5.2 = 新增不变量的激活阶段）。**本文只保留决策与理由，不保留表格副本**（谓词重复是本轮 ADR-008/010 多轮返工的共性根因，见真源文档 §0）。
 
-新增不变量的激活阶段摘要（详见 P5.2）：**I12** = S4 激活 ①② 与 ⑤ 的 `recommendation` 合取项；`chosen` 合取项与 ③④ 在 G2 之后激活全部（ADR-010 §4）；**I13** = 仅 S7 终态（ADR-010 §4）；**I14** = G1 / G2 / S7 复跑（ADR-008 §3）。
+新增不变量的激活阶段摘要（详见 P5.2）：**I12** = S4 激活 ①② 与 ⑤ 的 `recommendation` 合取项、⑥⑦⑧；`chosen` 合取项与 ③④⑨ 在 G2 之后激活全部（ADR-010 §4）；**I13** = 仅 S7 终态（ADR-010 §4）；**I14** = G1 / G2 / S7 复跑（ADR-008 §3）。
 
 ## 决策二：七条 G2 条件的机判定义
 
@@ -36,7 +36,7 @@
 | 2 评估全覆盖 | `DRIVER` 非空；每个 `(OPTION, DRIVER)` 对**恰好一条** `assesses` 边（缺失 / 重复 / impact 冲突均失败）。注：源方案 §7.3 条件 2 字面写 `constrains`，v1.1 已改判为 `assesses` 但 §7.3 未同步，该偏离登记为 **D13** |
 | 3 TENSION 处置 | `disposition.strip() ≠ ""` |
 | 4 violated 候选 | 期望集 = **P2** `E_unselect(G)`，**求值图 `G` = 该 CHOICE 的 `info_snapshot_hash` 所绑定的 gate 快照图**（指派与重建路径的唯一权威见 `docs/architecture/design-e2e-predicates.md` P2 的「求值图 `G`」行；本文与 stage-validation §4 均为委托引用，不再各自重述。⚠️ **不得**按当前图求值：`rejected_in` 在 S5 生成后当前图上的期望集即为空 ⇒ 本条件静默真空 = 假绿，偏离 **D24**）。判定式：`∀o ∀d：(o,d) ∈ E_unselect(快照图) ⇒ assesses(d→o).note.strip()≠"" ∧ o ∈ 不可选清单`。清单 = 内核签发、带 `graph_hash` 的结构化 gate snapshot 记录（清单结构由 **ADR-design-008** §1 的 `unselectable[]` 承载）；期望集由图遍历独立生成，与被渲染的展示面走不同实现，避免自证 |
-| 5 GATE2 选择已决 | `deadline_stage=GATE2` 的 CHOICE 非 pending，且 `chosen` **唯一命中** `options[].option_id` |
+| 5 GATE2 选择已决 | `deadline_stage=GATE2` 的 CHOICE 非 pending，且 `chosen` **唯一命中** `options[].option_id`；**架构选型题**（满足 **P7**）若 `status=defaulted` ⇒ 其 `info_snapshot_hash` 指向的 G2 事件 `basis` 须为 **`self_approved`**（图内 `defaulted` 与 `silent_default` **不可区分** ⇒ 须带 `--events` 才能判；未带 ⇒ 记 `skipped`，**不得**判通过。偏离 **D26**） |
 | 6 冲突须知情确认 | 覆盖**全部非 pending 的 CHOICE（含 G1 已决项）**。机判合取项**四项全需成立**：`(a)` 存在内核签发记录 `{choice, chosen_option_id, req, effect, ext_supported, basis, graph_hash, snapshot_hash}`；`(b)` **该冲突项出现在 `CHOICE.info_snapshot_hash` 所指向的 `gate_decision` 事件的 `disclosed[]` 中，且该四元组与图侧 `E_disclose` 的期望集相等**（`E_disclose` 定义与**集合口径**见 `docs/architecture/design-e2e-predicates.md` **P1**；绑定键与一致性判据见 **ADR-design-008** §1/§3）；`(c)` **basis 准入**——白名单唯一口径见 `design-e2e-predicates.md` **P4**；`(d)` 该 REQ **不由 EXT 支撑**（I8 绝对约束，法规不因确认而失效）。**适用范围**：架构选型题**不参与** REQ 削弱判定（其 `options[].impact[]` 固定为空，削弱关系由 `assesses` 表达）；**值层题的 `impact[]` 通道不变**（偏离登记 **D22**） |
 | 7 激活子集全绿 + stale 为空 | 按决策一激活表（P5.1）逐条跑；stale 定义见 **P6** |
 
@@ -62,6 +62,7 @@
 | Author 本地缺陷 | S5（缺 mitigation、漏 `specifies`、字段格式） | 留在 S5 重试 ≤2 轮 | 不 reopen G2，不消耗用户额度 |
 | **G2 条件 6 失败** | **G2**（存在 undermine hard 的已选选项，但无知情确认记录） | **停在 G2**，展示面重呈现并再次请求确认；用户拒认 → 回 S1/G1 改需求或改选 | 不计入「驳回两次」额度（它是缺确认，不是否决方案）；连续 2 次无确认 → `BLOCKED` |
 | 决策冲突 | S5（violated 候选被 `selected_as`；`relaxes` 无确认引用；`relaxes` 指向 EXT 支撑的 REQ） | **reopen 序列固定为 `S3 DIVERGE → S4 EVALUATE → G2`**；快照 `G2.rev+1`；旧 `confirmed_conflicts` 全部作废；按 stale 定义标记**并重算 stale 集全体**（OPTION/DRIVER/REQ/NEED 等有入边依赖的节点；**CHOICE 不参与 stale**，其失效由「旧确认作废」驱动） | 计入源方案 §7.5 的「G2 最多两次驳回」；第二次仍冲突 → 回 G1 谈范围。**回 G1 后 G2 额度重置为 0**（源方案 §7.5 令 G1 驳回不限次，故本 ADR 明确：额度按「G1 冻结周期」计数，一个周期内最多两次） |
+| 架构选型题的代决口径 | G2（`basis` 取 `silent_default` / `self_approved`） | **架构选型题（满足 P7）的代决仅限 `self_approved`**；**`silent_default` 档不适用**——静默默认不得是被违反候选（默认 := `recommendation.option`，偏离 **D26**；推荐命中违反集 ⇒ 物化期 FAIL `ARCH_RECOMMENDATION_VIOLATED`）。「禁止代决」曾被评估并否决：它会**同时废掉** `silent_default` 与 `self_approved` 两条通道 ⇒ delegated 档在架构题上不可表示 ⇒ 属对本文决策三的实质收窄，须另议 | **ADR-design-010** |
 | 需求级冲突 | S5（**全部**候选均违反硬约束） | 回 G1 谈范围；`Proposed` **不是**出口（I2 对所有状态的 ADR 都要求归属，降级不解除互斥） | 无解时终态 `BLOCKED`，交人工裁决 |
 
 源方案 §7.5 第二次驳回的出口是「接受推荐 **或** 回 G1」；本文**收紧为仍保留两个出口**，但「接受推荐」要求推荐项自身不触发条件 4（否则等于让恒 violated 的候选绕过闸门）。这是一次有意收紧，登记为 **D14**。
