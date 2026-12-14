@@ -11,13 +11,13 @@
   "inputs": [
     {
       "artifact_id": "ADR-SET-001",
-      "hash": "sha256:094689382e926272"
+      "hash": "sha256:5e3c1f749d9abae3"
     }
   ],
-  "created_at": "2026-12-10T09:57:46.027957+00:00",
+  "created_at": "1970-01-01T00:00:00Z",
   "validation": {
     "passed": true,
-    "graph_hash": "sha256:a9ffd9b1cd0e298a"
+    "graph_hash": "sha256:f6438440436f8117"
   },
   "adr_ref": "ADR-001",
   "approach": "应用内分四层：内容包（只读数据）、复习调度、会话与时长守卫、家长概览。内容包每条带出处；调度按天推进；时长守卫独立于学习逻辑。",

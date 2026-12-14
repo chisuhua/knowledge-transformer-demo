@@ -1,1 +1,279 @@
-{"contract_version": "1.0", "design_id": "D-c74b9be3", "design_hash": "sha256:c74b9be3c0f75f3d", "approved_by": "human", "goal": "月底能看懂钱花在哪些类别上，全程离线，不增加记账负担。", "out_of_scope": ["超支提醒（依赖预算定义，属新增范围）", "银行流水解析", "多设备同步"], "elements": [{"id": "E-001", "name": "bill-cli", "kind": "container", "responsibility": "单命令入口，串起导入、归类、出报表", "source_reqs": ["R-002", "R-004"], "depends_on": [], "design_invariants": ["每条分类结果必须附带命中的规则名，保证可解释", "纠正记忆只增不删，避免同一商户反复纠正", "任何环节不得发起网络请求"]}, {"id": "E-002", "name": "csv-parser", "kind": "component", "responsibility": "解析微信/支付宝 CSV 为统一流水结构", "source_reqs": ["R-002"], "depends_on": ["E-003"], "design_invariants": ["每条分类结果必须附带命中的规则名，保证可解释", "纠正记忆只增不删，避免同一商户反复纠正", "任何环节不得发起网络请求"]}, {"id": "E-003", "name": "rule-classifier", "kind": "component", "responsibility": "按规则表给每条流水打类别", "source_reqs": ["R-001", "R-002"], "depends_on": ["E-004", "E-005"], "design_invariants": ["每条分类结果必须附带命中的规则名，保证可解释", "纠正记忆只增不删，避免同一商户反复纠正", "任何环节不得发起网络请求"]}, {"id": "E-004", "name": "rule-table", "kind": "data", "responsibility": "商户→类别的映射与纠正记录", "source_reqs": ["R-003"], "depends_on": [], "design_invariants": ["每条分类结果必须附带命中的规则名，保证可解释", "纠正记忆只增不删，避免同一商户反复纠正", "任何环节不得发起网络请求"]}, {"id": "E-005", "name": "monthly-report", "kind": "data", "responsibility": "按 8 类汇总的月度结果", "source_reqs": ["R-001"], "depends_on": [], "design_invariants": ["每条分类结果必须附带命中的规则名，保证可解释", "纠正记忆只增不删，避免同一商户反复纠正", "任何环节不得发起网络请求"]}, {"id": "E-006", "name": "correction-ui", "kind": "component", "responsibility": "逐条确认与改类", "source_reqs": ["R-003"], "depends_on": ["E-003"], "design_invariants": ["每条分类结果必须附带命中的规则名，保证可解释", "纠正记忆只增不删，避免同一商户反复纠正", "任何环节不得发起网络请求"]}, {"id": "E-007", "name": "classify-api", "kind": "interface", "responsibility": "对内部暴露分类与纠正能力", "source_reqs": ["R-002", "R-003"], "depends_on": [], "design_invariants": ["每条分类结果必须附带命中的规则名，保证可解释", "纠正记忆只增不删，避免同一商户反复纠正", "任何环节不得发起网络请求"]}], "interfaces": [{"id": "E-007", "provider": "E-003", "consumer": "E-002", "purpose": "对内部暴露分类与纠正能力", "operations": [{"name": "classify", "input": "transactions[]", "output": "labels[]"}, {"name": "correct", "input": "transaction_id, label", "output": "ack"}]}], "acceptance": [{"req_id": "R-001", "statement": "生成月度分类汇总，类别固定为 8 类", "strength": "hard", "criteria": ["输出按类别汇总的月度报表", "类别固定：餐饮/交通/购物/居住/医疗/娱乐/人情/其他", "每类给出金额与占比"]}, {"req_id": "R-002", "statement": "直接解析微信与支付宝导出的 CSV 并自动归类", "strength": "hard", "criteria": ["导入 CSV 后无需手工录入即可完成归类", "覆盖微信与支付宝两种导出格式", "单文件 2000 行以内 30 秒内完成"]}, {"req_id": "R-003", "statement": "分类结果可逐条纠正，并记住同一商户的纠正结果", "strength": "soft", "criteria": ["单条纠正操作一次点击完成", "纠正后同一商户后续记录自动沿用"]}, {"req_id": "R-004", "statement": "运行期不产生任何出站网络连接", "strength": "hard", "criteria": ["运行期零出站连接（可用 strace 验证）", "账单与结果均存于本地目录"]}], "milestones": [{"id": "M-001", "deliverable": "导入与自动归类闭环", "verifies_reqs": ["R-002", "R-004"], "exit_criteria": "导入两种 CSV 均成功，抽检 200 条准确率 ≥85%，且零出站"}, {"id": "M-002", "deliverable": "逐条纠正与月度报表", "verifies_reqs": ["R-001", "R-003"], "exit_criteria": "纠正一次点击完成并记忆，月报按 8 类正确汇总"}], "measurements": [{"req_id": "R-002", "driver_id": "D-001", "method": "分类准确率（人工抽检 200 条） 实测", "verifiable": true, "proxy": ""}, {"req_id": "R-004", "driver_id": "D-002", "method": "运行期出站连接数 实测", "verifiable": true, "proxy": ""}, {"req_id": "R-002", "driver_id": "D-003", "method": "单月 2000 条处理耗时 实测", "verifiable": true, "proxy": ""}, {"req_id": "R-003", "driver_id": "D-004", "method": "单条纠正所需点击次数 实测", "verifiable": true, "proxy": ""}, {"req_id": "R-001", "driver_id": "D-005", "method": "首次生成月报的配置步骤 实测", "verifiable": true, "proxy": ""}], "adrs": [{"id": "ADR-001", "status": "accepted", "decision": "采用纯规则引擎（O-001），准确率不足由逐条纠正补齐；并接受逐条当场确认会部分削弱 R-002 的免录入要求，以「导入不打断、仅在 review 子命令中确认」作为补偿", "negative_consequences": ["长尾商户首月误分率偏高，依赖用户纠正", "规则表需要持续维护", "逐条纠正与「别让我手动」存在张力"]}], "excluded": {"as_is": "not_provided", "effort": "not_provided", "schedule": "not_provided", "resources": "not_provided"}, "feedback": {"channel": "PLAN_FEEDBACK", "required_fields": ["handoff_id", "design_hash", "element_id", "kind", "evidence"], "kinds": ["infeasible", "design_conflict", "estimate_blowup"]}}
+{
+  "contract_version": "1.0",
+  "design_id": "D-15830503",
+  "design_hash": "sha256:158305030c7013dc",
+  "approved_by": "human",
+  "goal": "月底能看懂钱花在哪些类别上，全程离线，不增加记账负担。",
+  "out_of_scope": [
+    "超支提醒（依赖预算定义，属新增范围）",
+    "银行流水解析",
+    "多设备同步"
+  ],
+  "elements": [
+    {
+      "id": "E-001",
+      "name": "bill-cli",
+      "kind": "container",
+      "responsibility": "单命令入口，串起导入、归类、出报表",
+      "source_reqs": [
+        "R-002",
+        "R-004"
+      ],
+      "depends_on": [],
+      "design_invariants": [
+        "每条分类结果必须附带命中的规则名，保证可解释",
+        "纠正记忆只增不删，避免同一商户反复纠正",
+        "任何环节不得发起网络请求"
+      ]
+    },
+    {
+      "id": "E-002",
+      "name": "csv-parser",
+      "kind": "component",
+      "responsibility": "解析微信/支付宝 CSV 为统一流水结构",
+      "source_reqs": [
+        "R-002"
+      ],
+      "depends_on": [
+        "E-003"
+      ],
+      "design_invariants": [
+        "每条分类结果必须附带命中的规则名，保证可解释",
+        "纠正记忆只增不删，避免同一商户反复纠正",
+        "任何环节不得发起网络请求"
+      ]
+    },
+    {
+      "id": "E-003",
+      "name": "rule-classifier",
+      "kind": "component",
+      "responsibility": "按规则表给每条流水打类别",
+      "source_reqs": [
+        "R-001",
+        "R-002"
+      ],
+      "depends_on": [
+        "E-004",
+        "E-005"
+      ],
+      "design_invariants": [
+        "每条分类结果必须附带命中的规则名，保证可解释",
+        "纠正记忆只增不删，避免同一商户反复纠正",
+        "任何环节不得发起网络请求"
+      ]
+    },
+    {
+      "id": "E-004",
+      "name": "rule-table",
+      "kind": "data",
+      "responsibility": "商户→类别的映射与纠正记录",
+      "source_reqs": [
+        "R-003"
+      ],
+      "depends_on": [],
+      "design_invariants": [
+        "每条分类结果必须附带命中的规则名，保证可解释",
+        "纠正记忆只增不删，避免同一商户反复纠正",
+        "任何环节不得发起网络请求"
+      ]
+    },
+    {
+      "id": "E-005",
+      "name": "monthly-report",
+      "kind": "data",
+      "responsibility": "按 8 类汇总的月度结果",
+      "source_reqs": [
+        "R-001"
+      ],
+      "depends_on": [],
+      "design_invariants": [
+        "每条分类结果必须附带命中的规则名，保证可解释",
+        "纠正记忆只增不删，避免同一商户反复纠正",
+        "任何环节不得发起网络请求"
+      ]
+    },
+    {
+      "id": "E-006",
+      "name": "correction-ui",
+      "kind": "component",
+      "responsibility": "逐条确认与改类",
+      "source_reqs": [
+        "R-003"
+      ],
+      "depends_on": [
+        "E-003"
+      ],
+      "design_invariants": [
+        "每条分类结果必须附带命中的规则名，保证可解释",
+        "纠正记忆只增不删，避免同一商户反复纠正",
+        "任何环节不得发起网络请求"
+      ]
+    },
+    {
+      "id": "E-007",
+      "name": "classify-api",
+      "kind": "interface",
+      "responsibility": "对内部暴露分类与纠正能力",
+      "source_reqs": [
+        "R-002",
+        "R-003"
+      ],
+      "depends_on": [],
+      "design_invariants": [
+        "每条分类结果必须附带命中的规则名，保证可解释",
+        "纠正记忆只增不删，避免同一商户反复纠正",
+        "任何环节不得发起网络请求"
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "E-007",
+      "provider": "E-003",
+      "consumer": "E-002",
+      "purpose": "对内部暴露分类与纠正能力",
+      "operations": [
+        {
+          "name": "classify",
+          "input": "transactions[]",
+          "output": "labels[]"
+        },
+        {
+          "name": "correct",
+          "input": "transaction_id, label",
+          "output": "ack"
+        }
+      ]
+    }
+  ],
+  "acceptance": [
+    {
+      "req_id": "R-001",
+      "statement": "生成月度分类汇总，类别固定为 8 类",
+      "strength": "hard",
+      "criteria": [
+        "输出按类别汇总的月度报表",
+        "类别固定：餐饮/交通/购物/居住/医疗/娱乐/人情/其他",
+        "每类给出金额与占比"
+      ]
+    },
+    {
+      "req_id": "R-002",
+      "statement": "直接解析微信与支付宝导出的 CSV 并自动归类",
+      "strength": "hard",
+      "criteria": [
+        "导入 CSV 后无需手工录入即可完成归类",
+        "覆盖微信与支付宝两种导出格式",
+        "单文件 2000 行以内 30 秒内完成"
+      ]
+    },
+    {
+      "req_id": "R-003",
+      "statement": "分类结果可逐条纠正，并记住同一商户的纠正结果",
+      "strength": "soft",
+      "criteria": [
+        "单条纠正操作一次点击完成",
+        "纠正后同一商户后续记录自动沿用"
+      ]
+    },
+    {
+      "req_id": "R-004",
+      "statement": "运行期不产生任何出站网络连接",
+      "strength": "hard",
+      "criteria": [
+        "运行期零出站连接（可用 strace 验证）",
+        "账单与结果均存于本地目录"
+      ]
+    }
+  ],
+  "milestones": [
+    {
+      "id": "M-001",
+      "deliverable": "导入与自动归类闭环",
+      "verifies_reqs": [
+        "R-002",
+        "R-004"
+      ],
+      "exit_criteria": "导入两种 CSV 均成功，抽检 200 条准确率 ≥85%，且零出站"
+    },
+    {
+      "id": "M-002",
+      "deliverable": "逐条纠正与月度报表",
+      "verifies_reqs": [
+        "R-001",
+        "R-003"
+      ],
+      "exit_criteria": "纠正一次点击完成并记忆，月报按 8 类正确汇总"
+    }
+  ],
+  "measurements": [
+    {
+      "req_id": "R-002",
+      "driver_id": "D-001",
+      "method": "分类准确率（人工抽检 200 条） 实测",
+      "verifiable": true,
+      "proxy": ""
+    },
+    {
+      "req_id": "R-004",
+      "driver_id": "D-002",
+      "method": "运行期出站连接数 实测",
+      "verifiable": true,
+      "proxy": ""
+    },
+    {
+      "req_id": "R-002",
+      "driver_id": "D-003",
+      "method": "单月 2000 条处理耗时 实测",
+      "verifiable": true,
+      "proxy": ""
+    },
+    {
+      "req_id": "R-003",
+      "driver_id": "D-004",
+      "method": "单条纠正所需点击次数 实测",
+      "verifiable": true,
+      "proxy": ""
+    },
+    {
+      "req_id": "R-001",
+      "driver_id": "D-005",
+      "method": "首次生成月报的配置步骤 实测",
+      "verifiable": true,
+      "proxy": ""
+    }
+  ],
+  "adrs": [
+    {
+      "id": "ADR-001",
+      "status": "accepted",
+      "decision": "采用纯规则引擎（O-001），准确率不足由逐条纠正补齐；并接受逐条当场确认会部分削弱 R-002 的免录入要求，以「导入不打断、仅在 review 子命令中确认」作为补偿",
+      "negative_consequences": [
+        "长尾商户首月误分率偏高，依赖用户纠正",
+        "规则表需要持续维护",
+        "逐条纠正与「别让我手动」存在张力"
+      ]
+    }
+  ],
+  "excluded": {
+    "as_is": "not_provided",
+    "effort": "not_provided",
+    "schedule": "not_provided",
+    "resources": "not_provided"
+  },
+  "feedback": {
+    "channel": "PLAN_FEEDBACK",
+    "required_fields": [
+      "handoff_id",
+      "design_hash",
+      "element_id",
+      "kind",
+      "evidence"
+    ],
+    "kinds": [
+      "infeasible",
+      "design_conflict",
+      "estimate_blowup"
+    ]
+  }
+}

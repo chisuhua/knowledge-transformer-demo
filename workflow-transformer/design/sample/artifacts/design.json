@@ -11,13 +11,13 @@
   "inputs": [
     {
       "artifact_id": "ADR-SET-001",
-      "hash": "sha256:a0b2f47421d30df0"
+      "hash": "sha256:e9c38a0e5fe6b13f"
     }
   ],
-  "created_at": "2026-12-10T09:57:37.786664+00:00",
+  "created_at": "1970-01-01T00:00:00Z",
   "validation": {
     "passed": true,
-    "graph_hash": "sha256:ff2fd8c482031661"
+    "graph_hash": "sha256:9612550e2a94fa95"
   },
   "adr_ref": "ADR-001",
   "approach": "单进程 CLI：capture 即时落盘，store 以一笔记一文件读写，export 读 store 打包单文件 HTML。无服务、无索引。",

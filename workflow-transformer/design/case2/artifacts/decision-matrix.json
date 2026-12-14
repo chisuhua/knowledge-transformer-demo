@@ -11,25 +11,25 @@
   "inputs": [
     {
       "artifact_id": "DS-001",
-      "hash": "sha256:187894c2b606ea70"
+      "hash": "sha256:e2540b73a6e9622f"
     },
     {
       "artifact_id": "O-001",
-      "hash": "sha256:033700fc0a8f292c"
+      "hash": "sha256:ef8afdd6673a7f1c"
     },
     {
       "artifact_id": "O-002",
-      "hash": "sha256:d3345de74469a4b5"
+      "hash": "sha256:c2f31acb82916676"
     },
     {
       "artifact_id": "O-003",
-      "hash": "sha256:9ae72c9e0730395b"
+      "hash": "sha256:ef2f97af10ef20bb"
     }
   ],
-  "created_at": "2026-12-10T09:57:46.027840+00:00",
+  "created_at": "1970-01-01T00:00:00Z",
   "validation": {
     "passed": true,
-    "graph_hash": "sha256:a9ffd9b1cd0e298a"
+    "graph_hash": "sha256:f6438440436f8117"
   },
   "matrix": {
     "O-001": {
@@ -90,11 +90,9 @@
   ],
   "recommendation": {
     "option": "O-002",
-    "reason": "唯一同时未违反任何硬约束（D-001, D-002, D-005, D-007）的候选",
+    "reason": "只有 O-002 同时满足 D-002（内容记录含可核验出处比例 = 100%）与 D-005（运行期外部请求数 = 0），O-001 无出处字段，O-003 必然联网",
     "top3_regrets": [
-      "间隔复习需要每日打开，漏几天效果下降明显",
-      "内容包内置导致可学字量有上限",
-      "零收集要求使得任何统计都不能上传，效果无法客观验证"
+      "实现复杂度高于 O-001"
     ]
   }
 }

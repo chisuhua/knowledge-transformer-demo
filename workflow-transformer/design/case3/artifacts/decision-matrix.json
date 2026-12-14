@@ -11,25 +11,25 @@
   "inputs": [
     {
       "artifact_id": "DS-001",
-      "hash": "sha256:29fe126eb9df369c"
+      "hash": "sha256:5883013f5fed9bf9"
     },
     {
       "artifact_id": "O-001",
-      "hash": "sha256:47b67ff33311a799"
+      "hash": "sha256:f8a10f4d045597e4"
     },
     {
       "artifact_id": "O-002",
-      "hash": "sha256:a82fb3e21206f2d4"
+      "hash": "sha256:3fd129f5118f4d2d"
     },
     {
       "artifact_id": "O-003",
-      "hash": "sha256:00d5d7bbd6bf49f9"
+      "hash": "sha256:3364c780cb610973"
     }
   ],
-  "created_at": "2026-12-10T09:57:50.010928+00:00",
+  "created_at": "1970-01-01T00:00:00Z",
   "validation": {
     "passed": true,
-    "graph_hash": "sha256:5822c191aa4368d4"
+    "graph_hash": "sha256:e6d3e230123ad858"
   },
   "matrix": {
     "O-001": {
@@ -71,11 +71,9 @@
   ],
   "recommendation": {
     "option": "O-002",
-    "reason": "唯一同时未违反任何硬约束（D-003）的候选",
+    "reason": "只有 O-002 不违反 D-003（可永久关闭提醒的入口数 = 0），且满足 D-002（子女端状态延迟 ≤ 5 分钟）；O-001 需要老人操作手机，O-003 把数据外传",
     "top3_regrets": [
-      "开盖不等于服下，存在误判",
-      "硬件需要供电与联网，断电时状态不可见",
-      "被监视感只能靠老人主观反馈判断，无法客观度量"
+      "硬件成本"
     ]
   }
 }

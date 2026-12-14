@@ -11,13 +11,13 @@
   "inputs": [
     {
       "artifact_id": "ADR-SET-001",
-      "hash": "sha256:8e91699cc092ed23"
+      "hash": "sha256:c86171cf01f5edd6"
     }
   ],
-  "created_at": "2026-12-10T09:57:41.943335+00:00",
+  "created_at": "1970-01-01T00:00:00Z",
   "validation": {
     "passed": true,
-    "graph_hash": "sha256:c74b9be3c0f75f3d"
+    "graph_hash": "sha256:158305030c7013dc"
   },
   "adr_ref": "ADR-001",
   "approach": "单进程内分四段：解析、归类、纠正、汇总。归类为核心，规则表外置为可编辑数据文件，纠正结果回写该表。全程不引入网络与模型。",

@@ -11,25 +11,25 @@
   "inputs": [
     {
       "artifact_id": "DS-001",
-      "hash": "sha256:a1d72b60247bb30e"
+      "hash": "sha256:3770da09914e998b"
     },
     {
       "artifact_id": "O-001",
-      "hash": "sha256:752583e35ca06066"
+      "hash": "sha256:3a3b411364b27fce"
     },
     {
       "artifact_id": "O-002",
-      "hash": "sha256:cfe5d2dfa64794df"
+      "hash": "sha256:d1fa254a5025f176"
     },
     {
       "artifact_id": "O-003",
-      "hash": "sha256:74f81051c15f9bd7"
+      "hash": "sha256:239e118f3e676dba"
     }
   ],
-  "created_at": "2026-12-10T09:57:41.943239+00:00",
+  "created_at": "1970-01-01T00:00:00Z",
   "validation": {
     "passed": true,
-    "graph_hash": "sha256:c74b9be3c0f75f3d"
+    "graph_hash": "sha256:158305030c7013dc"
   },
   "matrix": {
     "O-001": {
@@ -63,11 +63,10 @@
   ],
   "recommendation": {
     "option": "O-001",
-    "reason": "唯一同时未违反任何硬约束（D-002）的候选",
+    "reason": "只有 O-001 不违反 D-002（运行期出站连接数 = 0），O-002 要多装约 40MB 模型权重，O-003 必然出站",
     "top3_regrets": [
-      "长尾商户首月误分率偏高，依赖用户纠正",
-      "规则表需要持续维护",
-      "逐条纠正与「别让我手动」存在张力"
+      "长尾商户识别差",
+      "规则表需要人工维护"
     ]
   }
 }

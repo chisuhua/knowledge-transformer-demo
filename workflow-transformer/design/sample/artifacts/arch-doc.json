@@ -11,13 +11,13 @@
   "inputs": [
     {
       "artifact_id": "DSN-001",
-      "hash": "sha256:7f092c07ef914a8f"
+      "hash": "sha256:00f6b92176208277"
     }
   ],
-  "created_at": "2026-12-10T09:57:37.786708+00:00",
+  "created_at": "1970-01-01T00:00:00Z",
   "validation": {
     "passed": true,
-    "graph_hash": "sha256:ff2fd8c482031661"
+    "graph_hash": "sha256:9612550e2a94fa95"
   },
   "views": [
     "context",
@@ -154,5 +154,5 @@
       ]
     }
   ],
-  "graph_hash": "sha256:ff2fd8c482031661"
+  "graph_hash": "sha256:9612550e2a94fa95"
 }

@@ -11,13 +11,13 @@
   "inputs": [
     {
       "artifact_id": "DM-001",
-      "hash": "sha256:d257262d334abc47"
+      "hash": "sha256:4f1e2b614e668470"
     }
   ],
-  "created_at": "2026-12-10T09:57:37.786607+00:00",
+  "created_at": "1970-01-01T00:00:00Z",
   "validation": {
     "passed": true,
-    "graph_hash": "sha256:ff2fd8c482031661"
+    "graph_hash": "sha256:9612550e2a94fa95"
   },
   "adrs": [
     {

@@ -11,13 +11,13 @@
   "inputs": [
     {
       "artifact_id": "SPEC-001",
-      "hash": "sha256:9a590a0f646f9614"
+      "hash": "sha256:a991655b4003d565"
     }
   ],
-  "created_at": "2026-12-10T09:57:41.942563+00:00",
+  "created_at": "1970-01-01T00:00:00Z",
   "validation": {
     "passed": true,
-    "graph_hash": "sha256:c74b9be3c0f75f3d"
+    "graph_hash": "sha256:158305030c7013dc"
   },
   "drivers": [
     {

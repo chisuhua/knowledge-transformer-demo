@@ -1,1 +1,298 @@
-{"contract_version": "1.0", "design_id": "D-a9ffd9b1", "design_hash": "sha256:a9ffd9b1cd0e298a", "approved_by": "human", "goal": "两岁半的孩子每天自己玩十五分钟认字，家长不盯着也放心，全程不联网。", "out_of_scope": ["多孩共用档案", "学习内容自选导入", "进度云备份"], "elements": [{"id": "E-001", "name": "app", "kind": "container", "responsibility": "入口与生命周期", "source_reqs": ["R-003", "R-005"], "depends_on": [], "design_invariants": ["session-guard 不可被应用内任何路径绕过", "内容包为只读，运行期不改写", "不生成或保存任何可关联到设备的标识"]}, {"id": "E-002", "name": "content-pack", "kind": "data", "responsibility": "字音图与出处的只读集合", "source_reqs": ["R-002", "R-006"], "depends_on": [], "design_invariants": ["session-guard 不可被应用内任何路径绕过", "内容包为只读，运行期不改写", "不生成或保存任何可关联到设备的标识"], "provenance": {"source": "内置字表与字典读音", "license": "随内容包发布的来源清单", "review": "抽样 50 字与字典核对"}}, {"id": "E-003", "name": "review-scheduler", "kind": "component", "responsibility": "按间隔排复习内容", "source_reqs": ["R-007"], "depends_on": ["E-002"], "design_invariants": ["session-guard 不可被应用内任何路径绕过", "内容包为只读，运行期不改写", "不生成或保存任何可关联到设备的标识"]}, {"id": "E-004", "name": "session-guard", "kind": "component", "responsibility": "计时与强制结束", "source_reqs": ["R-001"], "depends_on": ["E-001"], "design_invariants": ["session-guard 不可被应用内任何路径绕过", "内容包为只读，运行期不改写", "不生成或保存任何可关联到设备的标识"]}, {"id": "E-005", "name": "parent-view", "kind": "component", "responsibility": "已学概览与出处查看", "source_reqs": ["R-004"], "depends_on": ["E-002"], "design_invariants": ["session-guard 不可被应用内任何路径绕过", "内容包为只读，运行期不改写", "不生成或保存任何可关联到设备的标识"]}, {"id": "E-006", "name": "pack-api", "kind": "interface", "responsibility": "只读内容访问接口", "source_reqs": ["R-002"], "depends_on": [], "design_invariants": ["session-guard 不可被应用内任何路径绕过", "内容包为只读，运行期不改写", "不生成或保存任何可关联到设备的标识"]}], "interfaces": [{"id": "E-006", "provider": "E-002", "consumer": "E-003", "purpose": "只读内容访问接口", "operations": [{"name": "pick", "input": "date, count", "output": "items[]"}, {"name": "source_of", "input": "char_id", "output": "citation"}]}], "acceptance": [{"req_id": "R-001", "statement": "单次会话满 15 分钟后立即结束，且应用内无法解除", "strength": "hard", "criteria": ["满 15 分钟会话终止", "终止后需家长侧操作才能再次开始"]}, {"req_id": "R-002", "statement": "每个字的字形、读音与来源在内容包中可核验", "strength": "hard", "criteria": ["内容包每条记录含出处字段", "抽样 50 字读音与字典一致"]}, {"req_id": "R-003", "statement": "主流程不依赖文字理解，仅用图形与语音引导", "strength": "hard", "criteria": ["关闭文字标签仍可完成一轮学习", "无人指导下能进入下一题"]}, {"req_id": "R-004", "statement": "本地记录已接触字词并提供家长概览视图", "strength": "soft", "criteria": ["家长视图列出已学字词与日期", "概览一屏内可读完"]}, {"req_id": "R-005", "statement": "运行期不产生任何外部网络请求", "strength": "hard", "criteria": ["抓包确认零出站", "飞行模式下功能完整"]}, {"req_id": "R-006", "statement": "内容按难度分层且可切换", "strength": "soft", "criteria": ["至少两档难度", "切换后不丢失已有进度"]}, {"req_id": "R-007", "statement": "间隔复习后仍能再认所学字", "strength": "soft", "criteria": ["7 日后抽 10 字再认正确率 ≥70%"]}], "milestones": [{"id": "M-001", "deliverable": "可独立完成的一轮学习", "verifies_reqs": ["R-003", "R-001"], "exit_criteria": "无人指导下完成一轮，且到点锁定生效"}, {"id": "M-002", "deliverable": "内容出处可查与家长概览", "verifies_reqs": ["R-002", "R-004"], "exit_criteria": "任一字可查到出处，概览一屏读完"}], "measurements": [{"req_id": "R-001", "driver_id": "D-001", "method": "会话计时日志核查", "verifiable": true, "proxy": ""}, {"req_id": "R-002", "driver_id": "D-002", "method": "内容包出处字段抽检 50 条", "verifiable": true, "proxy": ""}, {"req_id": "R-003", "driver_id": "D-003", "method": "无文字引导可用性实测", "verifiable": true, "proxy": ""}, {"req_id": "R-007", "driver_id": "D-004", "method": "7 日后家长本地抽检 10 字", "verifiable": false, "proxy": "由家长本地抽检代替客观上报"}, {"req_id": "R-005", "driver_id": "D-005", "method": "抓包核查", "verifiable": true, "proxy": ""}, {"req_id": "R-006", "driver_id": "D-006", "method": "难度档位切换测试", "verifiable": true, "proxy": ""}], "adrs": [{"id": "ADR-001", "status": "accepted", "decision": "采用内容包化 + 间隔复习调度（O-002），内容包内置并携带出处字段，进度仅存本机", "negative_consequences": ["间隔复习需要每日打开，漏几天效果下降明显", "内容包内置导致可学字量有上限", "零收集要求使得任何统计都不能上传，效果无法客观验证"]}], "excluded": {"as_is": "not_provided", "effort": "not_provided", "schedule": "not_provided", "resources": "not_provided"}, "feedback": {"channel": "PLAN_FEEDBACK", "required_fields": ["handoff_id", "design_hash", "element_id", "kind", "evidence"], "kinds": ["infeasible", "design_conflict", "estimate_blowup"]}}
+{
+  "contract_version": "1.0",
+  "design_id": "D-f6438440",
+  "design_hash": "sha256:f6438440436f8117",
+  "approved_by": "human",
+  "goal": "两岁半的孩子每天自己玩十五分钟认字，家长不盯着也放心，全程不联网。",
+  "out_of_scope": [
+    "多孩共用档案",
+    "学习内容自选导入",
+    "进度云备份"
+  ],
+  "elements": [
+    {
+      "id": "E-001",
+      "name": "app",
+      "kind": "container",
+      "responsibility": "入口与生命周期",
+      "source_reqs": [
+        "R-003",
+        "R-005"
+      ],
+      "depends_on": [],
+      "design_invariants": [
+        "session-guard 不可被应用内任何路径绕过",
+        "内容包为只读，运行期不改写",
+        "不生成或保存任何可关联到设备的标识"
+      ]
+    },
+    {
+      "id": "E-002",
+      "name": "content-pack",
+      "kind": "data",
+      "responsibility": "字音图与出处的只读集合",
+      "source_reqs": [
+        "R-002",
+        "R-006"
+      ],
+      "depends_on": [],
+      "design_invariants": [
+        "session-guard 不可被应用内任何路径绕过",
+        "内容包为只读，运行期不改写",
+        "不生成或保存任何可关联到设备的标识"
+      ],
+      "provenance": {
+        "source": "内置字表与字典读音",
+        "license": "随内容包发布的来源清单",
+        "review": "抽样 50 字与字典核对"
+      }
+    },
+    {
+      "id": "E-003",
+      "name": "review-scheduler",
+      "kind": "component",
+      "responsibility": "按间隔排复习内容",
+      "source_reqs": [
+        "R-007"
+      ],
+      "depends_on": [
+        "E-002"
+      ],
+      "design_invariants": [
+        "session-guard 不可被应用内任何路径绕过",
+        "内容包为只读，运行期不改写",
+        "不生成或保存任何可关联到设备的标识"
+      ]
+    },
+    {
+      "id": "E-004",
+      "name": "session-guard",
+      "kind": "component",
+      "responsibility": "计时与强制结束",
+      "source_reqs": [
+        "R-001"
+      ],
+      "depends_on": [
+        "E-001"
+      ],
+      "design_invariants": [
+        "session-guard 不可被应用内任何路径绕过",
+        "内容包为只读，运行期不改写",
+        "不生成或保存任何可关联到设备的标识"
+      ]
+    },
+    {
+      "id": "E-005",
+      "name": "parent-view",
+      "kind": "component",
+      "responsibility": "已学概览与出处查看",
+      "source_reqs": [
+        "R-004"
+      ],
+      "depends_on": [
+        "E-002"
+      ],
+      "design_invariants": [
+        "session-guard 不可被应用内任何路径绕过",
+        "内容包为只读，运行期不改写",
+        "不生成或保存任何可关联到设备的标识"
+      ]
+    },
+    {
+      "id": "E-006",
+      "name": "pack-api",
+      "kind": "interface",
+      "responsibility": "只读内容访问接口",
+      "source_reqs": [
+        "R-002"
+      ],
+      "depends_on": [],
+      "design_invariants": [
+        "session-guard 不可被应用内任何路径绕过",
+        "内容包为只读，运行期不改写",
+        "不生成或保存任何可关联到设备的标识"
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "E-006",
+      "provider": "E-002",
+      "consumer": "E-003",
+      "purpose": "只读内容访问接口",
+      "operations": [
+        {
+          "name": "pick",
+          "input": "date, count",
+          "output": "items[]"
+        },
+        {
+          "name": "source_of",
+          "input": "char_id",
+          "output": "citation"
+        }
+      ]
+    }
+  ],
+  "acceptance": [
+    {
+      "req_id": "R-001",
+      "statement": "单次会话满 15 分钟后立即结束，且应用内无法解除",
+      "strength": "hard",
+      "criteria": [
+        "满 15 分钟会话终止",
+        "终止后需家长侧操作才能再次开始"
+      ]
+    },
+    {
+      "req_id": "R-002",
+      "statement": "每个字的字形、读音与来源在内容包中可核验",
+      "strength": "hard",
+      "criteria": [
+        "内容包每条记录含出处字段",
+        "抽样 50 字读音与字典一致"
+      ]
+    },
+    {
+      "req_id": "R-003",
+      "statement": "主流程不依赖文字理解，仅用图形与语音引导",
+      "strength": "hard",
+      "criteria": [
+        "关闭文字标签仍可完成一轮学习",
+        "无人指导下能进入下一题"
+      ]
+    },
+    {
+      "req_id": "R-004",
+      "statement": "本地记录已接触字词并提供家长概览视图",
+      "strength": "soft",
+      "criteria": [
+        "家长视图列出已学字词与日期",
+        "概览一屏内可读完"
+      ]
+    },
+    {
+      "req_id": "R-005",
+      "statement": "运行期不产生任何外部网络请求",
+      "strength": "hard",
+      "criteria": [
+        "抓包确认零出站",
+        "飞行模式下功能完整"
+      ]
+    },
+    {
+      "req_id": "R-006",
+      "statement": "内容按难度分层且可切换",
+      "strength": "soft",
+      "criteria": [
+        "至少两档难度",
+        "切换后不丢失已有进度"
+      ]
+    },
+    {
+      "req_id": "R-007",
+      "statement": "间隔复习后仍能再认所学字",
+      "strength": "soft",
+      "criteria": [
+        "7 日后抽 10 字再认正确率 ≥70%"
+      ]
+    }
+  ],
+  "milestones": [
+    {
+      "id": "M-001",
+      "deliverable": "可独立完成的一轮学习",
+      "verifies_reqs": [
+        "R-003",
+        "R-001"
+      ],
+      "exit_criteria": "无人指导下完成一轮，且到点锁定生效"
+    },
+    {
+      "id": "M-002",
+      "deliverable": "内容出处可查与家长概览",
+      "verifies_reqs": [
+        "R-002",
+        "R-004"
+      ],
+      "exit_criteria": "任一字可查到出处，概览一屏读完"
+    }
+  ],
+  "measurements": [
+    {
+      "req_id": "R-001",
+      "driver_id": "D-001",
+      "method": "会话计时日志核查",
+      "verifiable": true,
+      "proxy": ""
+    },
+    {
+      "req_id": "R-002",
+      "driver_id": "D-002",
+      "method": "内容包出处字段抽检 50 条",
+      "verifiable": true,
+      "proxy": ""
+    },
+    {
+      "req_id": "R-003",
+      "driver_id": "D-003",
+      "method": "无文字引导可用性实测",
+      "verifiable": true,
+      "proxy": ""
+    },
+    {
+      "req_id": "R-007",
+      "driver_id": "D-004",
+      "method": "7 日后家长本地抽检 10 字",
+      "verifiable": false,
+      "proxy": "由家长本地抽检代替客观上报"
+    },
+    {
+      "req_id": "R-005",
+      "driver_id": "D-005",
+      "method": "抓包核查",
+      "verifiable": true,
+      "proxy": ""
+    },
+    {
+      "req_id": "R-006",
+      "driver_id": "D-006",
+      "method": "难度档位切换测试",
+      "verifiable": true,
+      "proxy": ""
+    }
+  ],
+  "adrs": [
+    {
+      "id": "ADR-001",
+      "status": "accepted",
+      "decision": "采用内容包化 + 间隔复习调度（O-002），内容包内置并携带出处字段，进度仅存本机",
+      "negative_consequences": [
+        "间隔复习需要每日打开，漏几天效果下降明显",
+        "内容包内置导致可学字量有上限",
+        "零收集要求使得任何统计都不能上传，效果无法客观验证"
+      ]
+    }
+  ],
+  "excluded": {
+    "as_is": "not_provided",
+    "effort": "not_provided",
+    "schedule": "not_provided",
+    "resources": "not_provided"
+  },
+  "feedback": {
+    "channel": "PLAN_FEEDBACK",
+    "required_fields": [
+      "handoff_id",
+      "design_hash",
+      "element_id",
+      "kind",
+      "evidence"
+    ],
+    "kinds": [
+      "infeasible",
+      "design_conflict",
+      "estimate_blowup"
+    ]
+  }
+}

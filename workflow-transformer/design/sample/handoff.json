@@ -1,1 +1,245 @@
-{"contract_version": "1.0", "design_id": "D-ff2fd8c4", "design_hash": "sha256:ff2fd8c482031661", "approved_by": "human", "goal": "在两秒内把一个想法记下来，数据始终留在本机，零运维。", "out_of_scope": ["多人协作与权限", "自动云同步（见 T-001 的处置）", "富文本编辑器"], "elements": [{"id": "E-001", "name": "note-cli", "kind": "container", "responsibility": "单一可执行入口，负责参数解析与子命令分发", "source_reqs": ["R-001", "R-003"], "depends_on": [], "design_invariants": ["原始文件永不被 export 修改", "运行期不产生任何出站连接"]}, {"id": "E-002", "name": "capture-ui", "kind": "component", "responsibility": "捕获输入并即时落盘，无保存按钮", "source_reqs": ["R-001"], "depends_on": ["E-003", "E-004"], "design_invariants": ["原始文件永不被 export 修改", "运行期不产生任何出站连接"]}, {"id": "E-003", "name": "store", "kind": "component", "responsibility": "一笔记一文件的读写与追加", "source_reqs": ["R-002", "R-004"], "depends_on": [], "design_invariants": ["原始文件永不被 export 修改", "运行期不产生任何出站连接"]}, {"id": "E-004", "name": "note-file", "kind": "data", "responsibility": "markdown 文件，携带最小 frontmatter", "source_reqs": ["R-004"], "depends_on": [], "design_invariants": ["原始文件永不被 export 修改", "运行期不产生任何出站连接"]}, {"id": "E-005", "name": "read-api", "kind": "interface", "responsibility": "对内部组件暴露读取与遍历能力", "source_reqs": ["R-004"], "depends_on": [], "design_invariants": ["原始文件永不被 export 修改", "运行期不产生任何出站连接"]}, {"id": "E-006", "name": "export", "kind": "component", "responsibility": "把选定笔记打包为单文件 HTML", "source_reqs": ["R-004"], "depends_on": ["E-003"], "design_invariants": ["原始文件永不被 export 修改", "运行期不产生任何出站连接"]}], "interfaces": [{"id": "E-005", "provider": "E-003", "consumer": "E-006", "purpose": "对内部组件暴露读取与遍历能力", "operations": [{"name": "list", "input": "filter", "output": "note_refs[]"}, {"name": "read", "input": "note_ref", "output": "markdown"}]}], "acceptance": [{"req_id": "R-001", "statement": "冷启动到可输入的状态延迟低于 1 秒", "strength": "soft", "criteria": ["冷启动 P95 < 1s", "输入框自动获得焦点，无需额外点击"]}, {"req_id": "R-002", "statement": "运行期不产生任何出站网络连接", "strength": "hard", "criteria": ["运行时无出站连接（可用 strace 验证）", "数据目录可整目录离线迁移"]}, {"req_id": "R-003", "statement": "单文件或单目录部署，无外部服务依赖", "strength": "hard", "criteria": ["解压即用，无需安装步骤", "不监听任何端口"]}, {"req_id": "R-004", "statement": "笔记以纯文本存盘，并可导出为手机可读的静态副本", "strength": "soft", "criteria": ["任意编辑器可直接打开笔记文件", "可一次性导出为单文件 HTML 供手机查看"]}], "milestones": [{"id": "M-001", "deliverable": "能记能存的最小闭环", "verifies_reqs": ["R-001", "R-002"], "exit_criteria": "冷启动 P95 < 1s 实测通过，且运行期无出站连接"}, {"id": "M-002", "deliverable": "导出与离线迁移", "verifies_reqs": ["R-003", "R-004"], "exit_criteria": "解压即用，导出的 HTML 在手机上可正常阅读"}], "measurements": [{"req_id": "R-001", "driver_id": "D-001", "method": "冷启动到可输入的 P95 延迟 实测", "verifiable": true, "proxy": ""}, {"req_id": "R-002", "driver_id": "D-002", "method": "运行期出站连接数 实测", "verifiable": true, "proxy": ""}, {"req_id": "R-003", "driver_id": "D-003", "method": "外部服务依赖数量 实测", "verifiable": true, "proxy": ""}, {"req_id": "R-004", "driver_id": "D-004", "method": "未来多设备同步的可能性 实测", "verifiable": true, "proxy": ""}], "adrs": [{"id": "ADR-001", "status": "accepted", "decision": "采用单进程 CLI + 纯文件存储（O-001），手机端用手动导出 HTML", "negative_consequences": ["没有倒排索引，十万条以上全文搜索会明显变慢", "手机端需手动导出，存在一次操作摩擦"]}], "excluded": {"as_is": "not_provided", "effort": "not_provided", "schedule": "not_provided", "resources": "not_provided"}, "feedback": {"channel": "PLAN_FEEDBACK", "required_fields": ["handoff_id", "design_hash", "element_id", "kind", "evidence"], "kinds": ["infeasible", "design_conflict", "estimate_blowup"]}}
+{
+  "contract_version": "1.0",
+  "design_id": "D-9612550e",
+  "design_hash": "sha256:9612550e2a94fa95",
+  "approved_by": "human",
+  "goal": "在两秒内把一个想法记下来，数据始终留在本机，零运维。",
+  "out_of_scope": [
+    "多人协作与权限",
+    "自动云同步（见 T-001 的处置）",
+    "富文本编辑器"
+  ],
+  "elements": [
+    {
+      "id": "E-001",
+      "name": "note-cli",
+      "kind": "container",
+      "responsibility": "单一可执行入口，负责参数解析与子命令分发",
+      "source_reqs": [
+        "R-001",
+        "R-003"
+      ],
+      "depends_on": [],
+      "design_invariants": [
+        "原始文件永不被 export 修改",
+        "运行期不产生任何出站连接"
+      ]
+    },
+    {
+      "id": "E-002",
+      "name": "capture-ui",
+      "kind": "component",
+      "responsibility": "捕获输入并即时落盘，无保存按钮",
+      "source_reqs": [
+        "R-001"
+      ],
+      "depends_on": [
+        "E-003",
+        "E-004"
+      ],
+      "design_invariants": [
+        "原始文件永不被 export 修改",
+        "运行期不产生任何出站连接"
+      ]
+    },
+    {
+      "id": "E-003",
+      "name": "store",
+      "kind": "component",
+      "responsibility": "一笔记一文件的读写与追加",
+      "source_reqs": [
+        "R-002",
+        "R-004"
+      ],
+      "depends_on": [],
+      "design_invariants": [
+        "原始文件永不被 export 修改",
+        "运行期不产生任何出站连接"
+      ]
+    },
+    {
+      "id": "E-004",
+      "name": "note-file",
+      "kind": "data",
+      "responsibility": "markdown 文件，携带最小 frontmatter",
+      "source_reqs": [
+        "R-004"
+      ],
+      "depends_on": [],
+      "design_invariants": [
+        "原始文件永不被 export 修改",
+        "运行期不产生任何出站连接"
+      ]
+    },
+    {
+      "id": "E-005",
+      "name": "read-api",
+      "kind": "interface",
+      "responsibility": "对内部组件暴露读取与遍历能力",
+      "source_reqs": [
+        "R-004"
+      ],
+      "depends_on": [],
+      "design_invariants": [
+        "原始文件永不被 export 修改",
+        "运行期不产生任何出站连接"
+      ]
+    },
+    {
+      "id": "E-006",
+      "name": "export",
+      "kind": "component",
+      "responsibility": "把选定笔记打包为单文件 HTML",
+      "source_reqs": [
+        "R-004"
+      ],
+      "depends_on": [
+        "E-003"
+      ],
+      "design_invariants": [
+        "原始文件永不被 export 修改",
+        "运行期不产生任何出站连接"
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "E-005",
+      "provider": "E-003",
+      "consumer": "E-006",
+      "purpose": "对内部组件暴露读取与遍历能力",
+      "operations": [
+        {
+          "name": "list",
+          "input": "filter",
+          "output": "note_refs[]"
+        },
+        {
+          "name": "read",
+          "input": "note_ref",
+          "output": "markdown"
+        }
+      ]
+    }
+  ],
+  "acceptance": [
+    {
+      "req_id": "R-001",
+      "statement": "冷启动到可输入的状态延迟低于 1 秒",
+      "strength": "soft",
+      "criteria": [
+        "冷启动 P95 < 1s",
+        "输入框自动获得焦点，无需额外点击"
+      ]
+    },
+    {
+      "req_id": "R-002",
+      "statement": "运行期不产生任何出站网络连接",
+      "strength": "hard",
+      "criteria": [
+        "运行时无出站连接（可用 strace 验证）",
+        "数据目录可整目录离线迁移"
+      ]
+    },
+    {
+      "req_id": "R-003",
+      "statement": "单文件或单目录部署，无外部服务依赖",
+      "strength": "hard",
+      "criteria": [
+        "解压即用，无需安装步骤",
+        "不监听任何端口"
+      ]
+    },
+    {
+      "req_id": "R-004",
+      "statement": "笔记以纯文本存盘，并可导出为手机可读的静态副本",
+      "strength": "soft",
+      "criteria": [
+        "任意编辑器可直接打开笔记文件",
+        "可一次性导出为单文件 HTML 供手机查看"
+      ]
+    }
+  ],
+  "milestones": [
+    {
+      "id": "M-001",
+      "deliverable": "能记能存的最小闭环",
+      "verifies_reqs": [
+        "R-001",
+        "R-002"
+      ],
+      "exit_criteria": "冷启动 P95 < 1s 实测通过，且运行期无出站连接"
+    },
+    {
+      "id": "M-002",
+      "deliverable": "导出与离线迁移",
+      "verifies_reqs": [
+        "R-003",
+        "R-004"
+      ],
+      "exit_criteria": "解压即用，导出的 HTML 在手机上可正常阅读"
+    }
+  ],
+  "measurements": [
+    {
+      "req_id": "R-001",
+      "driver_id": "D-001",
+      "method": "冷启动到可输入的 P95 延迟 实测",
+      "verifiable": true,
+      "proxy": ""
+    },
+    {
+      "req_id": "R-002",
+      "driver_id": "D-002",
+      "method": "运行期出站连接数 实测",
+      "verifiable": true,
+      "proxy": ""
+    },
+    {
+      "req_id": "R-003",
+      "driver_id": "D-003",
+      "method": "外部服务依赖数量 实测",
+      "verifiable": true,
+      "proxy": ""
+    },
+    {
+      "req_id": "R-004",
+      "driver_id": "D-004",
+      "method": "未来多设备同步的可能性 实测",
+      "verifiable": true,
+      "proxy": ""
+    }
+  ],
+  "adrs": [
+    {
+      "id": "ADR-001",
+      "status": "accepted",
+      "decision": "采用单进程 CLI + 纯文件存储（O-001），手机端用手动导出 HTML",
+      "negative_consequences": [
+        "没有倒排索引，十万条以上全文搜索会明显变慢",
+        "手机端需手动导出，存在一次操作摩擦"
+      ]
+    }
+  ],
+  "excluded": {
+    "as_is": "not_provided",
+    "effort": "not_provided",
+    "schedule": "not_provided",
+    "resources": "not_provided"
+  },
+  "feedback": {
+    "channel": "PLAN_FEEDBACK",
+    "required_fields": [
+      "handoff_id",
+      "design_hash",
+      "element_id",
+      "kind",
+      "evidence"
+    ],
+    "kinds": [
+      "infeasible",
+      "design_conflict",
+      "estimate_blowup"
+    ]
+  }
+}

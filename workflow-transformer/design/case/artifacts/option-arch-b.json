@@ -11,13 +11,13 @@
   "inputs": [
     {
       "artifact_id": "IB-001",
-      "hash": "sha256:297b3190d6444150"
+      "hash": "sha256:00fecd563e5f556d"
     }
   ],
-  "created_at": "2026-12-10T09:57:41.942836+00:00",
+  "created_at": "1970-01-01T00:00:00Z",
   "validation": {
     "passed": true,
-    "graph_hash": "sha256:c74b9be3c0f75f3d"
+    "graph_hash": "sha256:158305030c7013dc"
   },
   "instance": "arch-b",
   "style": "本地量化小模型分类",
@@ -44,19 +44,19 @@
   "serves": [
     {
       "need_id": "N-001",
-      "how": "由方案机制直接支撑"
+      "how": "分类结果同样汇总为月报"
     },
     {
       "need_id": "N-002",
-      "how": "由方案机制直接支撑"
+      "how": "模型自动打类，准确率高于规则"
     },
     {
       "need_id": "N-003",
-      "how": "由方案机制直接支撑"
+      "how": "模型给概率但不给理由，用户难以判断错在哪"
     },
     {
       "need_id": "N-004",
-      "how": "由方案机制直接支撑"
+      "how": "模型在本地推理，数据不出机"
     }
   ]
 }
