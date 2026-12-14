@@ -396,6 +396,24 @@ def change0_content_violations(old, new):
             out.append(f"decider={dec!r} 的 can_express != true ⇒ 违反 I12⑦")
         if dec and ben and dec != ben and not str(node.get("proxy_note", "")).strip():
             out.append(f"decider({dec}) != beneficiary({ben}) 且 proxy_note 为空 ⇒ 违反 I12⑦")
+        # I12⑦ 子句：proxy_note 引用的每个 V-*/N-* id 必须存在、主体字段 == beneficiary，且至少引用一个。
+        if dec and ben and dec != ben:
+            note = str(node.get("proxy_note", ""))
+            voice = {n["id"]: n for n in new.get("nodes", []) if n.get("type") == "VOICE"}
+            need = {n["id"]: n for n in new.get("nodes", []) if n.get("type") == "NEED"}
+            refs = re.findall(r"\b(?:V|N)-\d{3}\b", note)
+            if not refs:
+                out.append(f"proxy_note 未引用任何受益人的 V-*/N-* id ⇒ 违反 I12⑦")
+            for ref in refs:
+                if ref in voice:
+                    holder = voice[ref].get("attributed_to")
+                elif ref in need:
+                    holder = need[ref].get("subject")
+                else:
+                    out.append(f"proxy_note 引用了不存在的 id {ref!r} ⇒ 违反 I12⑦")
+                    continue
+                if holder != ben:
+                    out.append(f"proxy_note 引用的 {ref} 主体为 {holder!r} ≠ beneficiary {ben!r} ⇒ 违反 I12⑦")
         for field in ("question",):
             if not str(node.get(field, "")).strip():
                 out.append(f"{field} 为空 ⇒ 违反 I12⑧")
@@ -892,6 +910,18 @@ class Change0CheckerSelfTest(unittest.TestCase):
             node = [n for n in new["nodes"] if n["id"] == "C-002"][0]
             mutate(node)
             self.assertTrue(change0_content_violations(self._graph(), new), f"{tag} 未被判红")
+
+    def test_i12_vii_proxy_note_reference_fires(self):
+        """I12⑦ 子句：proxy_note 与受益人无关 / 引用不存在的 id ⇒ 必须红（这是 D25 点名的原始反例之一）。"""
+        new = self._carrier()
+        node = [n for n in new["nodes"] if n["id"] == "C-002"][0]
+        node.update({"decider": "SH-001", "beneficiary": "SH-002", "proxy_note": "随便写点什么"})
+        self.assertTrue(any("proxy_note" in v for v in change0_content_violations(self._graph(), new)),
+                        "与受益人无关的 proxy_note 未被判红 ⇒ D25 承诺的反例仍未闭合")
+        new2 = self._carrier()
+        node2 = [n for n in new2["nodes"] if n["id"] == "C-002"][0]
+        node2.update({"decider": "SH-001", "beneficiary": "SH-002", "proxy_note": "依据 V-999"})
+        self.assertTrue(change0_content_violations(self._graph(), new2), "引用不存在的 id 未被判红")
 
     def test_i12_viii_shape_and_reference_fires(self):
         """I12⑧：空串 / 未解析占位符 / 引用不存在的 id ⇒ 三种都必须红。"""

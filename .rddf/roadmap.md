@@ -85,6 +85,8 @@ design-adr012-data-ownership  →  design-projection-hardening  →  design-adr0
 
 | **BL-13** | **值层题的 `info_snapshot_hash` 缺失仍是静默 skipped**：`I12⑨` 只限架构题（偏离 D25 的作用域纪律），而 **I14** 对**每个** `status ≠ pending` 的 CHOICE 求值 ⇒ 值层题缺该字段时，I14 不可判且无人报错（`validate.py` 对它零检查） | architect（ADR-008 侧） | ADR-008 转 `Accepted` 前 | 与 BL-12 同类（**真源/实现缺口**，不属方向性选择 ⇒ 不占 D）；修法与 `ADR-008` I14 的实现同批（`validate.py` 增「非 pending 缺 `info_snapshot_hash` ⇒ FAIL」） | 
 
+| **BL-14** | **值层题的同类字段（`question`/`recommendation.reason`/`flip_condition`/`proxy_note`）无内容判据**：010 §2.1 的 C 类判据**只裁决架构选型题**，值层题（既有 **12 道**）的同名字段既无形态判据也无引用判据 ⇒ 同一张图内两类题的内容可信度判据不对等。本文**无权**替值层题裁决其判据状态（critic 第 7 轮 S3） | architect（ADR-008 / ADR-001 侧） | 与 **BL-13** 同批处理 | 解法候选：把 C 类判据**扩展到值层题**（则既有 6 条非空 `proxy_note` 与既有 `question` 文案会先红 ⇒ 需一次性裁决「值层题题面需要多可信」）；或明文把值层题的这些字段标 `advisory` 并写进发布链的「不可判定 ≠ 通过」 | 
+
 ## 外部待决（architect）
 
 - **尚未起草**：ADR-design-002（执行后端）、ADR-design-004（`created_at` 规范化）、ADR-design-005（handoff 是否 S7 必过）、ADR-design-007（落盘命名空间）。其中 **002 与 004 会实际阻塞 change B / E**。

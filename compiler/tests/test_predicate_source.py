@@ -122,7 +122,7 @@ def table_column_mismatches():
     return bad
 
 
-I12_HEAD = "S4 激活 ①② 与 ⑤ 的 `recommendation` 合取项"
+I12_HEAD = "S4 激活 ①② 与 ⑤ 的 `recommendation` 合取项、⑥⑦⑧"
 I12_TAIL = "`chosen` 合取项与 ③④⑨ 在 G2 之后激活全部"
 
 # 被偏离 D24 作废的旧写法（分号式来自真源，顿号式来自 ADR-009 摘要行）

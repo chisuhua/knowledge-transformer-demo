@@ -363,3 +363,19 @@ oracle 同时给出**选项 F**（确认记录不入图、校验器直读台账�
 **我实测补进 D25 的证据**（oracle 指出的「怎么填都绿」，我逐条复现）：把 `case2` 的题改成 `decider=beneficiary=SH-404`（不存在的主体）、`proxy_note='随便写点什么'`、`question=''` ⇒ **三种畸形状态 `validate.py` 全部判「通过」（FAIL=0）** ⇒ 这些字段确实无任何判据消费 ⇒ D25 必须补判据，而不是补散文。
 
 **新登记的残留**：**BL-12**（真源 P1 的 `o = c.options[c.chosen]` 是 bug —— `chosen` 是字符串不是下标）、**BL-13**（值层题的 `info_snapshot_hash` 缺失仍静默 skipped ⇒ 属 ADR-008 I14 的实现缺口）。
+
+## critic 第 7 轮（D25 / D26 落地审稿）
+
+判定：`REJECT` / `mergeable: no` / `scope_exceeded: false`。**5 个 BLOCKER 全部是我本批自己引入的不一致**（不是既有缺陷），逐条已修：
+
+| # | finding（critic 原话要点） | 处置 |
+|---|---|---|
+| B1 | `recommendation.option` 的**写入者三处不一致**（§1 说内核 / §2.1 与 §7 说 Evaluator / allowlist 的 `conditional_grants` 不含它），且 §2.1 的 A/B/C 表**根本没覆盖它** ⇒ 按 §1 实现内核写它会被鉴权整包拒绝 | **采纳**：`recommendation.option` 归 **C 类**（写入者 = S4 Evaluator）；§1 的 S4 行改写为**三步**（内核 `add_node` 建骨架 → Evaluator `set_field` 写 `recommendation` + C 类四字段 → 内核 `set_field` 写 `default_if_silent`）；§2.1 表**加一列「写入者」**并逐类写死 |
+| B2 | C 类四字段（`question`/`decider`/`beneficiary`/`proxy_note`）**没有合法写入者**：allowlist 的 evaluator 写集只有 `CHOICE.recommendation`，条件写集又只授给 kernel ⇒ Evaluator 写必被拒；而内核写与「不模板化 / 零新造文案」互斥 | **采纳**：allowlist 加**第二条**条件化写集（`writer=evaluator` ∧ **P7** ⇒ C 类四字段），与 kernel 那条并列；§2.1 与 §7 同步（Evaluator 写 C 类、内核写 A 类） |
+| B3 | §8 声称已在 patch-protocol 补「两个信封的顺序」与「重评时 `default` 同批重抄」，**实测全文没有** ⇒ **假完成** | **采纳**：patch-protocol §3 真落**两步序列**（三步 + 重评同批重抄 + 「同一提交只允许一个 `role`」⇒ 三个信封）；§8 该行改成与实际一致 |
+| B4 | 激活阶段的**四处落点未真正同形、且守卫规格与实现脱钩**：stage-validation S4 行漏「⑥⑦⑧」；§11 **G-i 的规范串仍是旧口径**（无 ⑨、无「、⑥⑦⑧」）⇒ 按 §11 规格实现的守卫会立刻误红；且守卫**不钉**新增的激活位 | **采纳**：把规范串与实现**同时**扩到含「、⑥⑦⑧」/「③④⑨」，四处落点全部逐字同形（真源 P5.2 / 010 §4 / 009 摘要 / 阶段矩阵 S4 行）；守卫常量 `I12_HEAD`/`I12_TAIL` 同步 ⇒ 任一处不同步其余时守卫红 |
+| B5 | 「`proxy_note` 只准引用受益人的 `V-*`/`N-*` id」**没有可判载体** ⇒ D25 用来证明「必须补判据」的三个原始反例之一（填与受益人无关的 `proxy_note`）在落盘后的判据下**仍判绿** ⇒ 「判据面已补齐」不成立 | **采纳**：升为 **I12⑦ 的子句**（每个被引 id 必须存在 + 主体字段 == `beneficiary` + **至少引用一个**），§2.1 / AC11 / proposal `AC-C0-9` / 夹具侧守卫同步；并补反例自检（与受益人无关的 `proxy_note`、引用不存在的 id） |
+
+**SHOULD_FIX / NIT 逐条处置**：① §2.1 表头补「D25 与 D26 互为前置、须同批生效」（D25 给写权、D26 给值规则 ⇒ 缺任一条则载体不可实施）+ ADR-001 D25 归属格对称补句；② `advisory` 的用法措辞改为「**语义正确性**标 advisory」（并明写「不得读成 C 类不受任何判据约束」）⇒ 原措辞「无图侧判据」与 AC11/I12⑧ 自相矛盾；③ 「与既有 12 道值层题同等待遇」是替值层题裁决 ⇒ 改为**范围声明**「本文只裁决架构选型题的 C 类字段」，值层题同类字段无内容判据**单独登记 BL-14**；④ 条件写集去掉 `options[].impact[]`（**D22**：架构题 `impact[]` 固定为空 ⇒ 省略即可，授它等于掏空 D22 的唯一执行手段）并把 `impact[]` 在三类表里单独一行；⑤ 既有非空 `proxy_note` 是 **6 条**不是 4 条（`case3:300/346` 也有）⇒ 三处清单改齐（结论不变：作用域仍限 P7）；⑥ 「`skipped` 如何传到 S7 发布门、谁在哪一阶段判」补一句（与 **BL-13** 同族）；⑦ `proxy_note` 的主体字段映射**我原先写错**（`V` 用 `source`）—— 实测 VOICE 的主体字段是 **`attributed_to`**（`source` 是出处；语料里两者同值是巧合），已改并给出处（schema 的 VOICE / NEED 分支 `required`）；⑧ **我上一轮在 patch-protocol 的编辑把句子截断了**（`…见 D19）s_set`）。`）⇒ 已修。
+
+**本轮教训（记下来）**：D25/D26 的落地 diff 大（约 12 个文件），而**三处"谁写这个字段"的表述**在 §1 / §2.1 / §7 / allowlist 四处各写一遍 ⇒ 我只统一了三处就提交 ⇒ critic 直接抓到第四处。⇒ **教训：凡"同一事实出现在 ≥3 处"的判据，落盘前必须先 `grep` 出全部落点再逐处改**（本仓已有同型教训：§8 清单、谓词真源、偏离表的引用点）。

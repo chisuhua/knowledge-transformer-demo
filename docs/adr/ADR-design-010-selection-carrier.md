@@ -43,7 +43,7 @@
 
 | 时机 | 动作 |
 |---|---|
-| **S4 末（单次内核动作）** | `add_node` 创建该 CHOICE（`status=pending`）＋ 写入派生的 `options[]`（= 该图 `OPTION` 全集）＋ 写 `recommendation.option` |
+| **S4 末（三步，见 patch-protocol §3 的两步序列）** | ① **内核 `add_node`**：建该 CHOICE（`id` + 派生的 `options[]`（= 该图 `OPTION` 全集）+ `deadline_stage` + `status=pending`）② **Evaluator `set_field`**：写 `recommendation`（含 `option`/`reason`/`flip_condition`）与 C 类四字段（`question`/`decider`/`beneficiary`/`proxy_note`）③ **内核 `set_field`**：写 `default_if_silent` := `recommendation.option`（**定义式**，此时 `recommendation` 已存在） |
 | G2 | 写 `chosen`（∈ `OPTION.id`）与 `status` |
 
 候选集合的登记不单独设「S3 末」步骤（无载体、重放不可见），统一并入 S4 这一次内核写入。
@@ -74,13 +74,13 @@
 
 ### 2.1 节点自身字段的三类归属（偏离 **D25** / **D26**）
 
-架构选型题**节点自身**的字段按性质分三类，**每类配不同的判据载体**；混成一类会让每种坏法都失去判据。
+架构选型题**节点自身**的字段按性质分三类，**每类配不同的判据载体**；混成一类会让每种坏法都失去判据。⚠️ **D25 与 D26 互为前置、须同批生效**：**D25** 给 `default_if_silent` 的**写权**（内核）与 C 类四字段的**写权**（Evaluator），**D26** 给它的**值规则**（`default_if_silent` := `recommendation.option`）与 `status` 口径 ⇒ **缺任一条 ⇒ 该字段无写权或无值规则 ⇒ 载体不可实施**。
 
-| 类 | 字段 | 判据载体 | 规则 |
-|---|---|---|---|
-| **A 机械派生** | `id`、`options[]` 四字段、`deadline_stage`、`default_if_silent` | **AC5**（夹具 == 规则输出） | `id` = 重开时按 **P7** 复用既有架构题的 id，否则**从 `C-001` 起**取该图未占用的最小号（**不得 `C-000`**）；覆写用 `set_field`（协议无 `remove_node`）⇒ `pending` 期间 **I12③ 不激活**（`chosen` 无法清空，G2 必然覆写）。`deadline_stage` = `GATE2`。`default_if_silent` := `recommendation.option`（**定义式**，见 D26） |
-| **B 事件写入** | `chosen`、`status`、`info_snapshot_hash` | **AC9**（仅凭 `events.jsonl` + `raw/` 可重建）+ **I12⑨** | 内核专属（allowlist `kernel_only_fields` 已含后三者）。`status` 的口径见 D26（`defaulted` **仅当** G2 事件 `basis=self_approved`） |
-| **C 语义内容** | `question`、`recommendation.reason`、`recommendation.flip_condition`、`decider`、`beneficiary`、`proxy_note` | **AC11**（形态 + 引用完整性）+ **I12⑦**（主体准入）+ **AC9**（重放一致） | **不模板化**：由 **S4 Evaluator** 写，与它已在写的 `recommendation` 同作者、同时点、同一 `kernel_writes` 载荷 ⇒ **零新造文案、单一真源**；代价 = AC5 不再对它们断言「等于规则输出」，改由 AC11/AC9 承担 |
+| 类 | 字段 | **写入者** | 判据载体 | 规则 |
+|---|---|---|---|---|
+| **A 机械派生** | `id`、`options[]` 的 `option_id`/`label`/`difference`/`consequence`、`options[].impact[]`（**省略或恒为 `[]`**，见 **D22**）、`deadline_stage`、`default_if_silent` | **内核**（条件化写集 `writer=kernel` ∧ 节点满足 **P7**） | **AC5**（夹具 == 规则输出） | `id` = 重开时按 **P7** 复用既有架构题的 id，否则**从 `C-001` 起**取该图未占用的最小号（**不得 `C-000`**）；覆写用 `set_field`（协议无 `remove_node`）⇒ `pending` 期间 **I12③ 不激活**（`chosen` 无法清空，G2 必然覆写）。`deadline_stage` = `GATE2`。`default_if_silent` := `recommendation.option`（**定义式**，见 D26） |
+| **B 事件写入** | `chosen`、`status`、`info_snapshot_hash` | **内核**（`kernel_only_fields`，无条件） | **AC9**（仅凭 `events.jsonl` + `raw/` 可重建）+ **I12⑨** | 内核专属。`status` 的口径见 D26（`defaulted` **仅当** G2 事件 `basis=self_approved`） |
+| **C 语义内容** | `recommendation.option`、`recommendation.reason`、`recommendation.flip_condition`、`question`、`decider`、`beneficiary`、`proxy_note` | **S4 Evaluator**（`recommendation` 已在 `roles.evaluator` 内；C 类四字段走条件化写集 `writer=evaluator` ∧ 节点满足 **P7**） | **AC11**（形态 + 引用完整性）+ **I12⑦**（主体准入）+ **AC9**（重放一致） | **不模板化**：由 S4 Evaluator 写，与它已在写的 `recommendation` 同作者、同时点、同一 `kernel_writes` 载荷 ⇒ **零新造文案、单一真源**；代价 = AC5 不再对它们断言「等于规则输出」，改由 AC11/AC9 承担 |
 
 **C 类的判据只到「形态 + 引用 + 准入」，不声称语义正确**（与既有 12 道值层题同等待遇；它们的 `question`/`reason`/`flip_condition` 同样无内容判据）：
 
@@ -88,10 +88,10 @@
 |---|---|
 | `question`、`recommendation.reason`、`recommendation.flip_condition` | `strip() != ""`；不含未解析占位符（正则 `\{[^}]*\}` 无残留）；文中出现的 `O-\d{3}` / `SH-\d{3}` / `V-\d{3}` / `N-\d{3}` 字面量**必须存在** |
 | `decider`、`beneficiary` | ∈ `SH.id`；`decider` 对应 SH 的 `can_express == true` |
-| `proxy_note` | `decider == beneficiary` ⇒ 可空；`decider != beneficiary` ⇒ 非空，且**只准引用受益人的 `V-*` / `N-*` id**（`N` 用 `subject`、`V` 用 `source`/`attributed_to`），被引 id 必须存在且其主体字段 == `beneficiary` |
+| `proxy_note` | `decider == beneficiary` ⇒ 可空；`decider != beneficiary` ⇒ 非空，且**只准引用受益人的 `V-*` / `N-*` id**，被引 id 必须存在且其**主体字段** == `beneficiary`（`N` 用 `subject`、`V` 用 **`attributed_to`** —— `source` 是出处不是主体；出处 = `graph.schema.json` 的 VOICE 分支 `required` 与 NEED 分支 `required`），且**至少引用一个**受益人的 id ⇒ 本条已升为 **I12⑦ 的子句**（不是散文承诺），夹具侧由 `test_landing_order.py` 断言 |
 
-> ⚠️ **`proxy_note` 引用判据的作用域必须限 P7**：既有 4 条非空 `proxy_note`（`case2:292/338/384`、`case4:396`）**不含**任何 id ⇒ 全局生效会把它们判红，而 **AC-C0-8 禁止改动既有节点** ⇒ 死锁。值层题的 `proxy_note` **维持现状（无内容判据）**。
-> ⚠️ **其余内容标 `advisory`**（无图侧判据，AC9 只保重放一致）——沿用 ADR-008 的先例，不新造语义；**「不可判定 ≠ 通过」**：S7 发布链上存在未满足的 `[advisory]` 依赖 ⇒ 一律判**不可发布**。
+> ⚠️ **`proxy_note` 引用判据的作用域必须限 P7**：既有 **6 条**非空 `proxy_note`（`case2:292/338/384`、`case3:300/346`、`case4:396`）**不含**任何 id ⇒ 全局生效会把它们判红，而 **AC-C0-8 禁止改动既有节点** ⇒ 死锁。值层题的 `proxy_note` **维持现状（无内容判据）**。
+> ⚠️ **其余内容的「语义正确性」标 `advisory`**（⚠️ **不得**读成「C 类不受任何判据约束」——形态与引用仍由 AC11/I12⑦⑧ 判，AC9 另保重放一致）——沿用 ADR-008 §9.6 的先例，不新造语义；**「不可判定 ≠ 通过」**：S7 发布链上存在未满足的 `[advisory]` 依赖 ⇒ 一律判**不可发布**。⚠️ **本文只裁决架构选型题的 C 类字段**；值层题同类字段**无内容判据**这一事实登记为 **BL-14**（与 **BL-13** 同族）—— 本文无权替值层题裁决其判据状态。
 
 **写权载体（偏离 D25 的第一项）**：`compiler/domains/design/role_write_allowlist.json` 的写集是**字段级、无节点实例条件**的 ⇒ 表达不了「内核仅对架构题可写」。⇒ 本次落地**新增条件化写集**（数据形状，判定逻辑仍在域实现，遵 ADR-011 §1）：`writer = kernel` ∧ 节点满足 **P7** ⇒ 内核可写 `id` / `options[]` 全子字段（`option_id`/`label`/`difference`/`consequence`/`impact[]`）/ 六个节点级字段。**值层题的同名字段维持 specifier / driver 不变**（时序正确，不该被一并改判）。⇒ 该形状的**实现**属 change `design-e2e-runtime`；本条只把**规格**写死。
 
@@ -107,7 +107,7 @@ I12①、投影器取载体、`apply_patch` 的内核专属写权判定，**三�
 
 | 编号 | 判定 | 激活阶段 |
 |---|---|---|
-| **I12** | ① 满足定义 D 的 CHOICE 恰有一个（0 ⇒ 见 §6；>1 ⇒ FAIL→BLOCKED）；② `recommendation.option ∈ OPTION.id`；③ `status≠pending` 时 `chosen ∈ OPTION.id` 且属于该题 `options[].option_id`；④ **`chosen` 经 `selected_as` 指向的那个 ADR，其架构决策归属由该 ADR 反查确定**——可机判口径：`chosen --selected_as--> ADR_x`，且**不存在**另一个 OPTION `≠ chosen` 也 `selected_as` 到 `ADR_x`；即「同一 ADR 不得同时选中两个架构候选」；⑤ **`recommendation.option ∉ V_cur(当前图)` 且 `chosen ∉ V_cur(当前图)`**（`V_cur` 的真源见 `docs/architecture/design-e2e-predicates.md` **P2c**；**按当前图求值** ⇒ `rejected_in` 生成后义务**不消失**，reopen 后换选到被违反的候选同样拦下）= ADR-009「I8 > 条件4 > 条件6」优先级在图上的表达。**注意 ⑤ 与披露侧的分工**：本文不再判「题内含被违反候选」——那在 D24 之后是**被强制的配置**；「谁必须进不可选清单」由 **P2**（快照图口径）承担，归 009 条件 4 与 ADR-008 I14；**⑥** `default_if_silent == recommendation.option`（**等式**，非「∉ V_cur」——后者是 ⑤ 的推论；夹具写 `recommendation=O-001` + `default=O-002`（两者都合法）当前**全绿**，等式才咬得住）；**⑦** 主体准入：`decider`/`beneficiary` ∈ `SH.id` 且 `decider` 的 SH `can_express == true`，且 `decider != beneficiary` ⇒ `proxy_note.strip() != ""`；**⑧** C 类形态：`question`/`recommendation.reason`/`recommendation.flip_condition` 非空、无未解析占位符、引用的 `O-\d{3}`/`SH-\d{3}`/`V-\d{3}`/`N-\d{3}` 存在；**⑨** 架构题（非 pending）必须有 `info_snapshot_hash`（否则 **I14** 对该题不可判 ⇒ 静默 skipped）。**⑥⑦⑧ 的作用域限满足 P7 的 CHOICE**（值层题维持现状） | S4 激活 ①② 与 ⑤ 的 `recommendation` 合取项、⑥⑦⑧；`chosen` 合取项与 ③④⑨ 在 G2 之后激活全部（物化即知推荐是否命中被违反候选） |
+| **I12** | ① 满足定义 D 的 CHOICE 恰有一个（0 ⇒ 见 §6；>1 ⇒ FAIL→BLOCKED）；② `recommendation.option ∈ OPTION.id`；③ `status≠pending` 时 `chosen ∈ OPTION.id` 且属于该题 `options[].option_id`；④ **`chosen` 经 `selected_as` 指向的那个 ADR，其架构决策归属由该 ADR 反查确定**——可机判口径：`chosen --selected_as--> ADR_x`，且**不存在**另一个 OPTION `≠ chosen` 也 `selected_as` 到 `ADR_x`；即「同一 ADR 不得同时选中两个架构候选」；⑤ **`recommendation.option ∉ V_cur(当前图)` 且 `chosen ∉ V_cur(当前图)`**（`V_cur` 的真源见 `docs/architecture/design-e2e-predicates.md` **P2c**；**按当前图求值** ⇒ `rejected_in` 生成后义务**不消失**，reopen 后换选到被违反的候选同样拦下）= ADR-009「I8 > 条件4 > 条件6」优先级在图上的表达。**注意 ⑤ 与披露侧的分工**：本文不再判「题内含被违反候选」——那在 D24 之后是**被强制的配置**；「谁必须进不可选清单」由 **P2**（快照图口径）承担，归 009 条件 4 与 ADR-008 I14；**⑥** `default_if_silent == recommendation.option`（**等式**，非「∉ V_cur」——后者是 ⑤ 的推论；夹具写 `recommendation=O-001` + `default=O-002`（两者都合法）当前**全绿**，等式才咬得住）；**⑦** 主体准入：`decider`/`beneficiary` ∈ `SH.id` 且 `decider` 的 SH `can_express == true`，且 `decider != beneficiary` ⇒ `proxy_note.strip() != ""` **且 `proxy_note` 引用的每个 `V-*`/`N-*` id 必须存在、其主体字段（`N` 的 `subject` / `V` 的 `attributed_to`）== `beneficiary`、且至少引用一个受益人的 id**；**⑧** C 类形态：`question`/`recommendation.reason`/`recommendation.flip_condition` 非空、无未解析占位符、引用的 `O-\d{3}`/`SH-\d{3}`/`V-\d{3}`/`N-\d{3}` 存在；**⑨** 架构题（非 pending）必须有 `info_snapshot_hash`（否则 **I14** 对该题不可判 ⇒ 静默 skipped）。**⑥⑦⑧ 的作用域限满足 P7 的 CHOICE**（值层题维持现状） | S4 激活 ①② 与 ⑤ 的 `recommendation` 合取项、⑥⑦⑧；`chosen` 合取项与 ③④⑨ 在 G2 之后激活全部（物化即知推荐是否命中被违反候选） |
 | **I13** | `∀ ADR --relaxes--> REQ`：**先从图侧独立导出期望集** = **P1** `E_disclose` 在该 REQ 上的投影（`E_disclose` 的**唯一权威定义见 `docs/architecture/design-e2e-predicates.md` P1**；其推导**不按 `strength` 过滤**——硬/软都产出期望；字段名映射 `c.id`↔`choice`、`im.req_id`↔`req` 见 P1），得 `{choice, chosen_option_id, req, effect}`；再要求台账当前有效 `g2_rev` 的 `confirmed_conflicts[]` 中存在**逐字段相等**的指纹；`basis` 是否被接受**由 P4 白名单按 REQ 强度裁决**；`REQ.strength` 与 EXT 支撑链**按图重算**，禁止采信台账自报值 | 仅 **S7 终态**（激活阶段见 P5.2） |
 
 **CB5 的修法（v3 → v4）**：v3 在期望集推导里加了 `strength=hard` 过滤，导致「软 REQ 的合法放宽」要么被判 FAIL（字面读）、要么完全无人核验（宽读），两者都与 **P4** 的白名单不一致。v4 **去掉该过滤**，强度差异只在 `basis` 准入这一步体现；软 REQ 缺确认使用独立错误码 **`RELAX_CONFIRMATION_MISSING`**（区别于 `MISSING_ARCH_SELECTION`）。
@@ -134,7 +134,7 @@ python3 design/validate.py <graph.json> [--stage <S0..S7|G1|G2>] [--events <path
 | **S4 物化时 `recommendation.option ∈ V_cur(当前图)`**（推荐命中被违反候选；`V_cur` = 全部候选是其退化情形） | FAIL **`ARCH_RECOMMENDATION_VIOLATED`** ⇒ 回 **S4 EVALUATE** 重评（阶段内 ≤2 轮后升级人工）；**不 reopen G2、不消耗用户额度、不得降级为 WARN 后任选一项**；重评后仍无合法项（`V_cur = OPTION` 全集）⇒ 走 ADR-009 决策三「需求级冲突」回 G1 |
 | **G2 时 `chosen ∈ V_cur(当前图)`** | FAIL `MISSING_ARCH_SELECTION` 的选定分支（同码不同 `affected.reason`，与「缺 `chosen`」区分开）⇒ G2 重新呈现并换选，**不 reopen G2** |
 | **S4 物化时该图不存在 `can_express == true` 的 SH**（⇒ 主体无从取） | FAIL **`ARCH_SUBJECT_UNDERIVABLE`** ⇒ 回退 = **回 S1 / G1 补 SH** 或人工裁决（不消耗用户额度）；⚠️ **不是** I12① 的 `BLOCKED`（两者混用会把「无主体」误报成「多架构」） |
-| 架构题 `status = defaulted`，但其 G2 事件 `basis ≠ self_approved`（或**未带 `--events`**） | **记 `skipped`**，该题**不可发布**（图内 `defaulted` 与 `silent_default` 不可区分 ⇒ 无台账即未判；**不得**判通过，偏离 D26） |
+| 架构题 `status = defaulted`，但其 G2 事件 `basis ≠ self_approved`（或**未带 `--events`**） | **记 `skipped`**，该题**不可发布**（图内 `defaulted` 与 `silent_default` 不可区分 ⇒ 无台账即未判；**不得**判通过，偏离 D26）。**传递路径**：该 `skipped` 由 **G2 阶段的校验**产生 ⇒ **S7 发布门读该题的 `skipped` 状态**（与 I13 的 `skipped` 同一通道，§6 末行纪律）⇒ 只要有一道架构题处于 `skipped`，S7 即判**不可发布**；判定者 = S7 的发布链校验器（实现属 change `design-gate-machine`） |
 | 该图 `OPTION` 节点数 < 2 | 无法物化（schema `options.minItems = 2`）⇒ **不建该题**，按「满足 D 的 CHOICE = 0」走上两行的既有分支，不得凭空补一个假候选凑数 |
 | S5/S6/S7 缺该 CHOICE 或其 `chosen` | FAIL `MISSING_ARCH_SELECTION` |
 | S7 存在 `relaxes` 但缺对应确认 | FAIL `RELAX_CONFIRMATION_MISSING` |
@@ -144,7 +144,7 @@ v3 曾写「S5 的 `relaxes` 写入须引用 G2 事件序号，由 `apply_patch`
 
 ### 7. 权限
 
-**写权按「节点类别」而非「字段」判定**（偏离 **D25**）：内核**仅对满足 P7 的架构选型题**可写该节点的 `id` / `options[]` 全子字段 / `question` / `deadline_stage` / `default_if_silent` / `decider` / `beneficiary` / `proxy_note`；**值层题的同名字段维持 specifier / driver**。`chosen` / `status` / `info_snapshot_hash` 仍**内核专属**（allowlist `kernel_only_fields`）。⚠️ **`recommendation` 由 S4 Evaluator 写**（它本就在 S4 写 `assesses` 与 `recommendation`）——本文旧文「`recommendation` 仅内核可写」与 `role_write_allowlist.json` 的现状冲突（allowlist 判 evaluator），本版以 **Evaluator** 为准并同步该数据文件。内核建节点须以 `add_node` 形态写入 `kernel_writes`，以支撑无 LLM 重放（**含 `question`/`proxy_note` 等 C 类内容** ⇒ AC9 覆盖它们）。
+**写权按「节点类别」而非「字段」判定**（偏离 **D25**）：**内核**与 **S4 Evaluator** 各有一份**条件化写集**（`writer` ∧ 节点满足 **P7**）—— 内核写 A 类与 `default_if_silent`，Evaluator 写 C 类（`recommendation` 与四字段）； `id` / `options[]` 全子字段 / `question` / `deadline_stage` / `default_if_silent` / `decider` / `beneficiary` / `proxy_note`；**值层题的同名字段维持 specifier / driver**。`chosen` / `status` / `info_snapshot_hash` 仍**内核专属**（allowlist `kernel_only_fields`）。⚠️ **`recommendation` 由 S4 Evaluator 写**（它本就在 S4 写 `assesses` 与 `recommendation`）——本文旧文「`recommendation` 仅内核可写」与 `role_write_allowlist.json` 的现状冲突（allowlist 判 evaluator），本版以 **Evaluator** 为准并同步该数据文件。内核建节点须以 `add_node` 形态写入 `kernel_writes`，以支撑无 LLM 重放（**含 `question`/`proxy_note` 等 C 类内容** ⇒ AC9 覆盖它们）。
 
 ## 选项对比表
 
@@ -188,7 +188,7 @@ v3 曾写「S5 的 `relaxes` 写入须引用 G2 事件序号，由 `apply_patch`
 - [ ] **AC7** 不传新参数时 34 项回归逐字节不变且全绿。
 - [ ] **AC8** 阶段感知四条缺失语义分别命中不同错误码；S7 发布链上 `I13=skipped` ⇒ 不可发布。
 - [ ] **AC9** 内核 `add_node` 记入 `kernel_writes`，仅凭 `events.jsonl` + `raw/` 可重建该 CHOICE —— **包括 B 类（`chosen`/`status`/`info_snapshot_hash`）与 C 类（`question`/`recommendation.reason`/`flip_condition`/`decider`/`beneficiary`/`proxy_note`）**全部字段**（不是只重建 `options[]`）；C 类内容由 S4 Evaluator 写 ⇒ 与 `recommendation` 同一载荷。
-- [ ] **AC11 C 类形态与引用完整性（作用域限满足 P7 的 CHOICE）**：架构选型题的 `question` / `recommendation.reason` / `recommendation.flip_condition` **非空**、无未解析占位符（正则 `\{[^}]*\}` 无残留）、文中出现的 `O-\d{3}` / `SH-\d{3}` / `V-\d{3}` / `N-\d{3}` 字面量**必须存在**；`decider` / `beneficiary` ∈ `SH.id` 且 `decider` 对应 SH 的 `can_express == true`；`decider != beneficiary` ⇒ `proxy_note.strip() != ""` 且其引用的 `V-*` / `N-*` id 存在且主体 == `beneficiary`。**反例自检**：每条各一个合成反例（空串 / 未解析占位符 / 引用不存在的 id / `SH-404` / `can_express=false` 的 decider / 与受益人无关的 `proxy_note`）⇒ 必须红。⚠️ **不得全局化**：既有 4 条非空 `proxy_note`（`case2:292/338/384`、`case4:396`）不含 id ⇒ 全局化会把它们判红，而 **AC-C0-8 禁止改动既有节点** ⇒ 死锁。
+- [ ] **AC11 C 类形态与引用完整性（作用域限满足 P7 的 CHOICE）**：架构选型题的 `question` / `recommendation.reason` / `recommendation.flip_condition` **非空**、无未解析占位符（正则 `\{[^}]*\}` 无残留）、文中出现的 `O-\d{3}` / `SH-\d{3}` / `V-\d{3}` / `N-\d{3}` 字面量**必须存在**；`decider` / `beneficiary` ∈ `SH.id` 且 `decider` 对应 SH 的 `can_express == true`；`decider != beneficiary` ⇒ `proxy_note.strip() != ""`，且其引用的**每个** `V-*` / `N-*` id **必须存在**、其**主体字段**（`N` 的 `subject` / `V` 的 **`attributed_to`**——`source` 是出处不是主体）**== `beneficiary`**，且**至少引用一个**受益人的 id（= **I12⑦ 子句**，非散文承诺）。**反例自检**：每条各一个合成反例（空串 / 未解析占位符 / 引用不存在的 id / `SH-404` / `can_express=false` 的 decider / 与受益人无关的 `proxy_note`）⇒ 必须红。⚠️ **不得全局化**：既有 **6 条**非空 `proxy_note`（`case2:292/338/384`、`case3:300/346`、`case4:396`）不含 id ⇒ 全局化会把它们判红，而 **AC-C0-8 禁止改动既有节点** ⇒ 死锁。
 - [ ] **AC10 候选入题与选择期阻断（取代原「物化过滤生效」）**：含 violated 候选的图（如 `case:966`）中该候选**仍在** `options[]` 内，且 (i) 不落在 `recommendation.option` / `chosen` 上；(ii) 出现在不可选清单（`unselectable[]`；期望集按 **P2** 在**事件快照图**上求值）且 `assesses.note.strip() ≠ ""`；(iii) **补上 `rejected_in` 之后按当前图再跑一次仍判红**（证明走的是 **P2c**，不是会被 `rejected_in` 架空的 P2）。另：某候选 `costs` 为空数组 ⇒ FAIL 并回 S3，不 reopen G2；`V_cur = OPTION` 全集 ⇒ FAIL `ARCH_RECOMMENDATION_VIOLATED` 并回 S4 EVALUATE（不得降级 WARN、不得任选一项）。
 
 ## 本文自身的签批判据（「这份 ADR 能否转 `Accepted`」，与上面的 AC 不同类）
@@ -225,8 +225,8 @@ v3 曾写「S5 的 `relaxes` 写入须引用 G2 事件序号，由 `apply_patch`
 | `docs/architecture/design-e2e-predicates.md` | **本批新增**：P2 定义式加求值图参数 `G` 与其取值指派；新增 **P2c** `V_cur`；§1 总表增 P2c 行并改写 P2 行的引用方；§11 守卫 G-b 扩到缺参旧式、新增 **G-h** | architect | **本批已完成** |
 | `compiler/tests/test_predicate_source.py` | **本批新增**：守卫 G-b 扩到带参式（缺参旧式一并禁）、新增 G-h 覆盖 P2c；补三条反例自检（带参副本 / 裸调用不误报 / 谓词行锚点）；**第 6 轮再增第 4 条守卫**（I12 激活阶段的**四处**落点须逐字同形：`i12_activation_violations` + 逐站要求表）与**第 4 条自检**（阶段矩阵回落旧口径、后半句措辞漂移 ⇒ 必须红；已用「故意回落真实文件」验证过它会红） | builder | **本批已完成** |
 | `compiler/tests/test_landing_order.py` | **本批新增**：`test_change0_path_set` 由子集语义改**路径集相等**并覆盖 change 0 的**全部**提交；`:389` 与 `:442` 的 `is_artifact_path` 改 `is_delivery_path`（否则「只碰 `handoff.json`」的提交绕过识别，与 ADR-011 AC8 第 6 条冲突）；补合成反例自检 | builder | **本批已完成** |
-| `compiler/domains/design/role_write_allowlist.json` | **本批新增**：写集加**条件化写集** `conditional_grants`（`writer=kernel` ∧ 节点满足 **P7** ⇒ 内核可写载体字段；值层题维持原写集）。⚠️ **本批只登记数据形状**（当前无消费方 ⇒ 惰性），其**实现**属 change `design-e2e-runtime`（ADR-011 §1：domains 只放数据，判定逻辑在域实现） | architect + runtime | **规格已写死；实现待 runtime** |
-| `docs/architecture/design-e2e-patch-protocol.md` | §3 鉴权矩阵同步**条件化写集**；**修正两处失效表述**：示例里的 `"id":"C-ARCH"`（违反 `C-[0-9]{3}`）与「`chosen` 取 `options[].option_id`，**不是** `OPTION` 节点 id」（D19 之后 `chosen` **就是** `OPTION.id` ⇒ 该句已成假命题）；补**两个信封的顺序**（Evaluator 先写 `recommendation` → 内核物化在其后写 `default_if_silent`）与**重评时 `default` 同批重抄** | architect | **本批已完成** |
+| `compiler/domains/design/role_write_allowlist.json` | **本批新增**：写集加**两条条件化写集** `conditional_grants` —— ① `writer=kernel` ∧ **P7** ⇒ 内核可写 A 类与 `default_if_silent`（**不含** `options[].impact[]`：D22 规定架构题 `impact[]` 固定为空 ⇒ 省略即可）；② `writer=evaluator` ∧ **P7** ⇒ Evaluator 可写 C 类四字段（`question`/`decider`/`beneficiary`/`proxy_note`；`recommendation` 已在 `roles.evaluator` 内）。值层题维持原写集。⚠️ **本批只登记数据形状**（当前无消费方 ⇒ 惰性），其**实现**属 change `design-e2e-runtime`（ADR-011 §1：domains 只放数据，判定逻辑在域实现） | architect + runtime | **规格已写死；实现待 runtime** |
+| `docs/architecture/design-e2e-patch-protocol.md` | §3 鉴权矩阵同步**条件化写集**；**修正两处失效表述**：示例里的 `"id":"C-ARCH"`（违反 `C-[0-9]{3}`）与「`chosen` 取 `options[].option_id`，**不是** `OPTION` 节点 id」（D19 之后 `chosen` **就是** `OPTION.id` ⇒ 该句已成假命题）；落**架构选型题的两步序列**（内核 `add_node` 建骨架 → Evaluator `set_field` 写 `recommendation` + C 类四字段 → 内核 `set_field` 写 `default_if_silent` := `recommendation.option`；**重评时 ③ 与 ② 同批重抄**）与**同一提交只允许一个 `role`** ⇒ ①②③ 是三个信封 | architect | **本批已完成** |
 | `docs/adr/ADR-design-009-g2-gate.md` | **本批新增**：条件 5 增子句（架构题 `status=defaulted` ⇒ G2 事件 `basis` 须 `self_approved`，须带 `--events`，否则记 `skipped`）；决策三增行（架构题代决**仅限 `self_approved`**；`silent_default` **不适用**） | architect | **本批已完成** |
 | `compiler/tests/test_landing_order.py` | **本批新增**：change 0 的夹具侧判据补 **I12⑥**（`default_if_silent == recommendation.option`）、**I12⑦**（主体准入）、**I12⑧**（C 类形态与引用完整性）、**I12⑨**（架构题必须有 `info_snapshot_hash`），每条各配反例自检 | builder | **本批已完成** |
 | `openspec/changes/design-adr010-carrier/proposal.md` | **本批新增**：`options[]` = OPTION 全集（不再排除 violated）；`AC-C0-6` 改为「候选入题 + 选择期阻断」；`AC-C0-8` 的提交边界改路径集相等；夹具侧 `status` 不得留 `pending`（命中 I5，见 BL-9） | architect + planner | **本批已完成** |
