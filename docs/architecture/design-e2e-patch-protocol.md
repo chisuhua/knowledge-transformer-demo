@@ -47,7 +47,7 @@
 1. `stage` 是否允许该 `role` 执行（如 S3 只收 Architect）
 2. `ops` 触及的节点类型 / 边类型是否在该角色写集内（**含条件化写集**：`role_write_allowlist.json` 的 `conditional_grants` —— `writer=kernel` ∧ 节点满足 **P7** ⇒ 内核可写该架构选型题的载体字段；同一字段在**值层题**上仍归原写集，偏离 **D25**）（Specifier：NEED/REQ/ASSUME/`CHOICE.question|options[].label|options[].difference|options[].impact[]|deadline_stage|default_if_silent`；Driver：DRIVER/TENSION/`CHOICE.options[].consequence`；Evaluator：assesses/recommendation）。**`options[].impact[]` 必须归 Specifier**：I7 只读该字段，无归属则 I7 恒不触发，或被迫由 Author 越权代写（违反源方案 §6.4）。
 3. **架构选型题的三步序列（偏离 D25 / D26；顺序不可颠倒；三个信封）**：该题由**内核**建骨架、再由 **Evaluator** 写语义内容、最后内核回填派生字段 ——
-   ① **内核 `add_node`**：`id` / `options[]`（含 §2 派生四字段）/`deadline_stage` / `status=pending`（`default_if_silent` 此刻**不可写**：它等于 `recommendation.option`，而 `recommendation` 还不存在）；
+   ① **内核 `add_node`**：`id` / `options[]`（含 §2 派生四字段）/`deadline_stage` / `status=pending`，`default_if_silent` 此刻**不可写真值**（它等于 `recommendation.option`，而 `recommendation` 还不存在）⇒ 按本条下一段以**空串占位**写入；
    ② **Evaluator `set_field`**：`recommendation`（含 `option`/`reason`/`flip_condition`）+ C 类四字段（`question`/`decider`/`beneficiary`/`proxy_note`）；
    ③ **内核 `set_field`**：`default_if_silent` := `recommendation.option`（**定义式**）。
    ⇒ **重评时 ③ 必须与 ② 同批重抄**（`recommendation` 一变，`default` 若不同步即违反 **I12⑥**）；

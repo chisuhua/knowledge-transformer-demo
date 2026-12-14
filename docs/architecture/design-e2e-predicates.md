@@ -83,8 +83,6 @@ E_unselect(G) = { (o, d) | assesses(d→o).impact = violated ∧ d.kind = constr
 | 与 ADR-010 §1 的关系 | **010 §1 不再用本谓词过滤 `options[]`**：架构选型题的 `options[]` = `OPTION` 全集（偏离 **D24**，理由见该条）；本谓词只服务**披露 / 确认 / 归属**三处 |
 | 与 P1 的关系 | **不同维度，互不替代**：P1 = 值层（CHOICE × REQ 削弱）；P2 = 评估层（OPTION × 硬 DRIVER 违反）。ADR-009 决策二「条件 4 与条件 6 的优先级」即建立在此区分上 |
 
-> ℹ️ **S4 的两个子态**（偏离 D25 / D26）：I12⑥⑦⑧ 的字段在**物化中**尚未成立（内核 `add_node` 以空串占位满足 CHOICE 的 `required`）⇒ 该子态下 ⑥⑦⑧ 记 `skipped`、**不判**；**物化完成**（`default_if_silent` 非空）后判全集。口径与依据见 `docs/architecture/design-e2e-patch-protocol.md` §3 的三步序列（同型先例：S1 的 draft 校验，见 `design-e2e-stage-validation.md` §3.2）。
-
 > ⚠️ **不得**在引用方把 P2 写成「`assesses(d→o).impact = violated ∧ d.kind = constraint`」的**简写**而丢掉「o 未被 `rejected_in`」与「该 `assesses` 边在 `G` 中」两个子句——那两个子句正是 reopen 后「被取代的旧候选退出集合」的实现依据（ADR-008 §5 第三行）。
 > ⚠️ 同样**不得**在引用方**省略求值图参数**或自行规定 `G` 的取值。旧写法 `E_unselect = {…}`（无 `G`）自偏离 **D24** 起作废，在引用方出现即按缺参副本判红（守卫 **G-b**）。
 
@@ -185,6 +183,8 @@ verdict(item) := ① blocked_disclose   若 ext_supported(req)          ← firs
 | 不变量 | 激活阶段 | 出处 |
 |---|---|---|
 | **I12** 架构选型唯一性与一致性 | S4 激活 ①② 与 ⑤ 的 `recommendation` 合取项、⑥⑦⑧；`chosen` 合取项与 ③④⑨ 在 G2 之后激活全部 | ADR-010 §4、§6 |
+
+> ℹ️ **S4 的两个子态**（偏离 D25 / D26）：I12⑥⑦⑧ 的字段在**物化中**尚未成立（内核 `add_node` 以空串占位满足 CHOICE 的 `required`）⇒ 该子态下 ⑥⑦⑧ 记 `skipped`、**不判**；**物化完成**（`default_if_silent` 非空）后判全集。口径与依据见 `docs/architecture/design-e2e-patch-protocol.md` §3 的三步序列（同型先例：S1 的 draft 校验，见 `design-e2e-stage-validation.md` §3.2）。
 | **I13** 放宽确认闭环（经 `--events` 读台账） | **仅 S7 终态** | ADR-010 §4 |
 | **I14** 披露完整性（`disclosed[]` 双向判谎） | **G1、G2、S7 复跑** | ADR-008 §3 |
 
