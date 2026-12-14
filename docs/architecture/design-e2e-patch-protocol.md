@@ -71,6 +71,9 @@
 
 ```json
 {"ts":"…","event":"run_clock","run_id":"…","clock":"1970-01-01T00:00:00Z","source":"injected|restored"}
+{"ts":"…","event":"run_started","run_id":"…","backend":"host-session|llm-api","backend_source":"default|explicit"}
+{"ts":"…","event":"capability_probe","run_id":"…","probe":"P-1|P-2|P-3|P-4|P-5|P-6","result":"pass|fail","detail":"…"}
+{"ts":"…","event":"isolation_canary","run_id":"…","role":"…","canary_id":"…","leaked":false}
 {"ts":"…","event":"context_rendered","stage":"S1_SPEC_DRAFT","role":"specifier","context_hash":"…","allowlist":["VOICE","SH"]}
 {"ts":"…","event":"model_called","provider":"…","model":"…","prompt_hash":"…","raw_output_hash":"…","finish_reason":"stop","raw_ref":"raw/specifier-1.txt"}
 {"ts":"…","event":"patch_applied","run_id":"…","graph_hash_before":"…","graph_hash_after":"…","ops":[...完整 ops 数组，与信封一致...]}
@@ -92,6 +95,7 @@
 **关键约束**（回应复审 B2）：
 
 - **run 级时钟载体 = `run_clock` 事件**：每个 run 至多一条，`clock` 即本次所有 artifact `created_at` 的唯一取值来源；`source=injected` 表示由调用方传入（当前约定注入名为 `PROJECT_CLOCK`，**变量名由实现选定，载体语义不变**），`source=restored` 表示重放时从台账恢复。**缺 `run_clock` 且无显式注入 ⇒ 投影失败**（`ADR-design-003` §4）。artifact 时钟不得从 `ts` 推导（`ts` 是事件时间，非投影时间）。**适用范围**：注入 / 恢复必须覆盖**所有加载域实现的进程**（含 `compiler/` 经 CLI 调用域实现时派生的子进程），不只沙箱回归。
+- **执行后端事实只落台账**（`ADR-design-002` §5）：`run_started.backend`（`host-session|llm-api`）与 `run_started.backend_source`（`default|explicit`）**每个 run 各一条**；`backend` 为 **run 级不可变**（同一 run 出现两个取值 ⇒ FAIL）。⚠️ **`backend` 不得进信封**（信封字段集已冻结）⇒ **信封层不可区分后端，跨后端比较必须经台账**。`model_called` 追加 `backend` 与 `session_id`；`capability_probe` / `isolation_canary` 两类事件承载准入探测与隔离断言（形状与判据见 `ADR-design-002` AC-B1 / AC-B6 / AC-B7）。
 - **`.pyc` 抑制范围**：`PYTHONDONTWRITEBYTECODE=1` 必须施加于**每一个会加载 `workflow-transformer/**/*.py` 的进程**，包括 `compiler/` 经 CLI 调用域实现时派生的子进程；只给沙箱回归设置不足以让参考树保持零写入（`project.py:19-21` 自身 import 即会生成 `design/__pycache__/validate.*.pyc`）。参见 `ADR-design-011` §4 与 AC1。
 - **内核/用户的写也必须记完整值**。GATE 决策的 `kernel_writes` 必须列出 `chosen/status` 的目标节点、字段与值（`chosen` 取 `options[].option_id`；D19 之后架构选型题的 `option_id` **就是** `OPTION.id`，故「不是 `OPTION` 节点 id」的旧说法已作废 —— 见 **D19**）；`ADR.status` 的变更同样记入（`event=status_set`）。不能只记 `approve/reject` 这个词 —— 否则模型 raw 输出无法补回这些非模型决策，录像重放不成立。
 - **`kernel_writes` 的两种形态**：字段写 = `{"node":…,"field":…,"value":…}`；**内核建节点必须以 `add_node` 形态记录** = `{"op":"add_node","node":{…}}`（`ADR-design-010` §7）。内核物化的架构选型 CHOICE 只以 `add_node` 形态出现 ⇒ 仅凭 `events.jsonl` + `raw/` 可重建该节点（`ADR-design-010` AC9）。
@@ -110,7 +114,7 @@
 
 ## 5. 隔离契约（可验证，不靠"会话应该隔离"）
 
-- 每个 Architect 用 **fresh session**（无父会话历史），只收 allowlist 上下文（`IntentBrief` + 已决 `chosen` 值）。
+- 每次角色调用用**一个 fresh session**（无父会话历史；**粒度见 ADR-design-002 §4.1 / 偏离登记 D27**：含重试 ⇒ 重试是新调用 ⇒ 新 session），只收 allowlist 上下文（`IntentBrief` + 已决 `chosen` 值）。
 - 不挂共享工作区、文件工具、会话搜索工具；patch 走**独立 stdout 通道**返回。
 - 在 recommendation、其他 Architect 输出、原始图中各放唯一 **canary** 字符串；断言：上下文投影、实际请求体、工具事件、最终输出**均不含**越权 canary。
 - 记录真实 `provider/model`；只有实际身份满足「不同厂商」规则时才允许声称异构（规则待 ADR-design-006）。
