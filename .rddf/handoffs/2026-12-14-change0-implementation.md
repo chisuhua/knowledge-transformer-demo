@@ -104,7 +104,7 @@ python3 -m unittest compiler.tests.test_landing_order -v
 `ADR-011` **AC8**：change 0 落地后，**第一个触及交付包路径的提交**必须**恰好一个**独立提交，路径集 == `git ls-files 'workflow-transformer/design/*/artifacts/*.json' 'workflow-transformer/design/*/handoff.json'` 的**全集**（55 + 5 = **60**）、状态全 `M`、**不得**混夹具/代码、**不得**空提交；内容必须**由运行投影产生**（固定注入串 `PROJECT_CLOCK=1970-01-01T00:00:00Z` 跑 `project.py` + `handoff.py`）。判据 = `compiler/tests/test_landing_order.py::DeliveryFreshnessTest`（窗口关闭后自动从 `skip` 转硬绑定）。
 
 ## 未闭项（**不阻断** change 0，别顺手做）
-**BL-12**（真源 P1 的 `o = c.options[c.chosen]` 是 bug，`chosen` 是字符串不是下标）、**BL-13**（值层题缺 `info_snapshot_hash` 静默 skipped）、**BL-14**（值层题 C 类字段无内容判据）、**R3**（improvement 措辞同步，归 planner）、**R5**（ADR-012 三处文本）、**BL-10**（谓词守卫跳过代码围栏）、**allowlist 条件化写集的域实现**（属 `design-e2e-runtime`）。
+~~**BL-12**（真源 P1 按 `chosen` 当下标取值，是 bug）~~ **✅ 已修（2026-12-15，architect 批次 `ebc6535`；真源改为按 `option_id == chosen` 匹配，留痕 `.rddf/reviews/bl16-bl12-truth-source.md`）**、**BL-13**（值层题缺 `info_snapshot_hash` 静默 skipped）、**BL-14**（值层题 C 类字段无内容判据）、**R3**（improvement 措辞同步，归 planner）、**R5**（ADR-012 三处文本）、**BL-10**（谓词守卫跳过代码围栏）、**allowlist 条件化写集的域实现**（属 `design-e2e-runtime`）。
 
 ## 判据速查（改完后哪些会变）
 | 判据 | change 0 之前 | 之后 |

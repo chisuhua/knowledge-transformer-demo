@@ -40,6 +40,47 @@ GUARDED_FORMS = {
 # P2 自偏离 D24 起**必须**带求值图参数 ⇒ 带参定义式也算禁写副本（真源之外出现即红）
 GUARDED_FORMS["G-b"].append("E_unselect(G) =")
 
+# G-j：取被选选项的写法只允许「按 option_id 匹配」
+# 禁本文旧式（`options[c.chosen]`）与引用方旧记法（`options[chosen]`）
+# ⚠️ 真源自身有三处**说明性提及**（§1 总表 P1 行 / §2「取选项的方式」行 / §11 的 G-j 行）
+#    ⇒ 真源文件被排除在扫描之外，否则守卫会先在真源自身红。
+INDEX_STYLE_FORMS = ("options[chosen]", "options[c.chosen]")
+
+
+def index_style_forms_in(text: str) -> list:
+    """一段文本里出现的旧式取选项写法（可单独喂给反向自检）。"""
+    return [form for form in INDEX_STYLE_FORMS if form in text]
+
+
+def find_index_style_lookups():
+    """文档里的旧式取选项写法（真源除外）。"""
+    hits = []
+    for p in iter_doc_files():
+        if rel(p) == TRUTH_REL:
+            continue
+        for lineno, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+            for form in index_style_forms_in(line):
+                hits.append((rel(p), lineno, form))
+    return hits
+
+
+def find_index_style_lookups_in_code():
+    """代码里的旧式取选项写法（照抄即炸：`chosen` 是字符串不是下标）。"""
+    hits = []
+    for base in (ROOT / "workflow-transformer", ROOT / "compiler"):
+        if not base.exists():
+            continue
+        for p in sorted(base.rglob("*.py")):
+            if "__pycache__" in p.parts:
+                continue
+            if p.resolve() == pathlib.Path(__file__).resolve():
+                continue  # 守卫自身含禁写集与自检样本（与真源同理：排除自身）
+            for lineno, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+                for form in index_style_forms_in(line):
+                    hits.append((rel(p), lineno, form))
+    return hits
+
+
 # 偏离登记表（偏离编号的唯一登记处）
 D_TABLE = ADR_DIR / "ADR-design-001-e2e-flow.md"
 D_ROW_RE = re.compile(r"^\|\s*(?:\*\*)?D(\d+)(?:\*\*)?\s*\|", re.M)
@@ -244,6 +285,21 @@ class PredicateTruthSourceTest(unittest.TestCase):
         for f in ("CHOICE.question", "CHOICE.decider", "CHOICE.beneficiary", "CHOICE.proxy_note"):
             self.assertEqual(["evaluator"], owners.get(f), f"{f} 应只由 evaluator 写")
         self.assertNotIn("CHOICE.options[].impact[]", owners, "impact[] 不应被授权（D22）")
+
+    def test_no_index_style_option_lookup_outside_truth_source(self):
+        """G-j：引用方不得再写旧式取选项（`options[chosen]` / `options[c.chosen]`）。"""
+        offenders = find_index_style_lookups()
+        self.assertEqual([], offenders, "旧式取选项写法出现在真源之外 ⇒ 与 P1 的取法漂移")
+
+    def test_no_index_style_option_lookup_in_code(self):
+        """G-j：实现代码同样禁旧式（`chosen` 是选项 id 字符串，不是数组下标）。"""
+        offenders = find_index_style_lookups_in_code()
+        self.assertEqual([], offenders, "代码里照抄了旧式取选项写法")
+
+    def test_selfcheck_index_style_lookup_is_detected(self):
+        """反向自检：检查器必须能报出旧式写法（否则上面两条是空判据）。"""
+        forms = index_style_forms_in("见 options[chosen] 与 options[c.chosen]")
+        self.assertEqual(["options[chosen]", "options[c.chosen]"], forms)
 
     def test_selfcheck_duplicate_key_is_detected(self):
         """反例自检：合成的重复键必须被同一个 hook 抓出（否则上一条是空判据）。"""

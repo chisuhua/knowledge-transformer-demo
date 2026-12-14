@@ -58,7 +58,7 @@ import json, pathlib, unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CASES = ["sample", "case", "case2", "case3", "case4"]
 
-from design.derive import (  # noqa: E402
+from derive import (  # noqa: E402  顶层模块（仓内约定：测试把 design/ 插入 sys.path）
     MissingOptionCosts, derive_consequence, derive_difference, derive_label,
 )
 
@@ -184,7 +184,7 @@ import copy, json, pathlib, unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CASES = ["sample", "case", "case2", "case3", "case4"]
 
-from design.materialize import (  # noqa: E402
+from materialize import (  # noqa: E402
     PENDING_SENTINEL, materialize_arch_choice, next_choice_id,
 )
 

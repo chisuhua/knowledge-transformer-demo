@@ -1,0 +1,15 @@
+{
+  "_meta": {
+    "purpose": "角色**可读**上下文范围的声明式清单（ADR-002 AC-B3：只收 allowlist 上下文）",
+    "source": "docs/adr/ADR-design-002-execution-backend.md AC-B3 + ADR-design-011 §1（domains/ 只放数据）",
+    "note": "本文件不含任何谓词定义；判定逻辑在域实现"
+  },
+  "read_scopes": {
+    "specifier": ["SH", "REQ", "ASSUME"],
+    "architect": ["SH", "REQ", "DRIVER", "TENSION", "OPTION"],
+    "evaluator": ["SH", "REQ", "DRIVER", "TENSION", "OPTION", "FINDING"],
+    "author": ["SH", "REQ", "DRIVER", "TENSION", "OPTION", "FINDING"],
+    "auditor": []
+  },
+  "read_scope_note": "键 = 角色；值 = 该角色可读的节点类型集合。`auditor` 为空 = 只读图（不投喂任何上下文）。⚠️ 读集 allowlist 真源此前**不存在**（仓内只有写集）⇒ 本文件是它的第一版；判定逻辑在域实现，本文件只放数据。"
+}

@@ -26,4 +26,6 @@ runner、`RolePatchEnvelope`、`apply_patch` 的鉴权执行器、`events.jsonl`
 
 ## 当前状态
 
-**未落地**（实现属 change `design-e2e-runtime` / `design-gate-machine`）。本目录当前只有本说明。
+**部分落地**（change `design-e2e-runtime`，2026-12-15）：本目录已有台账与重放（`ledger.py`）、结构化错误码（`errors.py`）、能力探测（`probe.py`）、隔离哨兵（`canary.py`）、patch 鉴权（`patch_auth.py`）、run 编排（`runner.py`）与两个后端适配层（`backends/`）。
+
+**未落地**：`gate_machine.py`（G1/G2 状态机骨架）—— 归 change `design-gate-machine`。
