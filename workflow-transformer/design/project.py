@@ -276,8 +276,10 @@ def _build(g, clock, require_carrier=True):
                              "claimed": claimed, "assessed": assessed})
 
     hard = {d["id"] for d in drivers if d["kind"] == "constraint"}
+    # ⚠️ 必须**排序后**迭代：集合的迭代顺序随进程的 PYTHONHASHSEED 变化 ⇒ 会把顺序
+    # 泄漏进产物字节 ⇒ 两个独立进程投影同一图不逐字节一致（ADR-011 AC4(b)）。
     breakers = [{"option": o["id"], "driver": d}
-                for o in opt_nodes for d in hard if matrix[o["id"]][d] == "violated"]
+                for o in opt_nodes for d in sorted(hard) if matrix[o["id"]][d] == "violated"]
 
     # P3：推荐必须取自**同空间载体**（ADR-003 §2）。缺失 / 歧义 / 值不合法 ⇒ 整次中止，
     # 不写出任何 artifact。**不得**回退到首个存活候选（那是 P3 的缺陷本身）。
