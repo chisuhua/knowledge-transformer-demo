@@ -25,6 +25,7 @@ DESIGN = os.path.dirname(HERE)
 ROOT = os.path.dirname(DESIGN)
 sys.path.insert(0, DESIGN)
 from validate import validate  # noqa: E402
+from project import find_arch_choice  # noqa: E402
 
 CASES = ["sample", "case", "case2", "case3", "case4"]
 
@@ -40,6 +41,15 @@ def load(c):
 
 def node(g, i):
     return next(n for n in g["nodes"] if n["id"] == i)
+
+
+def arch_choice(g):
+    """满足**定义 D**（P7）的架构选型题；识别式取**产品实现**，不在测试里复述一份。
+
+    返回 None 表示「没有载体」或「多于一道载体」（两种都要判红，故不取第一个）。
+    """
+    hits = find_arch_choice(g)
+    return hits[0] if len(hits) == 1 else None
 
 
 def drop_edge(g, **kw):
@@ -69,12 +79,15 @@ class Positive(unittest.TestCase):
                 self.assertEqual(fails(run_graph(load(c))), [], f"{c} 应全绿")
 
     def test_all_cases_pipeline(self):
-        """AC-A2：五案例的 DecisionMatrix 投影**唯一**失败原因是
-        `MISSING_ARCH_RECOMMENDATION` —— 断言对象是**错误对象字段**，不看 returncode。
+        """AC-A2 / ADR-003 **AC7′**：五案例的 DecisionMatrix 投影**成功**，
+        且推荐取自**架构选型载体**（ADR-010 物化后的同空间载体）。
 
-        ⚠️ change A 执行时夹具里**还没有载体**（`ADR-003` **AC7**）⇒ 投影按设计
-        fail-closed 且**零写出** ⇒ `check_artifacts.py` 无法跑（它需要 artifact）。
-        载体由 change `design-adr010-carrier` 物化；届时本条按 **AC7′** 转为「投影成功」。
+        ⚠️ 载体由 change `design-adr010-carrier` 物化（ADR-010 §1）⇒ 投影不再
+        fail-closed，本条由「预期 fail-closed」翻转为「投影成功」。
+        断言对象是**产物内容**：DM 的 `recommendation.option` == 载体的
+        `recommendation.option`，`top3_regrets` == 被推荐 OPTION 的 `costs` 前 3 项
+        （不足 3 条取全部、**无套话**）。
+        「无载体 ⇒ 中止且零写出」那条判据由 `test_projection.py` 的**合成图**承载。
         台账类脚本不读 artifact，仍照常跑。
         """
         env = dict(os.environ, PROJECT_CLOCK="1970-01-01T00:00:00Z")
@@ -88,13 +101,22 @@ class Positive(unittest.TestCase):
 
                 r = subprocess.run([sys.executable, os.path.join(DESIGN, "project.py"), graph],
                                    capture_output=True, text=True, cwd=ROOT, env=env)
-                self.assertNotEqual(0, r.returncode, f"{c}: 无载体时投影必须失败")
-                err = json.loads(r.stderr.strip().splitlines()[-1])
-                self.assertEqual("MISSING_ARCH_RECOMMENDATION", err.get("code"),
-                                 f"{c}: 唯一的失败原因必须是缺载体，实际 {err}")
-                self.assertTrue(err.get("affected"), f"{c}: 结构化错误必须带 affected")
-                self.assertFalse(os.path.exists(os.path.join(work, "artifacts")),
-                                 f"{c}: 失败时不得写出任何 artifact")
+                self.assertEqual(0, r.returncode,
+                                 f"{c}: 载体落地后投影必须成功\n{r.stderr[-800:]}")
+                dm_path = os.path.join(work, "artifacts", "decision-matrix.json")
+                self.assertTrue(os.path.exists(dm_path), f"{c}: 投影成功必须写出 decision-matrix")
+                with open(dm_path, encoding="utf-8") as f:
+                    dm = json.load(f)
+
+                g = load(c)
+                carrier = arch_choice(g)
+                self.assertIsNotNone(carrier, f"{c}: 夹具必须恰有一道满足定义 D 的架构选型题")
+                rec = dm["recommendation"]
+                self.assertEqual(carrier["recommendation"]["option"], rec["option"],
+                                 f"{c}: DM 的推荐必须取自载体，不得由投影器自行发明")
+                opt = node(g, rec["option"])
+                self.assertEqual(opt["costs"][:3], rec["top3_regrets"],
+                                 f"{c}: top3_regrets 必须是**被推荐候选**的 costs 前 3 项")
 
                 for script in ["ledger.py", "check_ledgers.py"]:
                     r2 = subprocess.run([sys.executable, os.path.join(DESIGN, script), graph],

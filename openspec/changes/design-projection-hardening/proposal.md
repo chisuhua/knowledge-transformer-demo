@@ -42,8 +42,10 @@
   > ✅ 证据：AST 统计 `Positive 2 / Negative 22 / Contract 8 / LedgerGuards 2`（合计 34，非 Positive 恰 32）；`compiler/tests/test_data_ownership.py::DataOwnershipRegressionBaselineTest` 断言 34 个名称**一个不缺**（改名/删除即红）。
 - [x] **AC-A2** `Positive.test_all_cases_pipeline` 的 5 个 subTest **唯一**失败原因是 DecisionMatrix 投影返回结构化错误码 `MISSING_ARCH_RECOMMENDATION`；断言对象是错误对象字段，不看 returncode。
   > ✅ 证据：`test_all_cases_pipeline` 解析 stderr 的 JSON 并断言 `code == "MISSING_ARCH_RECOMMENDATION"` + `affected` 非空 + `artifacts/` 未创建；returncode 只用于「必须非零」。
+  > ⚠️ **2026-12-14 状态翻转**（change `design-adr010-carrier` 物化架构选型载体后）：本条按 ADR-003 **AC7′** 翻转为「**投影成功**」——`Positive.test_all_cases_pipeline` 断言 `returncode == 0` + `decision-matrix.json` 的 `recommendation.option` 取自载体 + `top3_regrets` == 被推荐 OPTION 的 `costs` 前 3 项（**方法名不变**，34 项基线名集合不变）。「无载体 ⇒ fail-closed 且零写出」改由 `test_projection.py` 的**合成无载体图**承载（见 AC-A3 注记）。
 - [x] **AC-A3 失败原子性**：触发 P1/P2/P3 任一失败时，目标 `artifacts/` 目录内容与 mtime **零变化**。
-  > ✅ 证据：`test_fixtures_have_no_carrier_and_abort_with_zero_artifacts` / `test_empty_costs_abort_the_whole_projection` 断言 `artifacts/` **目录都不存在**（强于「内容与 mtime 不变」）；实现上所有失败点在**唯一写出点**之前抛出。
+  > ✅ 证据：`test_synthetic_graph_without_carrier_aborts_with_zero_artifacts` / `test_empty_costs_abort_the_whole_projection` 断言 `artifacts/` **目录都不存在**（强于「内容与 mtime 不变」）；实现上所有失败点在**唯一写出点**之前抛出。
+  > ⚠️ **2026-12-14 改名**（change `design-adr010-carrier`）：原 `test_fixtures_have_no_carrier_and_abort_with_zero_artifacts` 的前提（「真夹具没有载体」）随载体物化而失效 ⇒ 改名为 `test_synthetic_graph_without_carrier_aborts_with_zero_artifacts`，并改用**合成的无载体图**（把该图的架构题候选标识换成自由串）承载同一条判据（**语义不变，样本来源不同**；该用例不在 34 项基线名集合内）。
 - [~] **AC-A4 反例成对**：删 `assesses`、重复冲突 `assesses`、`serves` 缺 `how`、`costs` 为空、无推荐载体，各有一条断言命中对应错误码；且「有 `how` 时产物逐字等于图字段」有哨兵验证。
   > ✅ 4/5 条命中**投影**错误码：`MISSING_ASSESSES` / `CONFLICTING_ASSESSES` / `recommended_option_has_no_costs` / `MISSING_ARCH_RECOMMENDATION`；`how` 有哨兵验证（`test_how_comes_from_the_how_field_not_note`）。
   > ⚠️ **1 条不按字面**：`serves` 缺 `how` **由 graph schema 拦截**（`then.required: ["how"]`），投影器根本不会跑到 ⇒ 断言落在 schema 层（`test_missing_how_is_stopped_by_the_schema` 断言出现 `'how' is a required property`），**不是**投影错误码。该条按「有断言命中」满足字面，但错误码归属与原文不同，故记 `[~]` 并在此说明。

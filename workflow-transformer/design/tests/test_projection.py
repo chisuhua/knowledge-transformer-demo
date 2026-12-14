@@ -44,6 +44,25 @@ def tree_copy(case, tmp):
     return dst / "graph.json"
 
 
+def tree_copy_without_carrier(case, tmp):
+    """把 `design/<case>/graph.json` 复制到临时目录，并把**架构选型题的候选标识换成自由串**
+    ⇒ 复制品**不再有载体**（定义 D 失效），其余内容与真夹具一致。
+
+    ⚠️ 用途：真夹具已由 change `design-adr010-carrier` 物化载体（ADR-010），
+    「无载体 ⇒ P3 中止且零写出」这条判据改由**合成图**承载（语义不变，载体来源不同）。
+    """
+    dst = pathlib.Path(tmp) / case
+    dst.mkdir(parents=True)
+    g = json.loads((DESIGN / case / "graph.json").read_text(encoding="utf-8"))
+    hits = project_module.find_arch_choice(g)
+    assert len(hits) == 1, f"{case}: 真夹具应恰有一道架构选型题（实际 {len(hits)}）"
+    for i, o in enumerate(hits[0]["options"]):
+        o["option_id"] = chr(ord("a") + i)
+    p = dst / "graph.json"
+    p.write_text(json.dumps(g, ensure_ascii=False), encoding="utf-8")
+    return p
+
+
 def artifact_objs(graph_path):
     d = pathlib.Path(graph_path).parent / "artifacts"
     return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(d.glob("*.json"))]
@@ -53,13 +72,16 @@ CARRIER_ID = "C-004"
 
 
 def carrier_graph(case="sample"):
-    """在 `case` 的图上**在内存里**加一道满足 P7 的架构选型题，返回图 dict。
+    """在 `case` 的图上**在内存里**换一道满足 P7 的架构选型题，返回图 dict。
 
     ⚠️ 这是**测试替身**：真正的载体由 change `design-adr010-carrier`（ADR-010 的内核
-    物化）写入夹具。此处只用于验证「推荐取自载体」与时钟契约的**端到端**行为，
+    物化）写入夹具。本替身把夹具自带的那道载体**换掉**（一道图里有两道载体 ⇒
+    P7 判「多于一个」⇒ 阻断），用于验证「推荐取自载体」与时钟契约的**端到端**行为，
     **不得**当作载体规格引用（规格在 `ADR-010 §2`）。
     """
     g = json.loads((DESIGN / case / "graph.json").read_text(encoding="utf-8"))
+    replaced = {c["id"] for c in project_module.find_arch_choice(g)}
+    g["nodes"] = [n for n in g["nodes"] if n["id"] not in replaced]
     g["nodes"].append({
         "id": CARRIER_ID, "type": "CHOICE",
         "question": "架构选型：数据放在哪里？",
@@ -201,14 +223,16 @@ class ArchChoiceRecognitionTest(unittest.TestCase):
 class RecommendationSourceTest(unittest.TestCase):
     """ADR-003 §2 / AC3：投影器不得自己发明推荐。"""
 
-    def test_fixtures_have_no_carrier_and_abort_with_zero_artifacts(self):
-        """五份夹具当前**没有**载体 ⇒ 每份都必须在 P3 中止，且零 artifact 写出。
+    def test_synthetic_graph_without_carrier_aborts_with_zero_artifacts(self):
+        """**合成图**（真夹具的架构题候选标识被换成自由串）没有载体 ⇒ 必须在 P3 中止，
+        且零 artifact 写出。
 
-        ⚠️ 这是 change A 的**期望状态**（ADR-003 AC7）：载体由 change 0 物化。
+        ⚠️ 真夹具已由 change `design-adr010-carrier` 物化载体 ⇒ 本条不再拿真夹具
+        当「无载体」的样本（那会恒绿/恒红），改用**合成图**保留原判据语义。
         """
         for c in CASES:
             with self.subTest(case=c), tempfile.TemporaryDirectory() as tmp:
-                g = tree_copy(c, tmp)
+                g = tree_copy_without_carrier(c, tmp)
                 with self.assertRaises(ProjectionError) as cm:
                     project(g, clock=CLOCK)
                 self.assertEqual("MISSING_ARCH_RECOMMENDATION", cm.exception.code)
@@ -218,7 +242,7 @@ class RecommendationSourceTest(unittest.TestCase):
     def test_no_carrier_reason_is_reported(self):
         err = None
         with tempfile.TemporaryDirectory() as tmp:
-            g = tree_copy("sample", tmp)
+            g = tree_copy_without_carrier("sample", tmp)
             with self.assertRaises(ProjectionError) as cm:
                 project(g, clock=CLOCK)
             err = cm.exception
