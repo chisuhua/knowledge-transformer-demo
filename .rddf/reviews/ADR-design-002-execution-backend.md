@@ -100,6 +100,30 @@ critic 明确：**不重开「默认 = A」**（用户已裁决），两条 BLOC
 | NITS | 行号引用按**改动前**编号写（我插入 D27 + patch 协议事件行 ⇒ 全部漂移）；`model_called` 示例未补 `backend`/`session_id`；ADR-011 职责表「数据来自」列措辞沿用上一行；`exec_kernel.py:140-150` 未复核 | ✅ 全闭合：引用**逐条重解析并修正**（见 §二 N1–N6 行的诚实更正）；patch 协议 `model_called` 示例已补两字段；ADR-011 职责表已改「读 allowlist 属**配置注入**（AC2(iv) 允许的读侧），输出判定仍全在 kernel/ 与域实现」；`exec_kernel.py:140` **已复核**（exec 域 `executor` 角色行，概念与 RoleExecutor 不同） | ADR-002 全文 / ADR-001 / ADR-011 / patch 协议 |
 | 判据缺口 | AC-B9 ② 的 N / M 未量化、「多数目标环境」未定义 ⇒ 不可机判；AC-B13 第一半无观察载体；AC-B10 ② 的「注入」未定义；AC-B3 的哨兵断言需区分宿主注入与越权泄漏 | ✅ 闭合：AC-B9 ② 给出**目标环境集合**的定义（runtime 立项时枚举登记）+ **「多数」= 该集合的 ≥ 50%**（可判）+ M / N 形式与归属；AC-B13 指向新增的 `model_retry` 事件与失败分流级别；AC-B10 ② 明确「注入 = **原地替换**（非追加）」；AC-B3 的两类来源区分由 §4 的 P-4 承担 | ADR-002 AC-B9 / AC-B10 / AC-B13 |
 
+### 4.2 复审轮（APPROVE_WITH_CONDITIONS）——判定行原文
+
+`profile: arch (…)` / `# 审查结论：APPROVE_WITH_CONDITIONS` / `mergeable: yes` / `scope_exceeded: false`
+
+复审逐条确认：**BLOCKER-1 已真闭合**（致命集合唯一定义点 = §4 探测表；§4 引言 / §4.3 / §5 / AC-B4 / AC-B13 一致指向它；宽读法「任一项不可满足 ⇒ A 不可用」**全仓已无残留**；AC-B4 的负控与 §5「一个 run 只出现一次 `run_started`」一致 ⇒ AC-B4 / AC-B11 的字面互斥已消除）；**BLOCKER-2 已真闭合**（适配器路径**六处同形**：ADR-002 §3 / AC-B5 / ADR-011 §1 树（缩进已落到 `kernel/` 之下）/ ADR-011 职责表 / `compiler/README.md` / `compiler/kernel/README.md`；白名单 `compiler/kernel/backends/**` 覆盖 A、B 两个后端）。
+
+复审仍留 3 条 SHOULD_FIX + 5 条 NITS（**引用精度与状态口径，不阻断合并**），已同批修完：
+
+| # | 复审的发现 | 处置 |
+|---|---|---|
+| SHOULD-1 | **行号引用漂移未闭合**：上一轮只按 +1 修，但同批又插入 D28（正文实为 +2）⇒ ADR-001 的隔离契约 / 信封 / A / B / 人工夹具 / 选型正交 / S4 等引用全部偏 1–2；台账「逐条重解析、全部复核指向正确内容」的声明**不成立** | ✅ 修：以 HEAD 重新解析**每一处** `ADR-001:<行号>`（→ `:104` 信封 / `:105` 隔离 / `:117` E 行 / `:118` A 行 / `:119` B 行 / `:121` 人工夹具 / `:179` + `:183` 切片硬前置）与 `compiler/kernel/README.md:27-29`；并把 §4.1 里**内容已过期**的引文（patch `:118` 现文已是收紧版 ⇒ 原措辞只存于 ADR-001 的 **D27 行**）改指 D27 行；台账的声明改为**实测清单**而非结论 |
+| SHOULD-2 | 上一轮 SHOULD-4 **部分闭合**：载体已补（patch §6 L4/L5 + §4 `model_retry`），但 ADR-002 §5 与「已知限制」仍断言该级**不存在** ⇒ **同篇对同一事实两种断言** | ✅ 修：两处改为「**已在本批补齐**（patch §6 L4 / L5）⇒ **载体已存在**，实现义务落 runtime」；台账「失败分流缺级」行同步改为已闭合并注明载体 |
+| SHOULD-3 | 上一轮 SHOULD-2 残留：§8 的 ADR-011 行仍写 `compiler/kernel/backends/`（含 `host_opencode/`）⇒ 照字面实施只建 A 的实例 ⇒ **B 的适配层落在白名单外 ⇒ BLOCKER-2 的失败模式复发** | ✅ 修：§8 改为 `compiler/kernel/backends/<backend_id>/`（**A / B 各一实例**）；全仓 `host_opencode` 已**无残留**（`git grep` 无命中） |
+| NITS | ①「致命集合**唯一定义在本表**」与 §4.3 / §5 又各写一遍 ⇒ 字面不成立 ② §4 引言把「探测不过」绑到 AC-B13（AC-B13 无此概念，其「结构性不可用」是**探测已过之后**）⇒ 空指 ③ 「## 8.」跳号（本篇无 §7）④ patch §6 新增级别按 L5→L4 排列与编号相反 ⑤ AC-B1 的事件清单非穷举（缺 `model_retry`） | ✅ 全修：① 措辞降为「致命集合**以本表为准**」；② 只留「§5 与 AC-B4」，并注明 AC-B13 属「探测已过之后」；③ 去掉「8.」并把引用改为「『同批原子同步清单』节」；④ 调为 L4 → L5；⑤ AC-B1 清单补 `model_retry` 并标「**穷举**，与 patch §4 事件表一一对应」 |
+
+### 4.3 收口结论
+
+- **Status**：`Draft` → **`Proposed`**（⚠️ **不是 `Accepted`**：S4 要求「至少一条 A 后端真实 run」作硬前置，该证据属 change `design-e2e-runtime` ⇒ 本篇不自证）。
+- **审稿报告**：本文件（`.rddf/reviews/ADR-design-002-execution-backend.md`）。
+- **关联 change**：`backlog: design-e2e-runtime`（**尚未立项** ⇒ 按 ADR-001 的未决项槽位占位；AC-B1…AC-B13 在其立项后由该 change 的 AC 编号承接）。
+- **arch-done**：已写 `.rddf/state/.arch-handoff.json`（`adr_count=8`，门控「ADR ≥ 1」通过）⇒ **rdd-planner 的 canonical 前置已满足**。
+  ⚠️ **一处更正（我先前说「handoff 记录 roadmap 路径 ⇒ guide 扫描器的假阴性自愈」——不成立）**：**v3 写入器不输出 `roadmap_path`**（该字段是 v1 契约、schema 仍列为可选，而消费方 `guide/scripts/scan-state.sh` 仍读它）⇒ 光靠 `SPEC_WORKFLOW_ROADMAP_PATH` **不够**。实测处置 = **在 handoff 上补写 `roadmap_path: ".rddf/roadmap.md"`**（schema 允许：非必填 + `additionalProperties: true` + 相对路径 pattern）⇒ 实测 `guide` 的推荐由假信号 **`rdd-builder`** 翻为 **`rdd-planner`**（reason =「arch-done 已完成 → 进入 planner 阶段」，confidence **high**）⇒ **增强层入口链正确**。（该字段写在 **state 文件**里、**不入 git**；`.rddf/state/` 已被 gitignore ⇒ 每次重建 handoff 都要补一次 ⇒ 已登记为 rdd-workflow 侧的兼容缺口。）
+- **已用轮次**：metis 1 + oracle 1 + critic 1 + **复审 1**（architect 预算：oracle 1 / critic 1 / BLOCKER 后 1 次复审 ⇒ **未超**）。
+
 ## 五、已用轮次
 
 - metis：**1 轮**（意图检查点先行，产出作材料）
@@ -115,7 +139,7 @@ critic 明确：**不重开「默认 = A」**（用户已裁决），两条 BLOC
 | metis 的「两条演化前提」 | 交付规格 ADR（另立） | 登记 |
 | A21 调用次数口径（计 session 不计 turn） | **planner** | 登记（`.rddf/improvements/design-e2e-flow.md`） |
 | 读集 allowlist 真源 | runtime（change `design-e2e-runtime`） | 登记（AC-B3） |
-| 失败分流缺「结构性后端不可用」级 | runtime | 登记（AC-B13） |
+| 失败分流缺「结构性后端不可用」级 | runtime | **已闭**：载体已在本批补齐（patch §6 L4/L5 + §4 `model_retry`）⇒ runtime 只需实现 |
 | 会话内容对用户可见（泄漏面） | **用户确认** | 登记（待确认） |
 | 插件/技能包交付规格 + schema 版本位 | 交付规格 ADR + ADR-004 | 登记（§4 演化前提） |
 | ADR-004 / ADR-006 / ADR-007 | 各自另决 | 登记（§6、已知限制） |
