@@ -54,9 +54,10 @@ compiler/
   kernel/                      维度无关：runner、RolePatchEnvelope、apply_patch、
                                events.jsonl 与重放、GATE 状态机骨架、stale 计算、
                                结构化错误码信封、纯函数(canonical hash 等，自带副本)
-  backends/<backend_id>/         宿主适配层（`ADR-design-002` §3）：**只放宿主相关调用**
-                                （开会话 / 投喂上下文 / 取回 patch / 禁工具 / 观测 provider-model），
-                                协议与状态机仍留 `kernel/`；宿主 SDK 类型**不得**出现在 `kernel/` 其余部分
+    backends/<backend_id>/     宿主适配层（`ADR-design-002` §3）：**只放宿主相关调用**
+                              （开会话 / 投喂上下文 / 取回 patch / 禁工具 / 观测 provider-model /
+                              提供请求体与工具轨迹），协议与状态机仍留 `kernel/`；
+                              宿主 SDK 类型**不得**出现在 `kernel/` 其余部分
   domains/design/              design 域专属：不变量激活表、角色可见范围、
                                prompt 约束来源、哨兵约定、错误码目录、受保护根字段清单、
                                 门禁阈值与清单、投影能力矩阵（阶段/允许缺失/仍强制字段/可发布）
@@ -78,7 +79,7 @@ docs/adr/ docs/architecture/ openspec/ .rddf/    治理与规划层（落点命�
 | I0–I11 / `validate_stage` | `workflow-transformer/design/validate.py`（按 ADR-003 拆分） | `compiler/domains/design/` 激活表 |
 | P1/P2/P3/P5 fail-closed（缺边、缺 `how`、缺推荐载体、`costs` 空） | `workflow-transformer/design/project.py`（修正后**自身**中止，不由外部判） | `compiler/domains/design/` 阈值与清单 |
 | patch 鉴权、可见范围裁剪、台账与重放、状态机 | `compiler/kernel/` | `compiler/domains/design/` allowlist 与受保护字段清单 |
-| 宿主适配（会话创建 / 上下文投喂 / patch 取回 / 禁工具 / provider-model 观测） | `compiler/kernel/backends/<backend_id>/`（**白名单目录**，见 `ADR-design-002` §3 与 AC-B5） | `compiler/domains/design/` allowlist 与受保护字段清单 |
+| 宿主适配（会话创建 / 上下文投喂 / patch 取回 / 禁工具 / provider-model 观测 / 轨迹提供） | `compiler/kernel/backends/<backend_id>/`（**白名单目录**，见 `ADR-design-002` §3 与 AC-B5） | 读 allowlist 属**配置注入**（读 `compiler/domains/design/` 的可见范围清单并注入上下文）⇒ **属 AC2(iv) 允许的读侧**，**不构成**「新增固定白名单」（输出判定仍全在 `kernel/` 与域实现） |
 
 由此不存在第二份 P1–P5 判定，也不存在「`gates/` 是数据还是代码」的二义。
 

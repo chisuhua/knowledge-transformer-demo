@@ -9,6 +9,7 @@
 | 目录 | 装什么 | 不装什么 |
 |---|---|---|
 | `compiler/kernel/` | **维度无关**的运行时：runner、`RolePatchEnvelope`、`apply_patch` 鉴权执行器、`events.jsonl` 与重放、GATE 状态机骨架、结构化错误码信封、canonical hash 副本 | **任何 design 域词汇**（`assesses` / `CHOICE` / `OPTION` / `REQ` …）——AC6 禁 |
+| `compiler/kernel/backends/<backend_id>/` | **宿主适配层**（`ADR-design-002` §3）：开会话 / 投喂 allowlist 上下文 / 从独立 stdout 通道取回 patch / 按会话禁工具 / 观测 provider-model / 提供请求体与工具轨迹 | **协议与状态机**（仍在 `kernel/` 其余部分）；宿主 SDK 类型**不得**出现在 `kernel/` 其余部分（白名单判据见 `ADR-design-002` AC-B5） |
 | `compiler/domains/design/` | **只有声明式数据**（`.json` / `.yaml`）：角色可见范围 allowlist、受保护根字段清单、门禁阈值与清单、错误码目录 | **任何 `.py`**（AC2(iii) 平铺规则）——判定逻辑一律在域实现 |
 | `compiler/fixtures/` | 只读输入图 + `SHA256SUMS` 字节守卫基线 | run 产物 |
 | `compiler/runs/<run_id>/` | 单个 run 的自包含产物（图快照、artifacts、handoff、双台账、`raw/`、`events.jsonl`、`diagnostics/`） | ——（**gitignore**） |

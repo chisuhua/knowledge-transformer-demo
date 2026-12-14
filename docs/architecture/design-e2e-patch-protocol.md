@@ -73,9 +73,10 @@
 {"ts":"…","event":"run_clock","run_id":"…","clock":"1970-01-01T00:00:00Z","source":"injected|restored"}
 {"ts":"…","event":"run_started","run_id":"…","backend":"host-session|llm-api","backend_source":"default|explicit"}
 {"ts":"…","event":"capability_probe","run_id":"…","probe":"P-1|P-2|P-3|P-4|P-5|P-6","result":"pass|fail","detail":"…"}
+{"ts":"…","event":"model_retry","backend":"host-session|llm-api","session_id":"…","cause":"rate_limited|session_reclaimed|transient"}
 {"ts":"…","event":"isolation_canary","run_id":"…","role":"…","canary_id":"…","leaked":false}
 {"ts":"…","event":"context_rendered","stage":"S1_SPEC_DRAFT","role":"specifier","context_hash":"…","allowlist":["VOICE","SH"]}
-{"ts":"…","event":"model_called","provider":"…","model":"…","prompt_hash":"…","raw_output_hash":"…","finish_reason":"stop","raw_ref":"raw/specifier-1.txt"}
+{"ts":"…","event":"model_called","backend":"host-session|llm-api","session_id":"…","provider":"…","model":"…","prompt_hash":"…","raw_output_hash":"…","finish_reason":"stop","raw_ref":"raw/specifier-1.txt"}
 {"ts":"…","event":"patch_applied","run_id":"…","graph_hash_before":"…","graph_hash_after":"…","ops":[...完整 ops 数组，与信封一致...]}
 {"ts":"…","event":"patch_rejected","run_id":"…","graph_hash_before":"…","ops":[...],"error":{"code":"AUTH","offending_op":3,"reason":"…"}}
 {"ts":"…","event":"stage_validated","stage":"…","result":"pass|fail","fails":[]}
@@ -127,6 +128,8 @@
 | L1 鉴权 | 越权 op | 直接拒绝，不计重试额度，记入事件台账 |
 | L2 不变量 | `validate_stage` 失败 | 缺陷清单回同角色，最多 2 轮 → 升级人工 |
 | L3 时序 | `base_graph_hash` 过期 | 标 stale，**不自动重算**，由 runner 按图重算受影响子图 |
+| **L5 瞬态宿主失败** | 宿主限流 / 会话被回收 / 网络抖动 | **同后端**重试（新 session，计入 A21 预算），记 `model_retry` 事件；额度耗尽 ⇒ 升级人工 |
+| **L4 结构性后端不可用** | 探测已过但宿主能力消失 / 并发上限打满 | 该 run **失败**（**不降级**、不换后端）；无第二次 `backend` 取值 |
 
 ## 7. 六类对抗场景（必须阻断发布）
 
