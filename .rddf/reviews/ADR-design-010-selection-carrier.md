@@ -268,7 +268,7 @@ oracle 同时给出**选项 F**（确认记录不入图、校验器直读台账�
 | # | 内容 | owner |
 |---|---|---|
 | R1 | **BL-9**：CHOICE 节点自身 6 个字段的取值来源（是否需再登记一条 D）⇒ change 0 的硬前置 | architect |
-| R2 | 复审额度消耗：**oracle 已用 3 轮**（第 3 轮 = 闭合确认，判 B-1，已修）；**critic 的 1 次复审未用**，留作 B-1 修复后的独立复核 | architect |
+| R2 | 复审额度：**已消耗完毕**（oracle 的闭合确认判出 B-1、已修；critic 的闭合确认判出 B6、已修并加了守卫）。**后续轮次一律以本文件末尾各轮的「判定」段为准** —— 此行不再维护计数，避免陈旧 | architect |
 | R3 | improvement 的状态标记与 change 0 范围表述（现未含 D24 的全候选口径） | planner |
 | R4 | 010 的 Status 转换（签批判据 S1–S4）与解除 change 0 blocked | architect |
 | R5 | BL-7（ADR-012 三处文本与 ADR-011 AC8 第 6 条的漂移） | architect |
@@ -302,3 +302,42 @@ oracle 同时给出**选项 F**（确认记录不入图、校验器直读台账�
 - 三处激活口径同形、新守卫绿：`compiler/tests` **79 项 / 7 skipped**（本批累计 +17）、`design/tests` **88 项**、`SHA256SUMS` **6/6**、沙箱全系统回归 **88 / 21 / 16 全绿**。
 - **010 维持 `Draft`、change 0 与 change A 维持 `blocked`**（路径 B）。critic 明示：**B6 闭合后即可判 `APPROVE_WITH_CONDITIONS / mergeable: yes`，本批可视为收口**。
 - 下一批的活（均已登记）：**BL-9**（change 0 硬前置）、R3 improvement 状态标记、R4 Status 转换、R5 BL-7、BL-10（守卫跳过代码围栏）、BL-11（AC7 恒不适用）。
+
+## critic 第 6 轮（用户批准，B6 闭合确认）
+
+判定：**`APPROVE_WITH_CONDITIONS` / `mergeable: yes` / `scope_exceeded: false`** —— **B6 闭合**（三处逐字同形 + 守卫可红且非空判据），**无新 BLOCKER**。它特别记了闭合方式：「**不是补散文而是造载体**」，并把 B-1（plan 委托）的修法评为「本批**最扎实的一处**」。
+
+它同时指出 **SHOULD_FIX 3 条 + NIT 3 条**，全部已在本批闭合：
+
+| # | finding | 处置 |
+|---|---|---|
+| SF1 | **阶段矩阵 `design-e2e-stage-validation.md:23` 的 S4 格仍写 `I12①②`** —— 本批把真源移到新口径后，它成了**最后一处旧口径落点**（此前与真源一致，故未被 B6 覆盖）；而 010 §8 把该文件标成「本批已完成」⇒ **清单说已完成、文件里是旧口径** = 签批前提失真 | **采纳（取其方案 (a)）**：该格改为携带规范串（`I12 子集见 P5.2（S4 激活 ①② 与 ⑤ 的 recommendation 合取项）`），并**纳入守卫 site 列表**（第四个落点） |
+| SF2 | 新守卫未登记进真源 §11「机械守卫」表 ⇒ 真源读者看不见这条机制 | **采纳**：§11 增 **G-i** 行（与 G-a…G-h **不同类**：G-* 判「定义式只写一遍」，G-i 判「同一口径的多处声明须同形」），写清「红的样子」 |
+| SF3 | 010 §8 两行陈述与本批实际不符（stage-validation 行称「本批已完成」但文件里是旧口径；`test_predicate_source.py` 行未记第 4 条守卫与第 4 条自检）⇒ **§8 是签批判据 S1 的载体，清单失真 = 签批前提失真** | **采纳**：两行补齐（含「第 6 轮补」「第 4 条守卫/自检」与「已用『故意回落真实文件』验证过它会红」） |
+| NIT1 | 真源 P5 行的「（偏离 **D24**）」标注不准：D24 不含激活阶段切分，切分是 010 §6 自己的分配 | **采纳**：改为「**见 D24 / ADR-010 §6**；激活阶段的切分是 010 自己的分配，**D24 不含**它」 |
+| NIT2 | `ADR-001:77` 仍写「编号 **P1–P8**」（真源已是 P1–P9 + P2c） | **采纳**：改为 P1–P9（含 **P2c**） |
+| NIT3 | 守卫按「整文件包含」判定、且只钉住前半句 ⇒ 规范串挪行仍绿；后半句三处措辞已略异 | **采纳**：守卫升级为**逐站要求表**（四处都要 HEAD；声明完整子句的三处另须 TAIL），并把三处后半句**统一为逐字相同**；自检新增「阶段矩阵回落旧口径」「后半句漂移」两条形态 |
+
+**守卫能红的现场验证**：故意把阶段矩阵 S4 格回落成 `I12①②` ⇒ `test_i12_activation_wording_is_single_sourced` 报红（消息点名该文件缺规范串）⇒ 还原后绿。
+
+## oracle 第 4 轮（D25 字段取值来源裁决，新决策）
+
+判定：`REJECT`。**oracle 额度已用 4 轮**（第 2/3 轮为 ADR-010 判据轮，第 4 轮为 BL-9 的 D25 轮）。
+
+它的根因比我的草案更深：**BL-9 的本质是「这 7 个字段既没有合法写入者、也没有任何判据消费它们」**，而我的草案把三类性质完全不同的「取值来源」（机械派生 / 事件写入 / 语义内容）压进同一张表 ⇒ 每个字段的坏法互不相同。关键取证（我已全部复核成立）：
+
+| # | 事实 | 我的复核 |
+|---|---|---|
+| R1 | `role_write_allowlist.json` 是**字段级、无节点实例条件**的 ⇒ 内核在 S4 发 `add_node` 会被 AUTH 整包拒绝 | ✅ specifier 写 `question`/`deadline_stage`/`default_if_silent`、driver 写 `options[].consequence`、evaluator 写 `CHOICE.recommendation`、`kernel_only_fields` 仅 4 项 |
+| R2 | 010 §7「`recommendation` 仅内核可写」与 allowlist「evaluator 写」**直接冲突**，且 §8 没同步字段级写集 | ✅ |
+| R3 | 六字段**无任何判据消费**（I9 只判 `d≠b ∧ proxy_note` 空，不判 d/b 存在性） | ✅ `validate.py` 无 `info_snapshot`/`question` 命中 |
+| R4 | 「绿 ≠ 对」：只要 `d==b` 或 `d≠b`+任意非空串，这六字段**怎么填都是绿的** | ✅ 与我自己的注入实验一致 |
+| R5 | 我草案的「`chosen` = 具 `selected_as` 边的 OPTION」是**夹具终态约定**，不是运行时规则（`selected_as` S5 才生成、`chosen` G2 才写 ⇒ 运行时退化） | ✅ 成立 ⇒ 该条只能作**夹具策展口径**，不能作运行时规则 |
+| R6 | `status=defaulted` 与 009 的 `silent_default` 档冲突（后者要求 `default_if_silent` 的快照哈希进台账，008 §1 无此字段） | ✅ |
+| R7 | 「无既有题 ⇒ 永久死锁」（原子提交保证失败不留半成品） | ✅ patch-protocol 原子性 |
+| R8 | `proxy_note` 模板引用 `chosen` 不可实现（S4 尚无 `chosen`） | ✅ |
+| H3 证据 | 语料独立支持 `default_if_silent == recommendation.option` | ✅ **12/12** 成立（`case` 的 C-002 default 'a' / chosen 'b' 证明「默认 ≠ 选择」是既有语义） |
+| H6 前提 | `compiler/domains/design/*.json` **无任何测试消费** ⇒ 「把模板放进声明式数据」= 把发明移到无人复核的文件 | ✅ 仅 `test_single_impl.py` 的**合成样例字符串**命中，不是消费者 |
+| L2 | **真源 bug**：`design-e2e-predicates.md:47` 的 P1 写成 `o = c.options[c.chosen]` —— `chosen` 是 `'a'`/`'O-001'` 而非数组下标 | ✅ 成立 ⇒ 登记 **BL-12**（真源 bug，不属方向性选择 ⇒ 不占 D，本批不修） |
+
+**我的重写稿**（已送 oracle 复审）：**两条 D**（**D25** 写权载体与主体口径 / **D26** 静默默认与 status，采纳 oracle 的拆条建议，理由是 D26 牵动 ADR-009、合在一条会被顺带放行）+ ADR-010 §2 的 **A/B/C 三类归属**小节；C 类（`question`/`recommendation.reason`/`flip_condition`/`decider`/`beneficiary`/`proxy_note`）**不模板化**、归 S4 作者写（采纳 oracle 的 (e)，代价由 AC9 重放承担）；新增 **I12⑥**（`default_if_silent` 也不得命中 V_cur —— oracle 指出的漏网：夹具写 `default_if_silent: "O-003"` 当前仍全绿）；`status` 取 (i)「架构选型题禁止 `defaulted`」；`id` 规则补「**从 `C-001` 起**」与「重评前先删旧节点」；`proxy_note` 只准引用受益人的 `V-*`/`N-*` id + 引用完整性；`question` 非空须显式 FAIL；非 pending 缺 `info_snapshot_hash` ⇒ FAIL。
