@@ -29,6 +29,7 @@
 用法：``python3 -m unittest discover -s compiler/tests``
 """
 import os
+import re
 import pathlib
 import subprocess
 import sys
@@ -378,6 +379,40 @@ def change0_content_violations(old, new):
             out.append(f"recommendation={rec!r} 命中硬违反候选 {sorted(violated)} ⇒ 违反 I12⑤ / P2c")
         if node.get("chosen") in violated:
             out.append(f"chosen={node.get('chosen')!r} 命中硬违反候选 {sorted(violated)} ⇒ 违反 I12⑤ / P2c")
+        # I12⑥（等式）：default_if_silent 必须是 recommendation.option —— 判「∉ V_cur」是 ⑤ 的推论，
+        # 抓不到「两者都合法但不相等」这个真正的漏洞。
+        if node.get("default_if_silent") != rec:
+            out.append(f"default_if_silent={node.get('default_if_silent')!r} != recommendation.option={rec!r} ⇒ 违反 I12⑥")
+        # I12⑨：非 pending 的架构题必须有 info_snapshot_hash（否则 I14 对它不可判 ⇒ 静默 skipped）。
+        if not node.get("info_snapshot_hash"):
+            out.append("架构题缺 info_snapshot_hash ⇒ 违反 I12⑨（I14 将对其静默 skipped）")
+        # I12⑦（主体准入）与 I12⑧（C 类形态 + 引用完整性）。作用域限**架构选型题**（值层题维持现状）。
+        shs = {n["id"]: n for n in new.get("nodes", []) if n.get("type") == "SH"}
+        dec, ben = node.get("decider"), node.get("beneficiary")
+        for label, val in (("decider", dec), ("beneficiary", ben)):
+            if val and val not in shs:
+                out.append(f"{label}={val!r} 不在 SH.id 集合内 ⇒ 违反 I12⑦")
+        if dec and dec in shs and shs[dec].get("can_express") is not True:
+            out.append(f"decider={dec!r} 的 can_express != true ⇒ 违反 I12⑦")
+        if dec and ben and dec != ben and not str(node.get("proxy_note", "")).strip():
+            out.append(f"decider({dec}) != beneficiary({ben}) 且 proxy_note 为空 ⇒ 违反 I12⑦")
+        for field in ("question",):
+            if not str(node.get(field, "")).strip():
+                out.append(f"{field} 为空 ⇒ 违反 I12⑧")
+        rec_obj = node.get("recommendation") or {}
+        for field in ("reason", "flip_condition"):
+            if not str(rec_obj.get(field, "")).strip():
+                out.append(f"recommendation.{field} 为空 ⇒ 违反 I12⑧")
+        for field, text in (("question", node.get("question", "")), ("recommendation.reason", rec_obj.get("reason", "")),
+                            ("recommendation.flip_condition", rec_obj.get("flip_condition", ""))):
+            if re.search(r"\{[^}]*\}", str(text)):
+                out.append(f"{field} 含未解析占位符 ⇒ 违反 I12⑧")
+        known = {n["id"] for n in new.get("nodes", [])}
+        for field, text in (("question", node.get("question", "")), ("recommendation.reason", rec_obj.get("reason", "")),
+                            ("recommendation.flip_condition", rec_obj.get("flip_condition", ""))):
+            for ref in re.findall(r"\b(?:O|SH|V|N)-\d{3}\b", str(text)):
+                if ref not in known:
+                    out.append(f"{field} 引用不存在的 id {ref!r} ⇒ 违反 I12⑧")
     key = lambda e: (e.get("from"), e.get("to"), e.get("type"))
     oe = {key(e): e for e in old.get("edges", [])}
     ne = {key(e): e for e in new.get("edges", [])}
@@ -739,23 +774,43 @@ class Change0CheckerSelfTest(unittest.TestCase):
 
     @staticmethod
     def _graph():
+        """合成的基线图（**语义自洽**）：三个候选（O-001 被硬约束违反）、一个值层题（选项用自由 id）、
+        两个主体（SH-001 可表达 / SH-002 不可表达）、一个硬约束 DRIVER。"""
         return {"nodes": [{"id": "O-001", "type": "OPTION", "data_ownership": ["中央"]},
                           {"id": "O-002", "type": "OPTION", "data_ownership": ["本地"]},
+                          {"id": "O-003", "type": "OPTION", "data_ownership": ["本地"]},
                           {"id": "C-001", "type": "CHOICE", "status": "user_chosen",
-                           "options": [{"option_id": "O-001", "note": None},
-                                       {"option_id": "O-002", "note": None}]},
-                          {"id": "SH-001", "type": "SH"},
+                           "question": "值层题：希望哪种方式？",
+                           "default_if_silent": "a", "decider": "SH-001", "beneficiary": "SH-001",
+                           "proxy_note": "", "info_snapshot_hash": "sha256:snapshot",
+                           "options": [{"option_id": "a"}, {"option_id": "b"}]},
+                          {"id": "SH-001", "type": "SH", "can_express": True, "is_beneficiary": True},
+                          {"id": "SH-002", "type": "SH", "can_express": False, "is_beneficiary": True},
                           {"id": "D-001", "type": "DRIVER", "kind": "constraint"}],
                 "edges": [{"from": "D-001", "to": "O-001", "type": "assesses", "impact": "violated"},
                           {"from": "D-001", "to": "O-002", "type": "assesses", "impact": "satisfied"},
+                          {"from": "D-001", "to": "O-003", "type": "assesses", "impact": "satisfied"},
                           {"from": "C-001", "to": "D-001", "type": "constrains"}],
                 "meta": {"k": 1}}
 
     def _carrier(self):
-        """合规的 change 0 结果图：新增一道全候选 CHOICE + 所有 assesses 边带上非空 note。"""
+        """合规的 change 0 结果图：新增一道全候选架构题 + 所有 assesses 边带上非空 note。
+
+        ⚠️ 必须**全部字段合规**（I12⑤⑥⑦⑧⑨ 全部满足）：`recommendation` 取**未**被违反的候选
+        （`O-003`；`O-001` 被 D-001 违反），`default_if_silent` 同为 `O-003`（⑥ 的等式），
+        `decider == beneficiary`（⑦ 的 proxy_note 分支不触发），三个文本非空且无占位符（⑧）。
+        否则「干净样本」本身就会被判红 ⇒ 判据的「能红」变成「一直红」，失去判别力。
+        """
         new = self._graph()
         new["nodes"].append({"id": "C-002", "type": "CHOICE", "status": "user_chosen",
-                             "options": [{"option_id": "O-001"}, {"option_id": "O-002"}]})
+                             "question": "架构选型：选哪个候选方案？",
+                             "default_if_silent": "O-003",
+                             "decider": "SH-001", "beneficiary": "SH-001", "proxy_note": "",
+                             "info_snapshot_hash": "sha256:snapshot",
+                             "recommendation": {"option": "O-003", "reason": "依据 O-003 的成本与机制",
+                                                "flip_condition": "若 O-002 的额度成本下降则改选 O-002"},
+                             "options": [{"option_id": "O-001"}, {"option_id": "O-002"},
+                                         {"option_id": "O-003"}]})
         for e in new["edges"]:
             if e["type"] == "assesses":
                 e["note"] = "依据"
@@ -789,7 +844,7 @@ class Change0CheckerSelfTest(unittest.TestCase):
         new = self._graph()
         new["nodes"][0]["data_ownership"] = ["本地", "中央"]
         new["nodes"].append({"id": "C-002", "type": "CHOICE",
-                             "options": [{"option_id": "O-001"}, {"option_id": "O-002"}]})
+                             "options": [{"option_id": "O-001"}, {"option_id": "O-002"}, {"option_id": "O-003"}]})
         for e in new["edges"]:
             if e["type"] == "assesses":
                 e["note"] = "x"
@@ -799,7 +854,7 @@ class Change0CheckerSelfTest(unittest.TestCase):
         """「删一条补一条」保持条数不变 ⇒ 必须红（这正是只数条数的假绿面）。"""
         new = self._graph()
         new["nodes"].append({"id": "C-002", "type": "CHOICE",
-                             "options": [{"option_id": "O-001"}, {"option_id": "O-002"}]})
+                             "options": [{"option_id": "O-001"}, {"option_id": "O-002"}, {"option_id": "O-003"}]})
         new["edges"] = [e for e in new["edges"] if not (e["type"] == "assesses" and e["to"] == "O-002")]
         new["edges"].append({"from": "D-009", "to": "O-001", "type": "assesses", "impact": "hit", "note": "x"})
         for e in new["edges"]:
@@ -811,12 +866,52 @@ class Change0CheckerSelfTest(unittest.TestCase):
         """给 assesses 边顺手加 `how`（schema 合法但越界）⇒ 必须红。"""
         new = self._graph()
         new["nodes"].append({"id": "C-002", "type": "CHOICE",
-                             "options": [{"option_id": "O-001"}, {"option_id": "O-002"}]})
+                             "options": [{"option_id": "O-001"}, {"option_id": "O-002"}, {"option_id": "O-003"}]})
         for e in new["edges"]:
             if e["type"] == "assesses":
                 e["note"] = "x"
                 e["how"] = "经缓存"
         self.assertTrue(any("除 note 外" in v for v in change0_content_violations(self._graph(), new)))
+
+    def test_i12_vi_default_must_equal_recommendation(self):
+        """I12⑥：两者**都合法**但不相等 ⇒ 必须红（判「∉ V_cur」抓不到这个漏洞）。"""
+        new = self._carrier()
+        node = [n for n in new["nodes"] if n["id"] == "C-002"][0]
+        node["default_if_silent"] = "O-002"   # O-002 同样合法 ⇒ 只有等式能抓到
+        self.assertTrue(any("default_if_silent" in v for v in change0_content_violations(self._graph(), new)),
+                        "default_if_silent != recommendation.option 未被判红")
+
+    def test_i12_vii_subject_admission_fires(self):
+        """I12⑦：主体不存在 / 不能表达 / 代决无依据 ⇒ 三种都必须红。"""
+        for mutate, tag in (
+            (lambda n: n.update({"decider": "SH-404"}), "不存在的 decider"),
+            (lambda n: n.update({"decider": "SH-002"}), "can_express != true 的 decider"),
+            (lambda n: n.update({"decider": "SH-001", "beneficiary": "SH-002", "proxy_note": ""}), "代决无 proxy_note"),
+        ):
+            new = self._carrier()
+            node = [n for n in new["nodes"] if n["id"] == "C-002"][0]
+            mutate(node)
+            self.assertTrue(change0_content_violations(self._graph(), new), f"{tag} 未被判红")
+
+    def test_i12_viii_shape_and_reference_fires(self):
+        """I12⑧：空串 / 未解析占位符 / 引用不存在的 id ⇒ 三种都必须红。"""
+        for mutate, tag in (
+            (lambda n: n.update({"question": ""}), "空 question"),
+            (lambda n: n["recommendation"].update({"reason": "见 {O-001}"}), "未解析占位符"),
+            (lambda n: n["recommendation"].update({"reason": "依据 O-999"}), "引用不存在的 id"),
+        ):
+            new = self._carrier()
+            node = [n for n in new["nodes"] if n["id"] == "C-002"][0]
+            mutate(node)
+            self.assertTrue(change0_content_violations(self._graph(), new), f"{tag} 未被判红")
+
+    def test_i12_ix_missing_snapshot_fires(self):
+        """I12⑨：缺 info_snapshot_hash ⇒ 必须红（否则 I14 对它静默 skipped）。"""
+        new = self._carrier()
+        node = [n for n in new["nodes"] if n["id"] == "C-002"][0]
+        node.pop("info_snapshot_hash", None)
+        self.assertTrue(any("info_snapshot_hash" in v for v in change0_content_violations(self._graph(), new)),
+                        "缺 info_snapshot_hash 未被判红")
 
     def test_recommendation_or_chosen_on_violated_fires(self):
         """推荐 / 选中落在被硬约束违反的候选上 ⇒ I12⑤ 半边必须在 change 0 阶段就红。"""
@@ -846,7 +941,7 @@ class Change0CheckerSelfTest(unittest.TestCase):
         """补了 `note` 但是空白串 ⇒ 必须红（条件 4 要 `strip() ≠ ""`）。"""
         new = self._graph()
         new["nodes"].append({"id": "C-002", "type": "CHOICE",
-                             "options": [{"option_id": "O-001"}, {"option_id": "O-002"}]})
+                             "options": [{"option_id": "O-001"}, {"option_id": "O-002"}, {"option_id": "O-003"}]})
         for e in new["edges"]:
             if e["type"] == "assesses":
                 e["note"] = "   "
@@ -854,7 +949,7 @@ class Change0CheckerSelfTest(unittest.TestCase):
 
     def test_two_new_nodes_fire(self):
         new = self._graph()
-        new["nodes"].append({"id": "C-002", "type": "CHOICE", "options": [{"option_id": "O-001"}, {"option_id": "O-002"}]})
+        new["nodes"].append({"id": "C-002", "type": "CHOICE", "options": [{"option_id": "O-001"}, {"option_id": "O-002"}, {"option_id": "O-003"}]})
         new["nodes"].append({"id": "O-004", "type": "OPTION"})
         for e in new["edges"]:
             if e["type"] == "assesses":
@@ -864,7 +959,7 @@ class Change0CheckerSelfTest(unittest.TestCase):
     def test_top_level_key_change_fires(self):
         new = self._graph()
         new["meta"] = {"k": 2}
-        new["nodes"].append({"id": "C-002", "type": "CHOICE", "options": [{"option_id": "O-001"}, {"option_id": "O-002"}]})
+        new["nodes"].append({"id": "C-002", "type": "CHOICE", "options": [{"option_id": "O-001"}, {"option_id": "O-002"}, {"option_id": "O-003"}]})
         for e in new["edges"]:
             if e["type"] == "assesses":
                 e["note"] = "x"

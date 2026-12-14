@@ -2,7 +2,7 @@
   "_meta": {
     "purpose": "角色可写字段/节点类型的声明式清单（ADR-design-011 §1：domains/ 只放数据，判定逻辑一律在域实现）",
     "source": "docs/architecture/design-e2e-patch-protocol.md §3 鉴权矩阵 + ADR-design-009 决策一 + ADR-design-012 §2",
-    "note": "本文件不含任何谓词定义；谓词真源是 docs/architecture/design-e2e-predicates.md（P1–P9）"
+    "note": "本文件不含任何谓词定义；谓词真源是 docs/architecture/design-e2e-predicates.md（P1–P9）；条件化写集见 conditional_grants（偏离 D25）"
   },
   "roles": {
     "specifier": {
@@ -67,4 +67,13 @@
     "ADR.status"
   ],
   "kernel_only_note": "CHOICE.info_snapshot_hash 为内核可写（rev 递增时的重指需要改写它，见 ADR-001 约束 3 与 ADR-008 §1）；chosen/status 仅内核可写（ADR-010 §7）"
-}
+,
+  "conditional_grants": [
+    {
+      "writer": "kernel",
+      "node_type": "CHOICE",
+      "condition": "P7",
+      "note": "架构选型题（定义 D，偏离 D25）：内核可写载体字段；值层题的同名字段维持原写集（specifier / driver）。判定逻辑在域实现，本文件只放数据（ADR-011 §1）。",
+      "fields": ["CHOICE.id", "CHOICE.options[].option_id", "CHOICE.options[].label", "CHOICE.options[].difference", "CHOICE.options[].consequence", "CHOICE.options[].impact[]", "CHOICE.question", "CHOICE.deadline_stage", "CHOICE.default_if_silent", "CHOICE.decider", "CHOICE.beneficiary", "CHOICE.proxy_note"]
+    }
+  ]}
