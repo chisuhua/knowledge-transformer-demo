@@ -74,7 +74,7 @@
 - `docs/architecture/design-e2e-stage-validation.md` — 阶段校验矩阵与 GATE 阻断判据
 - `docs/architecture/design-e2e-patch-protocol.md` — patch 信封、原子提交、事件台账、隔离契约
 - `docs/architecture/design-e2e-projections.md` — 投影、哈希链、重放分层、接缝消费者矩阵
-- `docs/architecture/design-e2e-predicates.md` — **共享谓词真源**（`E_disclose` / `E_unselect` / `verdict` / `basis` 白名单 / 阶段激活表 / `stale` 谓词 / 定义 D；编号 P1–P8）。**各 ADR 与机制文档只引用编号、不重述定义式**——谓词重复是 ADR-008 / ADR-010 多轮返工的共性根因，同一谓词多份定义必然漂移。
+- `docs/architecture/design-e2e-predicates.md` — **共享谓词真源**（`E_disclose` / `E_unselect` / `verdict` / `basis` 白名单 / 阶段激活表 / `stale` 谓词 / 定义 D；编号 P1–P9（含 **P2c**））。**各 ADR 与机制文档只引用编号、不重述定义式**——谓词重复是 ADR-008 / ADR-010 多轮返工的共性根因，同一谓词多份定义必然漂移。
 
 **实施与发布的前置依赖**（不满足则 E2E 项目不得宣布完成，也不得声称产出可信 ADR）：
 1. `ADR-design-004`（`created_at` 规范化）与 `ADR-design-005`（handoff 是否 S7 必过）是**参数化开关**，不改变本文决策形状，可并行裁决；在它们裁决前 AC6 / S7 终态只能按条件验收。

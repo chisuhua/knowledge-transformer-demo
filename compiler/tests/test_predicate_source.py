@@ -122,29 +122,34 @@ def table_column_mismatches():
     return bad
 
 
-I12_CANON = "S4 激活 ①② 与 ⑤ 的 `recommendation` 合取项"
+I12_HEAD = "S4 激活 ①② 与 ⑤ 的 `recommendation` 合取项"
+I12_TAIL = "`chosen` 合取项与 ③④ 在 G2 之后激活全部"
 
 # 被偏离 D24 作废的旧写法（分号式来自真源，顿号式来自 ADR-009 摘要行）
 I12_STALE = ("S4 激活 ①②；G2 之后激活全部", "S4 激活 ①②、G2 之后激活全部")
 
-# I12 激活口径的三个必须同形的落点
-I12_SITES = (
-    "docs/architecture/design-e2e-predicates.md",
-    "docs/adr/ADR-design-010-selection-carrier.md",
-    "docs/adr/ADR-design-009-g2-gate.md",
-)
+# I12 激活口径的落点与各自必须携带的串：
+#   四处都要带 HEAD（激活前半句 = 判别器）；声明**完整**子句的三处另须带 TAIL；
+#   阶段矩阵只写前半句 + 「子集见 P5.2」（它把后半句委托给真源 ⇒ 不给它造副本）。
+I12_SITE_REQUIRE = {
+    "docs/architecture/design-e2e-predicates.md": (I12_HEAD, I12_TAIL),
+    "docs/adr/ADR-design-010-selection-carrier.md": (I12_HEAD, I12_TAIL),
+    "docs/adr/ADR-design-009-g2-gate.md": (I12_HEAD, I12_TAIL),
+    "docs/architecture/design-e2e-stage-validation.md": (I12_HEAD,),
+}
 
 
 def i12_activation_violations(site_texts, stale_hits):
     """I12 激活阶段的单一口径检查（第 5 批审稿的 B6：只改引用方会造出不可达判据）。
 
-    `site_texts`: [(相对路径, 文本)] —— 三处落点必须都含规范写法。
+    `site_texts`: [(相对路径, 文本)] —— 每个落点必须携带它该携带的规范串。
     `stale_hits`: [(相对路径, 命中的旧写法)] —— 任何位置残留旧写法即红。
     """
     out = []
     for rel, text in site_texts:
-        if I12_CANON not in text:
-            out.append(f"{rel} 缺 I12 激活的规范写法 ⇒ 与其余落点不同形")
+        for need in I12_SITE_REQUIRE.get(rel, (I12_HEAD,)):
+            if need not in text:
+                out.append(f"{rel} 缺 I12 激活的规范串 {need!r} ⇒ 与其余落点不同形")
     for rel, stale in stale_hits:
         out.append(f"{rel} 残留被 D24 作废的激活口径 {stale!r}")
     return out
@@ -197,7 +202,7 @@ class PredicateTruthSourceTest(unittest.TestCase):
         红的样子 = 只改了 ADR-010 一侧（本批第 5 版的真实失误）⇒ §6 的
         `ARCH_RECOMMENDATION_VIOLATED` 在真源口径下永不触发 = 不可达伪判据。
         """
-        sites = [(r, (ROOT / r).read_text(encoding="utf-8")) for r in I12_SITES]
+        sites = [(r, (ROOT / r).read_text(encoding="utf-8")) for r in I12_SITE_REQUIRE]
         self.assertEqual([], i12_activation_violations(sites, find_i12_stale()))
 
     # ── 反例自检（防空集恒真）──────────────────────────────────────────────
@@ -212,16 +217,29 @@ class PredicateTruthSourceTest(unittest.TestCase):
                         "G-g 的匹配规则未能命中合成副本")
 
     def test_selfcheck_activation_drift_is_detected(self):
-        """反例自检：只改一侧 / 残留旧写法，都必须被抓出来（否则这条是空判据）。"""
-        good = f"… {I12_CANON} …"
-        self.assertEqual([], i12_activation_violations([("a.md", good)] * 3, []))
+        """反例自检：只改一侧 / 残留旧写法 / 阶段矩阵回落 / 后半句漂移，都必须被抓出来。"""
+        good = f"… {I12_HEAD}；{I12_TAIL} …"
+        self.assertEqual([], i12_activation_violations([(r, good) for r in I12_SITE_REQUIRE], []))
+        # ① 真源未同步（只改了 ADR-010 一侧）⇒ 必须红
         stale_doc = "I12 … S4 激活 ①②；G2 之后激活全部 …"
-        self.assertTrue(i12_activation_violations([("truth.md", stale_doc), ("adr10.md", good),
-                                                   ("adr09.md", good)], []),
-                        "真源未同步的形态未被抓出")
+        self.assertTrue(i12_activation_violations(
+            [("docs/architecture/design-e2e-predicates.md", stale_doc)]
+            + [(r, good) for r in I12_SITE_REQUIRE if r != "docs/architecture/design-e2e-predicates.md"], []),
+            "真源未同步的形态未被抓出")
+        # ② 旧写法残留（分号式与顿号式两种）⇒ 都必须红
         for stale in I12_STALE:
-            self.assertTrue(i12_activation_violations([("a.md", good)] * 3, [("x.md", stale)]),
+            self.assertTrue(i12_activation_violations([(r, good) for r in I12_SITE_REQUIRE],
+                                                      [("x.md", stale)]),
                             f"旧写法 {stale!r} 未被抓出")
+        # ③ 阶段矩阵回落旧口径（critic 第 6 轮 SHOULD_FIX 1 的形态）⇒ 必须红
+        matrix = "docs/architecture/design-e2e-stage-validation.md"
+        self.assertTrue(i12_activation_violations([(matrix, "评估覆盖（见 §4）、I12①②")], []),
+                        "阶段矩阵回落到 I12①② 未被抓出 ⇒ 第 6 轮 SHOULD_FIX 1 会复发")
+        # ④ 后半句措辞漂移（真源/010/009 三处里任一处）⇒ 必须红
+        drifted = good.replace(I12_TAIL, "`chosen` 合取项与 ③④ 在 G2 之后激活")
+        self.assertTrue(i12_activation_violations(
+            [("docs/adr/ADR-design-010-selection-carrier.md", drifted)], []),
+            "后半句措辞漂移未被抓出")
 
     def test_selfcheck_d_reference_check_catches_missing(self):
         registered = registered_d_numbers()
