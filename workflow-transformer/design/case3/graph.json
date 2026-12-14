@@ -347,6 +347,47 @@
       "info_snapshot_hash": "sha256:00000000"
     },
     {
+      "id": "C-003",
+      "type": "CHOICE",
+      "question": "架构选型：提醒与服药确认的架构选 O-001、O-002 还是 O-003？",
+      "options": [
+        {
+          "option_id": "O-001",
+          "label": "O-001 · arch-a · 手机定时提醒 + 手动确认",
+          "difference": "Δdecomposition: +[app, confirm, timer] -[family-view, pillbox, sensor, sync]; Δmechanisms: +[按钮确认, 系统闹钟] -[开盖传感, 状态补传]",
+          "consequence": "代价: 老人需操作手机",
+          "impact": []
+        },
+        {
+          "option_id": "O-002",
+          "label": "O-002 · arch-b · 智能药盒 + 家庭状态同步",
+          "difference": "基准项(推荐)",
+          "consequence": "代价: 硬件成本",
+          "impact": []
+        },
+        {
+          "option_id": "O-003",
+          "label": "O-003 · arch-c · 云端用药管理 App",
+          "difference": "Δdecomposition: +[app, cloud, notify] -[family-view, pillbox, sensor, sync]; Δmechanisms: +[云端记录, 远程配置] -[开盖传感, 状态补传]",
+          "consequence": "代价: 老人学习成本高; 数据外传",
+          "impact": []
+        }
+      ],
+      "deadline_stage": "GATE2",
+      "default_if_silent": "O-002",
+      "status": "user_chosen",
+      "chosen": "O-002",
+      "recommendation": {
+        "option": "O-002",
+        "reason": "只有 O-002 不违反 D-003（可永久关闭提醒的入口数 = 0），且满足 D-002（子女端状态延迟 ≤ 5 分钟）；O-001 需要老人操作手机，O-003 把数据外传",
+        "flip_condition": "若 SH-001 明确不愿佩戴智能药盒，O-002 不再可行，推荐需要重新评估"
+      },
+      "info_snapshot_hash": "sha256:00000000",
+      "decider": "SH-002",
+      "beneficiary": "SH-001",
+      "proxy_note": "依据 V-006（老人自述别老盯着我）与 N-003（不感到被监视），代 SH-001 选定 O-002"
+    },
+    {
       "id": "O-001",
       "type": "OPTION",
       "instance": "arch-a",
@@ -818,73 +859,85 @@
       "from": "D-001",
       "to": "O-001",
       "type": "assesses",
-      "impact": "neutral"
+      "impact": "neutral",
+      "note": "D-001（提醒被感知成功率，目标 ≥ 99%）在 O-001 上中性：O-001 的实现不直接改变该指标"
     },
     {
       "from": "D-002",
       "to": "O-001",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-002（子女端状态延迟，目标 ≤ 5 分钟）在 O-001 上满足"
     },
     {
       "from": "D-003",
       "to": "O-001",
       "type": "assesses",
-      "impact": "violated"
+      "impact": "violated",
+      "note": "D-003（可永久关闭提醒的入口数，目标 = 0）在 O-001 上被违反：系统闹钟可被长期关闭，存在零提醒的静默失效"
     },
     {
       "from": "D-004",
       "to": "O-001",
       "type": "assesses",
-      "impact": "neutral"
+      "impact": "neutral",
+      "note": "D-004（老人主观被监视感，目标 无负面反馈）在 O-001 上中性：O-001 的实现不直接改变该指标"
     },
     {
       "from": "D-001",
       "to": "O-002",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-001（提醒被感知成功率，目标 ≥ 99%）在 O-002 上满足"
     },
     {
       "from": "D-002",
       "to": "O-002",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-002（子女端状态延迟，目标 ≤ 5 分钟）在 O-002 上满足"
     },
     {
       "from": "D-003",
       "to": "O-002",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-003（可永久关闭提醒的入口数，目标 = 0）在 O-002 上满足"
     },
     {
       "from": "D-004",
       "to": "O-002",
       "type": "assesses",
-      "impact": "neutral"
+      "impact": "neutral",
+      "note": "D-004（老人主观被监视感，目标 无负面反馈）在 O-002 上中性：O-002 的实现不直接改变该指标"
     },
     {
       "from": "D-001",
       "to": "O-003",
       "type": "assesses",
-      "impact": "neutral"
+      "impact": "neutral",
+      "note": "D-001（提醒被感知成功率，目标 ≥ 99%）在 O-003 上中性：O-003 的实现不直接改变该指标"
     },
     {
       "from": "D-002",
       "to": "O-003",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-002（子女端状态延迟，目标 ≤ 5 分钟）在 O-003 上满足"
     },
     {
       "from": "D-003",
       "to": "O-003",
       "type": "assesses",
-      "impact": "violated"
+      "impact": "violated",
+      "note": "D-003（可永久关闭提醒的入口数，目标 = 0）在 O-003 上被违反：提醒开关随云端配置下发，远程关闭后无从察觉"
     },
     {
       "from": "D-004",
       "to": "O-003",
       "type": "assesses",
-      "impact": "violated"
+      "impact": "violated",
+      "note": "D-004（老人主观被监视感，目标 无负面反馈）在 O-003 上被违反：云端托管与远程配置让老人觉得被持续监视"
     },
     {
       "from": "O-002",

@@ -327,6 +327,47 @@
       "proxy_note": ""
     },
     {
+      "id": "C-004",
+      "type": "CHOICE",
+      "question": "架构选型：支出分类的实现方式选 O-001、O-002 还是 O-003？",
+      "options": [
+        {
+          "option_id": "O-001",
+          "label": "O-001 · arch-a · 纯规则引擎（商户关键词映射表 + 纠正记忆）",
+          "difference": "基准项(推荐)",
+          "consequence": "代价: 长尾商户识别差; 规则表需要人工维护",
+          "impact": []
+        },
+        {
+          "option_id": "O-002",
+          "label": "O-002 · arch-b · 本地量化小模型分类",
+          "difference": "Δdecomposition: +[local-model] -[rule-classifier]; Δmechanisms: +[离线推理, 词向量 + 小分类头] -[关键词加权匹配, 商户名归一化, 纠正条目回写规则表]",
+          "consequence": "代价: 安装包增大约 40MB; 首次加载慢",
+          "impact": []
+        },
+        {
+          "option_id": "O-003",
+          "label": "O-003 · arch-c · 云 API 分类",
+          "difference": "Δdecomposition: +[cloud-api] -[correction, rule-classifier]; Δmechanisms: +[批量上传 + 返回标签] -[关键词加权匹配, 商户名归一化, 纠正条目回写规则表]",
+          "consequence": "代价: 违反零出站; 按月调用计费",
+          "impact": []
+        }
+      ],
+      "deadline_stage": "GATE2",
+      "default_if_silent": "O-001",
+      "status": "user_chosen",
+      "chosen": "O-001",
+      "recommendation": {
+        "option": "O-001",
+        "reason": "只有 O-001 不违反 D-002（运行期出站连接数 = 0），O-002 要多装约 40MB 模型权重，O-003 必然出站",
+        "flip_condition": "若 SH-001 接受安装包增大与首次加载延迟，改推 O-002"
+      },
+      "info_snapshot_hash": "sha256:aa01",
+      "decider": "SH-001",
+      "beneficiary": "SH-001",
+      "proxy_note": ""
+    },
+    {
       "id": "D-001",
       "type": "DRIVER",
       "kind": "quality",
@@ -909,91 +950,106 @@
       "from": "D-001",
       "to": "O-001",
       "type": "assesses",
-      "impact": "neutral"
+      "impact": "neutral",
+      "note": "D-001（分类准确率（人工抽检 200 条），目标 ≥ 85%）在 O-001 上中性：O-001 的实现不直接改变该指标"
     },
     {
       "from": "D-002",
       "to": "O-001",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-002（运行期出站连接数，目标 = 0）在 O-001 上满足"
     },
     {
       "from": "D-003",
       "to": "O-001",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-003（单月 2000 条处理耗时，目标 ≤ 30s）在 O-001 上满足"
     },
     {
       "from": "D-004",
       "to": "O-001",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-004（单条纠正所需点击次数，目标 ≤ 2）在 O-001 上满足"
     },
     {
       "from": "D-005",
       "to": "O-001",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-005（首次生成月报的配置步骤，目标 ≤ 3 步）在 O-001 上满足"
     },
     {
       "from": "D-001",
       "to": "O-002",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-001（分类准确率（人工抽检 200 条），目标 ≥ 85%）在 O-002 上满足"
     },
     {
       "from": "D-002",
       "to": "O-002",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-002（运行期出站连接数，目标 = 0）在 O-002 上满足"
     },
     {
       "from": "D-003",
       "to": "O-002",
       "type": "assesses",
-      "impact": "neutral"
+      "impact": "neutral",
+      "note": "D-003（单月 2000 条处理耗时，目标 ≤ 30s）在 O-002 上中性：O-002 的实现不直接改变该指标"
     },
     {
       "from": "D-004",
       "to": "O-002",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-004（单条纠正所需点击次数，目标 ≤ 2）在 O-002 上满足"
     },
     {
       "from": "D-005",
       "to": "O-002",
       "type": "assesses",
-      "impact": "neutral"
+      "impact": "neutral",
+      "note": "D-005（首次生成月报的配置步骤，目标 ≤ 3 步）在 O-002 上中性：O-002 的实现不直接改变该指标"
     },
     {
       "from": "D-001",
       "to": "O-003",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-001（分类准确率（人工抽检 200 条），目标 ≥ 85%）在 O-003 上满足"
     },
     {
       "from": "D-002",
       "to": "O-003",
       "type": "assesses",
-      "impact": "violated"
+      "impact": "violated",
+      "note": "D-002（运行期出站连接数，目标 = 0）在 O-003 上被违反：云 API 分类必须上传流水，账单数据必然出站"
     },
     {
       "from": "D-003",
       "to": "O-003",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-003（单月 2000 条处理耗时，目标 ≤ 30s）在 O-003 上满足"
     },
     {
       "from": "D-004",
       "to": "O-003",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-004（单条纠正所需点击次数，目标 ≤ 2）在 O-003 上满足"
     },
     {
       "from": "D-005",
       "to": "O-003",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-005（首次生成月报的配置步骤，目标 ≤ 3 步）在 O-003 上满足"
     },
     {
       "from": "O-001",

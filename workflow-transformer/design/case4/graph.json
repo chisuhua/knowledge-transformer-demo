@@ -397,6 +397,47 @@
       "info_snapshot_hash": "sha256:00000000"
     },
     {
+      "id": "C-003",
+      "type": "CHOICE",
+      "question": "架构选型：库存与交易一致性的架构选 O-001、O-002 还是 O-003？",
+      "options": [
+        {
+          "option_id": "O-001",
+          "label": "O-001 · arch-a · 中心强一致库存",
+          "difference": "Δdecomposition: +[central-db] -[local-store, quota, reconcile]; Δmechanisms: +[单点事务, 实时扣减] -[恢复对账, 额度预分配]",
+          "consequence": "代价: 断网即停",
+          "impact": []
+        },
+        {
+          "option_id": "O-002",
+          "label": "O-002 · arch-b · 本地优先 + 库存预分配",
+          "difference": "基准项(推荐)",
+          "consequence": "代价: 额度用尽需停售",
+          "impact": []
+        },
+        {
+          "option_id": "O-003",
+          "label": "O-003 · arch-c · 本地优先 + 事后对账",
+          "difference": "Δdecomposition: +[] -[quota]; Δmechanisms: +[先卖后对] -[恢复对账, 额度预分配]",
+          "consequence": "代价: 可能超卖",
+          "impact": []
+        }
+      ],
+      "deadline_stage": "GATE2",
+      "default_if_silent": "O-002",
+      "status": "user_chosen",
+      "chosen": "O-002",
+      "recommendation": {
+        "option": "O-002",
+        "reason": "只有 O-002 同时满足 D-002（断网可完成交易 = 是）与 D-003（超卖笔数 = 0）；O-001 断网即停，O-003 可能超卖",
+        "flip_condition": "若 SH-001 接受断网时停售，O-002 的额度预分配不再必要，推荐需要重新评估"
+      },
+      "info_snapshot_hash": "sha256:00000000",
+      "decider": "SH-001",
+      "beneficiary": "SH-001",
+      "proxy_note": ""
+    },
+    {
       "id": "O-001",
       "type": "OPTION",
       "instance": "arch-a",
@@ -903,91 +944,106 @@
       "from": "D-001",
       "to": "O-001",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-001（P99 下单响应，目标 ≤ 800ms）在 O-001 上满足"
     },
     {
       "from": "D-002",
       "to": "O-001",
       "type": "assesses",
-      "impact": "violated"
+      "impact": "violated",
+      "note": "D-002（断网可完成交易，目标 = 是）在 O-001 上被违反：中心强一致库存断网即停，收银无法继续出单"
     },
     {
       "from": "D-003",
       "to": "O-001",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-003（超卖笔数，目标 = 0）在 O-001 上满足"
     },
     {
       "from": "D-004",
       "to": "O-001",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-004（出单乱序率，目标 < 1%）在 O-001 上满足"
     },
     {
       "from": "D-005",
       "to": "O-001",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-005（发票合规，目标 = 合规）在 O-001 上满足"
     },
     {
       "from": "D-001",
       "to": "O-002",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-001（P99 下单响应，目标 ≤ 800ms）在 O-002 上满足"
     },
     {
       "from": "D-002",
       "to": "O-002",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-002（断网可完成交易，目标 = 是）在 O-002 上满足"
     },
     {
       "from": "D-003",
       "to": "O-002",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-003（超卖笔数，目标 = 0）在 O-002 上满足"
     },
     {
       "from": "D-004",
       "to": "O-002",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-004（出单乱序率，目标 < 1%）在 O-002 上满足"
     },
     {
       "from": "D-005",
       "to": "O-002",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-005（发票合规，目标 = 合规）在 O-002 上满足"
     },
     {
       "from": "D-001",
       "to": "O-003",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-001（P99 下单响应，目标 ≤ 800ms）在 O-003 上满足"
     },
     {
       "from": "D-002",
       "to": "O-003",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-002（断网可完成交易，目标 = 是）在 O-003 上满足"
     },
     {
       "from": "D-003",
       "to": "O-003",
       "type": "assesses",
-      "impact": "violated"
+      "impact": "violated",
+      "note": "D-003（超卖笔数，目标 = 0）在 O-003 上被违反：先卖后对无法在断网期阻止超卖，只能事后赔付"
     },
     {
       "from": "D-004",
       "to": "O-003",
       "type": "assesses",
-      "impact": "neutral"
+      "impact": "neutral",
+      "note": "D-004（出单乱序率，目标 < 1%）在 O-003 上中性：O-003 的实现不直接改变该指标"
     },
     {
       "from": "D-005",
       "to": "O-003",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-005（发票合规，目标 = 合规）在 O-003 上满足"
     },
     {
       "from": "O-002",

@@ -384,6 +384,47 @@
       "proxy_note": "替孩子决定：孩子无法表达，依据年龄与家长的观察"
     },
     {
+      "id": "C-004",
+      "type": "CHOICE",
+      "question": "架构选型：识字应用的内容与调度架构选 O-001、O-002 还是 O-003？",
+      "options": [
+        {
+          "option_id": "O-001",
+          "label": "O-001 · arch-a · 单体内置字表 + 状态机驱动",
+          "difference": "Δdecomposition: +[learn-engine, timer] -[content-pack, parent-view, review-scheduler]; Δmechanisms: +[会话状态机, 固定字表数组] -[带出处的内容清单, 按记忆曲线排期]",
+          "consequence": "代价: 字表不可扩充; 无法记录出处",
+          "impact": []
+        },
+        {
+          "option_id": "O-002",
+          "label": "O-002 · arch-b · 内容包化 + 间隔复习调度",
+          "difference": "基准项(推荐)",
+          "consequence": "代价: 实现复杂度高于 O-001",
+          "impact": []
+        },
+        {
+          "option_id": "O-003",
+          "label": "O-003 · arch-c · 云内容库 + 本地缓存",
+          "difference": "Δdecomposition: +[cache, cloud-sync] -[content-pack, parent-view, review-scheduler]; Δmechanisms: +[按需拉取内容, 进度上云] -[带出处的内容清单, 按记忆曲线排期]",
+          "consequence": "代价: 需要网络; 儿童数据出设备",
+          "impact": []
+        }
+      ],
+      "deadline_stage": "GATE2",
+      "default_if_silent": "O-002",
+      "status": "user_chosen",
+      "chosen": "O-002",
+      "recommendation": {
+        "option": "O-002",
+        "reason": "只有 O-002 同时满足 D-002（内容记录含可核验出处比例 = 100%）与 D-005（运行期外部请求数 = 0），O-001 无出处字段，O-003 必然联网",
+        "flip_condition": "若 SH-002 放宽 D-002 的出处核验要求，O-002 的唯一性优势消失，推荐需要重新评估"
+      },
+      "info_snapshot_hash": "sha256:5e6f",
+      "decider": "SH-002",
+      "beneficiary": "SH-001",
+      "proxy_note": "替孩子决定：孩子无法表达，依据 N-001 的识字诉求与 N-003 的内容可信诉求"
+    },
+    {
       "id": "D-001",
       "type": "DRIVER",
       "kind": "constraint",
@@ -885,127 +926,148 @@
       "from": "D-001",
       "to": "O-001",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-001（单次会话时长上限，目标 ≤ 15 分钟且强制）在 O-001 上满足"
     },
     {
       "from": "D-002",
       "to": "O-001",
       "type": "assesses",
-      "impact": "violated"
+      "impact": "violated",
+      "note": "D-002（内容记录含可核验出处比例，目标 = 100%）在 O-001 上被违反：内置字表不携带出处字段"
     },
     {
       "from": "D-003",
       "to": "O-001",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-003（无文字引导下完成一轮的比例，目标 ≥ 90%）在 O-001 上满足"
     },
     {
       "from": "D-004",
       "to": "O-001",
       "type": "assesses",
-      "impact": "neutral"
+      "impact": "neutral",
+      "note": "D-004（7 日后抽样再认正确率，目标 ≥ 70%）在 O-001 上中性：O-001 的实现不直接改变该指标"
     },
     {
       "from": "D-005",
       "to": "O-001",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-005（运行期外部请求数，目标 = 0）在 O-001 上满足"
     },
     {
       "from": "D-006",
       "to": "O-001",
       "type": "assesses",
-      "impact": "violated"
+      "impact": "violated",
+      "note": "D-006（内容难度可分档数，目标 ≥ 2 档）在 O-001 上被违反：固定字表数组不可扩充，只有一档难度"
     },
     {
       "from": "D-007",
       "to": "O-001",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-007（儿童个人信息收集范围，目标 零收集，含设备标识上报）在 O-001 上满足"
     },
     {
       "from": "D-001",
       "to": "O-002",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-001（单次会话时长上限，目标 ≤ 15 分钟且强制）在 O-002 上满足"
     },
     {
       "from": "D-002",
       "to": "O-002",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-002（内容记录含可核验出处比例，目标 = 100%）在 O-002 上满足"
     },
     {
       "from": "D-003",
       "to": "O-002",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-003（无文字引导下完成一轮的比例，目标 ≥ 90%）在 O-002 上满足"
     },
     {
       "from": "D-004",
       "to": "O-002",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-004（7 日后抽样再认正确率，目标 ≥ 70%）在 O-002 上满足"
     },
     {
       "from": "D-005",
       "to": "O-002",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-005（运行期外部请求数，目标 = 0）在 O-002 上满足"
     },
     {
       "from": "D-006",
       "to": "O-002",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-006（内容难度可分档数，目标 ≥ 2 档）在 O-002 上满足"
     },
     {
       "from": "D-007",
       "to": "O-002",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-007（儿童个人信息收集范围，目标 零收集，含设备标识上报）在 O-002 上满足"
     },
     {
       "from": "D-001",
       "to": "O-003",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-001（单次会话时长上限，目标 ≤ 15 分钟且强制）在 O-003 上满足"
     },
     {
       "from": "D-002",
       "to": "O-003",
       "type": "assesses",
-      "impact": "neutral"
+      "impact": "neutral",
+      "note": "D-002（内容记录含可核验出处比例，目标 = 100%）在 O-003 上中性：O-003 的实现不直接改变该指标"
     },
     {
       "from": "D-003",
       "to": "O-003",
       "type": "assesses",
-      "impact": "neutral"
+      "impact": "neutral",
+      "note": "D-003（无文字引导下完成一轮的比例，目标 ≥ 90%）在 O-003 上中性：O-003 的实现不直接改变该指标"
     },
     {
       "from": "D-004",
       "to": "O-003",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-004（7 日后抽样再认正确率，目标 ≥ 70%）在 O-003 上满足"
     },
     {
       "from": "D-005",
       "to": "O-003",
       "type": "assesses",
-      "impact": "violated"
+      "impact": "violated",
+      "note": "D-005（运行期外部请求数，目标 = 0）在 O-003 上被违反：云内容库按需拉取内容必然产生外部请求"
     },
     {
       "from": "D-006",
       "to": "O-003",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-006（内容难度可分档数，目标 ≥ 2 档）在 O-003 上满足"
     },
     {
       "from": "D-007",
       "to": "O-003",
       "type": "assesses",
-      "impact": "violated"
+      "impact": "violated",
+      "note": "D-007（儿童个人信息收集范围，目标 零收集含设备标识上报）在 O-003 上被违反：进度上云会把儿童数据带出设备"
     },
     {
       "from": "O-002",
