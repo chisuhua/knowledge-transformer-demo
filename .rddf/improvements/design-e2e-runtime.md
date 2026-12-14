@@ -28,19 +28,22 @@ type: feature
 
 ## 范围
 
-- **In Scope**
-  1. **内核物化**：`add_node` 按 ADR-010 §1 ① 建 CHOICE 骨架（`difference` 先写哨兵占位串 `"待派生"`），③ 按 §2 规则一次性回填全部 `options[].difference` 与 `default_if_silent`。
-  2. **条件化写集域实现 + op 寻址**：内核写集按「`writer=kernel` ∧ 节点满足 **P7**」条件化；③ 的写入用 `field: "options[<option_id>].difference"`，鉴权按**去下标的路径模板**匹配 `options[].difference`。
-  3. **执行后端适配层**：`compiler/kernel/backends/host-session/`（A，默认）与 `compiler/kernel/backends/llm-api/`（B，保留）；`capability_probe` / `isolation_canary`。
-  4. **事件台账**：`run_started` / `model_called` / `model_retry` / `capability_probe` / `isolation_canary`；`backend` **run 级不可变**。
-  5. **失败分流两级落地**：L4（结构性后端不可用 ⇒ run 失败）/ L5（瞬态宿主失败 ⇒ 同后端重试、新 session、计入 A21 预算）。
-  6. **读集 allowlist 真源**：补 `compiler/domains/design/` 下的**读集**文件（当前只有写集 `role_write_allowlist.json`）。
-  7. **本批遗留闭合**：真源机械守卫 **G-j** 的实现；`design/tests/test_projection.py` 两条不遵守新规则的 `difference` 测试替身串；`openspec/changes/design-adr010-carrier/tasks.md:68` 与 `.rddf/handoffs/2026-12-14-change0-implementation.md:107` 的 BL-12 待修行。
-- **Out Scope**（登记，**不在本 change 裁决**）
-  - 插件 / 技能包的**交付规格**（另立交付规格 ADR）；**异构口径与 run 级聚合口径**（ADR-006）；`created_at` 与派生哈希的**规范化重放规则**（ADR-004）；**落盘命名空间**（ADR-007）。
-  - **BL-17**（值层题 `chosen ∉ options[].option_id` ⇒ P1 恒空且无判据拦）与 **BL-18**（① 的空串占位清单含内核无权写的三字段）：**只登记，不裁决**。
-  - ADR-002 自身从 `Proposed` 转 `Accepted` 的**判定权**：本 change 只承载其硬前置所需的真实 run 记录，**不代判**。
-  - `design-gate-machine`（G1/G2 状态机）与 `design-e2e-vertical-slice`：下游 change。
+**In Scope**:
+
+1. **内核物化**：`add_node` 按 ADR-010 §1 ① 建 CHOICE 骨架（`difference` 先写哨兵占位串 `"待派生"`），③ 按 §2 规则一次性回填全部 `options[].difference` 与 `default_if_silent`。
+2. **条件化写集域实现 + op 寻址**：内核写集按「`writer=kernel` ∧ 节点满足 **P7**」条件化；③ 的写入用 `field: "options[<option_id>].difference"`，鉴权按**去下标的路径模板**匹配 `options[].difference`。
+3. **执行后端适配层**：`compiler/kernel/backends/host-session/`（A，默认）与 `compiler/kernel/backends/llm-api/`（B，保留）；`capability_probe` / `isolation_canary`。
+4. **事件台账**：`run_started` / `model_called` / `model_retry` / `capability_probe` / `isolation_canary`；`backend` **run 级不可变**。
+5. **失败分流两级落地**：L4（结构性后端不可用 ⇒ run 失败）/ L5（瞬态宿主失败 ⇒ 同后端重试、新 session、计入 A21 预算）。
+6. **读集 allowlist 真源**：补 `compiler/domains/design/` 下的**读集**文件（当前只有写集 `role_write_allowlist.json`）。
+7. **本批遗留闭合**：真源机械守卫 **G-j** 的实现；`design/tests/test_projection.py` 两条不遵守新规则的 `difference` 测试替身串；`openspec/changes/design-adr010-carrier/tasks.md:68` 与 `.rddf/handoffs/2026-12-14-change0-implementation.md:107` 的 BL-12 待修行。
+**Out Scope**:
+
+- （**登记项**）以下条目**只登记、不在本 change 裁决**。
+- 插件 / 技能包的**交付规格**（另立交付规格 ADR）；**异构口径与 run 级聚合口径**（ADR-006）；`created_at` 与派生哈希的**规范化重放规则**（ADR-004）；**落盘命名空间**（ADR-007）。
+- **BL-17**（值层题 `chosen ∉ options[].option_id` ⇒ P1 恒空且无判据拦）与 **BL-18**（① 的空串占位清单含内核无权写的三字段）：**只登记，不裁决**。
+- ADR-002 自身从 `Proposed` 转 `Accepted` 的**判定权**：本 change 只承载其硬前置所需的真实 run 记录，**不代判**。
+- `design-gate-machine`（G1/G2 状态机）与 `design-e2e-vertical-slice`：下游 change。
 
 ## Why
 
