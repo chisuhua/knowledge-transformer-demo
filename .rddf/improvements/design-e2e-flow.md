@@ -90,7 +90,7 @@
 - **A7 语义接缝**：按 `design-e2e-projections.md` §6 消费者矩阵**逐行**验收（falsifier / claims.note / serves.how / assesses.note / recommendation / measurement），不写「逐跳到达」这种不可判定表述。
 - **A8 六类对抗**：截断流、重复/过期 patch、跨 Architect canary、删除 assesses、空泛判据与无依据 claim、falsifier/serves.how 接缝丢失 ⇒ 全部**阻断发布**。
 - **A10 Accepted 申请包**：交付「证据索引 + 每条 AC 一条可执行复现命令，且全部可执行成功」；**Status 变更由 architect 执行**，本 improvement 的判据是申请包完整，不是「ADR 已 Accepted」。
-- **A21 成本上限**：单次 slice 记录并断言模型调用次数与 token 上限（超上限即失败），并按 `prompt_hash` 复用 raw 缓存。
+- **A21 成本上限**：单次 slice 记录并断言模型调用次数与 token 上限（超上限即失败），并按 `prompt_hash` 复用 raw 缓存。⚠️ **口径澄清（ADR-002 §4.1，2026-12-15，planner 行）**：「模型调用次数」**计 session，不计 turn** —— ADR-002 把准入粒度收紧为「每次角色调用一次 fresh session」⇒ 计数单位 = **session 数**；同一 session 内的多个 turn 只算 1 次；**重试是新 call ⇒ 新 session ⇒ 计入**。
 - **A22 基线冻结**：实施基线 = `ADR-design-001` / `003` / `009` 的文件 hash；**`ADR-design-011` / `008` / `010` / `012` 在各自 `Accepted` 之后才计入基线集合**（未生效决策不得充当实施依据）。任一基线 ADR 变更 ⇒ 必须产生「实现影响评估」条目并写入台账，否则 E 阶段验收失败。**本轮已发生基线 ADR 变更**（ADR-001/003/009 因「抽共享谓词真源 + D23 + 条件 1 升三维」被修订）⇒ E 阶段台账**必须**为这些修订各产生一条「实现影响评估」条目。
 - **A23 落点边界（ADR-design-011）**：`compiler/` 内**不得存在第二份投影或不变量实现**；`compiler/domains/**` 下不得有任何 `.py`；可执行的 P1–P5 与 I0–I11 判定只在 `workflow-transformer/design/`。由 `compiler/tests/test_single_impl.py` 的 AST 断言验证。
 
