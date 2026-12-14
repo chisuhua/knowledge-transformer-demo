@@ -423,3 +423,9 @@ oracle 同时给出**选项 F**（确认记录不入图、校验器直读台账�
 **转 Accepted 的依据**（与 ADR-011 的先例同形）：按**自身前置**（§8 + 签批判据）判，**不套用** `ADR-design-001` 的「真实模型垂直切片」——那是 001 自身的自指判据，否则 `010 → change 0 → 切片 → Accepted → 010` 成环。
 
 **同时解除** change 0 的 `blocked`（roadmap 已同步）。**仍未闭且不阻断**：**BL-12**（真源 P1 bug）、**BL-13**（值层题 snapshot 缺失）、**BL-14**（值层题 C 类无判据）、**R3**（improvement 措辞）、allowlist 域实现（`design-e2e-runtime`）、R5（BL-7）。
+
+## 交接（2026-12-14）：change 0 的开工提示词
+
+用户要求「交接给新一轮会话推进开工」。**交接文档未能落盘到 `.rddf/handoffs/`**：当前角色是 `architect`，其写集 = 架构文档（`docs/adr`、`docs/architecture`）+ 治理面 + **`.rddf/reviews/**`** ⇒ `role-gate` 拒绝写 `.rddf/handoffs/**`（**这是机制生效，不是故障**）。⇒ 交接内容以**会话输出**交付（与第 1/2 份交接的「═══ 提示词 ═══」用法一致）；若需落盘，需由 `builder` 或 `general` 角色写入。
+
+交接内容要点（供后续核对是否与提示词一致）：现状（`HEAD 21da209` / 51 commits / 干净 / 无 remote / 010 `Accepted` / change 0 可开工）；基线（compiler 87·7skip、design 88、fixtures 6/6）；逐图期望值（id `C-003`/`C-004`、`chosen` 与 `recommendation` 均取非被违反候选、`default_if_silent` == `recommendation.option`、`case2`/`case3` 的 `proxy_note` 必须引用受益人持有的 `V-*`/`N-*`（`case2` 用 `N-001/2/3`、`case3` 用 `V-006`））；三个坑（`status=pending` 命中 I5、窗口内直接跑生成器会**假绿**、`SHA256SUMS` 是重算不是重新生成）；提交边界（`FROZEN_0` 路径集相等 + 解析级内容判据）；**AC5 在 change 0 处无实现 ⇒ 只能人工核对，脚本不得提交**；完成后只剩**关闭提交**（60 份、独立一次、由运行投影产生）。
