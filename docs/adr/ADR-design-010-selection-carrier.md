@@ -4,12 +4,12 @@
 
 | 项 | 值 |
 |---|---|
-| Status | **`Accepted`**（第 5 版，**2026-12-14 签批**；v1 根结构、v2 字段所有权、v3 派生规格与 I13 适用域、v4 的物化期过滤均经复审否决或本批反转）。签批判据 **S1–S4 已满足**：§8 清单 15 行逐行完成、BL-1/2/8 已写死、第 9 轮复审确认 BLOCKER 全闭、关联 change 的 AC 与改写后口径一致 |
-| Date | 2026-12-13（v5 修订 2026-12-14） |
+| Status | **`Accepted`**（第 5 版，**2026-12-14 签批**；**第 6 版（2026-12-15）为澄清性修订**，改动面 = ① §1 三步序列（`difference` 的派生**移到 ③**、① 写占位串 `"待派生"`）+ §2 规则补 ⑥⑦⑧⑨⑩（元素连接符、`+`/`-` 方向、原样输出、作用域、哨兵值）与 ② 改为 **Unicode 码位序** + AC5 与三态表（`difference` 半边归 `[待实现:design-e2e-runtime]`）+ §6 增哨兵发布门 + **黄金样例**登记；**跨文档同步** = ADR-008 §4/AC5 记法、ADR-001 D21 口径、共享谓词真源 **P1** 的取选项修正 ⇒ **不改任何决策方向**，不重开签批判据 S1–S4；v1 根结构、v2 字段所有权、v3 派生规格与 I13 适用域、v4 的物化期过滤均经复审否决或本批反转）。签批判据 **S1–S4 已满足**：§8 清单 15 行逐行完成、BL-1/2/8 已写死、第 9 轮复审确认 BLOCKER 全闭、关联 change 的 AC 与改写后口径一致 |
+| Date | 2026-12-13（v5 修订 2026-12-14；**v6 澄清 2026-12-15**） |
 | Author | architect session（本仓库）；v5 修订在 `general` 门控下执行（见 `.rddf/reviews/` 台账的本轮角色记明） |
 | Parent | `ADR-design-001`（D10/D19/D20/D21/D22/**D24**、约束 2/5/7、AC9）、`ADR-design-003`（P3/P5）、`ADR-design-009`（条件 4/6、决策三白名单） |
 | 关联 change | `design-adr010-carrier`（**已解除 `blocked`**：本文已 `Accepted`、判据面齐备 ⇒ 可开工；其 AC 与本文改写后的口径一致） |
-| AC 映射 | 本文 Verification 章 AC1(a)(b)(c)、AC2–AC10；签批判据 S1–S4 单列（与 AC 不同类） |
+| AC 映射 | 本文 Verification 章 AC1(a)(b)(c)、AC2–AC11；签批判据 S1–S4 单列（与 AC 不同类） |
 | 审稿报告 | `.rddf/reviews/ADR-design-010-selection-carrier.md` |
 | 谓词真源 | `docs/architecture/design-e2e-predicates.md` — 本文涉及的判定式（定义 D / `E_disclose` / `E_unselect` / `basis` 白名单 / 阶段激活表）一律只引用编号 **P1–P9**（含 **P2c**），**不重述定义式** |
 
@@ -43,12 +43,12 @@
 
 | 时机 | 动作 |
 |---|---|
-| **S4 末（三步，见 patch-protocol §3）** | ① **内核 `add_node`**：建该 CHOICE（`id` + 派生的 `options[]`（= 该图 `OPTION` 全集）+ `deadline_stage` + `status=pending`），并以**空串占位**满足 schema 的 CHOICE `required`（`question`/`default_if_silent`/`decider`/`beneficiary`）② **Evaluator `set_field`**：写 `recommendation`（含 `option`/`reason`/`flip_condition`）与 C 类四字段（`question`/`decider`/`beneficiary`/`proxy_note`）③ **内核 `set_field`**：写 `default_if_silent` := `recommendation.option`（**定义式**，此时 `recommendation` 已存在） |
+| **S4 末（三步，见 patch-protocol §3）** | ① **内核 `add_node`**：建该 CHOICE（`id` + `options[]`（= 该图 `OPTION` 全集；其中 `option_id`/`label`/`consequence` **① 即可派生**，而 **`difference` ① 不可派生**——它的基准是 `recommendation.option`，此刻**尚不存在** ⇒ ① 只能写**占位串 `"待派生"`**（⚠️ 该串是**哨兵值**：出现即表示「该题尚未派生完成」⇒ 无状态校验器据此判占位期））+ `deadline_stage` + `status=pending`），并以**空串占位**满足 schema 的 CHOICE `required`（`question`/`default_if_silent`/`decider`/`beneficiary`；⚠️ **`difference` 不适用空串占位**——schema 对它要求 `minLength ≥ 2` ⇒ 空串非法）② **Evaluator `set_field`**：写 `recommendation`（含 `option`/`reason`/`flip_condition`）与 C 类四字段（`question`/`decider`/`beneficiary`/`proxy_note`）③ **内核 `set_field`**：写 `default_if_silent` := `recommendation.option`（**定义式**，此时 `recommendation` 已存在）**与全部 `options[].difference`**（按 §2 规则派生；基准 = `recommendation.option` ⇒ **只能在 ③ 派生**）（**重评的可判触发点** = §6 的 `ARCH_RECOMMENDATION_VIOLATED` / `ARCH_SUBJECT_UNDERIVABLE` ⇒ 回 **S4 EVALUATE** ⇒ ③ 全量重抄） |
 | G2 | 写 `chosen`（∈ `OPTION.id`）与 `status` |
 
-> ⚠️ **每步提交后跑什么（中间态规则，与 patch-protocol §3 同表）**：① 之后图处于**物化中**（`default_if_silent` 为空 ⇒ 载体未完整）⇒ **I12⑥⑦⑧ 记 `skipped`、不判**；② 之后 ⑤ 的 `recommendation` 合取项开始判；③ 之后判全集。空串占位保证 ① 的节点**满足 schema** ⇒ L1 过（同型先例：S1 的 `draft` 校验，见 `design-e2e-stage-validation.md` §3.2）。**「不可判定 ≠ 通过」**：③ 之后必须判，`skipped` 不等于通过。
+> ⚠️ **每步提交后跑什么（中间态规则，与 patch-protocol §3 同表）**：① 之后图处于**物化中**（`default_if_silent` 为空 ⇒ 载体未完整）⇒ **I12⑥⑦⑧ 记 `skipped`、不判**；② 之后 ⑤ 的 `recommendation` 合取项开始判；③ 之后判全集。⚠️ **占位期（① 之后、③ 之前）**：`options[].difference` 仍是占位串 ⇒ **AC5 的 difference 半边记 `skipped`**（与 ⑥⑦⑧ 同级）；③ 之后才是终值。空串占位保证 ① 的节点**满足 schema** ⇒ L1 过（同型先例：S1 的 `draft` 校验，见 `design-e2e-stage-validation.md` §3.2）。**「不可判定 ≠ 通过」**：③ 之后必须判，`skipped` 不等于通过。
 
-候选集合的登记不单独设「S3 末」步骤（无载体、重放不可见），统一并入 S4 的**两次内核写入**（① `add_node` 建骨架、③ 回填 `default_if_silent`）。
+候选集合的登记不单独设「S3 末」步骤（无载体、重放不可见），统一并入 S4 的**两次内核写入**（① `add_node` 建骨架、③ 回填 `default_if_silent` **与全部 `options[].difference`**）。
 
 **候选入题（解 BL-8；取代原「物化期过滤」）**：`options[]` = 该图 **`OPTION` 节点全集**，**不做任何过滤**。被硬约束违反的候选由 **P2c**（当前图口径的硬违反候选集 `V_cur`）在**选择期**拦截：`recommendation.option ∉ V_cur(当前图)` 且 `chosen ∉ V_cur(当前图)`。
 
@@ -66,9 +66,11 @@
 |---|---|---|
 | `option_id` | `OPTION.id` | 必然 |
 | `label` | `"{OPTION.id} · {instance} · {style}"` | 含 id ⇒ **同题内必然唯一** |
-| `difference` | ① 两段分别计算并**分段输出**，不合并成一个集合：`"Δdecomposition: +[A] -[B]; Δmechanisms: +[C] -[D]"`；② 集合元素按**字典序升序**排列；③ 去重取集合语义；④ 空段仍输出 `+[] -[]`，不得省略；⑤ **相对推荐项自身**时输出 `"基准项(推荐)"`，不使用「结构等价」文案（后者会掩盖「两个候选真的等价」这一应当报错的状态） | 满足 `minLength:2` |
+| `difference` | ① **两个维度段恒定输出**（`Δdecomposition` 与 `Δmechanisms` **各一段**，不因该维度无差异而省略；某维度与推荐项完全相同时仍输出 `Δ<dim>: +[] -[]`），两段分别计算并**分段输出**，不合并成一个集合：`"Δdecomposition: +[A] -[B]; Δmechanisms: +[C] -[D]"`；② 集合元素按 **Unicode 码位升序**排列（等价于 Python 默认 `sorted()` / UTF-8 字节序；**不做** locale / 拼音 / 大小写 / 空白归一）；③ 去重取集合语义；④ 空段仍输出 `+[] -[]`，不得省略；⑤ **相对推荐项自身**时输出 `"基准项(推荐)"`（**整值**，不附任何分段）；⑩ **占位串 `"待派生"` 是哨兵值**：出现在 `options[].difference` ⇒ 该题的 difference 半边记 `skipped`（见 §6）；⑥ **元素连接符 = `", "`**（逗号 + 空格；单元素时无连接符）；⑦ **方向**：`+` = 本候选**多出**于推荐项的元素，`-` = 本候选**缺少**的元素（即推荐项多出的那些）——**两侧都相对推荐项计算**；⑧ 元素**原样输出**（不转义、不 trim）；⑨ **作用域**：`difference` 只呈现 `decomposition` 与 `mechanisms` **两维**，**第三维 `data_ownership`（P9）不呈现** ⇒ `+[] -[]` 双空**不得**读成「结构等价」（等价只归 P9 判定） | 满足 `minLength:2` |
 | `consequence` | `"代价: " + costs 按数组原序以 "; " 连接`（不排序、不去重，保留声明顺序） | `costs` 非空才建项（见下） |
 | `impact[]` | 固定为 `[]`（架构候选对硬需求的削弱由 `assesses` 表达，不在 impact 重复） | — |
+
+> **黄金样例（规则输出的逐字节基准）**：五份主夹具的 **15 个 `difference` + 15 个 `label` + 15 个 `consequence`**（共 45 个值）= 本表规则的**黄金样例**（逐字节可比；均为**终态**值 ⇒ `difference` 的 15 个值对应 §1 ③ 之后的状态）。⚠️ **其可执行载体属 change `design-e2e-runtime`**（内核物化时实现派生并对夹具逐字节断言）⇒ 本 change 阶段**只有人工核对**，**不得**据此声称「已机器验证」。
 
 **`costs` 为空的处理**：`costs` 是 schema 必填，真实缺陷形态是**空数组**。此时**整次物化 FAIL 并报 `MISSING_OPTION_COSTS`**，回退方向 = **回 S3 由 Architect 补 `costs`**（阶段内重试 ≤2 轮后升级人工），**不 reopen G2、不消耗用户额度**，也不得降级为 WARN。⚠️ **不得**「跳过该候选、其余照常入题」——那正是被偏离 **D24** 废掉的过滤形态（会让题内候选数偏离 `OPTION` 全集，进而撞 `minItems = 2` 或使 AC1(b) 的「候选全集」判据红）。与 ADR-003 P5 的分工：P5 是**投影期**校验被推荐候选的 `costs` 用于 `top3_regrets`，本条是**物化期**校验全部候选可入题；两者同因但不同时触发（物化先于投影）。
 
@@ -85,7 +87,7 @@
 | **B 事件写入** | `chosen`、`status`、`info_snapshot_hash` | **内核**（`kernel_only_fields`，无条件） | **AC9**（仅凭 `events.jsonl` + `raw/` 可重建）+ **I12⑨** | 内核专属。`status` 的口径见 D26（`defaulted` **仅当** G2 事件 `basis=self_approved`） |
 | **C 语义内容** | `recommendation.option`、`recommendation.reason`、`recommendation.flip_condition`、`question`、`decider`、`beneficiary`、`proxy_note` | **S4 Evaluator**（`recommendation` 已在 `roles.evaluator` 内；C 类四字段走条件化写集 `writer=evaluator` ∧ 节点满足 **P7**） | **AC11**（形态 + 引用完整性）+ **I12⑦**（主体准入）+ **AC9**（重放一致） | **不模板化**：由 S4 Evaluator 写，与它已在写的 `recommendation` 同作者、同时点、同一 `kernel_writes` 载荷 ⇒ **零新造文案、单一真源**；代价 = AC5 不再对它们断言「等于规则输出」，改由 AC11/AC9 承担 |
 
-**C 类的判据只到「形态 + 引用 + 准入」，不声称语义正确**（口径见下方范围声明；既有 **12 道**值层题——五份夹具中带 `recommendation` 的 CHOICE 数，实测 12——的 `question`/`reason`/`flip_condition` 同样无内容判据，该缺口登记为 **BL-14**）：
+**C 类的判据只到「形态 + 引用 + 准入」，不声称语义正确**（口径见下方范围声明；既有 **12 道**值层题——五份夹具中**值层**且带 `recommendation` 的 CHOICE 数，实测 **12**（另有 5 道架构选型题同样带 `recommendation`，合计 **17**）——的 `question`/`reason`/`flip_condition` 同样无内容判据，该缺口登记为 **BL-14**）：
 
 | 字段 | 判据（**作用域限满足 P7 的 CHOICE**） |
 |---|---|
@@ -140,6 +142,7 @@ python3 design/validate.py <graph.json> [--stage <S0..S7|G1|G2>] [--events <path
 | 架构题 `status = defaulted`，但其 G2 事件 `basis ≠ self_approved`（或**未带 `--events`**） | **记 `skipped`**，该题**不可发布**（图内 `defaulted` 与 `silent_default` 不可区分 ⇒ 无台账即未判；**不得**判通过，偏离 D26）。**传递路径**：该 `skipped` 由 **G2 阶段的校验**产生 ⇒ **S7 发布门读该题的 `skipped` 状态**（与 I13 的 `skipped` 同一通道，§6 末行纪律）⇒ 只要有一道架构题处于 `skipped`，S7 即判**不可发布**；判定者 = S7 的发布链校验器（实现属 change `design-gate-machine`） |
 | 该图 `OPTION` 节点数 < 2 | 无法物化（schema `options.minItems = 2`）⇒ **不建该题**，按「满足 D 的 CHOICE = 0」走上两行的既有分支，不得凭空补一个假候选凑数 |
 | S5/S6/S7 缺该 CHOICE 或其 `chosen` | FAIL `MISSING_ARCH_SELECTION` |
+| S5/S7 存在 `options[].difference == "待派生"`（**哨兵未消** ⇒ 物化未完成） | FAIL（**物化未完成**）⇒ 回 **S4 物化**（**不 reopen G2**）；占位期（① 之后、③ 之前）该题的 difference 半边记 `skipped` |
 | S7 存在 `relaxes` 但缺对应确认 | FAIL `RELAX_CONFIRMATION_MISSING` |
 | **发布链（S7）上 I13 = skipped** | **判为不可发布**；`skipped` 仅允许出现在夹具回归/离线校验，且必须显式标注 |
 
@@ -186,7 +189,7 @@ v3 曾写「S5 的 `relaxes` 写入须引用 G2 事件序号，由 `apply_patch`
 - [ ] **AC2** I12 反例**六条**：两个满足 D 的 CHOICE、`recommendation.option` 非 OPTION id、`chosen` 不在该题 options 内、**同一 ADR 被两个 OPTION `selected_as`**、**`recommendation.option ∈ V_cur(当前图)`**、**`chosen ∈ V_cur(当前图)`** ⇒ 均 FAIL。⚠️ 后两条必须**在同一张图上补出 `rejected_in` 之后再跑一次仍红**——这是 P2（快照口径）会真空、只有 **P2c**（当前图口径）拦得住的形态；只测「题内含 violated 候选 ⇒ FAIL」是**已被 D24 反转的旧反例**，不得保留。
 - [ ] **AC3** 改选场景：推荐 `O-001`、用户选 `O-002`、`selected_as(O-002→ADR)` ⇒ PASS 且 `recommendation` 不被重写。
 - [ ] **AC4** I13 反例六条：无台账、指纹不匹配、`basis` 与图内 `status` 冲突、`ext_supported` 与重算不符、非当前 `g2_rev`、**软 REQ 缺确认报 `RELAX_CONFIRMATION_MISSING`**；**正例：软 REQ + `basis=self_approved` 且满足白名单 ⇒ PASS**（CB5 的双向验证）。
-- [ ] **AC5 派生确定性**：对同一组图，以**不同数组声明顺序**的 `decomposition`/`mechanisms` 输入按 §2 规范化后 ⇒ 输出字节相同；推荐项自身输出 `"基准项(推荐)"`；夹具手写值必须等于规则输出。**A 类字段**（`id` / `options[]` 四字段 / `deadline_stage` / `default_if_silent`）在夹具中必须**逐字节等于规则输出**：`id` 从 `C-001` 起取该图未占用的最小号（**不得 `C-000`**）、`deadline_stage` = `GATE2`、`default_if_silent` == `recommendation.option`（**等式**，偏离 D26）。
+- [ ] **AC5 派生确定性**：对同一组图，以**不同数组声明顺序**的 `decomposition`/`mechanisms` 输入按 §2 规范化后 ⇒ 输出字节相同；推荐项自身输出 `"基准项(推荐)"`；夹具手写值必须等于规则输出。**A 类字段**（`id` / `options[]` 四字段 / `deadline_stage` / `default_if_silent`）在夹具中必须**逐字节等于规则输出**：`id` 从 `C-001` 起取该图未占用的最小号（**不得 `C-000`**）、`deadline_stage` = `GATE2`、`default_if_silent` == `recommendation.option`（**等式**，偏离 D26）。**黄金样例** = 五份主夹具的 45 个派生值（15 × `difference` / `label` / `consequence`，逐字节）；⚠️ **其可执行载体属 change `design-e2e-runtime`**（内核物化时实现派生并对夹具逐字节断言）⇒ **change 0 阶段只有人工核对**（核对脚本按提交边界要求不入库）⇒ 本条在实现落地前**不得**声称「已机器验证」。⚠️ **占位期**（§1 ① 之后、③ 之前）`difference` 仍是占位串 ⇒ **本条的 difference 半边记 `skipped`**。
 - [ ] **AC6** 识别函数唯一（I12①、投影、鉴权共用一处定义，定义体见 **P7**），且在 `case2`/`case4` 上取到架构题而非需求题。
 - [ ] **AC7** 不传新参数时 34 项回归逐字节不变且全绿。
 - [ ] **AC8** 阶段感知四条缺失语义分别命中不同错误码；S7 发布链上 `I13=skipped` ⇒ 不可发布。
@@ -205,10 +208,13 @@ v3 曾写「S5 的 `relaxes` 写入须引用 G2 事件序号，由 `apply_patch`
 
 **AC 的可判性三态（每条必须落在其中一格，不得留空）**：
 
+> ⚠️ **「三态」= 三类标签**；表中的行数可多于三类（`[待实现:*]` 按 owner 拆行）——本表 4 行 = 3 类。
+
 | 标签 | 含义 | 本文条目 |
 |---|---|---|
-| `[已可判]` | 断言载体已存在，可红可绿 | AC1(a)(b)(c)、AC3、AC5、AC6、AC7、AC9（`kernel_writes` 结构已定） |
+| `[已可判]` | 断言载体已存在，可红可绿 | AC1(a)(b)(c)、AC3、AC6、AC7、AC9、**AC11**（C 类形态与引用完整性；载体 = `test_landing_order.py` 的 I12⑦/⑧ 断言）、**AC5 的 `label`/`consequence` 半边**（判据形态已定，差 `difference` 半边） |
 | `[待实现:design-gate-machine]` | 已签但依赖校验器 / 闸门机落地，现无断言载体 | AC2 六条、AC4 全部、AC8 各分支、AC10 的 (i)(iii) |
+| `[待实现:design-e2e-runtime]` | 已签但依赖**内核物化与派生实现**落地，现无断言载体 | **AC5 的 `difference` 半边**（规则已写死于 §2；机器载体 = 内核按 §2 派生并对 45 个黄金样例逐字节断言） |
 | `[未可判:ADR-008]` | 已签但依赖 ADR-008 的台账展示面结构生效 | AC10 的 (ii) 半边、I13 的「知情」半边 |
 
 ⚠️ **三态不可合并**：`[未可判:ADR-008]` 只用于**真依赖 008 结构**的条目——台账记录形状归 **ADR-009 条件 6(a)**、校验器 `--events`/`--stage` 归本仓实现，把它们一并标成「只差 008」会在 008 生效后留下一批**永久无人认领**的空洞判据。
@@ -219,7 +225,7 @@ v3 曾写「S5 的 `relaxes` 写入须引用 G2 事件序号，由 `apply_patch`
 | `docs/adr/ADR-design-001-e2e-flow.md` | 登记 D19/D20/D21/**D22**；修正 D10 与 D11 归属（D11 改由**另立 ADR-design-012** 承接）；「条件 4/6 优先级图上表达」标注为**已由 I12⑤ 承接**；删除「未决项」中「010 尚未起草」的过期表述；**第 5 版新增**：偏离表登记 **D24**（反转本文 v4 的物化期过滤；一条覆盖 P2 求值图参数 + 新谓词 **P2c** + 全候选入题），并把 **D21** 的「`costs` 为空 ⇒ 不建该候选」改写为「整次物化 FAIL、不得跳过单个候选」（否则与 D24 矛盾 ⇒ 实施方会写出候选数 <2 的题而撞 `minItems = 2`） | architect / builder | **已完成** |
 | `docs/adr/ADR-design-003-projector.md` | §2 载体指向本文与定义 D（**P7**）；`MISSING_ARCH_RECOMMENDATION` / `MISSING_OPTION_COSTS` 分工写明（物化期 vs 投影期） | architect / builder | **本批已完成** |
 | `docs/adr/ADR-design-011-project-layout.md` | §6/AC7 计数增补（010 条目）——本批实际增项为「共享谓词真源」行，计数 9→10（冲突处置见 011 §6 的留痕段） | architect / builder | **本批已完成** |
-| `docs/architecture/design-e2e-patch-protocol.md` | `kernel_writes` 增 `add_node` 形态；`gate_decision` 增 `g2_rev`；新增信封规则「含 `relaxes` 的提交批必须带 `g2_rev`」；§3 鉴权矩阵同步**条件化写集**；**修正两处失效表述**：示例里的 `"id":"C-ARCH"`（违反 `C-[0-9]{3}`）与「`chosen` 取 `options[].option_id`，**不是** `OPTION` 节点 id」（D19 之后 `chosen` **就是** `OPTION.id` ⇒ 该句已成假命题）；落**架构选型题的两步序列**（内核 `add_node` 建骨架 → Evaluator `set_field` 写 `recommendation` + C 类四字段 → 内核 `set_field` 写 `default_if_silent` := `recommendation.option`；**重评时 ③ 与 ② 同批重抄**）与**同一提交只允许一个 `role`** ⇒ ①②③ 是三个信封 | architect / builder | **本批已完成** |
+| `docs/architecture/design-e2e-patch-protocol.md` | `kernel_writes` 增 `add_node` 形态；`gate_decision` 增 `g2_rev`；新增信封规则「含 `relaxes` 的提交批必须带 `g2_rev`」；§3 鉴权矩阵同步**条件化写集**；**修正两处失效表述**：示例里的 `"id":"C-ARCH"`（违反 `C-[0-9]{3}`）与「`chosen` 取 `options[].option_id`，**不是** `OPTION` 节点 id」（D19 之后 `chosen` **就是** `OPTION.id` ⇒ 该句已成假命题）；落**架构选型题的两步序列**（内核 `add_node` 建骨架 → Evaluator `set_field` 写 `recommendation` + C 类四字段 → 内核 `set_field` 写 `default_if_silent` := `recommendation.option`；**重评时 ③ 与 ② 同批重抄**）与**同一提交只允许一个 `role`** ⇒ ①②③ 是三个信封；**§3 三步序列同步 v6 澄清**：① 的 `options[]` 里 `difference` 改为**占位串 `"待派生"`**（① 不可派生，基准属 ②）、③ 改为**与 `default_if_silent` 同批回填全部 `options[].difference`**、并把「重评时 ③ 必须与 ② 同批重抄」扩为「③ 回填 `default_if_silent` **与全部 `options[].difference`**」；另补 §3 的**中间态规则**（占位期 AC5 的 difference 半边记 `skipped`） | architect / builder | **本批已完成** |
 | `docs/architecture/design-e2e-stage-validation.md` | S4/G2 行「允许创建」补内核物化 CHOICE 与派生；`:42` draft 校验措辞修正；**本批新增**：§3.5 G2 侧与 §4 条件 4 写明求值图 = 快照图、判定方 = **P2c**（当前图），消除同文档内并存的两种口径；**第 6 轮补**：阶段矩阵 S4 行的 I12 子集由旧口径 `I12①②` 改为携带规范串（激活阶段切分的**第四个落点**，此前是 B6 的最后一处残留），并纳入守卫 site 列表 | architect / builder | **本批已完成** |
 | `docs/adr/ADR-design-008-gate-disclosure.md` | 已起草：披露载体在台账 `gate_decision.disclosed[]`；本文 §1 的「被阻断候选不得静默消失」指向其 `unselectable[]`，I13 的期望集与 008 的 I14 **同源**；**本批新增**：I14 与 §5 失效锚的求值图 = **本事件自己的快照图**、「候选域」措辞二义已写死为 `G` 内 `OPTION` 集合（不新增事件字段）、§6 补「快照图须可由 `events.jsonl` + `raw/` 重建」的新增义务 | architect / builder | **本批已完成** |
 | `docs/adr/ADR-design-009-g2-gate.md` | 激活表增 I12/I13（连同 I14 一并归入真源 **P5.2**）；「S5 侧不可闭环」改为「闭环判据在 S7 执行」；显式声明「架构选型题不参与 REQ 削弱判定，值层题 `impact[]` 通道不变」；条件 4 的不可选清单义务与 ADR-008 的依赖写明；**本批新增**：条件 4 的期望集求值图 = 快照图（不按当前图，否则 S5 后恒真空）；**本批新增**：条件 5 增子句（架构题 `status=defaulted` ⇒ G2 事件 `basis` 须 `self_approved`，须带 `--events`，否则记 `skipped`）；决策三增行（架构题代决**仅限 `self_approved`**；`silent_default` **不适用**） | architect / builder | **本批已完成** |

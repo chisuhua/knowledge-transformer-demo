@@ -4,8 +4,8 @@
 
 | 项 | 值 |
 |---|---|
-| Status | Draft（第 3 版；v1 独立快照文件、v2 的绑定键与保真基准均经复审否决） |
-| Date | 2026-12-13 |
+| Status | Draft（第 3 版；v1 独立快照文件、v2 的绑定键与保真基准均经复审否决；**2026-12-15 记法澄清**：§4 表与 AC5 的「取被选选项」改为按 **`option_id == chosen`**（**非数组下标**，取法见真源 P1）⇒ 语义不变） |
+| Date | 2026-12-13（**2026-12-15 记法澄清**） |
 | Author | architect session（本仓库） |
 | Parent | `ADR-design-001`（D1 本文裁决、D9 归 009）、`ADR-design-009`（条件 4/6）、`ADR-design-010`（I13 同源） |
 | 关联 change | 无独立 change；被 `design-gate-machine`（C）消费 |
@@ -95,7 +95,7 @@ I14 通过 ⇔ 对每个 status ≠ pending 的 CHOICE c：
 
 | CHOICE 类型 | 判据 |
 |---|---|
-| **价值层题**（`option_id ∉ OPTION.id`，即 `E_disclose` 的真实来源） | `disclosed[]` 的 `label/difference/consequence` 必须**逐字等于图内** `CHOICE.options[chosen]` 的同名字段 |
+| **价值层题**（`option_id ∉ OPTION.id`，即 `E_disclose` 的真实来源） | `disclosed[]` 的 `label/difference/consequence` 必须**逐字等于图内** **`option_id == chosen` 的那个 option** 的同名字段（取法见真源 `docs/architecture/design-e2e-predicates.md` **P1**「取选项的方式」行；⚠️ **不是**数组下标） |
 | **架构选型题**（满足 **P7** 定义 D，`impact[]` 恒空 ⇒ 不产生 `E_disclose` 行） | 其候选文本按 **010 §2 派生规则**校验，归 010 的 AC5，**不由 I14 判** |
 
 v2 把保真基准写成「等于 010 §2 派生值」，而 010 的派生只作用于架构选型题、其 `impact[]` 恒空 ⇒ 该基准在 `E_disclose` 上**是空集判据、恒真**，且示例行恰好举了一个永不出现的架构形态。v3 拆成两条，示例改用价值层形态。
@@ -154,7 +154,7 @@ D9（条件 6 是新增要求）归属仍为 **ADR-009**，本文不接管。
 - [ ] **AC2** I14 双向（**去重集合**口径）：漏披露、多披露各 FAIL；`covers[]` 与 `info_snapshot_hash` 指向不一致 ⇒ FAIL（v2 无此判据，绑定形同虚设）。
 - [ ] **AC3** 软 REQ 冲突必须披露且 `verdict=soft_disclose`。⚠ **待夹具**：全库不存在对软 REQ 的 `undermine`（实测唯一 `undermine` 是 `case` C-002→hard R-002）。
 - [ ] **AC4** EXT 支撑冲突必须披露、`verdict=blocked_disclose`、且被确认引用时 I13 FAIL。⚠ **待夹具**：`case3` R-004 / `case4` R-005 确为 EXT 支撑的 hard REQ，但无已选选项削弱它们。
-- [ ] **AC5** 价值层题：`disclosed[]` 文本逐字等于图内 `options[chosen]` 同名字段（改一个字 ⇒ FAIL）；架构选型题的派生校验归 010 AC5，不由 I14 判。
+- [ ] **AC5** 价值层题：`disclosed[]` 文本逐字等于图内 **`option_id == chosen` 的那个 option** 的同名字段（取法见真源 **P1**「取选项的方式」行；⚠️ **不是**数组下标 —— `chosen` 是选项 id 字符串；改一个字 ⇒ FAIL）；架构选型题的派生校验归 010 AC5，不由 I14 判。
 - [ ] **AC6** `case` 的 C-002（GATE1 已决、削弱 hard R-002）由 G1 事件满足 I14；G2 事件不含它 ⇒ 不判漏披露。**图侧已可验**；台账侧 ⚠ **待夹具**（全库无 `events.jsonl`）。
 - [ ] **AC7** 失效锚：S5 仅新增 ADR/DESIGN 节点 ⇒ `expected_hash` 不变、G2 快照仍有效；改一条 `impact.effect` ⇒ `rev` 递增且**仅受影响 CHOICE** 需重确认。
 - [ ] **AC8** reopen 走 `remove_edge + rejected_in` 路径时，被取代候选退出 `E_unselect`，不因历史累积 FAIL；`superseded` 仅作 advisory。

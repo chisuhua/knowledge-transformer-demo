@@ -1,6 +1,6 @@
 # design E2E · 共享谓词真源
 
-> 配套决策：`docs/adr/ADR-design-001-e2e-flow.md`（偏离登记表 D1–D23）、`ADR-design-008-gate-disclosure.md`、`ADR-design-009-g2-gate.md`、`ADR-design-010-selection-carrier.md`、`ADR-design-012-data-ownership.md`
+> 配套决策：`docs/adr/ADR-design-001-e2e-flow.md`（偏离登记表）、`ADR-design-008-gate-disclosure.md`、`ADR-design-009-g2-gate.md`、`ADR-design-010-selection-carrier.md`、`ADR-design-012-data-ownership.md`
 > 用途：**全部机判谓词的唯一真源**。各 ADR 与机制文档**只引用编号**，**禁止重述定义式**。
 > 性质：机制文档，**不是决策文档**。本文每条谓词都能逐条追溯到已起草 ADR 的对应条款；本文本身不引入任何新的方向性选择（凡引入，必须先在 ADR-001 偏离登记表有对应 D 条目）。
 
@@ -14,7 +14,7 @@ ADR-010 走了 4 轮、ADR-008 走了 3 版，**每一轮都发现「上一轮�
 
 | 编号 | 名称 | 维度 | 决策出处（ADR 条款） | 真源小节 | 主要引用方 |
 |---|---|---|---|---|---|
-| **P1** | `E_disclose` | 值层：CHOICE × REQ 的削弱 | ADR-008 §2 | §2 | I14（008 §3）、I13 期望集（010 §4） |
+| **P1** | `E_disclose` | 值层：CHOICE × REQ 的削弱 | ADR-008 §2 | §2（**2026-12-15 修正**：取选项按 `option_id` 匹配，见 §2「取选项的方式」行） | I14（008 §3）、I13 期望集（010 §4）、**008 §4/AC5（记法 `options[chosen]`，语义同指按 `option_id` 取）** |
 | **P2** | `E_unselect` | 评估层：OPTION × 硬 DRIVER 的违反（**带求值图参数**） | ADR-008 §6；求值图锚定见偏离 **D24** | §3 | 009 决策二条件 4（求值图 = 快照图）、stage-validation §4 条件 4（同上）、008 §5 失效锚与 I14（同上）、010 §1 候选入题说明（**不再用于过滤**） |
 | **P2b** | S5 侧「被否候选归属」判据 | 评估层（S5） | ADR-001 **D8**、009 决策二条件 4 | §3 | stage-validation §3.5 |
 | **P2c** | `V_cur` 当前图口径的硬违反候选集 | 评估层（**当前图**，不含 `rejected_in` 子句） | 偏离 **D24**；用于 010 I12⑤ | §3 | 010 I12⑤（阻断 `recommendation` / `chosen`）、stage-validation §3.5 判定方 |
@@ -44,7 +44,7 @@ ADR 里对应的位置保留「裁决 + 一句理由 + 指向本文的指针」�
 ```
 E_disclose = { (c.id, o.option_id, im.req_id, im.effect)
              | c ∈ CHOICE, c.status ≠ pending,
-               o = c.options[c.chosen],
+               o ∈ c.options, o.option_id = c.chosen,   ← 按 option_id 匹配（chosen 是**选项 id 字符串**，不是下标）
                im ∈ o.impact, im.effect = undermine }
 ```
 
@@ -55,11 +55,13 @@ E_disclose = { (c.id, o.option_id, im.req_id, im.effect)
 | 激活 | G1 / G2 / S7 复跑 | ADR-008 §3（I14 激活阶段）；I13 仅 S7 |
 | 字段名映射 | 图侧 `c.id` ↔ 事件侧 `choice`；图侧 `im.req_id` ↔ 事件侧 `req` | 两侧命名不同，比较前必须映射，否则判据恒空 |
 | 集合口径 | = **P8 §9.5**（期望集与实际集均按**去重集合**比较，非多重集） | 口径表述**只留在 P8**（§9.5）⇒ 引用方只引 P1，不重述本行 |
+| **取选项的方式** | `o ∈ c.options` 且 **`o.option_id = c.chosen`**（**按 id 匹配**） | ⚠️ `c.chosen` 是**选项 id 字符串**（`'a'` / `'b'` / `'O-001'`），**不是数组下标** ⇒ 写作 `c.options[c.chosen]` 会取不到目标选项（**⇒ 报错（类型错误）或恒空，视实现**）。**引用方**写作 `options[chosen]`（如 ADR-008 §4 / AC5）处，语义同指「按 `option_id = chosen` 取」——**记法沿用，语义以此行为准** |
+| **黄金样例（行为增量的可证伪基准）** | 五份夹具中 `case` 的 `C-002`（`chosen = 'b'`）的**被选选项带 1 条 `undermine`**（`R-002`）⇒ 期望集**不再恒空** | ⚠️ **修正前**（把 `chosen` 当数组下标）在五份夹具的 **17 道带 `recommendation` 的 CHOICE（值层 12 + 架构 5）上全部落空** ⇒ `E_disclose` 恒空 ⇒ I14 / I13 的期望集恒空（静默真空）。**修正后 17/17 命中** ⇒ 本条属**恢复既有定义**（§12.4：不属新方向性选择 ⇒ **不登记 D 条目**），但其**行为增量必须可证伪地登记**（本行 + roadmap 台账句）。⚠️ **口径**：「命中」= **选项取回命中**（17 道题都能按 `option_id = chosen` 取到选项）⇒ **`E_disclose` 的行数仍 = 1**（全库唯一的 `undermine` = `case` 的 `C-002` → `R-002`；ADR-008 §1 的事件样例早已预期该行生效）。⚠️ **「恢复既有定义」的文本证据**（不只事后行为）：ADR-008 §1 的事件样例（`chosen_option_id:"b"` + 同条 `label/difference/consequence`）、ADR-008 **AC6**（已预期 `C-002`→`R-002` 生效）、以及**既有实现** `workflow-transformer/design/validate.py:361`（**早就按 `option_id == chosen` 匹配**）三处先行文本 ⇒ 「按 id 取」是原意 |
 
 **与确认记录的关系**：`E_disclose` 的四元组 `{choice, option_id, req, effect}` 与台账 `confirmed_conflicts[]` **共享键但不同构**——`basis` / `ext_supported` 只属于确认记录，`verdict` / 披露文本只属于披露记录。
 
 > ⚠️ **反例自检（防止「过滤器把应当披露变成禁止披露」）**：期望集推导里**不得**加 `strength=hard`。加了 ⇒ 软 REQ 冲突漏披露 ⇒ I14 的双向相等判红，且 ADR-009 条件 6(d) 的阻断路径不可达。
-> ⚠️ **反例自检（防止空集判据恒真）**：`E_disclose` 的来源是 `impact[]`，而**架构选型题的 `impact[]` 恒为空**（P7 / D22）⇒ 架构选型题**不产生** `E_disclose` 行。文本保真判据因此分两条（ADR-008 §4）：价值层题比图内 `options[chosen]` 原文；架构选型题归 ADR-010 AC5，**不由 I14 判**。
+> ⚠️ **反例自检（防止空集判据恒真）**：`E_disclose` 的来源是 `impact[]`，而**架构选型题的 `impact[]` 恒为空**（P7 / D22）⇒ 架构选型题**不产生** `E_disclose` 行。文本保真判据因此分两条（ADR-008 §4）：价值层题比图内**按 `option_id = chosen` 取到的那个 option** 的原文；架构选型题归 ADR-010 AC5，**不由 I14 判**。
 
 ---
 
@@ -317,6 +319,7 @@ structural_difference(o₁, o₂) ⇔
 | G-e | `last_write(n) =` / `touch(op) =` 只出现在本文 | 把 P6 抄进 ADR-009 ⇒ 红 |
 | G-f | `basis` 白名单表只出现在本文 | 在 ADR-010 §4 重建一张强度→basis 表 ⇒ 红 |
 | G-g | **P9 的定义式、以及 P9 的三维析取形状与**比较**口径（集合相等 / 禁止语义分类式比较 / 顺序与重复不影响相等 / 不做大小写与空白归一）**只出现在本文** | 把 P9 的形状或口径抄进 ADR-009 决策二条件 1 / stage-validation §4 条件 1 ⇒ 红。⚠️ **载体规格不算副本**：`data_ownership` 的「必填 / `minItems` / `minLength`」属 **ADR-012 §2 的载体规格**，引用方（如 ADR-009 条件 1 行）**可以**提它 ⇒ 不在禁写集内 |
+| **G-j** | **取被选选项的写法只允许「按 `option_id` 匹配」**：禁 `options[c.chosen]`（本文旧式）与 `options[chosen]`（引用方旧记法）；白名单 = 本文 §2 的「取选项的方式」行 | 在 ADR-008 §4/AC5 或任何引用方写 `options[chosen]` ⇒ 红；把 `c.options[c.chosen]` 抄进实现 ⇒ 红。⚠️ **规格在本文（architect 写集）；实现归 builder**（`compiler/tests/test_predicate_source.py`，随 §11 的归属规则）⇒ **实现前须先清掉本文与 ADR-008 的旧记法**（本批已清） |
 | G-i | **I12 激活阶段的多处声明必须逐字同形**：四处落点（真源 P5.2、`ADR-010` §4、`ADR-009` 激活摘要、`design-e2e-stage-validation` 阶段矩阵 S4 行）都须携带**规范串 A**，其中前三处另须携带**规范串 B**（两串的**逐字**定义见本节表后的代码块；引用方须与它逐字一致） | 只改了引用方、漏改真源 ⇒ 该阶段的判据在真源口径下不可达 = **伪判据**（2026-12-14 第 5 批的 B6）；或把激活串改了一处 ⇒ 四处不同形 ⇒ 两种实现都合规而验收不同。⚠️ 本条与 G-a…G-h **不同类**：G-* 判「定义式只写一遍」，本条判「同一口径的多处声明须同形」⇒ 不得互相替代。⚠️ 机器实现见 `compiler/tests/test_predicate_source.py` 的 `I12_HEAD` / `I12_TAIL` / `I12_SITE_REQUIRE` |
 | G-h | 定义式 `V_cur(G) =` 只出现在本文 | 把 P2c 的定义式抄进 ADR-010 §4（I12⑤）或 stage-validation §3.5 ⇒ 红。⚠️ 引用方**可以**写「`V_cur(当前图)`」这类**带参数的调用**（不是定义式），但不得展开成 `∃d：violated ∧ constraint` 的集合构造 |
 

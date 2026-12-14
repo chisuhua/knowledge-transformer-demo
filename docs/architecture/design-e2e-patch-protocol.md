@@ -47,10 +47,12 @@
 1. `stage` 是否允许该 `role` 执行（如 S3 只收 Architect）
 2. `ops` 触及的节点类型 / 边类型是否在该角色写集内（**含条件化写集**：`role_write_allowlist.json` 的 `conditional_grants` —— `writer=kernel` ∧ 节点满足 **P7** ⇒ 内核可写该架构选型题的载体字段；同一字段在**值层题**上仍归原写集，偏离 **D25**）（Specifier：NEED/REQ/ASSUME/`CHOICE.question|options[].label|options[].difference|options[].impact[]|deadline_stage|default_if_silent`；Driver：DRIVER/TENSION/`CHOICE.options[].consequence`；Evaluator：assesses/recommendation）。**`options[].impact[]` 必须归 Specifier**：I7 只读该字段，无归属则 I7 恒不触发，或被迫由 Author 越权代写（违反源方案 §6.4）。
 3. **架构选型题的三步序列（偏离 D25 / D26；顺序不可颠倒；三个信封）**：该题由**内核**建骨架、再由 **Evaluator** 写语义内容、最后内核回填派生字段 ——
-   ① **内核 `add_node`**：`id` / `options[]`（含 §2 派生四字段）/`deadline_stage` / `status=pending`，`default_if_silent` 此刻**不可写真值**（它等于 `recommendation.option`，而 `recommendation` 还不存在）⇒ 按本条下一段以**空串占位**写入；
+   ① **内核 `add_node`**：`id` / `options[]`（= 该图 `OPTION` 全集；其中 `option_id`/`label`/`consequence` **① 即可派生**，而 **`difference` ① 不可派生**——它的基准是 `recommendation.option`，此刻**尚不存在** ⇒ ① 只能写**占位串 `"待派生"`**（⚠️ 哨兵值：出现即表示该题尚未派生完成））/ `deadline_stage` / `status=pending`，`default_if_silent` 此刻**不可写真值**（它等于 `recommendation.option`，而 `recommendation` 还不存在）⇒ 按本条下一段以**空串占位**写入；⚠️ **`difference` 不适用空串占位**（schema 对它要求 `minLength ≥ 2` ⇒ 空串非法）；
    ② **Evaluator `set_field`**：`recommendation`（含 `option`/`reason`/`flip_condition`）+ C 类四字段（`question`/`decider`/`beneficiary`/`proxy_note`）；
-   ③ **内核 `set_field`**：`default_if_silent` := `recommendation.option`（**定义式**）。
-   ⇒ **重评时 ③ 必须与 ② 同批重抄**（`recommendation` 一变，`default` 若不同步即违反 **I12⑥**）；
+   ③ **内核 `set_field`**：`default_if_silent` := `recommendation.option`（**定义式**）**与全部 `options[].difference`**（按 ADR-010 §2 规则派生；基准 = `recommendation.option` ⇒ **只能在 ③ 派生**）。
+      ⇒ **op 寻址约定**（本批写死，否则数组元素无法寻址）：③ 的 `options[].difference` 写入用 `field: "options[<option_id>].difference"`（`option_id` = 目标 `OPTION.id`），**一个信封内 N 个 op**（N = 该题候选数）；**鉴权按去下标的路径模板匹配** —— `options[<option_id>].difference` 的模板 `options[].difference` 命中 `role_write_allowlist.json` 的 `CHOICE.options[].difference`；⚠️ **不得**用「整数组替换」形态（那会触及未授权的 `options` 路径 ⇒ 整包拒绝）。
+   ⇒ **重评时 ③ 必须与 ② 同批重抄**（**重评的可判触发点** = ADR-010 §6 的 `ARCH_RECOMMENDATION_VIOLATED` / `ARCH_SUBJECT_UNDERIVABLE` ⇒ 回 **S4 EVALUATE**）（`recommendation` 一变，`default` 若不同步即违反 **I12⑥**）⇒ ③ 重抄的范围 = `default_if_silent` **与全部 `options[].difference`**（推荐项一变，全部候选的 `difference` 基准都变 ⇒ 全部过期）；
+   ⇒ **中间态规则**（与 ADR-010 §1 同表）：① 之后 `options[].difference` 仍是**占位串** ⇒ **AC5 的 difference 半边记 `skipped`**（与 ⑥⑦⑧ 同级）；③ 之后才是终值；
    ⇒ **同一提交的信封只允许一个 `role`**（本协议 §2）⇒ ①②③ 必须是**三个信封**，顺序即上表。
    - **每步提交后跑什么（中间态规则，偏离 D25 / D26）**：
      | 步 | 该信封后图的状态 | 该步提交后应跑的校验 |
