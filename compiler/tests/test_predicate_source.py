@@ -165,6 +165,42 @@ def find_i12_stale():
     return hits
 
 
+ALLOWLIST = ROOT / "compiler" / "domains" / "design" / "role_write_allowlist.json"
+
+
+def allowlist_duplicate_keys():
+    """JSON 对象里**同名的键出现多次** ⇒ 契约不唯一（取值取决于解析器）。
+
+    第 7 轮审稿的 B2 就是这么来的：两次编辑各追加了一份 `conditional_grants`，
+    Python 的 `json.load` 取最后一个 ⇒ 表面值恰好正确、契约却是两份。
+    """
+    import json as _json
+    dups = []
+
+    def hook(pairs):
+        seen = {}
+        for k, v in pairs:
+            seen[k] = seen.get(k, 0) + 1
+        for k, n in seen.items():
+            if n > 1:
+                dups.append(k)
+        return dict(pairs)
+
+    _json.loads(ALLOWLIST.read_text(encoding="utf-8"), object_pairs_hook=hook)
+    return dups
+
+
+def conditional_field_owners():
+    """{字段: [写入者…]} —— 条件化写集展开；用于断言「每个字段只有一个合法写入者」。"""
+    import json as _json
+    d = _json.loads(ALLOWLIST.read_text(encoding="utf-8"))
+    owners = {}
+    for grant in d.get("conditional_grants", []):
+        for f in grant.get("fields", []):
+            owners.setdefault(f, []).append(grant.get("writer"))
+    return owners
+
+
 class PredicateTruthSourceTest(unittest.TestCase):
     """真源纪律 + 交叉引用完整性。"""
 
@@ -195,6 +231,34 @@ class PredicateTruthSourceTest(unittest.TestCase):
 
     def test_doc_tables_column_consistent(self):
         self.assertEqual([], table_column_mismatches())
+
+    def test_allowlist_has_no_duplicate_keys(self):
+        """写集 JSON 不得有同名键（第 7 轮 B2 的成因）。"""
+        self.assertEqual([], allowlist_duplicate_keys())
+
+    def test_each_conditional_field_has_one_writer(self):
+        """条件化写集里**每个字段只有一个写入者**（鉴权模型要求「拒得掉错误的那个」）。"""
+        multi = {f: w for f, w in conditional_field_owners().items() if len(w) > 1}
+        self.assertEqual({}, multi)
+        owners = conditional_field_owners()
+        for f in ("CHOICE.question", "CHOICE.decider", "CHOICE.beneficiary", "CHOICE.proxy_note"):
+            self.assertEqual(["evaluator"], owners.get(f), f"{f} 应只由 evaluator 写")
+        self.assertNotIn("CHOICE.options[].impact[]", owners, "impact[] 不应被授权（D22）")
+
+    def test_selfcheck_duplicate_key_is_detected(self):
+        """反例自检：合成的重复键必须被同一个 hook 抓出（否则上一条是空判据）。"""
+        import json as _json
+        dups = []
+
+        def hook(pairs):
+            seen = {}
+            for k, _ in pairs:
+                seen[k] = seen.get(k, 0) + 1
+            dups.extend(k for k, n in seen.items() if n > 1)
+            return dict(pairs)
+
+        _json.loads('{"a": 1, "a": 2}', object_pairs_hook=hook)
+        self.assertEqual(["a"], dups)
 
     def test_i12_activation_wording_is_single_sourced(self):
         """I12 的激活阶段在真源 P5.2、ADR-010 §4、ADR-009 摘要三处必须同形。

@@ -73,23 +73,14 @@
       "writer": "kernel",
       "node_type": "CHOICE",
       "condition": "P7",
-      "note": "架构选型题（定义 D，偏离 D25）：内核可写载体字段；值层题的同名字段维持原写集（specifier / driver）。判定逻辑在域实现，本文件只放数据（ADR-011 §1）。",
-      "fields": ["CHOICE.id", "CHOICE.options[].option_id", "CHOICE.options[].label", "CHOICE.options[].difference", "CHOICE.options[].consequence", "CHOICE.options[].impact[]", "CHOICE.question", "CHOICE.deadline_stage", "CHOICE.default_if_silent", "CHOICE.decider", "CHOICE.beneficiary", "CHOICE.proxy_note"]
-    }
-  ],
-  "conditional_grants": [
-    {
-      "writer": "kernel",
-      "node_type": "CHOICE",
-      "condition": "P7",
-      "note": "架构选型题（定义 D，偏离 D25）：内核可写载体字段。`id` 只能随 `add_node` 产生（无 set_field 语义）；`options[].impact[]` **不授**（D22：架构选型题 impact[] 固定为空 ⇒ 省略即可）。判定逻辑在域实现，本文件只放数据（ADR-011 §1）。",
-      "fields": ["CHOICE.id", "CHOICE.options[].option_id", "CHOICE.options[].label", "CHOICE.options[].difference", "CHOICE.options[].consequence", "CHOICE.question", "CHOICE.deadline_stage", "CHOICE.default_if_silent", "CHOICE.decider", "CHOICE.beneficiary", "CHOICE.proxy_note"]
+      "note": "架构选型题（定义 D，偏离 D25）：内核写 A 类与 `default_if_silent`。**不含** C 类四字段（那四个由 evaluator 那条授）；**不含** `options[].impact[]`（D22：架构选型题 impact[] 固定为空 ⇒ 省略即可）；`id` 只能随 `add_node` 产生（无 set_field 语义）。判定逻辑在域实现，本文件只放数据（ADR-011 §1）。",
+      "fields": ["CHOICE.id", "CHOICE.options[].option_id", "CHOICE.options[].label", "CHOICE.options[].difference", "CHOICE.options[].consequence", "CHOICE.deadline_stage", "CHOICE.default_if_silent"]
     },
     {
       "writer": "evaluator",
       "node_type": "CHOICE",
       "condition": "P7",
-      "note": "架构选型题的 **C 类语义内容**（偏离 D25）：由 S4 Evaluator 写（`set_field`，节点须已存在 ⇒ 见 patch-protocol §3 的两步序列）。`recommendation` 已在 roles.evaluator 内（无条件），此处只补 C 类四字段。",
+      "note": "架构选型题的 **C 类语义内容**（偏离 D25）：由 S4 Evaluator 写（`set_field`，节点须已存在 ⇒ 见 patch-protocol §3 的三步序列）。`recommendation` 已在 roles.evaluator 内（无条件），此处只补 C 类四字段。",
       "fields": ["CHOICE.question", "CHOICE.decider", "CHOICE.beneficiary", "CHOICE.proxy_note"]
     }
   ]}
