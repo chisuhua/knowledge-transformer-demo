@@ -99,7 +99,7 @@
 
 > **定义 D** 的**唯一权威表述见 `docs/architecture/design-e2e-predicates.md` P7**（本文不保留副本；副本即漂移源）。
 
-I12①、投影器取载体、`apply_patch` 的内核专属写权判定，**三者必须共用同一实现**。禁止按「带 `recommendation`」或「`deadline_stage=GATE2`」识别（实测均会误取需求题）。
+I12①、投影器取载体、`apply_patch` 的**架构题写权判定**（内核 ∧ **P7**，见 D25 的条件化写集），**三者必须共用同一实现**。禁止按「带 `recommendation`」或「`deadline_stage=GATE2`」识别（实测均会误取需求题）。
 
 支持范围：**单架构选型图**。多于一个满足 D ⇒ I12① FAIL → `BLOCKED` 人工裁决（无出路的阻断等于死锁）。多架构并行/跨图不在本文范围。
 
