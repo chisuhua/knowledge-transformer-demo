@@ -9,7 +9,7 @@
 - [x] Task 3: `probe.py` 的 P-2 改为 `_probe_p2(backend, run_dir)` 三段式；守卫根显式枚举；sentinel 只落 run 目录；删旧载体 helper
 - [x] Task 4: `runner.py` 传 `run_dir=options.ledger_path.parent` 给 `probe_capabilities`
 - [x] Task 5: 测试 —— `test_kernel_probe` P-2 段改三段式判据（+7 → 20）/ `test_kernel_runner` StubBackend 增隔离 hooks
-- [x] Task 6: 真宿主 smoke —— `_probe_p2(HostSessionBackend(), run_dir)` ⇒ `pass`（uid=65534，guard_roots 3）
+- [x] Task 6: 真宿主 smoke —— 返工后 `_probe_p2(HostSessionBackend(), run_dir)` ⇒ **`undecidable`**（`role_calls_isolated=False`；原 `pass` 已被 B-1 返工推翻，见 Task 8）
 - [x] Task 7: 回归 —— compiler/tests **171 OK** / design 111 / plan 21 / exec 16 / sha256 6/6；AC-B5 白名单守卫绿
 
 ## 返工轮（critic 第 1 轮 BLOCKER B-1 闭合，2026-12-15）
