@@ -158,11 +158,11 @@ runner 仍是**确定性**的：状态跳转、重试判定、权限校验、pat
 
 ## Verification（前瞻判据）
 
-> 形态 = **可勾选的前瞻验收判据**（不是已跑完的实测日志）；断言对象在 change `design-e2e-runtime` 立项后确定。⚠️ 每条都要求**带反例自检**（能判红），否则该条不可判。
+> 形态 = **可勾选的前瞻验收判据**（不是已跑完的实测日志）；断言对象在 change `design-e2e-runtime` 立项后确定（该 change 已于 2026-12-15 归档；已落地载体见各 AC 注记）。⚠️ 每条都要求**带反例自检**（能判红），否则该条不可判。
 
 - [ ] **AC-B1** 两种后端可用；台账记 **`backend` + `backend_source`**。⚠️ `backend` **只落台账、不得进信封**（信封字段集在 ADR-001:104 已冻结）⇒ **信封层面不可区分后端，跨后端比较必须经台账**。台账事件名与字段位**在本篇定语义与归属**（形状归 patch 协议 §4，同批同步）：`run_started{backend, backend_source}`、`model_called{backend, session_id, provider, model}`、`capability_probe{...}`、`isolation_canary{...}`、`model_retry{backend, session_id, cause}`（**穷举**，与 patch 协议 §4 的事件表一一对应）。
 - [ ] **AC-B2** **默认成立且可构造**：在**真实宿主环境**上留一条验收记录（`backend == "host-session"`、`backend_source == "default"` 且确有 `session_id`）；**反例**：声明 `host-session` 而宿主不可用 ⇒ 必须显式降级或 fail，**不得**记 `host-session`。⚠️ CI 无宿主 ⇒ 本条**不得**以「跳过」算绿。
-- [ ] **AC-B3**（**A 后端专属**；B 后端的对偶义务 = 记录其调用参数与结果）投喂可判：每次角色调用在台账留 **fresh `session_id`**（不复用）与**投喂上下文清单**；**负向哨兵**：把哨兵放进**非** allowlist 节点 ⇒ 断言请求体与工具轨迹**不含**它 ⇒ 红；并记录宿主注入的全局来源（`AGENTS.md` / 技能等）是否可控（不可控 ⇒ 记录事实）。⚠️ **读集 allowlist 真源尚未落地**（仓内 `compiler/domains/design/` 只有**写集** `role_write_allowlist.json`）⇒ 读集文件路径属 runtime 的交付物，本条先登记「真源待落地」。
+- [ ] **AC-B3**（**A 后端专属**；B 后端的对偶义务 = 记录其调用参数与结果）投喂可判：每次角色调用在台账留 **fresh `session_id`**（不复用）与**投喂上下文清单**；**负向哨兵**：把哨兵放进**非** allowlist 节点 ⇒ 断言请求体与工具轨迹**不含**它 ⇒ 红；并记录宿主注入的全局来源（`AGENTS.md` / 技能等）是否可控（不可控 ⇒ 记录事实）。✅ **读集 allowlist 真源已落地**（2026-12-15，change `design-e2e-runtime` 归档）：`compiler/domains/design/role_read_allowlist.json`。本条的投喂上下文清单 / 逐调用 fresh session / 负向哨兵仍待完整 E2E 调用链验收。
 - [ ] **AC-B4** **可观测差异 + 显式降级**：A 与 B 在台账上必须**可区分**（`session_id` 存在性 / transport 字段 / `raw` 通道来源）；**负控注入**（适配器抛异常）⇒ 必须同时出现 ① `capability_probe{result:fail, detail}` 与 ② `run_started{backend:llm-api, backend_source:default}` **两条**记录；**静默回退（无 ① 而 `backend` 非 `host-session`）⇒ 红**。
 - [ ] **AC-B5** **协议层宿主无关**：**白名单 = `compiler/kernel/backends/**`**（两个后端的适配层都在内）；其余 `compiler/**` 对宿主的任何调用形态（**import / subprocess / HTTP**）均为违规。⚠️ **「宿主」的识别基础须显式登记**（否则守卫无法区分「调宿主」与「调 LLM 提供方」）：**宿主符号集** = 该后端适配层所用 SDK / CLI 名的集合，**宿主端点集** = 该后端适配层所连的宿主 CLI 名 / URL / 端口；两集合的**具体清单属 runtime 交付物**（本篇只定「清单存在且被 AC-B5 引用」这一形态）。**反例自检两条**：① 在白名单外注入一行宿主 SDK import ⇒ 红；② 在白名单外用 `subprocess` 调宿主 ⇒ 红。⚠️ **不得**引用 `compiler/tests/test_single_impl.py` 作为载体（它判的是 ADR-011 的 import 纪律，token 集不含宿主 SDK 符号 ⇒ 不覆盖本条）。
 - [ ] **AC-B6**（**A 后端专属**；B 后端无能力探测 ⇒ 其对偶义务 = 记录自身调用形态）**`capability_probe` 行为化且可重跑**：P-1…P-6 每项由**真实调用**证明。**反例自检两条**：① **自证式探测**（适配器返回 `bool`，不发真实调用）⇒ 红；② **恒真通过**（探测实现为无条件 `true`）⇒ 红；③ 负控 = 新建会话后调用一个本应被禁的工具，**必须失败** ⇒ 失败即 P-2 不过。
@@ -177,7 +177,7 @@ runner 仍是**确定性**的：状态跳转、重试判定、权限校验、pat
 ### 本篇自身的签批判据
 
 - [ ] **S1** §3 的适配模块**逐项覆盖** §4 的全部隔离义务（一一对应、无遗漏）⇒ 有一条可判的对照断言。
-- [ ] **S2** 每条 AC-B* 都带**反例自检形态**（能判红）；不可判的条目已被显式标出（如 AC-B3 的读集真源待落地、AC-B9 的宿主侧不可查询）。
+- [ ] **S2** 每条 AC-B* 都带**反例自检形态**（能判红）；不可判的条目已被显式标出（如 AC-B9 的宿主侧不可查询；AC-B3 的读集真源已于 2026-12-15 落地）。
 - [ ] **S3** 「默认」的**适用域**（AC-B9）与**翻转条件**已写明。
 - [ ] **S4** **至少一条 A 后端的真实 run**（`backend == "host-session"` 且非 skip）是本篇转 `Accepted` 的**硬前置**（对齐 ADR-001:179 / :183 的纪律）⇒ 本篇在证据到达前**只到 `Proposed`**。该取证项由**用户 2026-12-15 裁决**拆出为**独立取证项**（roadmap **BL-19**；不挂在 change `design-e2e-runtime` 的 AC 上）。
 
@@ -197,7 +197,7 @@ runner 仍是**确定性**的：状态跳转、重试判定、权限校验、pat
 ## 已知限制
 
 - **不裁决清单（本篇的唯一定义处）**：① 插件 / 技能包的**交付规格**与 §4 的两条演化前提（另立交付规格 ADR）；② **异构口径与 run 级聚合口径**（归 ADR-006；§6 只定 per-call 记录）；③ `created_at` 与派生哈希的**规范化重放规则**（归 ADR-004）；④ **落盘命名空间**（归 ADR-007）；⑤ **runtime 的实现本身**（归 change `design-e2e-runtime`）。
-- **读集 allowlist 尚未落地**：仓内 `compiler/domains/design/` 只有**写集**；「只收 allowlist 上下文」的**读集**真源属 runtime 的交付物（AC-B3 已登记）。
+- **读集 allowlist 已落地**（2026-12-15，change `design-e2e-runtime` 归档）：`compiler/domains/design/role_read_allowlist.json`；「只收 allowlist 上下文」的调用链验收仍归 AC-B3（完整 E2E 调用链不在该 change 的 AC 内）。
 - **失败分流的两级已在本批补齐**（patch 协议 §6 的 `L4 结构性后端不可用` 与 `L5 瞬态宿主失败`）⇒ **载体已存在**；runtime 只需实现它们（AC-B13）。
 - **AC-B9 可能不可判定**：若宿主不提供可查询的会话存在性 ⇒ 默认适用域**不可判定** ⇒ 不得算绿（AC-B9 已内建该分支）。⚠️ **AC-B9 的 M / N 与「目标环境集合」的具体取值属 runtime 交付物**（本篇只定形式与「多数 = ≥50%」的口径）。
 - **会话内容对用户可见**（角色输入含 allowlist 上下文与 canary 哨兵串，会出现在宿主 UI / 会话历史里）—— **用户 2026-12-15 裁决：接受为已知限制，不阻断**（在可审计性收益与泄漏面之间取前者）。本篇原措辞「登记待用户确认」作废。
