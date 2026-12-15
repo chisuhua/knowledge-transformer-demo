@@ -12,7 +12,7 @@
 - [x] Task 5: 全量回归 —— `compiler/tests` **141 OK** / `design/tests` **111 OK** / `plan/tests` **21 OK** / `exec/tests` **16 OK**；`sha256sum -c compiler/fixtures/SHA256SUMS` **6/6 OK**
 - [x] Task 6: 落地顺序守卫复核 —— `compiler/tests/test_landing_order.py` 全量绿（**43 OK**）、`DeliveryFreshnessTest` **不 skip**、`order_violations` 为空（**不触碰 `PROJ_FILES`** ⇒ change A 落点不变）
 - [x] Task 7: 零产物影响核对 —— `git diff --stat` 只含 **4 个文件**（`materialize.py` / `test_predicate_source.py` / `test_materialize.py` / `test_derive.py`）；无夹具 / 产物 / schema
-- [ ] Task 8: 提交 + 验收报告 —— `.rddf/reviews/design-p7-single-impl-verify.md` 逐条写 AC 证据 + critic 逐条处置
+- [x] Task 8: 提交 + 验收报告 —— 实施提交 `aff24ce`；验收报告 `.rddf/reviews/design-p7-single-impl-verify.md`（AC-P0-1…AC-P0-10 **10 条全 pass** + critic 逐条处置 + 遗留清扫 + 已用轮次）
 
 ## 追加任务（critic 第 1 轮 SHOULD_FIX 处置，2026-12-15）
 
