@@ -31,3 +31,12 @@
 ## 4. 旧载体清理
 
 `probe.py` 删 `_is_policy_refusal` / `_NO_CAPABILITY_MARKERS` 与 P-2 的 `restrict_tools`/`call_tool` 调用（旧载体不再用于 P-2）；`base.py` 的 `restrict_tools` / `call_tool` 方法保留（仍为 BackendSession 协议方法，本批不动）。
+
+## 5. 返工轮（critic 第 1 轮 BLOCKER B-1 闭合，2026-12-15）
+
+**B-1**：`_probe_p2` 在 §4.4 末条（「探针须经**角色调用的同一 spawn 路径**」）未闭合时仍判 `pass` ⇒ 致命项假绿。
+- 修法（底线 = **不得 `pass`**）：`Backend.role_calls_isolated`（**默认 False**）；`_probe_p2` 首先检查：∉ True ⇒ **`undecidable`**（detail 点名未闭合前置）。
+  ⇒ 当前 `HostSessionBackend`（`_run` 仍宿主 uid）⇒ `role_calls_isolated = False` ⇒ **本机 P-2 恒 `undecidable`**（`run()` 依 §5 显式降级到 B）。
+  ⇒ 三段式判据仍以替身（`role_calls_isolated = True`）验证 pass / fail / undecidable 各态；**待 architect 裁决「A 后端隔离视图」后才可能判 pass**（open item 见 §3）。
+- 同时按 critic SHOULD_FIX 顺手修（cheap + 安全相关）：集合覆盖断言（漏报某守卫根 ⇒ `fail`）、`guard_roots()` 异常不再静默吞（⇒ `undecidable`）、`run_dir` 不可写 ⇒ `undecidable`、探针 `cwd="/"`（不在守卫根内）、子进程 `os.setgroups([])`、`_is_descendant` 允许 `child_pid == parent_pid`（sudo 直 exec 情形）、`host_session/adapter.py` docstring 与新现实对齐。
+- 未改（留待下一批，按「只有 BLOCKER 触发返工」）：`isolation_probe.py` 的 `readline` 无超时、允许区 `"/tmp"` 未入配置面、父侧对 `repo_root` / `governance` 无独立新增文件快照、`READY <pid>` 自报 pid（有 ppid 后代校验兜底）。

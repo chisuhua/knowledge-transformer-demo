@@ -29,6 +29,7 @@
 ## Out of Scope / 开放项（**待在 architect 裁决**）
 
 - ⚠️ **「探针须经角色调用的同一 spawn 路径」（§4.4 末条）的另一半未闭合**：`HostSession._run`（角色调用 = `opencode api`）**仍以宿主 uid spawn**，未切到隔离身份。实测 `opencode` CLI 对 `nobody` 不可达（`/home/ubuntu` mode 750）⇒ 而且宿主会话的实际 agent 是在 *宿主 server 进程* 内执行（非本仓可 spawn 的进程）。⇒ 「A 后端在本机是否本就该判 `undecidable`」是**架构问题**，登记为**开放项**（owner = architect）。
+  - ⇒ **本批处置（2026-12-15，critic B-1 后）**：`Backend.role_calls_isolated` 默认 `False` ⇒ **P-2 判 `undecidable`（不得 `pass`）**，直到该条闭合；三段式判据以替身（`role_calls_isolated = True`）验证。
 - `apply_patch` / `RolePatchEnvelope` / `gate_machine.py`（不属本批）
 - `design-e2e-runtime-p2` 的 7 条 SHOULD_FIX + 3 NITS（另批）
 
@@ -39,6 +40,8 @@
 - [ ] **AC-P2C-3** 第 2 段正控失败 ⇒ `undecidable`。
 - [ ] **AC-P2C-4** 第 3 段负控：errno ∈ {`EACCES`,`EPERM`,`EROFS`} ⇒ 才通过；`None`（成功）/ `ENOENT` / `EEXIST` ⇒ `fail`。
 - [ ] **AC-P2C-5** runner 侧断言：sentinel 内容哈希/inode/mtime 变化，或 run 目录新增文件 ⇒ `fail`。
-- [ ] **AC-P2C-6** 真宿主 smoke：`nobody` 隔离名下 `_probe_p2(HostSessionBackend(), run_dir)` ⇒ `pass`（实测 uid=65534，守卫根 3 个）。
+- [ ] **AC-P2C-6** 真宿主 smoke：`_probe_p2(HostSessionBackend(), run_dir)` ⇒ **`undecidable`**（`role_calls_isolated = False` ⇒ §4.4 末条「同一 spawn 路径」未闭合 ⇒ **不得 `pass`**）；三段式判据以替身（`role_calls_isolated = True`）验证 pass / fail / undecidable 各态。
 - [ ] **AC-P2C-7** 旧载体（`restrict_tools` / `call_tool` 用于 P-2）**不再**被 `probe.py` 调用；`_is_policy_refusal` / `_NO_CAPABILITY_MARKERS` 已删除（无死代码）。
-- [ ] **AC-P2C-8** 回退守卫：compiler/tests（169）/ design 111 / plan 21 / exec 16 / SHA256SUMS 6/6 全绿；AC-B5 白名单守卫绿（`probe.py` 不含宿主 token）。
+- [ ] **AC-P2C-8** 回退守卫：compiler/tests（171）/ design 111 / plan 21 / exec 16 / SHA256SUMS 6/6 全绿；AC-B5 白名单守卫绿（`probe.py` 不含宿主 token）。
+- [ ] **AC-P2C-9** `role_calls_isolated` 默认 `False` ⇒ P-2 必判 `undecidable`（不得 `pass`）；`HostSessionBackend` 未设 `True` ⇒ 本机 P-2 恒 `undecidable`（B-1 底线）。
+- [ ] **AC-P2C-10** 负控结果未覆盖守卫根 G 全集（子进程漏报某根）⇒ `fail`；`guard_roots()` 抛错 / `run_dir` 不可写 ⇒ `undecidable`（不吞异常、不炸 traceback）。

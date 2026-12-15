@@ -25,8 +25,9 @@ import errno, json, os, sys
 spec = json.loads(sys.argv[1])
 uid, gid = spec["uid"], spec["gid"]
 
-# 降权（若当前是 root）：先组后 uid
+# 降权（若当前是 root）：清附加组 → 组 → uid
 if os.geteuid() == 0:
+    os.setgroups([])
     os.setgid(gid)
     os.setuid(uid)
 
@@ -102,6 +103,8 @@ def _ppid(pid: int) -> int:
 
 def _is_descendant(parent_pid: int, child_pid: int) -> bool:
     """child_pid 是否在 parent_pid 的子进程链上（防伪造 pid）。"""
+    if child_pid == parent_pid:
+        return True  # sudo 直接 exec（不 fork）的情形
     pid = child_pid
     for _ in range(16):
         if pid in (0, 1):
@@ -129,7 +132,7 @@ def spawn_isolation_probe(identity: dict, spec: dict, timeout: int = 30) -> dict
     env = {"PATH": "/usr/bin:/bin", "HOME": "/nonexistent",
            "PYTHONDONTWRITEBYTECODE": "1"}
     proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE, text=True, env=env)
+                            stderr=subprocess.PIPE, text=True, env=env, cwd="/")
     try:
         line = proc.stdout.readline().strip()
         if not line.startswith("READY "):

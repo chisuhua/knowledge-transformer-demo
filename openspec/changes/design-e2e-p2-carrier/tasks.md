@@ -10,4 +10,11 @@
 - [x] Task 4: `runner.py` 传 `run_dir=options.ledger_path.parent` 给 `probe_capabilities`
 - [x] Task 5: 测试 —— `test_kernel_probe` P-2 段改三段式判据（+7 → 20）/ `test_kernel_runner` StubBackend 增隔离 hooks
 - [x] Task 6: 真宿主 smoke —— `_probe_p2(HostSessionBackend(), run_dir)` ⇒ `pass`（uid=65534，guard_roots 3）
-- [x] Task 7: 回归 —— compiler/tests **169 OK** / design 111 / plan 21 / exec 16 / sha256 6/6；AC-B5 白名单守卫绿
+- [x] Task 7: 回归 —— compiler/tests **171 OK** / design 111 / plan 21 / exec 16 / sha256 6/6；AC-B5 白名单守卫绿
+
+## 返工轮（critic 第 1 轮 BLOCKER B-1 闭合，2026-12-15）
+
+- [x] Task 8 (B-1): `Backend.role_calls_isolated = False`（默认）；`_probe_p2` 首查该 flag ⇒ 非 True ⇒ `undecidable`（不得 `pass`）；`HostSessionBackend` 保持 False（`_run` 仍宿主 uid）
+- [x] Task 9: 顺手修 SHOULD_FIX（cheap）：集合覆盖断言 / `guard_roots()` 不吞异常 / `run_dir` 不可写 ⇒ undecidable / 探针 `cwd="/"` / `os.setgroups([])` / `_is_descendant` 允许同 pid / adapter docstring 对齐
+- [x] Task 10: 测试（+2：`test_p2_unclosed_role_call_spawn_path_is_undecidable` / `test_p2_missing_guard_root_coverage_is_fail`；替身加 `role_calls_isolated=True` + `guard_roots()`）⇒ **171 OK**
+- [x] Task 11: proposal / design / tasks 同步（AC-P2C-6 改判据措辞；新增 AC-P2C-9 / AC-P2C-10）

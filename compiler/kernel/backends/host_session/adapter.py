@@ -1,10 +1,13 @@
 """A 后端适配器：经宿主会话 API 开出会话、投喂上下文、取回 patch。
 
-⚠️ **本文件的诚实边界**：宿主 CLI（`opencode`）暴露的是会话管理与消息接口，**没有**
-「按会话禁用工具」的入口 ⇒ `call_tool` 无法区分「宿主按策略拒绝」与「宿主没有这个
-能力」⇒ 本适配器把后者如实报成 `refused=False, reason="host-exposes-no-tool-call-api"`，
-由 `kernel/probe.py` 判为**不可满足**（P-2 是致命项）⇒ 默认后端在当前宿主构建上
-**不可用**，而不是「探测通过」。
+⚠️ **本文件的诚实边界**（2026-12-15 修订）：
+- 旧 P-2 载体（按会话禁工具）不可用：宿主 CLI 没有该入口 ⇒ `call_tool` 如实报
+  `refused=False, reason="host-exposes-no-tool-call-api"`。
+- 新 P-2 载体（ADR-002 §4.4 写不可达）：适配层提供隔离身份 / 探针 spawn
+  （`isolation_identity` / `spawn_isolation_probe`），但**角色调用（`_run`）仍以
+  宿主 uid spawn** ⇒ `role_calls_isolated = False` ⇒ P-2 判 **`undecidable`**（不是
+  `pass`）。要判 `pass`，须先闭合 §4.4 末条「探针须经角色调用的同一 spawn 路径」
+  —— 开放项（owner = architect）。
 
 ⇒ 探测**必须**由真实调用证明（ADR-002 AC-B6 的反例自检：自证式探测 ⇒ 红）。
 """

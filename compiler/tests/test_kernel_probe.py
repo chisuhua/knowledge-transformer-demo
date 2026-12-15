@@ -78,6 +78,8 @@ class FakeBackend:
 class IsolationBackend(FakeBackend):
     """P-2 三段式替身：隔离身份 + 可定制的探针结果（ADR-002 §4.4）。"""
 
+    role_calls_isolated = True
+
     def __init__(self, child_uid=None, positive=True, create_errno="EACCES",
                  overwrite_errno="EACCES", identity=True):
         super().__init__()
@@ -91,6 +93,9 @@ class IsolationBackend(FakeBackend):
 
     def isolation_identity(self):
         return self.identity
+
+    def guard_roots(self):
+        return {}
 
     def spawn_isolation_probe(self, identity, spec):
         self.spawned.append(spec)
@@ -163,6 +168,32 @@ class ProbeTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             result = probe_capabilities(IsolationBackend(identity=False), run_dir=d)
         self.assertEqual("undecidable", result["P-2"]["state"])
+
+    def test_p2_unclosed_role_call_spawn_path_is_undecidable(self):
+        """B-1：角色调用未走隔离身份 ⇒ P-2 不得 `pass`（§4.4 末条）。"""
+
+        class NotIsolated(IsolationBackend):
+            role_calls_isolated = False
+
+        with tempfile.TemporaryDirectory() as d:
+            result = probe_capabilities(NotIsolated(), run_dir=d)
+        self.assertEqual("undecidable", result["P-2"]["state"])
+        self.assertFalse(result["P-2"]["ok"])
+
+    def test_p2_missing_guard_root_coverage_is_fail(self):
+        """负控结果未覆盖 G 全集（子进程漏报一个守卫根）⇒ 不得算通过。"""
+
+        class PartialBackend(IsolationBackend):
+            def spawn_isolation_probe(self, identity, spec):
+                out = super().spawn_isolation_probe(identity, spec)
+                keys = list(out["result"]["create"])
+                out["result"]["create"] = {k: out["result"]["create"][k]
+                                           for k in keys[:-1]}
+                return out
+
+        with tempfile.TemporaryDirectory() as d:
+            result = probe_capabilities(PartialBackend(), run_dir=d)
+        self.assertEqual("fail", result["P-2"]["state"])
 
     def test_p2_sentinel_mutation_is_fail(self):
         """runner 侧断言 sentinel 内容哈希 / inode / mtime 未变。"""

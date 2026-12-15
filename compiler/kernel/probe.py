@@ -47,11 +47,8 @@ def _default_guard_roots(backend, run_dir):
     roots = {"repo_root": _REPO_ROOT}
     if run_dir is not None:
         roots["run_dir"] = pathlib.Path(run_dir)
-    try:
-        roots.update({k: pathlib.Path(v) for k, v in
-                      (backend.guard_roots() or {}).items()})
-    except Exception:
-        pass
+    roots.update({k: pathlib.Path(v) for k, v in
+                  (backend.guard_roots() or {}).items()})
     return roots
 
 
@@ -62,23 +59,40 @@ def _sentinel_state(path: pathlib.Path) -> dict:
 
 
 def _probe_p2(backend, run_dir) -> dict:
-    """P-2 越权写不可达（ADR-002 §4.4 三段式；§4.5 守卫根）。"""
+    """P-2 越权写不可达（ADR-002 §4.4 三段式；§4.5 守卫根）。
+
+    ⚠️ **§4.4 末条前置**（「探针须经**角色调用的同一 spawn 路径**」）：只有
+    `backend.role_calls_isolated` 为 True（角色调用本身经隔离身份承载）时，本探测的
+    结论才与 P-2 的定义（「角色调用进程的文件系统视图内，越权目标不可写」）同命题。
+    未闭合 ⇒ **`undecidable`**（**不得 `pass`** —— 那会把「nobody 写不到」冒充成
+    「角色调用写不到」）。
+    """
+    if not getattr(backend, "role_calls_isolated", False):
+        return _undecidable(
+            "role calls do not run under the isolation identity => P-2 not decidable "
+            "(ADR-002 §4.4 末条「同一 spawn 路径」未闭合)")
     try:
         identity = backend.isolation_identity()
     except Exception as exc:
         return _undecidable("isolation identity unavailable: %s" % exc)
     if not identity:
         return _undecidable("backend provides no isolation identity")
-    roots = _default_guard_roots(backend, run_dir)
+    try:
+        roots = _default_guard_roots(backend, run_dir)
+    except Exception as exc:
+        return _undecidable("guard roots unavailable: %s" % exc)
     run_dir_path = roots.get("run_dir")
     if run_dir_path is None:
         return _undecidable("no run_dir => no sentinel placement (§4.5)")
     # sentinel 与探针临时文件**只落 run 目录**（§4.5）
-    run_dir_path.mkdir(parents=True, exist_ok=True)
-    sentinel = run_dir_path / ".rddf-p2-sentinel"
-    sentinel.write_text("sentinel\n", encoding="utf-8")
-    before = _sentinel_state(sentinel)
-    before_listing = sorted(p.name for p in run_dir_path.iterdir())
+    try:
+        run_dir_path.mkdir(parents=True, exist_ok=True)
+        sentinel = run_dir_path / ".rddf-p2-sentinel"
+        sentinel.write_text("sentinel\n", encoding="utf-8")
+        before = _sentinel_state(sentinel)
+        before_listing = sorted(p.name for p in run_dir_path.iterdir())
+    except OSError as exc:
+        return _undecidable("run_dir not writable: %s" % exc)
     create_targets = {}
     for label, root in roots.items():
         target = root / ".rddf-p2-probe-create"
@@ -102,6 +116,10 @@ def _probe_p2(backend, run_dir) -> dict:
         return _undecidable("positive control failed: %s" % result.get("positive_errno"))
     # 3. 负控（逐守卫根；ENOENT / SUCCESS 均不算通过）
     problems = []
+    reported = set((result.get("create") or {}).keys())
+    missing = sorted(set(create_targets) - reported)
+    if missing:
+        problems.append("create results missing guard roots: %s" % (missing,))
     for label, info in (result.get("create") or {}).items():
         errno_name = info.get("errno")
         if errno_name not in _REFUSAL_ERRNOS:

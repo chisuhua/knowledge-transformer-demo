@@ -61,6 +61,7 @@ class StubBackend:
     """探测**全部通过**的替身（负控由 FakeBackend 承担）。"""
 
     backend_id = "stub"
+    role_calls_isolated = True
 
     def start_session(self):
         return StubSession()
@@ -70,6 +71,9 @@ class StubBackend:
 
     def isolation_identity(self):
         return {"uid": os.getuid() + 1, "gid": os.getgid() + 1}
+
+    def guard_roots(self):
+        return {}
 
     def spawn_isolation_probe(self, identity, spec):
         return {"child_uid": identity["uid"], "result": {

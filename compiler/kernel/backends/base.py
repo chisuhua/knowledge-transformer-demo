@@ -64,6 +64,10 @@ class Backend:
     #: AC-B6）：B 后端无能力探测 ⇒ 其**对偶义务** = 记录自身调用形态。
     capability_probe_applicable = True
 
+    #: 角色调用是否**经隔离身份承载**（ADR-002 §4.4 末条「探针须经角色调用的同一
+    #: spawn 路径」）。默认 **False** ⇒ P-2 判 `undecidable`（不得 `pass`）。
+    role_calls_isolated = False
+
     def start_session(self) -> BackendSession:
         """开出一个 fresh 会话并返回它。"""
         raise NotImplementedError
@@ -92,9 +96,11 @@ class Backend:
         return {}
 
     def spawn_isolation_probe(self, identity: dict, spec: dict) -> dict:
-        """P-2：经**角色调用的同一 spawn 路径**、以隔离身份运行探针载荷。
+        """P-2：以隔离身份运行探针载荷（§4.4 三段式）。
 
         返回 `{"child_uid": int, "result": <探针 JSON>}`；`child_uid` 须由**本侧**
         独立取得（读 `/proc/<pid>/status`），不采信探针自报（§4.4 第 1 条）。
+        ⚠️ 只有 `role_calls_isolated = True` 时 P-2 才会据此判 `pass`；
+        否则（探针不在角色调用的 spawn 路径上）⇒ `undecidable`（§4.4 末条）。
         """
         raise NotImplementedError
