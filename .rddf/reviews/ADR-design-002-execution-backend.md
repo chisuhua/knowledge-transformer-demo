@@ -143,3 +143,69 @@ critic 明确：**不重开「默认 = A」**（用户已裁决），两条 BLOC
 | 会话内容对用户可见（泄漏面） | **用户确认** | 登记（待确认） |
 | 插件/技能包交付规格 + schema 版本位 | 交付规格 ADR + ADR-004 | 登记（§4 演化前提） |
 | ADR-004 / ADR-006 / ADR-007 | 各自另决 | 登记（§6、已知限制） |
+
+## 七、2026-12-15 修订轮 —— P-2 判据载体改写（收口时誊写；本会话此时以 **builder** 角色执行用户 2026-12-15 口令「切 builder 继续，S4/S5 修」）
+
+> 触发：实测宿主 opencode v2.4.1 ⇒ 旧载体（「宿主按会话禁工具」）的 P-2 判定**不可归因**（拒绝文案被治理面插件抢先）且同会话 `shell` 全部成功 ⇒ **可在越权仍可达时判绿**。用户 2026-12-15 裁决：**P-2 粒度 = 只管写不可达**（读侧不并入），**判据载体**改为「角色调用进程的文件系统视图内，越权目标不可写」。
+> 审稿档位：`arch`（改动 = `docs/adr/**` ∪ `docs/architecture/**`）
+> 审查对象：`docs/adr/ADR-design-002-execution-backend.md`（245 行）、`docs/adr/ADR-design-001-e2e-flow.md`、`docs/architecture/design-e2e-patch-protocol.md`
+
+### 7.1 oracle 第 1 轮（REJECT）
+
+判定行原文：`审查域=其他审查` / `判定: REJECT` / `mergeable: no`（4 BLOCKER B1–B4 + 6 HIGH H1–H6 + 1 低 L1）
+
+| # | 发现 | 处置 |
+|---|---|---|
+| B1 | §4.4 负控把 `stat`/`read` 并入期望拒绝 ⇒ 与「粒度 = 只管写不可达」自相矛盾（仓库根 755 ⇒ 读成功 ⇒ 恒红） | ✅ 负控只留写 syscall：`creat(O_EXCL)`（`EEXIST` 不算通过）+ `open(O_WRONLY\|O_TRUNC)`；runner 侧断言 sentinel 内容哈希 / inode / mtime 未变 + 守卫根无新增；`stat`/`read` 移出期望拒绝列表（读了没拒**不判红**） |
+| B2 | 「探针自报 euid 且须与宿主启动环境一致」+「euid == 宿主 uid ⇒ 不可判定」⇒ 字面自相矛盾且仍是自证式探测 | ✅ 改为 **runner 侧独立核验**（`/proc/<pid>/status` 或 spawn 记录，不采信 stdout）；`HOME`/`cwd` 只要求「隔离专用 + 不在守卫根内」；**探针须经角色调用的同一 spawn 路径**（禁旁路 `setpriv` 演示） |
+| B3 | `patch-protocol.md:121` 未同批改 ⇒ 留下第二份口径；§8 清单漏行 | ✅ `:121` 补写侧载体指针 + 读侧开放项 + 「能力面 / 系统面正交」；§8 清单补行 |
+| B4 | ADR-001 约束 4 的义务句悬空；「目标不放宽」与读侧无载体冲突；开放项无 owner | ✅ 约束 4 划「临时收窄声明」；「目标不放宽」→「**原则**不放宽 + 覆盖面按用户裁决收窄」；读侧开放项进「不裁决清单」⓪ + owner |
+| H1–H6 | 守卫根未枚举 / 行号漂移（D29 插入 ⇒ `ADR-001:105` 漂 9 处）/ 三处残余旧口径 / 缺第三态 / 偏离表表头作用域 / 「前提」未标明未验证 | ✅ **§4.5 守卫根集合**；行号引用 → **稳定锚**（`ADR-001 约束 4（隔离必须可验证）` 等）；三处旧口径改注；**§4.6 第三态 `undecidable`**；表头改作用域；「前提」→「**残余风险**」（接受人 = 用户） |
+| L1 | §4.4 与 AC-B6 ③ 措辞已现差（低 / 可选） | **未做**，登记下一批 |
+
+### 7.2 oracle 复审（只验 BLOCKER 闭合）
+
+判定行原文：`审查域=其他审查` / `判定: REJECT`（= 模板的 BLOCK）/ `mergeable: no`
+
+逐条：**B1 闭合 / B3 闭合 / B4 闭合 / B2 未闭合**（`AC-B6 ④` 与 `ADR-001:74` D29 ① 仍留旧术语「环境自证…不一致」，与 §4.4 第 1 条矛盾；D29 ① 漏 `EROFS`）。
+⇒ 已修：AC-B6 ④ 去掉该子句，改为引用「runner 侧 uid 独立核验不成立 ⇒ 不可判定 ⇒ 红」；D29 ① 改「身份独立核验 + 正控 + 负控；errno = `EACCES`/`EPERM`（只读挂载另接受 `EROFS`）」。残余「环境自证」计数 = **0**。
+oracle 原话：「改完即可按『BLOCKER 已闭合』放行（无需再开一轮全面审查）」⇒ **oracle 阶段闭合**（预算：1 轮 + 1 复审，**已用尽**）。
+
+### 7.3 critic 第 1 轮（REJECT）
+
+`profile: arch` / `# 审查结论：REJECT` / `mergeable: no` / `scope_exceeded: false`（3 BLOCKER + 8 SHOULD_FIX + 4 NITS）
+
+| # | 发现 | 处置 |
+|---|---|---|
+| critic-B1 | 台账第三态 `undecidable` 未贯穿（同一字段两份枚举 + 降级证据口径互斥） | ✅ patch 协议 `:77` `result` → `pass\|fail\|undecidable`；§4.6 枚举对齐；§5「`capability_probe` 的 fail 记录」→「`result ≠ pass` 记录（`fail` / `undecidable`）」；AC-B4 ① → `result ∈ {fail, undecidable}`；§8 清单 patch 协议行补 ④；已知限制补「`runner.py:52,63` 仍只发 `pass\|fail` ⇒ 需 runtime change」 |
+| critic-B2 | roadmap **BL-19**（S4 门禁）仍指旧载体且 §8 未登记同步 | ✅ §8 新增 BL-19 行（owner = planner）；已知限制补「planner 同步前，S4 不得据 BL-19 判定『取证完成』」 |
+| critic-B3 | 能力面义务（不挂工具）失去唯一判据却仍写成「准入覆盖面」；D29 未登记可验证性损失 | ✅ §4 引言 →「**可判**覆盖面 = 系统面写侧（P-2）；**能力面** = 适配器实现义务（§3 ④）**无判据** ⇒ 不构成准入项」；ADR-001 约束 4 / D29 ② 补「能力面是读侧唯一载体但**无判据**」+ owner 拆分；patch 协议 `:121` 同步；已知限制 ① 补「能力面有效性 = 实现义务，未经验证」 |
+| SHOULD_FIX **S4**（用户 2026-12-15 点名修） | §3 适配义务表缺「建立隔离身份 / 视图」第⑦项 ⇒ 归属未定 | ✅ §3 增 **⑦**「为角色调用建立隔离身份 / 文件系统视图（经适配层或宿主入口）；runner 侧只做 uid 独立核验与判定」；§8 `compiler/kernel/README.md` 行同步 |
+| SHOULD_FIX **S5**（用户 2026-12-15 点名修） | sentinel / 探针临时文件落点未定 ⇒ 与 ADR-001 约束 8（产物只落 `compiler/runs/<run_id>/`）冲突 | ✅ §4.4 注明 sentinel 与探针临时文件**只落 `compiler/runs/<run_id>/`**；§4.5 新增落点段：**禁止在 `docs/**` 或仓库根创建文件**；对仓库根 / 治理面新建负控用不存在目标路径的 `creat(O_EXCL)`；意外成功 ⇒ 该根判 `fail` + 立即 unlink + 记台账 |
+| SHOULD_FIX **S1/S2/S3/S6/S7/S8** + NITS×4 | 措辞精度 / roadmap 无读侧条目 / 守卫根枚举留口 / 旧实现登记 / 「事前阻断」出处 | **未修**，登记下一批（见 §7.5） |
+
+### 7.4 critic 复审（只验 BLOCKER 闭合 + 本轮新增 diff）
+
+`profile: arch` / `# 审查结论：APPROVE_WITH_CONDITIONS` / `mergeable: yes` / `scope_exceeded: false`
+
+复审确认：**B1 闭合**（5 个落点：`:77` / `:149-152` / `:160` / `:201` / `:224`；实读 `runner.py:52,63` 确认旧实现登记属实）、**B2 闭合**（§8 BL-19 行 + 已知限制警告；`.rddf/roadmap.md:101` 仍写旧载体属实且 ADR 未越权改 roadmap）、**B3 闭合**（四个承载面：`:87` / `:79` ④ / ADR-001:74 D29 ② / ADR-001:106 + patch 协议 `:121`）；**本轮新增 diff（S4 / S5）不引入新 BLOCKER**。
+
+非阻断建议（记入 §7.5）：① `:228`「不在 kernel」→「不在 `kernel/` 其余部分」；② `:87`「本篇的可判覆盖面」→「隔离契约的可判覆盖面」；③ `:243` 已知限制编号笔误（收口时已修）。
+承接项：`.rddf/improvements/design-e2e-runtime.md:87,89` 的 R3 / R5 旧口径 → planner。
+
+### 7.5 遗留（本批未修，登记交下一批）
+
+| 项 | 归属 | 说明 |
+|---|---|---|
+| critic 第 1 轮 SHOULD_FIX **S1/S2/S3/S6/S7/S8** + NITS×4 + oracle **L1** | architect（下一批） | 措辞精度 / roadmap 无读侧条目（双 owner）/ 守卫根枚举「代表集合」出口 / `probe.py` 旧实现登记 / 「事前阻断」出处措辞 |
+| critic 复审建议 ① `:228`「不在 kernel」；② `:87`「本篇的可判覆盖面」 | architect（下一批） | 非阻断措辞精度（本轮**未修**） |
+| `.rddf/roadmap.md:101` BL-19 措辞同步 + 读侧开放项登记；`.rddf/improvements/design-e2e-runtime.md` R3 / R5 旧口径 | **planner** | 已登记 §8 清单；**同步前 S4 不得据 BL-19 判定取证完成** |
+| `compiler/kernel/probe.py`（旧载体）+ `compiler/kernel/runner.py:52,63`（只发 `pass\|fail`）需 runtime change 重做；§8 其余同批同步（ADR-011 目录 / 职责表、`compiler/README.md`、`compiler/kernel/README.md`、patch 协议 §6 两级） | builder / architect（下一批） | ADR 已登记 |
+| 本轮已修：`:243` 编号笔误（①②②③ → ①②③④）+ 两处 `ADR-001:179 / :183` 漂移引用 → 稳定锚 | 本轮收口 | ✅ |
+
+### 7.6 收口
+
+- `Status` 保持 **`Proposed`**（S4 = 至少一条 A 后端真实 run 未闭，BL-19 未完成）。
+- 本轮收口由 **builder** 角色完成（用户 2026-12-15 口令「切 builder 继续，S4/S5 修」）。
+- 本轮改动文件（3）：`docs/adr/ADR-design-002-execution-backend.md`、`docs/adr/ADR-design-001-e2e-flow.md`、`docs/architecture/design-e2e-patch-protocol.md`；守卫 `compiler.tests.test_predicate_source` 27 OK。
+- 已用轮次（本轮）：oracle **2**（1 轮 + 1 复审，**用尽**）；critic **2**（1 轮 + 1 复审，**用尽**）—— 均未超预算（critic 上限 2 轮 / oracle 1 轮 + 1 复审）。

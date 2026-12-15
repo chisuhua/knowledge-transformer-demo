@@ -74,7 +74,7 @@
 ```json
 {"ts":"…","event":"run_clock","run_id":"…","clock":"1970-01-01T00:00:00Z","source":"injected|restored"}
 {"ts":"…","event":"run_started","run_id":"…","backend":"host-session|llm-api","backend_source":"default|explicit"}
-{"ts":"…","event":"capability_probe","run_id":"…","probe":"P-1|P-2|P-3|P-4|P-5|P-6","result":"pass|fail","detail":"…"}
+{"ts":"…","event":"capability_probe","run_id":"…","probe":"P-1|P-2|P-3|P-4|P-5|P-6","result":"pass|fail|undecidable","detail":"…"}
 {"ts":"…","event":"model_retry","backend":"host-session|llm-api","session_id":"…","cause":"rate_limited|session_reclaimed|transient"}
 {"ts":"…","event":"isolation_canary","run_id":"…","role":"…","canary_id":"…","leaked":false}
 {"ts":"…","event":"context_rendered","stage":"S1_SPEC_DRAFT","role":"specifier","context_hash":"…","allowlist":["VOICE","SH"]}
@@ -118,7 +118,7 @@
 ## 5. 隔离契约（可验证，不靠"会话应该隔离"）
 
 - 每次角色调用用**一个 fresh session**（无父会话历史；**粒度见 ADR-design-002 §4.1 / 偏离登记 D27**：含重试 ⇒ 重试是新调用 ⇒ 新 session），只收 allowlist 上下文（`IntentBrief` + 已决 `chosen` 值）。
-- 不挂共享工作区、文件工具、会话搜索工具；patch 走**独立 stdout 通道**返回。
+- 不挂共享工作区、文件工具、会话搜索工具；patch 走**独立 stdout 通道**返回。⚠️ **2026-12-15 追加（偏离登记 D29）**：本条是**能力面**阻断（不给工具）⚠️ **无判据**（不在 P-1…P-6 内）⇒ 是适配器实现义务；**系统面**的**写侧**落实载体 = 「角色调用进程的文件系统视图内，越权目标不可写」（判据形态见 **ADR-design-002** §4.4；粒度 = **只管写不可达**，用户 2026-12-15 裁决）⇒ **读侧**在系统面无载体、其判据**待另立**（开放项；载体形态 = architect，roadmap 登记 = planner）；⚠️ 两条**正交**（能力面 / 系统面），**不得**互相替代。
 - 在 recommendation、其他 Architect 输出、原始图中各放唯一 **canary** 字符串；断言：上下文投影、实际请求体、工具事件、最终输出**均不含**越权 canary。
 - 记录真实 `provider/model`；只有实际身份满足「不同厂商」规则时才允许声称异构（规则待 ADR-design-006）。
 
