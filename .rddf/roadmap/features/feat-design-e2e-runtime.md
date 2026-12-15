@@ -19,4 +19,4 @@ phase_refs: []
 ## 验收标准
 
 - [ ] 内核能物化架构选型题（ADR-010 AC5 / AC9 / AC11 有机器载体）
-- [ ] 默认执行后端可跑出一条真实 run（ADR-002 AC-B2；ADR-002 转 `Accepted` 的硬前置 S4）
+- [ ] 默认执行后端可跑出一条真实 run（ADR-002 AC-B2；ADR-002 转 `Accepted` 的硬前置 S4）—— 已拆出为独立取证项（roadmap **BL-19**），不在 `design-e2e-runtime` change 的 AC 上
