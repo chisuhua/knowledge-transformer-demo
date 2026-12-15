@@ -22,6 +22,7 @@ sys.path.insert(0, str(DESIGN))
 from derive import (  # noqa: E402
     MissingOptionCosts, derive_consequence, derive_difference, derive_label,
 )
+import project as project_mod  # noqa: E402  （P7 的**唯一实现**；见 design.md §2）
 
 CASES = ["sample", "case", "case2", "case3", "case4"]
 
@@ -34,12 +35,14 @@ def load(case):
 def arch_pairs(graph):
     """(OPTION 节点, CHOICE 里的选项行) —— 只取**架构选型题**的候选。
 
-    架构选型题 = 至少一个 `option_id` 命中 `OPTION` 节点（P7）。
+    ⚠️ 架构选型题的判定 = **P7 的唯一实现**（`project.find_arch_choice`；定义 D 见真源
+    `docs/architecture/design-e2e-predicates.md` §8）⇒ 本函数**不复述**判定口径。
+
+    ⚠️ **旧实现在此持有一份行级副本**（「任一命中即认」且**缺 `len ≥ 2`**）⇒ 与真源口径
+    不一致（同一张图上可能与投影侧选出不同的题）⇒ 已改为转调唯一实现。
     """
     opts = {n["id"]: n for n in graph["nodes"] if n.get("type") == "OPTION"}
-    for c in graph["nodes"]:
-        if c.get("type") != "CHOICE":
-            continue
+    for c in project_mod.find_arch_choice(graph):
         for row in c.get("options", []):
             if row.get("option_id") in opts:
                 yield c, opts[row["option_id"]], row

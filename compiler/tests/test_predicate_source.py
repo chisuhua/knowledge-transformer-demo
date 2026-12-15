@@ -1,4 +1,5 @@
-"""共享谓词真源的**可机判守卫**（`docs/architecture/design-e2e-predicates.md` §11 的 G-a…G-h）。
+"""共享谓词真源的**可机判守卫**（`docs/architecture/design-e2e-predicates.md` §11 的 G-a…G-j，
+外加本仓自有的 **G-k**：P7 的代码侧单实现判据）。
 
 ⚠️ **空集恒真陷阱（必须防）**：若只检查「真源之外没有副本」，那么**真源本身不存在**或**扫描范围为空**时守卫会平凡通过。
    因此本文件带**反例自检**：把合成的违规副本喂给检查器，断言检查器**能报出来**。
@@ -8,6 +9,7 @@
 import pathlib
 import re
 import unittest
+import ast
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
@@ -79,6 +81,145 @@ def find_index_style_lookups_in_code():
                 for form in index_style_forms_in(line):
                     hits.append((rel(p), lineno, form))
     return hits
+
+
+# ── G-k：P7（架构选型题识别）的**代码侧**单实现守卫 ──────────────────────
+# ⚠️ 为什么需要它（G-d 不够）：
+#   G-d 的禁写集是 `"is_arch_choice(c) ⇔"`，扫描范围 `iter_doc_files()` ⇒ **只扫
+#   `docs/**/*.md`**，**不扫代码** ⇒ 对「代码里存在第二份 P7 判定式」**零判别力**。
+#   实测：`materialize.py` 曾持有一份**任一命中即认**口径的本地判定式（偏离真源 §8
+#   定义 D），G-d 全程不报 ⇒ 缺口。
+# ⚠️ 真源要求（`docs/architecture/design-e2e-predicates.md` §8）：
+#   「I12①、投影器取载体、`apply_patch` 的内核专属写权判定，**三者必须共用同一实现**」。
+#
+# ⚠️⚠️ **G-k 的已知边界（不得夸大其词）**：G-k 是**形态检测器**，**不是完备的重复检测器**。
+#   它能证明「生产代码里**没有第二份「量词调用 + 成员于某集合」形态**的 P7 判定式」，
+#   **不能**证明「生产代码里没有第二份 P7 判定式」—— 后者还须覆盖逐行成员判、
+#   helper 抽取、`builtins.all` 等形态（**未覆盖**，已登记为遗留 R8）。
+#   ⇒ 引用 G-k 全绿时**不得**据此断言「P7 判定式全仓唯一」。
+
+#: P7 判定式的集合判定调用名（`all` = ∀（真源口径）/ `any` = 任一（偏离口径））
+P7_SET_CALLS = ("all", "any")
+
+#: P7 的**唯一实现**所在文件（真源同形的那份）
+P7_SINGLE_IMPL = "workflow-transformer/design/project.py"
+
+#: P7 的**唯一实现**所在函数
+P7_SINGLE_IMPL_FUNC = "find_arch_choice"
+
+#: R2（取用策略未收敛）的**机判标记** —— 必须出现在 `materialize.py` 里
+#: ⇒ 未决项不得只停留在散文登记（否则会静默消失）。
+R2_MARKER = "# 未决项 R2"
+R2_MARKER_FILE = "workflow-transformer/design/materialize.py"
+
+
+def iter_production_code_files():
+    """**域实现模块**的 `.py`（守卫自身除外）。
+
+    ⚠️ **刻意排除交付/夹具载荷树**：`workflow-transformer/exec/case*/`、
+    `workflow-transformer/exec/exercise/`、`workflow-transformer/design/<案例>/`、
+    `workflow-transformer/plan/<案例>/` —— 那些是**工作包交付源码 / 夹具载荷**，
+    不是域实现 ⇒ 把它们算进扫描集会产生**与 P7 无关的误红**（红因极难归因）。
+    ⇒ 因此这里**只扫各域目录的顶层 `*.py`** + `compiler/**`（递归，排除 `tests/`）。
+    """
+    guard = pathlib.Path(__file__).resolve()
+    for rel_dir in ("workflow-transformer/design", "workflow-transformer/plan",
+                    "workflow-transformer/exec"):
+        for p in sorted((ROOT / rel_dir).glob("*.py")):
+            if p.resolve() == guard:
+                continue
+            yield p
+    for p in sorted((ROOT / "compiler").rglob("*.py")):
+        if "__pycache__" in p.parts or "tests" in p.parts or "runs" in p.parts:
+            continue
+        if p.resolve() == guard:
+            continue
+        yield p
+
+
+def _has_in_comparison(node) -> bool:
+    """子树里是否有 `x in <集合>` 形态的 Compare（`ast.In`）。"""
+    for sub in ast.walk(node):
+        if isinstance(sub, ast.Compare) and any(isinstance(op, ast.In) for op in sub.ops):
+            return True
+    return False
+
+
+def p7_decision_sites_in_source(source: str):
+    """源码里 P7 判定式站点：`[(行号, 调用名)]`。
+
+    ⚠️ **AST 级** ⇒ 注释与 docstring **不会**被误命中（文本扫描会）。
+    ⚠️ 判据 = `all`/`any` 调用 **且** 子树含 `option_id` **且** 子树含**成员于某集合**
+    的 `In` 比较（**刻意收紧**）⇒ 只匹配「选项 id **属于** OPTION.id 集合」的形态。
+    ⇒ 形如 `any(o["option_id"] == chosen …)` 的**合法成员判**（与 `chosen` 比较）**不**命中
+    ⇒ 不会把合法用法误报成「第二份 P7 判定式」。
+    """
+    sites = []
+    for node in ast.walk(ast.parse(source)):
+        if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name):
+            continue
+        if node.func.id not in P7_SET_CALLS:
+            continue
+        if "option_id" not in ast.dump(node):
+            continue
+        if not _has_in_comparison(node):
+            continue
+        sites.append((node.lineno, node.func.id))
+    return sorted(sites)
+
+
+def find_p7_decision_sites_in_code():
+    """域实现代码里 P7 判定式站点：`[(相对路径, 行号, 调用名)]`。"""
+    hits = []
+    for p in iter_production_code_files():
+        try:
+            sites = p7_decision_sites_in_source(p.read_text(encoding="utf-8"))
+        except SyntaxError as exc:
+            # fail-closed：生产代码语法错 ⇒ 守卫无法判定 ⇒ **不得**静默跳过
+            raise AssertionError("生产代码语法错误 ⇒ G-k 无法判定：%s（%s）" % (rel(p), exc))
+        for lineno, func in sites:
+            hits.append((rel(p), lineno, func))
+    return hits
+
+
+def p7_function_node(source: str, func_name: str):
+    """AST 定位函数节点；找不到 ⇒ `None`。"""
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == func_name:
+            return node
+    return None
+
+
+def p7_function_source(source: str, func_name: str) -> str:
+    """取指定函数的源码文本（AST 定位）；找不到 ⇒ `""`。"""
+    node = p7_function_node(source, func_name)
+    if node is None:
+        return ""
+    return ast.get_source_segment(source, node) or ""
+
+
+def p7_has_min_two_options(func_node) -> bool:
+    """函数体内是否有 `len(...) >= 2` 形态（定义 D 的另一半）。
+
+    ⚠️ **AST 级** ⇒ docstring 里写 `len(options) >= 2` **不算**（否则该断言会退化成空判据）。
+    ⚠️ **写法被钉死**：`len(x) > 1` / `2 <= len(x)` 语义等价但**会判红** ⇒ 这是刻意的
+    （写法漂移会让真源与实现的对应关系不可机判）；等价写法需显式登记后再放行。
+    """
+    if func_node is None:
+        return False
+    for node in ast.walk(func_node):
+        if not isinstance(node, ast.Compare):
+            continue
+        if not any(isinstance(op, ast.GtE) for op in node.ops):
+            continue
+        cmp0 = node.comparators[0] if node.comparators else None
+        if not (isinstance(cmp0, ast.Constant) and cmp0.value == 2):
+            continue
+        left = node.left
+        if (isinstance(left, ast.Call) and isinstance(left.func, ast.Name)
+                and left.func.id == "len"):
+            return True
+    return False
 
 
 # 偏离登记表（偏离编号的唯一登记处）
@@ -300,6 +441,138 @@ class PredicateTruthSourceTest(unittest.TestCase):
         """反向自检：检查器必须能报出旧式写法（否则上面两条是空判据）。"""
         forms = index_style_forms_in("见 options[chosen] 与 options[c.chosen]")
         self.assertEqual(["options[chosen]", "options[c.chosen]"], forms)
+
+    # ── G-k：P7（架构选型题识别）单实现 ─────────────────────────────────────
+    def test_p7_decision_site_is_unique(self):
+        """G-k ①：P7 判定式在**域实现代码**里必须**恰好一处**（真源 §8「三者共用同一实现」）。"""
+        sites = find_p7_decision_sites_in_code()
+        self.assertEqual(1, len(sites),
+                         "P7 判定式应恰好 1 处，实际 %d 处：%s" % (len(sites), sites))
+        self.assertEqual(P7_SINGLE_IMPL, sites[0][0],
+                         "P7 唯一实现应在 %s，实际在 %s" % (P7_SINGLE_IMPL, sites[0][0]))
+
+    def test_p7_uses_all_not_any(self):
+        """G-k ②：唯一实现必须用 `all`（∀，真源口径），且**不得**残留 `any` 形态。"""
+        sites = find_p7_decision_sites_in_code()
+        self.assertTrue(sites, "未找到 P7 判定式 ⇒ 上一条是空判据")
+        self.assertEqual("all", sites[0][2],
+                         "P7 判定式用了 %r（真源 = ∀ = all）" % (sites[0][2],))
+        any_sites = [s for s in sites if s[2] == "any"]
+        self.assertEqual([], any_sites, "代码里出现 `any` 形态的 P7 判定式（偏离真源定义 D）：%s" % any_sites)
+
+    def test_p7_requires_at_least_two_options(self):
+        """G-k ③：定义 D 的 `len(options) ≥ 2` 半边必须在唯一实现里（`∀` 半边单独不够）。
+
+        ⚠️ **AST 级** ⇒ docstring 里同形文本不算 ⇒ 该断言不会退化成空判据。
+        """
+        source = (ROOT / P7_SINGLE_IMPL).read_text(encoding="utf-8")
+        node = p7_function_node(source, P7_SINGLE_IMPL_FUNC)
+        self.assertIsNotNone(node, "%s 里找不到 %s" % (P7_SINGLE_IMPL, P7_SINGLE_IMPL_FUNC))
+        self.assertTrue(p7_has_min_two_options(node),
+                        "P7 唯一实现缺 `len(options) ≥ 2` 半边（真源定义 D 两半都要）")
+
+    def test_p7_scan_set_excludes_fixture_payloads(self):
+        """G-k ②b：扫描集**不得**包含交付/夹具载荷树（否则会产生与 P7 无关的误红）。"""
+        offenders = [rel(p) for p in iter_production_code_files()
+                     if "/case" in rel(p) or "/exercise" in rel(p)
+                     or "/sample/" in rel(p)]
+        self.assertEqual([], offenders, "扫描集含夹具/交付载荷路径（会产生与 P7 无关的误红）：%s" % offenders)
+
+    def test_p7_r2_marker_present(self):
+        """G-k ④：R2（取用策略未收敛）必须有**机判标记** ⇒ 未决项不得只停留在散文登记。
+
+        ⚠️ 判红含义：R2 被收敛（标记已删）却未同步更新本守卫 ⇒ 提示该收口了。
+        """
+        src = (ROOT / R2_MARKER_FILE).read_text(encoding="utf-8")
+        self.assertIn(R2_MARKER, src,
+                      "R2 机判标记缺失 ⇒ 未决项退化为散文登记（会静默消失）")
+
+    def test_selfcheck_p7_old_any_form_is_detected(self):
+        """G-k 反例自检：把**旧实现形态**（任一命中即认）喂给检查器 ⇒ 必须被报出。
+
+        ⚠️ 这条是「G-k 对旧实现有判别力」的证据 —— 旧 `materialize.py` 的本地判定式
+        当时**零判别力**（G-d 只扫文档）。
+        """
+        old_form = (
+            "def is_arch_choice(node, option_ids):\n"
+            "    return any(row.get(\"option_id\") in option_ids for row in node.get(\"options\", []))\n"
+        )
+        sites = p7_decision_sites_in_source(old_form)
+        self.assertEqual(1, len(sites), "旧实现形态未被报出")
+        self.assertEqual("any", sites[0][1], "旧实现形态未被识别为 `any` 形态")
+
+    def test_selfcheck_p7_truth_form_is_all_not_any(self):
+        """G-k 反例自检：真源形态（`all(...)`）必须被识别为 `all`，**不得**被误报为 `any`。"""
+        truth_form = (
+            "def find_arch_choice(g):\n"
+            "    opt_ids = {n[\"id\"] for n in g[\"nodes\"] if n.get(\"type\") == \"OPTION\"}\n"
+            "    return [c for c in by_type(g, \"CHOICE\")\n"
+            "            if len(c.get(\"options\") or []) >= 2\n"
+            "            and all(o.get(\"option_id\") in opt_ids for o in c[\"options\"])]\n"
+        )
+        sites = p7_decision_sites_in_source(truth_form)
+        self.assertEqual(1, len(sites))
+        self.assertEqual("all", sites[0][1])
+        self.assertTrue(p7_has_min_two_options(p7_function_node(truth_form, "find_arch_choice")),
+                        "真源形态的 len≥2 半边未被识别")
+
+    def test_selfcheck_p7_min_two_options_check_is_detected(self):
+        """G-k 反例自检：只有 `all`、**没有** `len ≥ 2` 的形态必须被判为「缺半边」。"""
+        without_min = (
+            "def find_arch_choice(g):\n"
+            "    return [c for c in g[\"nodes\"]\n"
+            "            if all(o.get(\"option_id\") in opt_ids for o in c[\"options\"])]\n"
+        )
+        self.assertFalse(p7_has_min_two_options(p7_function_node(without_min, "find_arch_choice")),
+                         "缺 `len ≥ 2` 半边的形态未被识别 ⇒ G-k ③ 是空判据")
+
+    def test_selfcheck_p7_docstring_mention_does_not_count(self):
+        """G-k 反例自检：docstring 里写 `len(options) >= 2` **不得**满足 G-k ③。
+
+        ⚠️ 这是「G-k ③ 不是文本空判据」的证据：文本扫描会被 docstring 骗过。
+        """
+        docstring_only = (
+            "def find_arch_choice(g):\n"
+            "    \"\"\"定义 D：len(c.options) >= 2 且 ∀o ∈ c.options: o.option_id ∈ OPTION.id。\"\"\"\n"
+            "    return [c for c in g[\"nodes\"]]\n"
+        )
+        self.assertFalse(p7_has_min_two_options(p7_function_node(docstring_only, "find_arch_choice")),
+                         "docstring 里的同形文本满足了 G-k ③ ⇒ 该断言会退化成空判据")
+
+    def test_selfcheck_p7_real_impl_mutation_is_detected(self):
+        """G-k 反例自检：**从真实实现派生**的变异必须被检出（把一次性实验升级为常驻证据）。
+
+        ⚠️ 前两条自检只喂**玩具样本** ⇒ 真实实现漂移时它们仍全绿 ⇒ 本条才是
+        「守卫对真实实现有判别力」的常驻证据。
+        """
+        source = (ROOT / P7_SINGLE_IMPL).read_text(encoding="utf-8")
+        body = p7_function_source(source, P7_SINGLE_IMPL_FUNC)
+        self.assertTrue(body, "%s 里取不到 %s 的源码" % (P7_SINGLE_IMPL, P7_SINGLE_IMPL_FUNC))
+        # ① 把 `all(` 变异成 `any(` ⇒ 必须被识别为 `any` 形态
+        mutated_any = body.replace("all(", "any(")
+        self.assertNotEqual(body, mutated_any, "真实实现里没找到 `all(` ⇒ 变异无效")
+        sites = p7_decision_sites_in_source(mutated_any)
+        self.assertEqual(1, len(sites), "真实实现变异成 `any` 后未被报出")
+        self.assertEqual("any", sites[0][1], "真实实现的 `any` 变异未被识别为 `any` 形态")
+        # ② 把 `>= 2` 变异成 `>= 1` ⇒ 必须被判为「缺 len≥2 半边」
+        mutated_min = body.replace(">= 2", ">= 1")
+        self.assertNotEqual(body, mutated_min, "真实实现里没找到 `>= 2` ⇒ 变异无效")
+        self.assertFalse(p7_has_min_two_options(p7_function_node(mutated_min, P7_SINGLE_IMPL_FUNC)),
+                         "真实实现的 `>= 1` 变异未被识别 ⇒ G-k ③ 对真实实现无判别力")
+
+    def test_selfcheck_p7_legal_membership_check_is_not_a_site(self):
+        """G-k 反例自检：合法成员判（与 `chosen` 比较）**不得**被误报成 P7 判定式。
+
+        ⚠️ 收紧判据（`In` 比较）就是为了这条 ⇒ 合法用法不会让守卫误红。
+        """
+        legal = (
+            "def label_of(c, chosen):\n"
+            "    return next((o[\"label\"] for o in c[\"options\"] if o[\"option_id\"] == chosen), \"\")\n"
+            "def has_any(c, chosen):\n"
+            "    return any(o[\"option_id\"] == chosen for o in c[\"options\"])\n"
+        )
+        self.assertEqual([], p7_decision_sites_in_source(legal),
+                         "合法成员判被判成 P7 判定式 ⇒ 守卫会误红")
 
     def test_selfcheck_duplicate_key_is_detected(self):
         """反例自检：合成的重复键必须被同一个 hook 抓出（否则上一条是空判据）。"""

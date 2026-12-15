@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import copy
 
+import project as project_mod
 from derive import derive_consequence, derive_difference, derive_label
 
 #: 哨兵占位串（① 写入、③ 消掉）
@@ -21,24 +22,27 @@ def option_nodes(graph: dict) -> dict:
     return {n["id"]: n for n in graph.get("nodes", []) if n.get("type") == "OPTION"}
 
 
-def is_arch_choice(node: dict, option_ids) -> bool:
-    """**P7 的可执行表达**：架构选型题 = 至少一个 `option_id` 命中 `OPTION` 节点。
-
-    ⚠️ 真源（`docs/architecture/design-e2e-predicates.md`）是谓词的**唯一**表述；
-    本函数是该表述的**调用点**，不是第二份定义（ADR-011 §1 的单实现纪律）。
-    """
-    if node.get("type") != "CHOICE":
-        return False
-    return any(row.get("option_id") in option_ids for row in node.get("options", []))
-
-
 def find_arch_choice(graph: dict):
-    """返回该图的架构选型题节点（没有 ⇒ `None`）。"""
-    opts = option_nodes(graph)
-    for node in graph.get("nodes", []):
-        if is_arch_choice(node, set(opts)):
-            return node
-    return None
+    """返回该图的架构选型题节点（没有 ⇒ `None`）。
+
+    ⚠️ **P7 的唯一实现**在 `project.find_arch_choice`（**定义 D 见真源
+    `docs/architecture/design-e2e-predicates.md` §8**）⇒ 本模块**不持有第二份判定式**
+    （真源 §8 明写「I12①、投影器取载体、`apply_patch` 的内核专属写权判定，**三者必须
+    共用同一实现**」）。
+
+    ⚠️ **旧实现已移除**：本模块曾持有一份**任一命中即认、且缺 `len ≥ 2`** 的本地判定式
+    ⇒ 与真源定义 D 不一致 ⇒ 同一张图在投影侧与物化侧会被判成不同的「架构选型题」，
+    且分歧落在**写侧**（`build_skeleton` 会据此产生写 op）。
+    ⇒ 守卫：`compiler/tests/test_predicate_source.py` 的 **G-k**（代码侧单实现判据）。
+
+    # 未决项 R2：取用策略未收敛 —— 本函数仍取**第一个**匹配，而真源 §8 要求
+    # 「多于一个满足定义 D ⇒ I12① FAIL → `BLOCKED` 人工裁决」。**已登记**
+    # （`openspec/changes/design-p7-single-impl/proposal.md` 遗留登记表），交
+    # architect / planner 裁决；本 change **只收敛判定口径**，不越权改取用策略。
+    # ⇒ G-k ④ 断言本标记在位 ⇒ R2 从「散文登记」变成「机判登记」。
+    """
+    hits = project_mod.find_arch_choice(graph)
+    return hits[0] if hits else None
 
 
 def next_choice_id(graph: dict) -> str:
