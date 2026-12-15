@@ -18,6 +18,7 @@
 |---|---|
 | `workflow-transformer/design/derive.py` | ADR-010 §2 的**唯一**规则实现：`label` / `consequence` / `difference` 三个派生函数 + `MISSING_OPTION_COSTS` 错误码 |
 | `workflow-transformer/design/materialize.py` | ADR-010 §1 的三步序列之 ①（建骨架，写哨兵）与 ③（回填 `default_if_silent` + 全部 `options[].difference`）；`P7` 的可执行表达（架构选型题识别） |
+| `workflow-transformer/design/reconstruct.py` | 事件重建（ADR-010 AC9 / AC11）：仅凭 `events.jsonl` + `raw/` 重放 `ops` / `kernel_writes` ⇒ 重建该 CHOICE（含 B 类与 C 类字段） |
 | `compiler/kernel/ledger.py` | `events.jsonl` 台账：追加、run 级 `backend` 不可变、**重放不读 backend** 的投影 |
 | `compiler/kernel/errors.py` | 结构化错误码信封（`code` + `detail` + `stage`） |
 | `compiler/kernel/backends/base.py` | 后端适配器**协议**（会话 / 投喂 / 取 patch / 禁工具 / 观测 provider-model / 请求体与工具轨迹） |
@@ -35,6 +36,7 @@
 |---|---|
 | `workflow-transformer/design/tests/test_derive.py` | 45 个黄金值逐字节断言（15 `difference` + 15 `label` + 15 `consequence`）+ 归一化顺序无关性 + `MISSING_OPTION_COSTS` |
 | `workflow-transformer/design/tests/test_materialize.py` | ① 骨架（哨兵）+ ③ 回填；物化结果与夹具逐字节一致 |
+| `workflow-transformer/design/tests/test_reconstruct.py` | 物化 → 记事件 → 重建 ⇒ 与五份夹具逐字节相等；raw 通道必需性、内联 ops、`payload` 包装与错误路径 |
 | `compiler/tests/test_kernel_ledger.py` | 台账追加、run 级 backend 不可变、重放三形态（AC-B10） |
 | `compiler/tests/test_kernel_backends.py` | 适配器协议、注册表默认与非法值、**AC-B5 宿主白名单守卫** |
 | `compiler/tests/test_kernel_probe.py` | P-1…P-6 行为化 + 负控 + 致命集合；哨兵幂等与越权检测 |
@@ -1261,9 +1263,37 @@ Expected: PASS（compiler 90+ / design 91+）
 
 ---
 
+### Task 9: 域侧事件重建（ADR-010 AC9 / AC11；第 2 轮补 R2）
+
+**Files:**
+- Create: `workflow-transformer/design/reconstruct.py`
+- Test: `workflow-transformer/design/tests/test_reconstruct.py`
+
+- [ ] **Step 1: Write the failing test**
+
+「物化 → 记事件 → 重建 ⇒ 与夹具逐字节相等」：从夹具去掉架构选型 CHOICE 得到 S4 之前的图，依次记事件（① 内核 `add_node` 记入 `kernel_writes`、② Evaluator 的 `patch_applied` 以 `raw_ref` 引用 `raw/evaluator-1.txt`、③ 内核回填 `default_if_silent` 与全部 `options[<option_id>].difference`、G2 `gate_decision.kernel_writes` 写 `chosen` / `status` / `info_snapshot_hash`），再仅凭 `events.jsonl` + `raw/` 重建并逐字节比对。另测 raw 缺失必失败、ops 内联等价、`payload` 包装兼容、错误寻址不静默。
+
+- [ ] **Step 2: Run test to verify it fails**
+
+Run: `python3 -m unittest discover -s workflow-transformer/design/tests -p "test_reconstruct.py" -v`
+Expected: FAIL with `ModuleNotFoundError: No module named 'reconstruct'`
+
+- [ ] **Step 3: Write minimal implementation**
+
+`reconstruct.py`：`load_events`（读 JSONL）、`reconstruct_choice(events, raw_dir=None, choice_id=None)`；只重放不派生 —— 应用 `patch_applied.ops`（内联或经 `raw_ref` 从 `raw/` 读 RolePatchEnvelope 的 `ops`）与 `kernel_writes`（`add_node` 与字段写），支持 `options[<option_id>].<field>` 寻址与 `payload` 包装事件行；缺 raw / 未知寻址 / 重复冲突 `add_node` / 不唯一 CHOICE 一律抛 `ReconstructionError`（不静默跳过）。
+
+- [ ] **Step 4: Run test to verify it passes**
+
+Run: `python3 -m unittest discover -s workflow-transformer/design/tests -p "test_reconstruct.py" -v`
+Expected: PASS（8 tests）
+
+- [ ] **Step 5: Defer commit**
+
+---
+
 ## 自检（写完后逐条对照）
 
-1. **Spec 覆盖**：R1→Task 1/2；R2→Task 2/6；R3→Task 5；R4→Task 5；R5→Task 3/7；R6→Task 3；R7→Task 4（真实宿主 run，见下）；R8→Task 4/6；R9→Task 8；R10→Task 8。
+1. **Spec 覆盖**：R1→Task 1/2；R2→Task 2/6/9；R3→Task 5；R4→Task 5；R5→Task 3/7；R6→Task 3；R7→Task 4（真实宿主 run，见下）；R8→Task 4/6；R9→Task 8；R10→Task 8。
 2. **占位符扫描**：无 TBD / TODO / 「类似 Task N」。
 3. **类型一致性**：`Ledger.append(event, backend=..., backend_source=..., payload=...)`、`probe_capabilities(backend) -> dict`、`authorize(writer, op, arch_choice) -> dict`、`run(RunOptions) -> dict` 在各任务间一致。
 4. **未覆盖声明**：**R7（真实宿主环境的 A 后端 run）**需要真实宿主会话与凭据 ⇒ 本计划**不**伪造；由 rdd-verifier 按「取证不可用」处理并如实报告。
