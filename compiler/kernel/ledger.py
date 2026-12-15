@@ -20,6 +20,7 @@ EVENT_MODEL_CALLED = "model_called"
 EVENT_MODEL_RETRY = "model_retry"
 EVENT_CAPABILITY_PROBE = "capability_probe"
 EVENT_ISOLATION_CANARY = "isolation_canary"
+EVENT_PATCH_APPLIED = "patch_applied"
 
 #: 台账允许的事件名（形状归 patch 协议 §4）
 EVENT_NAMES = (
@@ -28,6 +29,7 @@ EVENT_NAMES = (
     EVENT_MODEL_RETRY,
     EVENT_CAPABILITY_PROBE,
     EVENT_ISOLATION_CANARY,
+    EVENT_PATCH_APPLIED,
 )
 
 
@@ -69,6 +71,18 @@ class Ledger:
         with self.path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
         return row
+
+    def record_patch_applied(self, graph_hash_before: str, graph_hash_after: str,
+                             ops: list) -> dict:
+        """记一条 `patch_applied`（协议 §4：完整 `ops` + 变更前后图哈希）。"""
+        return self.append(
+            EVENT_PATCH_APPLIED,
+            payload={
+                "graph_hash_before": graph_hash_before,
+                "graph_hash_after": graph_hash_after,
+                "ops": list(ops),
+            },
+        )
 
     def events(self) -> list:
         """读回全部事件行。"""

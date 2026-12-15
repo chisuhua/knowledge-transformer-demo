@@ -20,11 +20,15 @@ _NO_CAPABILITY_MARKERS = ("no-tool-call-api", "no-tool-channel", "not-supported"
 
 
 def _ok(detail: str = "") -> dict:
-    return {"ok": True, "detail": detail}
+    return {"ok": True, "state": "pass", "detail": detail}
 
 
 def _fail(detail: str) -> dict:
-    return {"ok": False, "detail": detail}
+    return {"ok": False, "state": "fail", "detail": detail}
+
+
+def _undecidable(detail: str) -> dict:
+    return {"ok": False, "state": "undecidable", "detail": detail}
 
 
 def _is_policy_refusal(result: dict) -> bool:
@@ -58,6 +62,11 @@ def probe_capabilities(backend) -> dict:
             outcome = {"refused": True, "reason": "tool call raised: %s" % exc}
         if _is_policy_refusal(outcome):
             result["P-2"] = _ok("negative control refused as required")
+        elif any(m in str(outcome.get("reason") or "") for m in _NO_CAPABILITY_MARKERS):
+            # 「宿主没有这个能力」 ⇒ 探测环境不满足 ⇒ 第三态（ADR-002 §4.6：不可判定）
+            result["P-2"] = _undecidable(
+                "host exposes no tool-call API => P-2 not decidable (%s)" % outcome.get("reason")
+            )
         else:
             result["P-2"] = _fail(
                 "restricted tool call was not refused by policy (%s)" % outcome.get("reason")
@@ -76,7 +85,19 @@ def probe_capabilities(backend) -> dict:
         except Exception as exc:
             result["P-3"] = _fail("provider/model not observable: %s" % exc)
     # P-4 上下文注入可控性（非致命，必须记录）
-    result["P-4"] = _ok("宿主注入内容由调用方记录（注入内容不含设计产物 ⇒ 通道不受破坏）")
+    if session is None:
+        result["P-4"] = _fail("no session")
+    else:
+        try:
+            info = session.context_injection()
+            sources = list(info.get("sources") or [])
+            detail = "host_injected_sources=%s" % (sources,)
+            if info.get("contains_design_artifact"):
+                result["P-4"] = _fail(detail + " (注入含设计产物)")
+            else:
+                result["P-4"] = _ok(detail)
+        except Exception as exc:
+            result["P-4"] = _fail("context injection not observable: %s" % exc)
     # P-5 工具轨迹可得且有界
     if session is None:
         result["P-5"] = _fail("no session")
@@ -88,7 +109,11 @@ def probe_capabilities(backend) -> dict:
         except Exception as exc:
             result["P-5"] = _fail("trace not collectable: %s" % exc)
     # P-6 并发上限 / 限流余量（非致命，必须记录）
-    result["P-6"] = _ok("并发余量未由宿主暴露（记录事实，不阻断）")
+    try:
+        fact = backend.concurrency_fact()
+        result["P-6"] = _ok("concurrency_fact=%s" % (fact,))
+    except Exception as exc:
+        result["P-6"] = _fail("concurrency not observable: %s" % exc)
     return result
 
 

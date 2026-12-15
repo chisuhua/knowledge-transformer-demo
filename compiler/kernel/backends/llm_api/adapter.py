@@ -10,6 +10,7 @@ import json
 import urllib.request
 
 from kernel.backends.base import Backend, BackendSession
+from kernel.errors import BackendUnavailable
 
 
 class LlmApiSession(BackendSession):
@@ -29,7 +30,38 @@ class LlmApiSession(BackendSession):
         self._fragments.extend(fragments)
 
     def collect_patch(self) -> str:
-        return ""
+        """取回 patch：真实 POST 到 endpoint 并读回文本。"""
+        if not self._endpoint:
+            raise BackendUnavailable("llm-api 后端未配置 endpoint")
+        body = {
+            "model": self._model,
+            "messages": [{"role": "user",
+                          "content": "\n".join(str(f) for f in self._fragments)}],
+        }
+        request = urllib.request.Request(
+            self._endpoint, data=json.dumps(body).encode("utf-8"),
+            headers={"Content-Type": "application/json"}, method="POST",
+        )
+        with self._opener(request) as response:
+            raw = response.read().decode("utf-8")
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise BackendUnavailable("llm-api 响应不是 JSON：%s" % exc) from exc
+        text = None
+        if isinstance(data, dict):
+            choices = data.get("choices")
+            if isinstance(choices, list) and choices:
+                text = (choices[0].get("message") or {}).get("content")
+            if text is None:
+                text = data.get("text") or data.get("content")
+        if not text:
+            raise BackendUnavailable("llm-api 响应里没有文本内容")
+        return str(text)
+
+    def context_injection(self) -> dict:
+        """B 后端不走宿主会话 ⇒ 无宿主注入的全局上下文。"""
+        return {"sources": []}
 
     def restrict_tools(self, names) -> None:
         self._trace.append({"restricted": list(names)})
@@ -65,6 +97,10 @@ class LlmApiBackend(Backend):
             provider=self._provider,
             model=self._model,
         )
+
+    def concurrency_fact(self) -> dict:
+        """B 后端无会话并发概念 ⇒ 如实抛（由探测记为「不可观测」）。"""
+        raise NotImplementedError("llm-api has no session concurrency")
 
     def probe_capabilities(self) -> dict:
         """B 侧的能力等价物 = 记录自身调用形态。"""

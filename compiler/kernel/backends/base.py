@@ -46,6 +46,14 @@ class BackendSession:
         """
         raise NotImplementedError
 
+    def context_injection(self) -> dict:
+        """P-4：观测宿主对本次会话注入的全局内容（非 allowlist 来源）。
+
+        返回 `{"sources": [...]}`；观测不到 ⇒ 抛 `NotImplementedError`（如实记
+        「不可观测」，**不得**谎报「无注入」）。
+        """
+        raise NotImplementedError
+
 
 class Backend:
     """一个执行后端。"""
@@ -58,4 +66,11 @@ class Backend:
 
     def probe_capabilities(self) -> dict:
         """宿主自报的附加能力（**不能**替代 `kernel/probe.py` 的行为化探测）。"""
+        raise NotImplementedError
+
+    def concurrency_fact(self) -> dict:
+        """P-6：观测并发会话 / 限流余量事实（如 `{"active_sessions": N}`）。
+
+        观测不到 ⇒ 抛 `NotImplementedError`（如实记「不可观测」）。
+        """
         raise NotImplementedError

@@ -4,7 +4,10 @@
 
 用法：``python3 -m unittest discover -s compiler/tests -p "test_kernel_runner.py"``
 """
+import contextlib
 import importlib.util
+import io
+import json
 import pathlib
 import sys
 import tempfile
@@ -21,7 +24,7 @@ if "kernel" not in sys.modules:
     _spec.loader.exec_module(_module)
 
 from kernel.backends.base import BackendSession  # noqa: E402
-from kernel.runner import RunOptions, run  # noqa: E402
+from kernel.runner import RunOptions, main, probe_result, run  # noqa: E402
 
 
 class StubSession(BackendSession):
@@ -71,6 +74,23 @@ class FailingBackend:
 
     def start_session(self):
         raise RuntimeError("cannot start")
+
+    def probe_capabilities(self):
+        return {}
+
+
+class UndecidableSession(StubSession):
+    """宿主没有工具调用 API ⇒ P-2 判 `undecidable`（ADR-002 §4.6）。"""
+
+    def call_tool(self, name):
+        return {"refused": False, "reason": "host-exposes-no-tool-call-api"}
+
+
+class UndecidableBackend:
+    backend_id = "host-session"
+
+    def start_session(self):
+        return UndecidableSession()
 
     def probe_capabilities(self):
         return {}
@@ -153,6 +173,55 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(1, len(probes))
         self.assertEqual("fail", probes[0]["payload"]["result"])
         self.assertIn("P-1", probes[0]["payload"]["fatal"])
+
+    def test_probe_result_aggregates_three_states(self):
+        """AC-P2-7：`capability_probe.result` 按三态聚合。"""
+        def probes(**overrides):
+            out = {k: {"ok": True, "state": "pass"} for k in ("P-1", "P-2", "P-5")}
+            out.update(overrides)
+            return out
+
+        self.assertEqual("pass", probe_result(probes()))
+        self.assertEqual("fail", probe_result(probes(**{"P-1": {"ok": False, "state": "fail"}})))
+        self.assertEqual("undecidable", probe_result(
+            probes(**{"P-1": {"ok": False, "state": "undecidable"}})))
+        self.assertEqual("fail", probe_result(probes(**{
+            "P-1": {"ok": False, "state": "undecidable"},
+            "P-2": {"ok": False, "state": "fail"},
+        })))
+
+    def test_undecidable_probe_is_recorded_as_undecidable(self):
+        self._patch_resolver(lambda bid=None: UndecidableBackend())
+        result = run(self._options())
+        probes = [e for e in result["events"] if e["event"] == "capability_probe"]
+        self.assertEqual("undecidable", probes[0]["payload"]["result"])
+        self.assertIn("P-2", probes[0]["payload"]["fatal"])
+        self.assertTrue(result["failed"])
+
+    def test_cli_main_runs_and_writes_ledger(self):
+        """AC-P2-6：runner CLI 可跑并写台账。"""
+        self._patch_resolver(lambda bid=None: StubBackend())
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc = main(["--ledger", str(self.path), "--run-id", "run-cli",
+                       "--backend", "host-session", "--fragments", '["ctx"]'])
+        self.assertEqual(0, rc)
+        rows = [json.loads(line) for line in
+                self.path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        self.assertEqual("capability_probe", rows[0]["event"])
+        self.assertEqual("run-cli", rows[0]["run_id"])
+
+    def test_cli_main_rejects_illegal_backend(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            rc = main(["--ledger", str(self.path), "--backend", "no-such-backend"])
+        self.assertEqual(2, rc)
+        self.assertIn("host-session", err.getvalue())
+
+    def test_cli_main_returns_1_when_failed(self):
+        self._patch_resolver(lambda bid=None: FailingBackend())
+        with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            rc = main(["--ledger", str(self.path), "--backend", "host-session"])
+        self.assertEqual(1, rc)
 
 
 if __name__ == "__main__":

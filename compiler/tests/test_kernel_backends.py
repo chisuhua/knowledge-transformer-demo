@@ -6,6 +6,7 @@
 用法：``python3 -m unittest discover -s compiler/tests -p "test_kernel_backends.py"``
 """
 import importlib.util
+import json
 import pathlib
 import sys
 import unittest
@@ -23,6 +24,9 @@ if "kernel" not in sys.modules:
 from kernel.backends.registry import (  # noqa: E402
     DEFAULT_BACKEND, known_backends, resolve_backend,
 )
+from kernel.backends.host_session.adapter import HostSession, HostSessionBackend  # noqa: E402
+from kernel.backends.llm_api.adapter import LlmApiSession  # noqa: E402
+from kernel.errors import BackendUnavailable  # noqa: E402
 
 BACKENDS = ROOT / "compiler" / "kernel" / "backends"
 
@@ -86,6 +90,120 @@ class HostWhitelistTest(unittest.TestCase):
         """反向自检：白名单目录本身非空（空目录 ⇒ 上面两条平凡通过）。"""
         self.assertTrue(BACKENDS.is_dir())
         self.assertTrue(list(BACKENDS.rglob("*.py")))
+
+
+class _FakeProc:
+    def __init__(self, stdout="", stderr="", returncode=0):
+        self.stdout = stdout
+        self.stderr = stderr
+        self.returncode = returncode
+
+
+class HostSessionAdapterTest(unittest.TestCase):
+    """AC-P2-1 / AC-P2-2：宿主会话 API 的真实路径与 collect_patch 三步。"""
+
+    def test_start_session_uses_api_prefix(self):
+        calls = []
+
+        def fake_runner(args, **kw):
+            calls.append(list(args))
+            return _FakeProc(stdout=json.dumps({"data": {"id": "ses-1"}}))
+
+        session = HostSessionBackend(runner=fake_runner).start_session()
+        self.assertEqual("ses-1", session.session_id)
+        self.assertIn("/api/session", calls[0])
+        self.assertNotIn("/session", calls[0])  # 反例：退回裸 `/session` ⇒ 红
+
+    def test_start_session_rejects_non_json_response(self):
+        def fake_runner(args, **kw):
+            return _FakeProc(stdout="<!doctype html>")
+
+        with self.assertRaises(BackendUnavailable):
+            HostSessionBackend(runner=fake_runner).start_session()
+
+    @staticmethod
+    def _patch_runner(calls):
+        def fake_runner(args, **kw):
+            calls.append(list(args))
+            joined = " ".join(args)
+            if "/prompt" in joined:
+                return _FakeProc(stdout='{"ok":true}')
+            if "/wait" in joined:
+                return _FakeProc(stdout="")  # 204 No Content
+            if "/message" in joined:
+                return _FakeProc(stdout=json.dumps({"data": [
+                    {"type": "assistant", "content": [
+                        {"type": "reasoning", "text": "thinking"},
+                        {"type": "text", "text": "{patch-json}"},
+                    ]},
+                ]}))
+            raise AssertionError(joined)
+        return fake_runner
+
+    def test_collect_patch_walks_prompt_wait_message_and_reads_text(self):
+        calls = []
+        session = HostSession("ses-1", runner=self._patch_runner(calls))
+        session.feed(["ctx-a"])
+        self.assertEqual("{patch-json}", session.collect_patch())
+        self.assertIn("/prompt", " ".join(calls[0]))
+        self.assertIn("/wait", " ".join(calls[1]))
+        self.assertIn("/message", " ".join(calls[2]))
+
+    def test_collect_patch_raises_when_no_assistant_text(self):
+        def fake_runner(args, **kw):
+            joined = " ".join(args)
+            if "/message" in joined:
+                return _FakeProc(stdout=json.dumps({"data": []}))
+            return _FakeProc(stdout="")
+
+        session = HostSession("ses-1", runner=fake_runner)
+        with self.assertRaises(BackendUnavailable):
+            session.collect_patch()
+
+
+class _FakeResponse:
+    def __init__(self, payload):
+        self._raw = json.dumps(payload).encode("utf-8")
+
+    def read(self):
+        return self._raw
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+class LlmApiCollectPatchTest(unittest.TestCase):
+    """AC-P2-3：llm-api 的 collect_patch 真实调用 opener。"""
+
+    def test_collect_patch_posts_fragments_and_returns_text(self):
+        seen = {}
+
+        def fake_opener(request, *a, **kw):
+            seen["url"] = request.full_url
+            seen["body"] = json.loads(request.data.decode("utf-8"))
+            return _FakeResponse({"choices": [{"message": {"content": "patch-text"}}]})
+
+        session = LlmApiSession("api-1", endpoint="http://example.invalid/v1",
+                                provider="p", model="m", opener=fake_opener)
+        session.feed(["ctx"])
+        self.assertEqual("patch-text", session.collect_patch())
+        self.assertEqual("http://example.invalid/v1", seen["url"])
+        self.assertIn("ctx", json.dumps(seen["body"], ensure_ascii=False))
+
+    def test_collect_patch_requires_endpoint(self):
+        session = LlmApiSession("api-1", endpoint="")
+        with self.assertRaises(BackendUnavailable):
+            session.collect_patch()
+
+    def test_collect_patch_raises_on_empty_content(self):
+        session = LlmApiSession(
+            "api-1", endpoint="http://example.invalid/v1",
+            opener=lambda request, *a, **kw: _FakeResponse({"choices": []}))
+        with self.assertRaises(BackendUnavailable):
+            session.collect_patch()
 
 
 if __name__ == "__main__":

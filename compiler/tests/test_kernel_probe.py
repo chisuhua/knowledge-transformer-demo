@@ -72,6 +72,23 @@ class FakeBackend:
         return {}
 
 
+class ObservableSession(FakeSession):
+    """实现 P-4 观测的替身。"""
+
+    def context_injection(self):
+        return {"sources": ["AGENTS.md"]}
+
+
+class ObservableBackend(FakeBackend):
+    """实现 P-4 / P-6 观测的替身。"""
+
+    def start_session(self):
+        return ObservableSession(self.refused, self.reason)
+
+    def concurrency_fact(self):
+        return {"active_sessions": 3}
+
+
 class ProbeTest(unittest.TestCase):
     def test_every_probe_item_is_recorded(self):
         result = probe_capabilities(FakeBackend())
@@ -109,6 +126,48 @@ class ProbeTest(unittest.TestCase):
         result = probe_capabilities(FakeBackend())
         for key in ("P-4", "P-6"):
             self.assertTrue(result[key]["detail"], "%s 必须留痕" % key)
+
+    def test_p4_observes_context_injection_not_constant(self):
+        """AC-P2-4：P-4 走真实观测（不是常量 `_ok`）。"""
+        ok = probe_capabilities(ObservableBackend())
+        self.assertTrue(ok["P-4"]["ok"])
+        self.assertIn("AGENTS.md", ok["P-4"]["detail"])
+        bad = probe_capabilities(FakeBackend())  # 观测不到 ⇒ 不得恒真通过
+        self.assertFalse(bad["P-4"]["ok"])
+
+    def test_p4_flags_design_artifact_injection(self):
+        class Leaky(ObservableSession):
+            def context_injection(self):
+                return {"sources": ["x"], "contains_design_artifact": True}
+
+        class LeakyBackend(ObservableBackend):
+            def start_session(self):
+                return Leaky(self.refused, self.reason)
+
+        self.assertFalse(probe_capabilities(LeakyBackend())["P-4"]["ok"])
+
+    def test_p6_observes_concurrency_fact_not_constant(self):
+        ok = probe_capabilities(ObservableBackend())
+        self.assertTrue(ok["P-6"]["ok"])
+        self.assertIn("active_sessions", ok["P-6"]["detail"])
+        bad = probe_capabilities(FakeBackend())
+        self.assertFalse(bad["P-6"]["ok"])
+
+    def test_non_fatal_probe_failures_are_not_fatal(self):
+        result = probe_capabilities(FakeBackend())
+        fatal = fatal_failures(result)
+        self.assertNotIn("P-4", fatal)
+        self.assertNotIn("P-6", fatal)
+
+    def test_states_are_recorded(self):
+        """ADR-002 §4.6：结果带三态 `state`（`pass` / `fail` / `undecidable`）。"""
+        ok = probe_capabilities(FakeBackend(refused=True))
+        self.assertEqual("pass", ok["P-1"]["state"])
+        self.assertEqual("pass", ok["P-2"]["state"])
+        undecidable = probe_capabilities(
+            FakeBackend(refused=False, reason="host-exposes-no-tool-call-api"))
+        self.assertEqual("undecidable", undecidable["P-2"]["state"])
+        self.assertFalse(undecidable["P-2"]["ok"])
 
 
 class CanaryTest(unittest.TestCase):

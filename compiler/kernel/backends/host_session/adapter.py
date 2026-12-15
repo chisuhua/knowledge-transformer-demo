@@ -19,6 +19,30 @@ from kernel.errors import BackendUnavailable
 HOST_CLI = "opencode"
 
 
+def _json_from_proc(proc):
+    """宿主 CLI 输出 ⇒ JSON（非零退出 / 非 JSON ⇒ `BackendUnavailable`）。"""
+    stdout = (proc.stdout or "").strip()
+    if proc.returncode != 0 or not stdout:
+        raise BackendUnavailable(
+            "宿主 CLI 调用失败",
+            returncode=proc.returncode, stderr=(proc.stderr or "")[:400],
+        )
+    try:
+        return json.loads(stdout)
+    except json.JSONDecodeError as exc:
+        raise BackendUnavailable("宿主响应不是 JSON：%s" % exc) from exc
+
+
+def _check_proc(proc):
+    """只判退出码（用于 204 无内容的端点）。"""
+    if proc.returncode != 0:
+        raise BackendUnavailable(
+            "宿主 CLI 调用失败",
+            returncode=proc.returncode, stderr=(proc.stderr or "")[:400],
+        )
+    return proc
+
+
 class HostSession(BackendSession):
     """宿主会话的一个句柄。"""
 
@@ -37,8 +61,41 @@ class HostSession(BackendSession):
         self._fragments.extend(fragments)
 
     def collect_patch(self) -> str:
-        """取回 patch：宿主把产物写到独立 stdout 通道，本实现只承接已捕获的文本。"""
-        return ""
+        """取回 patch：经宿主会话 API 发送上下文、等待、读回 assistant 文本（独立通道）。
+
+        ⚠️ 独立通道 = 会话最后一条 assistant 消息的 `text` 片段（**不**从共享工作区 /
+        文件工具取）。空回复 ⇒ `BackendUnavailable`（不得以空串冒充成功）。
+        """
+        prompt = "\n".join(str(f) for f in self._fragments)
+        _check_proc(self._run([
+            "api", "post", "/api/session/%s/prompt" % self.session_id,
+            "--data", json.dumps({"text": prompt}),
+        ]))
+        _check_proc(self._run([
+            "api", "post", "/api/experimental/session/%s/wait" % self.session_id,
+        ]))
+        data = _json_from_proc(self._run([
+            "api", "get", "/api/session/%s/message" % self.session_id,
+            "--param", "order=desc", "--param", "limit=1",
+        ]))
+        for item in data.get("data") or []:
+            if item.get("type") != "assistant":
+                continue
+            texts = [part.get("text", "") for part in item.get("content") or []
+                     if part.get("type") == "text"]
+            text = "\n".join(texts).strip()
+            if text:
+                return text
+        raise BackendUnavailable("宿主会话没有可取的 assistant 文本回复")
+
+    def context_injection(self) -> dict:
+        """P-4：观测宿主注入的全局指令 / 技能条目（非 allowlist 来源）。"""
+        data = _json_from_proc(self._run([
+            "api", "get", "/api/experimental/session/%s/instructions/entries" % self.session_id,
+        ]))
+        entries = data.get("data") or []
+        sources = [e.get("key", e) if isinstance(e, dict) else e for e in entries]
+        return {"sources": sources}
 
     def restrict_tools(self, names) -> None:
         """记录禁用意图。
@@ -81,26 +138,26 @@ class HostSessionBackend(Backend):
 
     def start_session(self) -> HostSession:
         """P-1：经宿主会话 API 真的开出一个新会话并取得 `session_id`。"""
-        proc = self._run(["api", "post", "/session", "--data", json.dumps({"title": "runtime"})])
-        stdout = (proc.stdout or "").strip()
-        if proc.returncode != 0 or not stdout:
-            raise BackendUnavailable(
-                "宿主未能开出话",
-                returncode=proc.returncode, stderr=(proc.stderr or "")[:400],
-            )
-        try:
-            data = json.loads(stdout)
-        except json.JSONDecodeError as exc:
-            raise BackendUnavailable(f"宿主会话响应不是 JSON：{exc}") from exc
+        data = _json_from_proc(self._run([
+            "api", "post", "/api/session", "--data", json.dumps({"title": "runtime"}),
+        ]))
         payload = data.get("info") if isinstance(data, dict) else None
         sid = None
         if isinstance(payload, dict):
             sid = payload.get("id")
         if not sid and isinstance(data, dict):
             sid = data.get("id")
+        if not sid and isinstance(data, dict) and isinstance(data.get("data"), dict):
+            sid = data["data"].get("id")  # 实测响应形状：`{"data": {"id": ...}}`
         if not sid:
-            raise BackendUnavailable("宿主会话响应里没有会话 id", response=stdout[:200])
+            raise BackendUnavailable("宿主会话响应里没有会话 id")
         return HostSession(session_id=sid, cli=self._cli, runner=self._runner)
+
+    def concurrency_fact(self) -> dict:
+        """P-6：观测活跃会话数（并发上限未由宿主暴露 ⇒ 只记录事实）。"""
+        data = _json_from_proc(self._run(["api", "get", "/api/session/active"]))
+        active = data.get("data") or {}
+        return {"active_sessions": len(active)}
 
     def probe_capabilities(self) -> dict:
         """宿主自报能力（**不**替代行为化探测）。"""

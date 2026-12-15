@@ -25,6 +25,21 @@ from kernel.probe import fatal_failures, probe_capabilities
 FALLBACK_BACKEND = "llm-api"
 
 
+def probe_result(probes: dict) -> str:
+    """把逐项探测结论聚合为 `capability_probe.result`（ADR-002 §4.6 三态）。
+
+    - 无致命失败 ⇒ `pass`；
+    - 致命失败里有 `fail` ⇒ `fail`；
+    - 致命失败全是 `undecidable` ⇒ `undecidable`。
+    """
+    fatal = fatal_failures(probes)
+    if not fatal:
+        return "pass"
+    if any((probes.get(k) or {}).get("state", "fail") == "fail" for k in fatal):
+        return "fail"
+    return "undecidable"
+
+
 @dataclass
 class RunOptions:
     """一次 run 的启动参数。"""
@@ -49,7 +64,7 @@ def run(options: RunOptions) -> dict:
     if fatal:
         ledger.append(
             EVENT_CAPABILITY_PROBE,
-            payload={"result": "fail", "probed_backend": backend.backend_id,
+            payload={"result": probe_result(probes), "probed_backend": backend.backend_id,
                      "fatal": fatal, "detail": {k: probes[k] for k in sorted(probes)}},
         )
         if declared:
@@ -60,7 +75,7 @@ def run(options: RunOptions) -> dict:
     else:
         ledger.append(
             EVENT_CAPABILITY_PROBE,
-            payload={"result": "pass", "probed_backend": backend.backend_id,
+            payload={"result": probe_result(probes), "probed_backend": backend.backend_id,
                      "detail": {k: probes[k] for k in sorted(probes)}},
         )
     ledger.append(EVENT_RUN_STARTED, backend=backend.backend_id,
@@ -80,3 +95,38 @@ def run(options: RunOptions) -> dict:
         "degraded": bool(fatal) and source == "default",
         "failed": False,
     }
+
+
+def main(argv=None) -> int:
+    """runner CLI（`python3 -m kernel.runner --ledger <path> ...`）。"""
+    import argparse
+    import json
+    import sys
+
+    parser = argparse.ArgumentParser(prog="kernel.runner", description="执行一次 run（ADR-002 §5）")
+    parser.add_argument("--ledger", required=True, help="events.jsonl 的落点")
+    parser.add_argument("--run-id", default="run-1")
+    parser.add_argument("--backend", default=None, help="host-session | llm-api（省略 ⇒ 默认）")
+    parser.add_argument("--fragments", default="[]", help="投喂片段（JSON 数组）")
+    args = parser.parse_args(argv)
+    try:
+        fragments = json.loads(args.fragments)
+    except json.JSONDecodeError as exc:
+        print("--fragments 不是合法 JSON：%s" % exc, file=sys.stderr)
+        return 2
+    try:
+        result = run(RunOptions(ledger_path=pathlib.Path(args.ledger), backend=args.backend,
+                                run_id=args.run_id, fragments=fragments))
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    summary = {k: result.get(k) for k in ("backend", "backend_source", "degraded", "failed")}
+    print(json.dumps(summary, ensure_ascii=False, sort_keys=True))
+    if result.get("failed"):
+        print(result.get("reason", ""), file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

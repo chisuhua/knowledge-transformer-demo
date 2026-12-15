@@ -20,7 +20,7 @@ if "kernel" not in sys.modules:
     _spec.loader.exec_module(_module)
 
 from kernel.errors import BackendMixingError  # noqa: E402
-from kernel.ledger import Ledger, replay_events  # noqa: E402
+from kernel.ledger import EVENT_NAMES, EVENT_PATCH_APPLIED, Ledger, replay_events  # noqa: E402
 
 
 class LedgerTest(unittest.TestCase):
@@ -43,6 +43,16 @@ class LedgerTest(unittest.TestCase):
     def test_unknown_event_is_rejected(self):
         with self.assertRaises(ValueError):
             self.ledger.append("not_an_event", backend="host-session")
+
+    def test_patch_applied_event_is_recorded(self):
+        """AC-P2-5：协议 §4 的 `patch_applied` 可写台账（ops + 前后图哈希）。"""
+        self.assertIn(EVENT_PATCH_APPLIED, EVENT_NAMES)
+        self.ledger.record_patch_applied("sha256:before", "sha256:after", [{"op": "set_field"}])
+        row = self.ledger.events()[0]
+        self.assertEqual("patch_applied", row["event"])
+        self.assertEqual("sha256:before", row["payload"]["graph_hash_before"])
+        self.assertEqual("sha256:after", row["payload"]["graph_hash_after"])
+        self.assertEqual([{"op": "set_field"}], row["payload"]["ops"])
 
     def test_backend_is_immutable_per_run(self):
         """ADR-002 §5：作用域 = run 级不可变。"""
