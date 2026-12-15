@@ -6,7 +6,7 @@
 > 共 **9 条**（R1、R2、R3、R4、R5、R6、R8、R9、R10；原 **R7** 已按用户 2026-12-15 裁决
 > 拆出为 ADR-002 转 `Accepted` 的独立取证项，登记于 `.rddf/roadmap.md` **BL-19**）。
 > 判决缓存：`.rddf/state/verifier/.ac-verdict-design-e2e-runtime.json`
-> （`codebase_commit` = 实现分支 tip `95bbe74`）。
+> （`codebase_commit` = 实现分支 tip `deff8c1`，含 R7 拆出的文档同步提交；代码未变，回归复跑全绿）。
 > 审计日志：`.rddf/state/verifier/.ac-verification.jsonl`。
 
 ## 一、结论
@@ -113,4 +113,4 @@
 ## 五、附：与归档门的关系
 
 判决缓存 `verification_state = passed`、`failed_acs = []`，`codebase_commit` = 实现分支 tip
-`95bbe74` ⇒ `archive_gate_check`（`STRICT_AC_GATE=yes`）不再因 AC 失败阻断。
+`deff8c1` ⇒ `archive_gate_check`（`STRICT_AC_GATE=yes`）不再因 AC 失败阻断。
