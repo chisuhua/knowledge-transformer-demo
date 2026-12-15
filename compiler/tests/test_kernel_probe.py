@@ -21,6 +21,7 @@ if "kernel" not in sys.modules:
     _spec.loader.exec_module(_module)
 
 from kernel.backends.base import BackendSession  # noqa: E402
+from kernel.backends.llm_api.adapter import LlmApiBackend  # noqa: E402
 from kernel.canary import SentinelDetector, detect_forbidden  # noqa: E402
 from kernel.probe import FATAL_PROBES, fatal_failures, probe_capabilities  # noqa: E402
 
@@ -158,6 +159,11 @@ class ProbeTest(unittest.TestCase):
         fatal = fatal_failures(result)
         self.assertNotIn("P-4", fatal)
         self.assertNotIn("P-6", fatal)
+
+    def test_b_backend_has_no_capability_probe(self):
+        """AC-B6：P-1…P-6 为 A 后端专属 ⇒ B 后端返回 {} 且无致命项。"""
+        self.assertEqual({}, probe_capabilities(LlmApiBackend()))
+        self.assertEqual([], fatal_failures({}))
 
     def test_states_are_recorded(self):
         """ADR-002 §4.6：结果带三态 `state`（`pass` / `fail` / `undecidable`）。"""

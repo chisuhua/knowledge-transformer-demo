@@ -54,6 +54,17 @@ class BackendRegistryTest(unittest.TestCase):
             for method in ("start_session", "probe_capabilities"):
                 self.assertTrue(callable(getattr(backend, method, None)), "%s 缺 %s" % (bid, method))
 
+    def test_backend_kwargs_are_passed_through(self):
+        """BLOCKER-1：CLI 须能注入 llm-api 的 endpoint / provider / model。"""
+        backend = resolve_backend("llm-api", endpoint="http://example.invalid/v1",
+                                  provider="p", model="m")
+        self.assertEqual("http://example.invalid/v1", backend._endpoint)
+        self.assertFalse(backend.capability_probe_applicable)
+
+    def test_backend_kwargs_rejected_by_backend_that_does_not_accept_them(self):
+        with self.assertRaises(ValueError):
+            resolve_backend("host-session", endpoint="http://example.invalid/v1")
+
 
 class HostWhitelistTest(unittest.TestCase):
     """AC-B5：宿主调用只允许出现在 `compiler/kernel/backends/**`。"""

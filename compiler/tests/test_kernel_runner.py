@@ -24,6 +24,7 @@ if "kernel" not in sys.modules:
     _spec.loader.exec_module(_module)
 
 from kernel.backends.base import BackendSession  # noqa: E402
+from kernel.errors import BackendUnavailable  # noqa: E402
 from kernel.runner import RunOptions, main, probe_result, run  # noqa: E402
 
 
@@ -84,6 +85,13 @@ class UndecidableSession(StubSession):
 
     def call_tool(self, name):
         return {"refused": False, "reason": "host-exposes-no-tool-call-api"}
+
+
+class LlmLikeBackend(StubBackend):
+    """B 后端形态：无能力探测（AC-B6：P-1…P-6 为 A 后端专属）。"""
+
+    backend_id = "llm-api"
+    capability_probe_applicable = False
 
 
 class UndecidableBackend:
@@ -197,6 +205,40 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual("undecidable", probes[0]["payload"]["result"])
         self.assertIn("P-2", probes[0]["payload"]["fatal"])
         self.assertTrue(result["failed"])
+
+    def test_llm_api_backend_is_not_subject_to_host_probe_set(self):
+        """BLOCKER-1：B 后端不套 A 的致命探测集（AC-B6：B 无能力探测）。"""
+        self._patch_resolver(lambda bid=None: LlmLikeBackend())
+        result = run(self._options(backend="llm-api", backend_source="explicit"))
+        self.assertFalse(result["failed"])
+        probes = [e for e in result["events"] if e["event"] == "capability_probe"]
+        self.assertEqual("pass", probes[0]["payload"]["result"])
+        self.assertIn("call-shape", probes[0]["payload"]["detail"])
+
+    def test_model_called_records_real_collect_patch_output(self):
+        """BLOCKER-2：`model_called` 只在真实取回 patch 之后落，带 raw_output_hash。"""
+        self._patch_resolver(lambda bid=None: StubBackend())
+        result = run(self._options())
+        self.assertEqual("patch", result["patch"])
+        called = [e for e in result["events"] if e["event"] == "model_called"]
+        self.assertEqual(1, len(called))
+        self.assertIn("raw_output_hash", called[0]["payload"])
+
+    def test_cli_reports_collect_patch_failure(self):
+        """collect_patch 抛错 ⇒ CLI 退出码 1（不落 model_called）。"""
+
+        class NoPatchSession(StubSession):
+            def collect_patch(self):
+                raise BackendUnavailable("no output")
+
+        class NoPatchBackend(StubBackend):
+            def start_session(self):
+                return NoPatchSession()
+
+        self._patch_resolver(lambda bid=None: NoPatchBackend())
+        with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            rc = main(["--ledger", str(self.path), "--backend", "host-session"])
+        self.assertEqual(1, rc)
 
     def test_cli_main_runs_and_writes_ledger(self):
         """AC-P2-6：runner CLI 可跑并写台账。"""

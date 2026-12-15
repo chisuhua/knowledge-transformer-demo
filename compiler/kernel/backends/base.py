@@ -60,6 +60,10 @@ class Backend:
 
     backend_id = "abstract"
 
+    #: 是否受 `kernel/probe.py` 的 P-1…P-6 能力探测约束。**A 后端专属**（ADR-002
+    #: AC-B6）：B 后端无能力探测 ⇒ 其**对偶义务** = 记录自身调用形态。
+    capability_probe_applicable = True
+
     def start_session(self) -> BackendSession:
         """开出一个 fresh 会话并返回它。"""
         raise NotImplementedError

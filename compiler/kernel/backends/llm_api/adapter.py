@@ -84,6 +84,8 @@ class LlmApiBackend(Backend):
     """B 后端：直调 LLM API。"""
 
     backend_id = "llm-api"
+    #: B 后端无能力探测（ADR-002 AC-B6：P-1…P-6 为 A 后端专属）
+    capability_probe_applicable = False
 
     def __init__(self, endpoint: str = "", provider: str = "unknown", model: str = "unknown"):
         self._endpoint = endpoint

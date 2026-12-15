@@ -13,3 +13,10 @@
 - [x] Task 6: runner CLI（G4）—— `runner.main(argv)` + `__main__`（`--ledger` / `--run-id` / `--backend` / `--fragments`；非法 backend ⇒ 2；failed ⇒ 1；正常 ⇒ 0）
 - [x] Task 7: 测试 —— `test_kernel_backends`（+9）、`test_kernel_probe`（+5）、`test_kernel_runner`（+5）、`test_kernel_ledger`（+1）⇒ compiler/tests **159 OK**
 - [x] Task 8: 回归（AC-P2-8）—— design 111 / plan 21 / exec 16 / sha256sum 6/6 全绿
+
+## 返工轮（critic 第 1 轮 BLOCKER 闭合，2026-12-15）
+
+- [x] Task 9 (BLOCKER-1): B 后端不套 A 的致命探测集 —— `Backend.capability_probe_applicable`（B = False）；`probe_capabilities` 返 `{}`、`fatal_failures({}) == []`；`payload.detail = {"call-shape": ...}`
+- [x] Task 10 (BLOCKER-1): 后端参数注入 —— `resolve_backend(backend_id, **kwargs)` 透传；`RunOptions.backend_kwargs`；CLI `--endpoint` / `--provider` / `--model`
+- [x] Task 11 (BLOCKER-2): `run()` 接线 `session.collect_patch()`（之后才落 `model_called`，payload 补 `raw_output_hash`；返回值增 `patch`）；CLI 捕获 `KernelError` ⇒ 退出码 1
+- [x] Task 12: 测试（+6：probe 1 / backends 2 / runner 3）⇒ compiler/tests **165 OK**；design 111 / plan 21 / exec 16 / sha 6/6

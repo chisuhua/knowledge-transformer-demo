@@ -21,7 +21,13 @@
 
 - `probe.py` 的结果记录加 `state` 字段：`_ok` → `state="pass"`；`_fail` → `state="fail"`；`_undecidable` → `state="undecidable"`（`ok` 保持 False）。
 - `runner.probe_result(probes)` 聚合：有致命失败且其中任一是 `fail` ⇒ `"fail"`；致命失败全是 `undecidable` ⇒ `"undecidable"`；无致命失败 ⇒ `"pass"`。
-- 旧载体（P-2 的 `restrict_tools/call_tool`）**不改**（属下一批，ADR-002 §4.4 新载体重做）；它当前只会产出 `pass`/`fail`。
+- 旧载体（P-2 的 `restrict_tools/call_tool`）**不改**（属下一批，ADR-002 §4.4 新载体重做）；它当前对「宿主无工具调用 API」产出 `undecidable`（其余 `pass`/`fail`）。
+- **A 后端专属**（ADR-002 AC-B6：B 后端无能力探测）：`Backend.capability_probe_applicable`（B = False）⇒ `probe_capabilities` 返回 `{}`、`fatal_failures({}) == []`；B 侧对偶义务 = 记录调用形态（`payload.detail = {"call-shape": backend.probe_capabilities()}`）。
+
+## 2.1 返工轮（critic 第 1 轮 BLOCKER 闭合，2026-12-15）
+
+- **BLOCKER-1**：B 后端不套 A 的致命探测集（`capability_probe_applicable`）+ `resolve_backend(backend_id, **kwargs)` 透传后端构造器参数（`llm-api` 的 `endpoint`/`provider`/`model`；不接受这些参数的后端 ⇒ `ValueError`）；CLI 增 `--endpoint` / `--provider` / `--model`，经 `RunOptions.backend_kwargs` 传入（降级到 `llm-api` 时同样透传）。
+- **BLOCKER-2**：`run()` 在 `observe_provider_model()` 之后**调用 `session.collect_patch()`**，**之后**才落 `model_called`（payload 补 `raw_output_hash`）；返回值增 `patch`。`collect_patch` 抛错（如 B 无 endpoint）⇒ CLI 捕获 `KernelError` ⇒ 退出码 **1**（不落 `model_called`）。
 
 ## 3. P-4 / P-6 的真实观测接口
 
@@ -40,8 +46,9 @@ payload 形状与 `reconstruct._row_body` / `_apply_event` 兼容（`payload.ops
 
 ## 5. runner CLI
 
-`python3 -m kernel.runner --ledger <path> [--run-id <id>] [--backend host-session|llm-api] [--fragments <json array>]`
+`python3 -m kernel.runner --ledger <path> [--run-id <id>] [--backend host-session|llm-api] [--fragments <json array>] [--endpoint <url> --provider <p> --model <m>]`
 
 - 非法 `--backend` ⇒ `resolve_backend` 抛 `ValueError` ⇒ 退出码 **2**（stderr 带合法值——`resolve_backend` 的报错已列）；
 - run 失败（probe 不过且显式声明）⇒ 退出码 **1**；
+- `KernelError`（如 `collect_patch` 抛 `BackendUnavailable`）⇒ 退出码 **1**；
 - 正常 ⇒ 退出码 **0**，stdout 打一行 JSON（`backend` / `backend_source` / `degraded` / `failed`）。

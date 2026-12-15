@@ -42,7 +42,13 @@ def _is_policy_refusal(result: dict) -> bool:
 
 
 def probe_capabilities(backend) -> dict:
-    """逐项探测；返回 `{探测项: {"ok": bool, "detail": str}}`。"""
+    """逐项探测；返回 `{探测项: {"ok": bool, "state": str, "detail": str}}`。
+
+    ⚠️ **A 后端专属**（ADR-002 AC-B6）：`backend.capability_probe_applicable` 为
+    False 的后端（B 后端）不做 P-1…P-6 ⇒ 返回 `{}`（其对偶义务 = 记录调用形态）。
+    """
+    if not getattr(backend, "capability_probe_applicable", True):
+        return {}
     result = {}
     # P-1 可新建会话
     session = None
@@ -119,4 +125,6 @@ def probe_capabilities(backend) -> dict:
 
 def fatal_failures(probes: dict) -> list:
     """致命项里不可满足的那些（探测项名列表）。"""
+    if not probes:
+        return []  # 该后端不做能力探测（B 后端）⇒ 无致命项
     return [k for k in FATAL_PROBES if not probes.get(k, {}).get("ok")]
