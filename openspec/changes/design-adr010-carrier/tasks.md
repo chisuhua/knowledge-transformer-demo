@@ -9,9 +9,9 @@
 > 选择期阻断）的**实现**属 change `design-e2e-runtime`；**I12 / I13 的执行**属 change
 > `design-gate-machine` ⇒ **`AC-C0-5` / `AC-C0-6` 在本 change 保持未勾选**
 > （提案内已就地注明原因，不静默勾选）。
-> ⚠️ **`AC-C0-2`（派生确定性）保持未勾选**：派生规则**尚无实现** ⇒ 夹具侧只能**人工核对**，
-> **无机器载体**（核对脚本按任务要求**未提交**，提交路径集必须恰等于 `FROZEN_0`）；
-> 该条的可执行化属 `design-e2e-runtime`。
+> ✅ **`AC-C0-2`（派生确定性）已收口（2026-12-15）**：派生规则**无实现**阶段已结束 ——
+> change `design-e2e-runtime` 已归档并落地机器载体（`workflow-transformer/design/derive.py` +
+> `tests/test_derive.py`）；本 change 提案件内已补收口注记并勾选。
 > ⚠️ **本路径未启用 rdd-workflow 增强层**（`rdd-builder` / `rdd-verifier`）：本 change 的
 > canonical 前置**不满足**（`.rddf/improvements/design-adr010-carrier.md` 与
 > `.rddf/state/.planner-handoff.json` 均不存在；`.rddf/state/iteration.json` 不存在 ⇒
@@ -36,7 +36,7 @@
 | 判据 | 结果 | 证据 |
 |---|---|---|
 | **AC-C0-1** 载体 + A/B/C 三类字段 | 绿 | 机器：`compiler/tests/test_landing_order.py::Change0ContentTest::test_fixture_diff_is_only_the_carrier_and_notes`（恰好 1 个 CHOICE / `options[]` == 全集 / 既有节点零差异 / `default_if_silent == rec` / 主体准入 / 三文本形态与引用 / `info_snapshot_hash` 非空 / 未命中硬违反集）。人工：逐图 38–40 项按 §2 规则重算后**逐字节相等**（脚本未提交） |
-| **AC-C0-2** 派生确定性 | **人工核对，非机器判据** | 派生规则**无实现** ⇒ 无机器载体。人工：集合语义 + 字典序升序重算后逐字节相等；推荐项自身 = `"基准项(推荐)"`；**空段被夹具实际触发**：`case4` 的 `O-003` → `Δdecomposition: +[] -[quota]` |
+| **AC-C0-2** 派生确定性 | 绿（收口：机器载体已落地） | change 0 阶段为人工核对（集合语义 + 字典序升序重算后逐字节相等；推荐项自身 = `"基准项(推荐)"`；**空段被夹具实际触发**：`case4` 的 `O-003` → `Δdecomposition: +[] -[quota]`）；2026-12-15 由 `design-e2e-runtime` 落地机器载体：`derive.py` + `test_derive.py`（三条断言覆盖全部子句） |
 | **AC-C0-3** `assesses.note` 全非空 + 条数不变 + 无其他键差异 | 绿 | 机器：同上（边差分只允许 `note` 键、空 `note` 即红）；计数 12/15/21/12/15 与基线一致 |
 | **AC-C0-4** `SHA256SUMS` 是重算 | 绿 | 机器：清单 diff 只动 5 行、schema 行未变；`sha256sum -c` → 6/6 OK |
 | **AC-C0-5** I12 反例六条 | **未勾（阻塞）** | 校验器未实现 I12 ⇒ 属 change `design-gate-machine`。**显式标注为阻塞，未勾作已验证** |
@@ -62,9 +62,9 @@ git diff-tree --no-commit-id --name-status -r 09f3f40            → 60 个交�
 
 | 项 | 归属 | 备注 |
 |---|---|---|
-| **AC-C0-2 的可执行化**（派生规则的实现 + 对夹具逐字节断言 = `ADR-010` **AC5**） | `design-e2e-runtime` | ⚠️ 本次发现 `ADR-010` §2 的 `difference` 规则有**两处未写死**：集合元素的**连接符**、**`+` / `-` 各装哪一侧**（本次按「`, "` 连接 / 相对推荐项的集合差，+ = 本候选多出的、- = 本候选缺少的」落地）⇒ 内核实现前应先由 architect 补齐，否则夹具与实现必然漂移 |
+| ~~**AC-C0-2 的可执行化**（派生规则的实现 + 对夹具逐字节断言 = `ADR-010` **AC5**）~~ | ✅ **已落地并归档（2026-12-15，`design-e2e-runtime`）** | 原待办已闭：architect 批次 `ebc6535` 补齐 ADR-010 §2 ⑥–⑩ 与码位序；`design-e2e-runtime` 落地 `derive.py` + `test_derive.py`（45 黄金值逐字节） |
 | **AC-C0-5 / AC-C0-6** | `design-gate-machine` | I12 / I13 执行 + 选择期阻断 |
-| 条件化写集（`role_write_allowlist.json` 的 `conditional_grants`）的**域实现** | `design-e2e-runtime` | 本 change 只登记**数据形状** |
+| ~~条件化写集（`role_write_allowlist.json` 的 `conditional_grants`）的**域实现**~~ | ✅ **已落地并归档（2026-12-15，`design-e2e-runtime`）** | 消费方 `compiler/kernel/patch_auth.py`；本 change 只登记**数据形状** |
 | ~~**BL-12**（P1 真源按 `chosen` 当下标取值，是 bug）~~ | **✅ 已修（2026-12-15，architect 批次；commit `ebc6535`）** | 真源 P1 改为「按 `option_id == chosen` 匹配」；引用方记法同步（ADR-008 §4 / AC5）；守卫 **G-j** 的**规格**已写（实现见 change `design-e2e-runtime`）。留痕：`.rddf/reviews/bl16-bl12-truth-source.md` |
 | **BL-13 / BL-14**（值层题 `info_snapshot_hash` / C 类字段无内容判据） | architect（ADR-008 侧） | 可合并进 `design-gate-machine` |
 | **R3 / R5 / BL-10** | planner / architect | 纯文本同步与守卫覆盖缺口 |
