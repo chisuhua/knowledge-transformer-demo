@@ -5,4 +5,3 @@
 
 | 提案 | 优先级 | 来源 | 日期 |
 |---|---|---|---|
-| [design-e2e-runtime](improvements/design-e2e-runtime.md) | P1 | roadmap（`design-e2e-runtime` 行）+ ADR-002 | 2026-12-15 |
