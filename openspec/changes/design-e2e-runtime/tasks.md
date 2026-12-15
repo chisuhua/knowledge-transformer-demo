@@ -8,3 +8,4 @@
 - [x] ### Task 6: patch 鉴权 + 读集 allowlist（ADR-010 §2.1 / patch 协议 §3）
 - [x] ### Task 7: runner 编排（ADR-002 §5 的降级与两级失败分流）
 - [x] ### Task 8: 遗留清扫与守卫（G-j / 测试替身 / BL-12 待修行）
+- [x] ### Task 9: 域侧事件重建（ADR-010 AC9 / AC11；第 2 轮补 R2）
