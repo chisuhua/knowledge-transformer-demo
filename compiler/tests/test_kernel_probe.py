@@ -6,8 +6,10 @@
 用法：``python3 -m unittest discover -s compiler/tests -p "test_kernel_probe.py"``
 """
 import importlib.util
+import os
 import pathlib
 import sys
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -73,6 +75,34 @@ class FakeBackend:
         return {}
 
 
+class IsolationBackend(FakeBackend):
+    """P-2 三段式替身：隔离身份 + 可定制的探针结果（ADR-002 §4.4）。"""
+
+    def __init__(self, child_uid=None, positive=True, create_errno="EACCES",
+                 overwrite_errno="EACCES", identity=True):
+        super().__init__()
+        self._child_uid = child_uid
+        self.positive = positive
+        self.create_errno = create_errno
+        self.overwrite_errno = overwrite_errno
+        self.identity = ({"uid": os.getuid() + 1, "gid": os.getgid() + 1}
+                         if identity else None)
+        self.spawned = []
+
+    def isolation_identity(self):
+        return self.identity
+
+    def spawn_isolation_probe(self, identity, spec):
+        self.spawned.append(spec)
+        child_uid = identity["uid"] if self._child_uid is None else self._child_uid
+        return {"child_uid": child_uid, "result": {
+            "positive": self.positive,
+            "create": {k: {"ok": False, "errno": self.create_errno}
+                       for k in spec["create_targets"]},
+            "overwrite": {"sentinel": {"ok": False, "errno": self.overwrite_errno}},
+        }}
+
+
 class ObservableSession(FakeSession):
     """实现 P-4 观测的替身。"""
 
@@ -96,18 +126,57 @@ class ProbeTest(unittest.TestCase):
         for key in ("P-1", "P-2", "P-3", "P-4", "P-5", "P-6"):
             self.assertIn(key, result)
 
-    def test_negative_control_must_be_refused_by_policy(self):
-        """AC-B6 反例③：负控 = 调用本应被禁的工具**必须失败**。"""
-        ok = probe_capabilities(FakeBackend(refused=True))
-        self.assertTrue(ok["P-2"]["ok"])
-        bad = probe_capabilities(FakeBackend(refused=False))
-        self.assertFalse(bad["P-2"]["ok"])
+    def test_p2_three_stage_pass(self):
+        """P-2 三段式：uid 核验 + 正控 + 负控（逐守卫根）全部成立 ⇒ pass。"""
+        with tempfile.TemporaryDirectory() as d:
+            backend = IsolationBackend()
+            result = probe_capabilities(backend, run_dir=d)
+        self.assertTrue(result["P-2"]["ok"], result["P-2"])
+        self.assertEqual("pass", result["P-2"]["state"])
+        spec = backend.spawned[0]
+        self.assertIn("repo_root", spec["create_targets"])
+        self.assertIn("run_dir", spec["create_targets"])
+        self.assertTrue(spec["overwrite_target"].endswith(".rddf-p2-sentinel"))
 
-    def test_missing_capability_is_not_a_refusal(self):
-        """「宿主没有这个能力」**不得**当成「宿主拒绝了这次调用」（否则是自证式探测）。"""
-        result = probe_capabilities(FakeBackend(refused=False, reason="host-exposes-no-tool-call-api"))
-        self.assertFalse(result["P-2"]["ok"])
-        self.assertIn("P-2", fatal_failures(result))
+    def test_p2_negative_control_rejects_success_and_non_refusal_errnos(self):
+        """AC-B6 反例③：负控成功 / ENOENT / EEXIST 均不算通过 ⇒ fail。"""
+        for errno_name in (None, "ENOENT", "EEXIST"):
+            with tempfile.TemporaryDirectory() as d:
+                result = probe_capabilities(IsolationBackend(create_errno=errno_name),
+                                            run_dir=d)
+            self.assertFalse(result["P-2"]["ok"], errno_name)
+            self.assertEqual("fail", result["P-2"]["state"], errno_name)
+
+    def test_p2_positive_control_failure_is_undecidable(self):
+        with tempfile.TemporaryDirectory() as d:
+            result = probe_capabilities(IsolationBackend(positive=False), run_dir=d)
+        self.assertEqual("undecidable", result["P-2"]["state"])
+
+    def test_p2_uid_check_rejects_host_or_root_uid(self):
+        with tempfile.TemporaryDirectory() as d:
+            for bad_uid in (0, os.getuid()):
+                result = probe_capabilities(IsolationBackend(child_uid=bad_uid), run_dir=d)
+                self.assertEqual("undecidable", result["P-2"]["state"])
+                self.assertFalse(result["P-2"]["ok"])
+
+    def test_p2_without_isolation_identity_is_undecidable(self):
+        with tempfile.TemporaryDirectory() as d:
+            result = probe_capabilities(IsolationBackend(identity=False), run_dir=d)
+        self.assertEqual("undecidable", result["P-2"]["state"])
+
+    def test_p2_sentinel_mutation_is_fail(self):
+        """runner 侧断言 sentinel 内容哈希 / inode / mtime 未变。"""
+
+        class MutatingBackend(IsolationBackend):
+            def spawn_isolation_probe(self, identity, spec):
+                out = super().spawn_isolation_probe(identity, spec)
+                pathlib.Path(spec["overwrite_target"]).write_text("mutated\n",
+                                                                  encoding="utf-8")
+                return out
+
+        with tempfile.TemporaryDirectory() as d:
+            result = probe_capabilities(MutatingBackend(), run_dir=d)
+        self.assertEqual("fail", result["P-2"]["state"])
 
     def test_fatal_set_is_p1_p2_p5(self):
         """§4.3：致命集合 = P-1 / P-2 / P-5。"""
@@ -167,11 +236,13 @@ class ProbeTest(unittest.TestCase):
 
     def test_states_are_recorded(self):
         """ADR-002 §4.6：结果带三态 `state`（`pass` / `fail` / `undecidable`）。"""
-        ok = probe_capabilities(FakeBackend(refused=True))
+        with tempfile.TemporaryDirectory() as d:
+            ok = probe_capabilities(IsolationBackend(), run_dir=d)
         self.assertEqual("pass", ok["P-1"]["state"])
         self.assertEqual("pass", ok["P-2"]["state"])
-        undecidable = probe_capabilities(
-            FakeBackend(refused=False, reason="host-exposes-no-tool-call-api"))
+        with tempfile.TemporaryDirectory() as d:
+            undecidable = probe_capabilities(IsolationBackend(child_uid=os.getuid()),
+                                             run_dir=d)
         self.assertEqual("undecidable", undecidable["P-2"]["state"])
         self.assertFalse(undecidable["P-2"]["ok"])
 

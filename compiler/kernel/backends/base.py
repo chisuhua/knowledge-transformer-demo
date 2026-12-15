@@ -78,3 +78,23 @@ class Backend:
         观测不到 ⇒ 抛 `NotImplementedError`（如实记「不可观测」）。
         """
         raise NotImplementedError
+
+    def isolation_identity(self):
+        """P-2（ADR-002 §4.4 / §3 ⑦）：为角色调用建立的**隔离身份**。
+
+        返回 `{"uid": int, "gid": int, ...}`（uid ≠ 宿主 uid 且 ≠ 0）；该后端不提供
+        隔离身份 ⇒ `None`（⇒ P-2 判 `undecidable`）。
+        """
+        return None
+
+    def guard_roots(self) -> dict:
+        """§4.5 守卫根集合 G 的**宿主相关**成员（如治理面目录）；默认空。"""
+        return {}
+
+    def spawn_isolation_probe(self, identity: dict, spec: dict) -> dict:
+        """P-2：经**角色调用的同一 spawn 路径**、以隔离身份运行探针载荷。
+
+        返回 `{"child_uid": int, "result": <探针 JSON>}`；`child_uid` 须由**本侧**
+        独立取得（读 `/proc/<pid>/status`），不采信探针自报（§4.4 第 1 条）。
+        """
+        raise NotImplementedError

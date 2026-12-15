@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import subprocess
 
+from kernel.backends import isolation_probe
 from kernel.backends.base import Backend, BackendSession
 from kernel.errors import BackendUnavailable
 
@@ -158,6 +159,20 @@ class HostSessionBackend(Backend):
         data = _json_from_proc(self._run(["api", "get", "/api/session/active"]))
         active = data.get("data") or {}
         return {"active_sessions": len(active)}
+
+    def isolation_identity(self):
+        """P-2（ADR-002 §4.4 / §3 ⑦）：默认隔离身份 = `nobody`。"""
+        return isolation_probe.default_identity()
+
+    def guard_roots(self) -> dict:
+        """§4.5 宿主相关守卫根：治理面目录（如存在）。"""
+        import pathlib
+        governance = pathlib.Path.home() / ".config" / "opencode"
+        return {"governance": governance} if governance.exists() else {}
+
+    def spawn_isolation_probe(self, identity: dict, spec: dict) -> dict:
+        """P-2：经隔离身份起探针（与角色调用同属本适配层的 spawn 通道）。"""
+        return isolation_probe.spawn_isolation_probe(identity, spec)
 
     def probe_capabilities(self) -> dict:
         """宿主自报能力（**不**替代行为化探测）。"""

@@ -69,7 +69,7 @@ def run(options: RunOptions) -> dict:
     source = "explicit" if declared else "default"
     backend = (resolve_backend(declared, **options.backend_kwargs)
                if options.backend_kwargs else resolve_backend(declared))
-    probes = probe_capabilities(backend)
+    probes = probe_capabilities(backend, run_dir=options.ledger_path.parent)
     fatal = fatal_failures(probes)
     # ⚠️ 探测事件**不写行级后端标识**：被探测的后端记在 payload 里 ⇒ 一个 run 里
     # 只存在**一个**后端取值（生效后端）⇒ 降级路径不会触发「同一 run 两个取值」。

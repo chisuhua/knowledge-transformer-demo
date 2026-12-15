@@ -8,6 +8,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import pathlib
 import sys
 import tempfile
@@ -66,6 +67,17 @@ class StubBackend:
 
     def probe_capabilities(self):
         return {}
+
+    def isolation_identity(self):
+        return {"uid": os.getuid() + 1, "gid": os.getgid() + 1}
+
+    def spawn_isolation_probe(self, identity, spec):
+        return {"child_uid": identity["uid"], "result": {
+            "positive": True,
+            "create": {k: {"ok": False, "errno": "EACCES"}
+                       for k in spec["create_targets"]},
+            "overwrite": {"sentinel": {"ok": False, "errno": "EACCES"}},
+        }}
 
 
 class FailingBackend:
