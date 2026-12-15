@@ -37,7 +37,7 @@
 - （**登记项**）以下条目**只登记、不在本 change 裁决**。
 - 插件 / 技能包的**交付规格**（另立交付规格 ADR）；**异构口径与 run 级聚合口径**（ADR-006）；`created_at` 与派生哈希的**规范化重放规则**（ADR-004）；**落盘命名空间**（ADR-007）。
 - **BL-17**（值层题 `chosen ∉ options[].option_id` ⇒ P1 恒空且无判据拦）与 **BL-18**（① 的空串占位清单含内核无权写的三字段）：**只登记，不裁决**。
-- ADR-002 自身从 `Proposed` 转 `Accepted` 的**判定权**：本 change 只承载其硬前置所需的真实 run 记录，**不代判**。
+- ADR-002 自身从 `Proposed` 转 `Accepted` 的**判定权**：本 change **不代判**；其转 `Accepted` 的硬前置（至少一条 A 后端真实 run）已按用户 2026-12-15 裁决**拆出为独立取证项**（roadmap **BL-19**），不在本 change 的 AC 上。
 - `design-gate-machine`（G1/G2 状态机）与 `design-e2e-vertical-slice`：下游 change。
 
 ## Capabilities
@@ -55,7 +55,7 @@
 - **成本面**：`fresh session` 收紧到「每次调用」⇒ 调用次数与成本上升；A21 的「调用次数」口径澄清为「**计 session，不计 turn**」。
 - **风险**：① 宿主会话行为漂移 ⇒ 哨兵失效（须做成**可重跑**门禁，而非一次性检查）；② 插件形态下的「会话外能力泄漏」—— 隔离契约是最后一道可观测防线（其后还有字段级写集鉴权与阶段鉴权），一旦放宽探测义务，patch 鉴权即失去意义；③ 宿主 SDK / 会话 API 的**版本**成为本仓的外部依赖面。
 - **用户裁决（2026-12-15）**：「**会话内容对用户可见**」（角色输入含 allowlist 上下文与 canary 哨兵串，会出现在宿主 UI / 会话历史里）**接受为已知限制**，**不阻断**本 change；ADR-002「已知限制」章的措辞同步属 architect 侧（已登记，owner=architect）。
-- **判据边界**：ADR-002 转 `Accepted` 的硬前置（至少一条 A 后端真实 run）由本 change 承载产出，但**判定权在 ADR-002**，本 change 不代判。
+- **判据边界**：ADR-002 转 `Accepted` 的硬前置（至少一条 A 后端真实 run）**不由本 change 承载**（已拆出为独立取证项，roadmap **BL-19**）；**判定权在 ADR-002**，本 change 不代判。
 
 ## Acceptance
 
@@ -65,7 +65,7 @@
 - [ ] **R4** `isolation_canary` **判幂等**：哨兵串进输入 ⇒ 请求体与工具轨迹**不含**越权串；同一输入两次扫描结果相同 ⇒ **AC-B7**。
 - [ ] **R5** `backend` 为 **run 级不可变**；负控注入（适配器抛异常）必**同时**出现 `capability_probe{result:fail}` 与 `run_started{backend:llm-api}` 两条记录 ⇒ **AC-B4 / AC-B11**。
 - [ ] **R6** 重放三形态：① 篡改台账 `backend` 后重放，输出**逐字节相同**；② **原地替换**为非法值仍重放成功；③ 源码级断言重放路径**不读** `backend` ⇒ **AC-B10**。
-- [ ] **R7** 在**真实宿主环境**留一条 `backend == "host-session"`、`backend_source == "default"` 且确有 `session_id` 的验收记录；⚠️ **CI 无宿主 ⇒ 本条不得以「跳过」算绿** ⇒ **AC-B2**（并为 ADR-002 转 `Accepted` 提供证据）。
 - [ ] **R8** 宿主无关性可判：`compiler/**` 中对宿主的调用**只允许**出现在 `compiler/kernel/backends/**`；白名单外注入一行宿主 SDK import 或用 `subprocess` 调宿主 ⇒ **红** ⇒ **AC-B5**。
 - [ ] **R9** 本批遗留清扫全绿：真源守卫 **G-j** 落地并能判红（真源内三处说明性提及列入白名单）；两条测试替身 `difference` 串已改写；`tasks.md:68` 与 handoff `:107` 的 BL-12 待修行已闭合。
 - [ ] **R10** 既有守卫**不回退**：compiler/tests 87 绿、design/tests 88 绿、plan/tests 21 绿、exec/tests 16 绿、`sha256sum -c` 6/6，且 `test_landing_order.py` 的路径集相等 / 解析级内容判据仍绿。
+> 原 **R7**（真实宿主环境的 A 后端 run）已按用户 2026-12-15 裁决**拆出**为 ADR-002 转 `Accepted` 的**独立取证项**（roadmap **BL-19**），不再挂在本 change 的 AC 上。

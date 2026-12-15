@@ -4,12 +4,12 @@
 
 | 项 | 值 |
 |---|---|
-| Status | **`Proposed`**（2026-12-14）—— oracle `判定: BLOCK`（3 BLOCKER 已闭）→ critic 第 1 轮 `# 审查结论：REJECT`（2 BLOCKER 已闭）→ **复审 `# 审查结论：APPROVE_WITH_CONDITIONS` / `mergeable: yes` / 无 BLOCKER**。⚠️ **本篇只到 `Proposed`**：转 `Accepted` 的硬前置 = **至少一条 A 后端真实 run**（S4，对齐 ADR-001:179 / :183 的纪律）⇒ 该证据属 change `design-e2e-runtime`，本篇无法自证 |
+| Status | **`Proposed`**（2026-12-14）—— oracle `判定: BLOCK`（3 BLOCKER 已闭）→ critic 第 1 轮 `# 审查结论：REJECT`（2 BLOCKER 已闭）→ **复审 `# 审查结论：APPROVE_WITH_CONDITIONS` / `mergeable: yes` / 无 BLOCKER**。⚠️ **本篇只到 `Proposed`**：转 `Accepted` 的硬前置 = **至少一条 A 后端真实 run**（S4，对齐 ADR-001:179 / :183 的纪律）⇒ 该证据已按**用户 2026-12-15 裁决**拆出为**独立取证项**（roadmap **BL-19**），不挂在 change `design-e2e-runtime` 的 AC 上；本篇无法自证 |
 | Date | 2026-12-14 |
 | Author | architect session（本仓） |
 | Parent | `ADR-design-001-e2e-flow.md`（决策边界：执行后端选型正交后移 002；选项 E「确定性 runner + 可插拔 RoleExecutor」已定，**本篇不改其形态**；隔离契约见 `:105`、信封字段集见 `:104`） |
-| 关联 change | `backlog: design-e2e-runtime`（**尚未立项** ⇒ 按 ADR-001 的未决项槽位占位；本篇的 AC-B1…AC-B13 在其立项后由该 change 的 AC 编号承接，**当前暂缺**） |
-| AC 映射 | 本篇 Verification 章 AC-B1 … AC-B13 ⇒ 归 change `design-e2e-runtime`（待立项后回填编号） |
+| 关联 change | `openspec/changes/design-e2e-runtime/`（**已立项**；原 R7 的真实宿主 run 已拆出为独立取证项 **BL-19**，不挂在该 change 的 AC 上） |
+| AC 映射 | 本篇 Verification 章 AC-B1 … AC-B13 ⇒ 除 AC-B2 的「真实宿主 run」证据为**独立取证项**（roadmap **BL-19**，用户 2026-12-15 裁决拆出）外，归 change `design-e2e-runtime` 的 AC（见其 `proposal.md`） |
 | 审稿报告 | `.rddf/reviews/ADR-design-002-execution-backend.md`（收口时由 architect 誊写，含意图检查点处置与 oracle/critic 判定行） |
 | 用户裁决 | 2026-12-14：**默认执行后端 = 宿主 OpenCode 会话**；本项目可演化成 **OpenCode 插件 + 技能包**形态，后期作为 HydraForge / AgentForge 的生态部件 |
 | 意图检查点 | 意图已定（用户裁决 + ADR-001:28 的槽位）；**metis 已先行 1 轮**（2026-12-14）⇒ 产出作**材料**进 oracle 输入（不充当结论）；**oracle 判定 BLOCK**（3 BLOCKER / 7 SHOULD / 6 NITS）⇒ 处置见 §审稿留痕 |
@@ -179,7 +179,7 @@ runner 仍是**确定性**的：状态跳转、重试判定、权限校验、pat
 - [ ] **S1** §3 的适配模块**逐项覆盖** §4 的全部隔离义务（一一对应、无遗漏）⇒ 有一条可判的对照断言。
 - [ ] **S2** 每条 AC-B* 都带**反例自检形态**（能判红）；不可判的条目已被显式标出（如 AC-B3 的读集真源待落地、AC-B9 的宿主侧不可查询）。
 - [ ] **S3** 「默认」的**适用域**（AC-B9）与**翻转条件**已写明。
-- [ ] **S4** **至少一条 A 后端的真实 run**（`backend == "host-session"` 且非 skip）是本篇转 `Accepted` 的**硬前置**（对齐 ADR-001:179 / :183 的纪律）⇒ 本篇在证据到达前**只到 `Proposed`**。
+- [ ] **S4** **至少一条 A 后端的真实 run**（`backend == "host-session"` 且非 skip）是本篇转 `Accepted` 的**硬前置**（对齐 ADR-001:179 / :183 的纪律）⇒ 本篇在证据到达前**只到 `Proposed`**。该取证项由**用户 2026-12-15 裁决**拆出为**独立取证项**（roadmap **BL-19**；不挂在 change `design-e2e-runtime` 的 AC 上）。
 
 ## 同批原子同步清单（生效前置）
 
