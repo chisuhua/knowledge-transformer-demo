@@ -1,0 +1,6 @@
+# rdd-workflow 项目级配置（存储类与布局见 _lib/core/rddf_layout.py / ADR-0026）
+git:
+  openspec_tracked: true
+adr:
+  dir: docs/adr
+  pattern: ADR-*.md

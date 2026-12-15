@@ -10,7 +10,7 @@
 | 项 | 处置 |
 |---|---|
 | 意图陈述（可判定） | 为 change `design-e2e-runtime` 选定**默认执行后端 = 宿主 OpenCode 会话**（用户 2026-12-14 裁决），使 runner 的 RoleExecutor 有确定实现路径；并写死「**协议层宿主无关 + 宿主相关代码单一适配**」的可移植性边界（用户给出的演化方向：OpenCode 插件 + 技能包，后期作为 HydraForge / AgentForge 生态部件） |
-| 范围边界（明确不裁决） | ① patch 协议与鉴权语义（ADR-001 已定）② 插件/技能包交付规格与两条演化前提（另立 ADR）③ 异构口径与 run 级聚合（ADR-006，未起草）④ `created_at` 规范化重放（ADR-004）⑤ 落盘命名空间（ADR-007）⑥ runtime 实现本身 |
+| 范围边界（明确不裁决） | ① patch 协议与鉴权语义（ADR-001 已定）② 插件/技能包交付规格与两条演化前提（另案（backlog：交付规格 ADR））③ 异构口径与 run 级聚合（ADR-006，未起草）④ `created_at` 规范化重放（ADR-004）⑤ 落盘命名空间（ADR-007）⑥ runtime 实现本身 |
 | 意图是否只有用户知道 | **是**（默认后端与生态方向）⇒ 已用 `question` 工具问定（用户答：A 宿主会话 + 插件/技能包 + HydraForge/AgentForge 生态方向） |
 | 歧义 / slop / 边界情况是否已枚举 | **初稿未枚举** ⇒ **metis 先行 1 轮**（不与 oracle 同轮并行），其六节产出作**材料**进 oracle 输入（不作结论） |
 | 审查域声明 | `其他审查`（本篇是本仓 ADR，不涉 `~/.config/opencode/**` 治理面） |
@@ -136,7 +136,7 @@ critic 明确：**不重开「默认 = A」**（用户已裁决），两条 BLOC
 |---|---|---|
 | oracle 3 BLOCKER / 7 SHOULD / 6 NITS | architect（本篇） | ✅ 已闭（提交 `28d07ff` + `066aa04`） |
 | **critic 2 BLOCKER / 7 SHOULD / NITS / 判据缺口** | architect（本篇） | ✅ 已闭（本轮提交）；**复审轮**只验闭合 |
-| metis 的「两条演化前提」 | 交付规格 ADR（另立） | 登记 |
+| metis 的「两条演化前提」 | 另案（backlog：交付规格 ADR） | 登记 |
 | A21 调用次数口径（计 session 不计 turn） | **planner** | 登记（`.rddf/improvements/design-e2e-flow.md`） |
 | 读集 allowlist 真源 | runtime（change `design-e2e-runtime`） | 登记（AC-B3） |
 | 失败分流缺「结构性后端不可用」级 | runtime | **已闭**：载体已在本批补齐（patch §6 L4/L5 + §4 `model_retry`）⇒ runtime 只需实现 |

@@ -1,3 +1,11 @@
+---
+name: design-e2e-flow
+状态: proposed
+主题: design-e2e
+来源: 用户要求「构建 design 维度真正可跑的 E2E，含 LLM 调用」
+创建: 2026-12-12
+---
+
 # improvement: design-e2e-flow
 
 | 项 | 值 |

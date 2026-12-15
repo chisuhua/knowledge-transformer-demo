@@ -114,7 +114,7 @@
 
 | 项 | 处置 |
 |---|---|
-| **B3** | 采用 critic 的**路径 B**（不改 schema）：G2 条件 4 改为「violated 候选须有 `assesses.note` 依据 + 列入展示面不可选清单」；`rejected_in` 归属校验移到 S5；新增偏离登记 **D8**，归属 ADR-design-009。§3.5 重写，明确「跨标识空间比较恒真、不得写入闸门」，并记录若未来要恢复需先落地 `selects` 边（另立 ADR） |
+| **B3** | 采用 critic 的**路径 B**（不改 schema）：G2 条件 4 改为「violated 候选须有 `assesses.note` 依据 + 列入展示面不可选清单」；`rejected_in` 归属校验移到 S5；新增偏离登记 **D8**，归属 ADR-design-009。§3.5 重写，明确「跨标识空间比较恒真、不得写入闸门」，并记录若未来要恢复需先落地 `selects` 边（另案（backlog：`selects` 边 ADR）） |
 | SF1 | S1 阶段表「允许创建」补 `options[].impact[]`，与 patch 协议写集一致 |
 | SF2 | 条数统一为 7：D2、AC3、§3.4 全部改为七条；D2 增记条件 4 偏离 |
 | SF3 | `gate_decision` 增 `confirmed_conflicts[]`，并注明必填理由（否则无法区分知情确认与普通 approve） |

@@ -1,5 +1,13 @@
 # roadmap
 
+## Phase Skeleton
+
+| Phase | Theme | Status | Started | Done |
+|---|---|---|---|---|
+| phase-1 | design-e2e | active | 2026-12-10 | — |
+
+## Change 表
+
 | change | 范围 | 状态 | 进入条件 |
 |---|---|---|---|
 | `design-adr012-data-ownership` | ADR-design-012 落地：`OPTION` 增必填 `data_ownership`（schema 增量）+ **8 份图 / 24 个 OPTION** 补齐 + **首次建立** `compiler/fixtures/SHA256SUMS` + 同批重算 2 份 plan 夹具的 `design_hash` | **已归档**（2026-12-15，归档包 `openspec/changes/archive/2026-12-15-design-adr012-data-ownership/`；commit `66befd0`；守卫 39 项绿、`sha256sum -c` 6/6、D5 语义差分 8/8、沙箱回归 71/71 绿）。⚠️ **D7 判红**：红因 = 三份反例图**自始** schema 拦截（既存缺陷 ⇒ 判别力为零）⇒ **载体本身已落地**，**门禁演示断言的修复**待 **BL-5** |
@@ -29,7 +37,7 @@ design-adr012-data-ownership  →  design-projection-hardening  →  design-adr0
 ⇒ ⇒ **BL-3 的解法（修订）**：「同批」的锚点 = **该 change 自己造成的失效**，但**只对输入侧级联成立**；输出侧级联的锚点是「**载体已落地**」⇒ **不得并入「同批」**。
 ⇒ ⇒ **哪一段顺序是硬的**：「change A 早于 change 0」（`ADR-003` AC7 / AC7′）与「012 早于 change 0」（`ADR-010` **AC1(b)** 的路径集相等 + 既有节点字段差异集为空）是硬的；**012 与 change A 之间的相对次序未被任何 AC 约束** ⇒ 不得当作硬约束。「change 0 早于关闭提交」由 `ADR-003` AC3 + `ADR-011` **AC8** 第 2 条共同约束。
 
-⚠️ **stale 窗口（BL-6）当前开启**：起点 = `66befd0`（源图被改），终点 = 关闭提交。窗口期间 60 份交付包与源图失配，**这不是故障、是登记在案的窗口态**；关闭提交的判据见 `ADR-011` AC8 与 `compiler/tests/test_landing_order.py::DeliveryFreshnessTest`。
+✅ **stale 窗口（BL-6）已关闭（2026-12-14）**：起点 = `66befd0`（源图被改），关闭提交 = `09f3f40`（60 份交付包重投影；详情见下方 **BL-6** 行）。关闭判据见 `ADR-011` AC8 与 `compiler/tests/test_landing_order.py::DeliveryFreshnessTest`。
 
 **为什么是这个顺序**（两条硬判据交叉得出）：
 
@@ -62,7 +70,7 @@ design-adr012-data-ownership  →  design-projection-hardening  →  design-adr0
 **已解除（2026-12-13）**。历史：`design-projection-hardening` 曾为 **blocked**，原因不是技术不确定，而是**同一决策存在两份互斥的落点口径**：旧 proposal 写「就地改参考树、可立即开工」，新 ADR-011 写「域实现留原处但 E2E 运行时落 `compiler/`」。两条路线同时合法会导致第一个 commit 就写错目录。
 
 **完成度**：§6 的 **10 项全部完成** —— architect 侧 **6 项**（ADR-001 / ADR-003 / projections.md / stage-validation.md / patch-protocol.md / 共享谓词真源）、planner 侧 **3 项**（本文件、`improvement`、`design-projection-hardening/proposal.md`）、builder 侧 **1 项**（根目录 `.gitignore`，commit `5fd5b3a`）✅。
-⇒ ⇒ **`ADR-design-011` 已转 `Accepted`**（2026-12-13）⇒ 门禁**已解除**，`design-projection-hardening` **可开工**（实施计划：`.rddf/plans/design-projection-hardening.md`）。⚠️ ADR-011 §6 的 `.gitignore` 行原写「（仓库根，**当前不存在**）」，已按事实改为「**已存在**」（该行是**完成度标记**，非决策内容）。
+⇒ ⇒ **`ADR-design-011` 已转 `Accepted`**（2026-12-13）⇒ 门禁**已解除**，`design-projection-hardening` **已归档**（原实施计划 `.rddf/plans/design-projection-hardening.md` 已随归档清理）。⚠️ ADR-011 §6 的 `.gitignore` 行原写「（仓库根，**当前不存在**）」，已按事实改为「**已存在**」（该行是**完成度标记**，非决策内容）。
 
 ## backlog（登记项，来源 `ADR-design-012` §5 / critic 复审 SF5）
 
@@ -100,3 +108,15 @@ design-adr012-data-ownership  →  design-projection-hardening  →  design-adr0
   - **008**（闸门披露）决定条件 6 的 (b) 半边；**010**（选择载体）是 change 0 的内容；**012**（数据归属载体）是 change `design-adr012-data-ownership` 的内容（**已实施**）；**011**（目录边界）的 §6 清单是 change A 的开工门禁（**10 项已全部完成 ⇒ 只差 Status 转换**）。
 - ⚠️ **003 / 008 维持「不推进 Status」；010 已转 `Accepted`（2026-12-14）**：003 / 008 仍按「不用加审轮次收敛、用落地红灯判分」的方针（003：oracle 2 + critic 3，额度已尽）。**010 已按用户批准开定向轮**（oracle 第 2 轮 + critic 第 4 轮，两轮均 `REJECT`）⇒ 该方针在 010 上被「用户显式批准开轮」替换：BL-1 / BL-2 / BL-8 的判据缺陷已在 010 第 5 版写死，但 010 的签批判据 S1–S4 仍有两道门（BL-9 + §8 planner 行的状态标记）⇒ **（2026-12-14 更新）010 已转 `Accepted`、change 0 已实施**（`c4fe6d2` + `09f3f40`）、change A 亦已实施 ⇒ 本段关于「010 仍为 `Draft` / change 0 与 change A 维持 `blocked`」的表述**已过期**，仅留作追溯。其条款在各自 `Accepted` 前只按 improvement 的降级口径引用的口径**仍然有效**（历史登记）。
   - ✅ **011 已转 `Accepted`（2026-12-13）**：其 §6 清单**10 项全部完成**，且 **BL-4 的 AC8 归属冲突**已按用户批准开轮裁决（oracle 第 3 轮 `APPROVE` → critic 第 4 轮 `REJECT`（1 BLOCKER）→ 复审 `APPROVE_WITH_CONDITIONS` / `mergeable: yes`，零 BLOCKER）。**转 Accepted 的依据** = 其 §6 与 AC7 的十项完成 + 审稿闭合，**不适用**「真实模型垂直切片」（该条是 `ADR-001` 自身的自指签批判据，且 oracle 的裁定范围为 ADR-001/003/009；否则 change A → 垂直切片 → Accepted → change A 成环）。
+<!-- AUTO-INDEX -->
+
+## Fragment Index (auto-generated)
+
+### Phases
+- `phase-1` — design-e2e
+
+### Features
+- `feat-design-e2e-runtime` — design-e2e-runtime (refs: phase-1)
+
+### Objectives
+- _(none)_

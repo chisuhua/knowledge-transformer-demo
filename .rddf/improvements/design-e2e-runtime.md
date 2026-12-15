@@ -40,7 +40,7 @@ type: feature
 **Out Scope**:
 
 - （**登记项**）以下条目**只登记、不在本 change 裁决**。
-- 插件 / 技能包的**交付规格**（另立交付规格 ADR）；**异构口径与 run 级聚合口径**（ADR-006）；`created_at` 与派生哈希的**规范化重放规则**（ADR-004）；**落盘命名空间**（ADR-007）。
+- 插件 / 技能包的**交付规格**（另案（backlog：交付规格 ADR））；**异构口径与 run 级聚合口径**（另案（backlog：ADR-006））；`created_at` 与派生哈希的**规范化重放规则**（另案（backlog：ADR-004））；**落盘命名空间**（另案（backlog：ADR-007））。
 - **BL-17**（值层题 `chosen ∉ options[].option_id` ⇒ P1 恒空且无判据拦）与 **BL-18**（① 的空串占位清单含内核无权写的三字段）：**只登记，不裁决**。
 - ADR-002 自身从 `Proposed` 转 `Accepted` 的**判定权**：本 change **不代判**；其转 `Accepted` 的硬前置（至少一条 A 后端真实 run）已按用户 2026-12-15 裁决**拆出为独立取证项**（roadmap **BL-19**），不在本 change 的 AC 上。
 - `design-gate-machine`（G1/G2 状态机）与 `design-e2e-vertical-slice`：下游 change。
