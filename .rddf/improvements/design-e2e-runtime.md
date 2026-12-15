@@ -4,7 +4,7 @@ priority: P1
 phase: runtime
 category: core-impl
 type: feature
-状态: pending
+状态: "✅ **已完成并归档**（2026-12-15 归档） · 原记录：pending"
 优先级: P1
 主题: design-e2e-runtime
 依赖: ADR-design-001, ADR-design-002, ADR-design-008, ADR-design-010, ADR-design-011
