@@ -23,7 +23,9 @@
 4. **判定实体在域实现**：I0–I14 / `validate_stage` 与 P1/P2/P3/P5 fail-closed 全部在 `workflow-transformer/design/`；`compiler/` 只调用。
 5. **不复制谓词**：`docs/architecture/design-e2e-predicates.md` 是**全部机判谓词的唯一真源**（P1–P9）。`compiler/**` 里的任何代码**不得**复制谓词定义；`domains/design/` 里也**不得**存谓词的第二份表达。
 
-## 本目录当前状态（2026-12-13）
+## 本目录当前状态（2026-12-15）
 
-骨架已建立，**实现尚未落地**：`kernel/` 与 `domains/design/` 只有边界说明与声明式配置；`tests/` 只有**守卫**（落点边界 / 谓词真源 / 文档一致性），没有 e2e 编排测试。
+骨架已建立，**运行时已部分落地**：change `design-e2e-runtime` 落下了 `kernel/` 的运行时（台账与重放 / 错误码 / 能力探测 / 隔离哨兵 / patch 鉴权 / run 编排 / 两个后端适配层）与 `domains/design/role_read_allowlist.json`（读集 allowlist 真源），`tests/` 也从**只有守卫**变成守卫 + 运行时判据。
+
+⚠️ **仍未落地**：G1/G2 状态机（`kernel/gate_machine.py`）归 change `design-gate-machine`；真实宿主会话的一次 E2E run 归 change `design-e2e-vertical-slice`。
 落地的第一个 change = `design-adr012-data-ownership`（schema 增量 + 全部图补字段 + 建立 `compiler/fixtures/SHA256SUMS` 基线）。

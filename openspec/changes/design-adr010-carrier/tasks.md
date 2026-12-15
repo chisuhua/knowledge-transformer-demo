@@ -65,7 +65,7 @@ git diff-tree --no-commit-id --name-status -r 09f3f40            → 60 个交�
 | **AC-C0-2 的可执行化**（派生规则的实现 + 对夹具逐字节断言 = `ADR-010` **AC5**） | `design-e2e-runtime` | ⚠️ 本次发现 `ADR-010` §2 的 `difference` 规则有**两处未写死**：集合元素的**连接符**、**`+` / `-` 各装哪一侧**（本次按「`, "` 连接 / 相对推荐项的集合差，+ = 本候选多出的、- = 本候选缺少的」落地）⇒ 内核实现前应先由 architect 补齐，否则夹具与实现必然漂移 |
 | **AC-C0-5 / AC-C0-6** | `design-gate-machine` | I12 / I13 执行 + 选择期阻断 |
 | 条件化写集（`role_write_allowlist.json` 的 `conditional_grants`）的**域实现** | `design-e2e-runtime` | 本 change 只登记**数据形状** |
-| **BL-12**（P1 真源 `o = c.options[c.chosen]` 是 bug） | architect（真源修正） | `design-gate-machine` 的 I13 实现会照抄它 ⇒ 建议在 runtime 立项同批修 |
+| ~~**BL-12**（P1 真源按 `chosen` 当下标取值，是 bug）~~ | **✅ 已修（2026-12-15，architect 批次；commit `ebc6535`）** | 真源 P1 改为「按 `option_id == chosen` 匹配」；引用方记法同步（ADR-008 §4 / AC5）；守卫 **G-j** 的**规格**已写（实现见 change `design-e2e-runtime`）。留痕：`.rddf/reviews/bl16-bl12-truth-source.md` |
 | **BL-13 / BL-14**（值层题 `info_snapshot_hash` / C 类字段无内容判据） | architect（ADR-008 侧） | 可合并进 `design-gate-machine` |
 | **R3 / R5 / BL-10** | planner / architect | 纯文本同步与守卫覆盖缺口 |
 | 投影器确定性缺陷 | **已修**（`abadd36`） | 记录见 `.rddf/reviews/design-adr010-carrier-discovery.md`；建议在 roadmap 登记一行，避免只存在于评审台账 |

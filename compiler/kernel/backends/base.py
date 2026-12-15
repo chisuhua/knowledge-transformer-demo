@@ -1,0 +1,61 @@
+"""后端适配器协议（维度无关：不得出现 design 域词汇）。
+
+⚠️ **一次角色调用 = 一个 fresh session**（ADR-002 §4.1）：重试是新 call ⇒ 新 session。
+⚠️ `call_tool` 的返回形状固定为 `{"refused": bool, "reason": str}` —— 探测要区分
+「宿主按策略拒绝了这次调用」与「宿主根本没有这个能力」（后者**不得**当成拒绝，
+否则探测就是自证）。
+"""
+from __future__ import annotations
+
+
+class BackendSession:
+    """一次角色调用对应的一个会话。"""
+
+    def __init__(self, session_id: str):
+        self.session_id = session_id
+
+    def feed(self, fragments) -> None:
+        """投喂上下文片段（allowlist 范围）。"""
+        raise NotImplementedError
+
+    def collect_patch(self) -> str:
+        """取回本会话产出的 patch 文本。"""
+        raise NotImplementedError
+
+    def restrict_tools(self, names) -> None:
+        """按会话禁用工具（事前阻断，不是事后检测）。"""
+        raise NotImplementedError
+
+    def observe_provider_model(self) -> tuple:
+        """观测本会话真实使用的 provider / model。"""
+        raise NotImplementedError
+
+    def request_body(self) -> dict:
+        """本会话发出的请求体（可判的隔离观察面）。"""
+        raise NotImplementedError
+
+    def tool_trace(self) -> list:
+        """本会话的工具轨迹。"""
+        raise NotImplementedError
+
+    def call_tool(self, name: str) -> dict:
+        """尝试调用一个工具（探测的负控用）。
+
+        返回 `{"refused": bool, "reason": str}`：`refused=True` **只**在宿主明确
+        拒绝了这次调用时成立。
+        """
+        raise NotImplementedError
+
+
+class Backend:
+    """一个执行后端。"""
+
+    backend_id = "abstract"
+
+    def start_session(self) -> BackendSession:
+        """开出一个 fresh 会话并返回它。"""
+        raise NotImplementedError
+
+    def probe_capabilities(self) -> dict:
+        """宿主自报的附加能力（**不能**替代 `kernel/probe.py` 的行为化探测）。"""
+        raise NotImplementedError
