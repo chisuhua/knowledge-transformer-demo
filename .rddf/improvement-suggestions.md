@@ -5,3 +5,4 @@
 
 | 提案 | 优先级 | 来源 | 日期 |
 |---|---|---|---|
+| [compiler-prompt-layer](improvements/compiler-prompt-layer.md) | P1 | ADR-compiler-001（Prompt 统一制品层） | 2026-12-17 |
