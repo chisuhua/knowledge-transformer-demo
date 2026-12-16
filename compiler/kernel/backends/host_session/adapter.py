@@ -111,7 +111,25 @@ class HostSession(BackendSession):
         self._trace.append({"restricted": list(names)})
 
     def observe_provider_model(self) -> tuple:
-        """宿主未暴露逐会话的 provider / model ⇒ 如实报 `unknown`。"""
+        """从最后一条 assistant 消息的 `model` 字段观测真实 provider / model。
+
+        尚无 assistant 回复 / 响应缺 model ⇒ 如实报 `unknown`（不得伪造）。
+        """
+        try:
+            data = _json_from_proc(self._run([
+                "api", "get", "/api/session/%s/message" % self.session_id,
+                "--param", "order=desc", "--param", "limit=1",
+            ]))
+        except Exception:
+            return ("unknown", "unknown")
+        for item in data.get("data") or []:
+            if item.get("type") != "assistant":
+                continue
+            model = item.get("model") or {}
+            provider_id = model.get("providerID") or ""
+            model_id = model.get("id") or ""
+            if provider_id and model_id:
+                return (provider_id, model_id)
         return ("unknown", "unknown")
 
     def request_body(self) -> dict:

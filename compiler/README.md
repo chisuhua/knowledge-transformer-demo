@@ -29,3 +29,21 @@
 
 ⚠️ **仍未落地**：G1/G2 状态机（`kernel/gate_machine.py`）归 change `design-gate-machine`；真实宿主会话的一次 E2E run 归 change `design-e2e-vertical-slice`。
 落地的第一个 change = `design-adr012-data-ownership`（schema 增量 + 全部图补字段 + 建立 `compiler/fixtures/SHA256SUMS` 基线）。
+
+## 真 E2E 测试（live）
+
+`compiler/tests/live_e2e_test.py` 含两个显式运行的 live 测试（文件名**不以 `test_` 开头** ⇒ 不进入默认 `unittest discover`）：
+
+```bash
+# 第一个真 E2E：requirement → 真实 host-session 模型 → patch(ops) → 域校验 → 产物落盘
+python3 compiler/tests/live_e2e_test.py -v -k HostSession
+
+# llm-api 后端真实 HTTP run（需 E2E_LLM_* 环境变量；缺环境变量/provider 不可用 ⇒ fail，不得 skip）
+E2E_LLM_ENDPOINT=https://.../v1/chat/completions \
+E2E_LLM_API_KEY=... E2E_LLM_PROVIDER=... E2E_LLM_MODEL=... \
+  python3 compiler/tests/live_e2e_test.py -v -k LlmApi
+```
+
+- HostSession 测试：只注入 requirement；真实 fresh host session 产 JSON patch；原子应用并写 `patch_applied` 台账；跑 `validate.py` / `project.py` / `check_artifacts.py`；断言最终 artifact 内容来自模型 patch。验证失败会带错误反馈换新 session 重试。
+- 产物落 `compiler/runs/<run_id>/`（含 `graph.json` / `events.jsonl` / `raw/` / `artifacts/`，gitignore）。
+- ⚠️ HostSession 测试**直接调用 host-session 适配层**，不经过 `runner.run()` 的准入探测：P-2 仍是开放项（`role_calls_isolated=False` ⇒ `undecidable`，见 ADR-002 §4.4 / BL-19），本测试不声称默认后端已通过 P-2 准入。

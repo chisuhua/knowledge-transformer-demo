@@ -171,6 +171,27 @@ class HostSessionAdapterTest(unittest.TestCase):
         with self.assertRaises(BackendUnavailable):
             session.collect_patch()
 
+    def test_observe_provider_model_reads_assistant_message_model(self):
+        def fake_runner(args, **kw):
+            joined = " ".join(args)
+            if "/message" in joined:
+                return _FakeProc(stdout=json.dumps({"data": [
+                    {"type": "idle"},
+                    {"type": "assistant",
+                     "model": {"providerID": "prov-a", "id": "mod-b"},
+                     "content": [{"type": "text", "text": "ok"}]},
+                ]}))
+            raise AssertionError(joined)
+
+        session = HostSession("ses-1", runner=fake_runner)
+        self.assertEqual(("prov-a", "mod-b"), session.observe_provider_model())
+
+    def test_observe_provider_model_is_unknown_without_assistant_model(self):
+        session = HostSession(
+            "ses-1", runner=lambda args, **kw: _FakeProc(
+                stdout=json.dumps({"data": [{"type": "idle"}]})))
+        self.assertEqual(("unknown", "unknown"), session.observe_provider_model())
+
 
 class _FakeResponse:
     def __init__(self, payload):
@@ -215,6 +236,25 @@ class LlmApiCollectPatchTest(unittest.TestCase):
             opener=lambda request, *a, **kw: _FakeResponse({"choices": []}))
         with self.assertRaises(BackendUnavailable):
             session.collect_patch()
+
+    def test_collect_patch_sends_bearer_auth_only_when_api_key_set(self):
+        seen = []
+
+        def fake_opener(request, *a, **kw):
+            seen.append(dict(request.header_items()))
+            return _FakeResponse({"choices": [{"message": {"content": "ok"}}]})
+
+        session = LlmApiSession("api-1", endpoint="http://example.invalid/v1",
+                                provider="p", model="m", api_key="sk-test",
+                                opener=fake_opener)
+        session.feed(["ctx"])
+        self.assertEqual("ok", session.collect_patch())
+        self.assertEqual("Bearer sk-test", seen[0].get("Authorization"))
+
+        session = LlmApiSession("api-2", endpoint="http://example.invalid/v1",
+                                opener=fake_opener)
+        self.assertEqual("ok", session.collect_patch())
+        self.assertNotIn("Authorization", seen[1])
 
 
 if __name__ == "__main__":

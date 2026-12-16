@@ -17,11 +17,14 @@ class LlmApiSession(BackendSession):
     """一次 LLM API 调用对应的会话句柄。"""
 
     def __init__(self, session_id: str, endpoint: str = "", provider: str = "unknown",
-                 model: str = "unknown", opener=urllib.request.urlopen):
+                 model: str = "unknown", api_key: str = "", timeout: float = 60,
+                 opener=urllib.request.urlopen):
         super().__init__(session_id)
         self._endpoint = endpoint
         self._provider = provider
         self._model = model
+        self._api_key = api_key
+        self._timeout = timeout
         self._opener = opener
         self._fragments = []
         self._trace = []
@@ -38,11 +41,14 @@ class LlmApiSession(BackendSession):
             "messages": [{"role": "user",
                           "content": "\n".join(str(f) for f in self._fragments)}],
         }
+        headers = {"Content-Type": "application/json"}
+        if self._api_key:
+            headers["Authorization"] = "Bearer %s" % self._api_key
         request = urllib.request.Request(
             self._endpoint, data=json.dumps(body).encode("utf-8"),
-            headers={"Content-Type": "application/json"}, method="POST",
+            headers=headers, method="POST",
         )
-        with self._opener(request) as response:
+        with self._opener(request, timeout=self._timeout) as response:
             raw = response.read().decode("utf-8")
         try:
             data = json.loads(raw)
@@ -87,10 +93,13 @@ class LlmApiBackend(Backend):
     #: B 后端无能力探测（ADR-002 AC-B6：P-1…P-6 为 A 后端专属）
     capability_probe_applicable = False
 
-    def __init__(self, endpoint: str = "", provider: str = "unknown", model: str = "unknown"):
+    def __init__(self, endpoint: str = "", provider: str = "unknown", model: str = "unknown",
+                 api_key: str = "", timeout: float = 60):
         self._endpoint = endpoint
         self._provider = provider
         self._model = model
+        self._api_key = api_key
+        self._timeout = timeout
 
     def start_session(self) -> LlmApiSession:
         return LlmApiSession(
@@ -98,6 +107,8 @@ class LlmApiBackend(Backend):
             endpoint=self._endpoint,
             provider=self._provider,
             model=self._model,
+            api_key=self._api_key,
+            timeout=self._timeout,
         )
 
     def concurrency_fact(self) -> dict:
