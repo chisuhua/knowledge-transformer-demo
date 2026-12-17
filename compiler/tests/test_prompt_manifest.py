@@ -51,8 +51,11 @@ def lockfile_history_violations(repo_root, lock_rel: str) -> list:
     """
     repo_root = pathlib.Path(repo_root)
     out = subprocess.run(["git", "log", "--format=%H", "--", lock_rel],
-                         cwd=str(repo_root), capture_output=True, text=True, check=True)
+                         cwd=str(repo_root), capture_output=True, text=True)
     current = _lock_entries_of(json.loads((repo_root / lock_rel).read_text(encoding="utf-8")))
+    if out.returncode != 0:
+        # no commits / shallow without history: fail-closed
+        return [f"<no-history>:{lock_rel}"]
     shas = [ln.strip() for ln in out.stdout.splitlines() if ln.strip()]
     if not shas:
         # 无历史基线：若文件存在则视为未建立基线（fail-closed）
