@@ -1,0 +1,29 @@
+{
+  "schema": "prompt-domain-manifest-v1",
+  "scenarios": [
+    {
+      "scenario_id": "exec-implementer-draft",
+      "domain": "exec",
+      "stage": "S1",
+      "role": "implementer",
+      "variant": "default",
+      "status": "draft",
+      "version": 1,
+      "meta_vars": [
+        "stage",
+        "role"
+      ],
+      "layers": {
+        "role": {
+          "path": "templates/role.md",
+          "sha256": "sha256:248b2ffcb851badc15c29b85f5107397361effbd22ec6902f434acdfe9da435d"
+        },
+        "task": {
+          "path": "templates/task.md",
+          "sha256": "sha256:1739e22153daa3fc944fd77b6aa10812ae23318d296e67f5b0d881cd0199caaa"
+        }
+      },
+      "content_hash": "sha256:5245e46600ad7ca91b8d65b59460305053a492a6155b4aad949354528c6cf57b"
+    }
+  ]
+}

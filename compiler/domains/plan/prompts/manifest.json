@@ -1,0 +1,29 @@
+{
+  "schema": "prompt-domain-manifest-v1",
+  "scenarios": [
+    {
+      "scenario_id": "plan-decomposer-draft",
+      "domain": "plan",
+      "stage": "S1",
+      "role": "decomposer",
+      "variant": "default",
+      "status": "draft",
+      "version": 1,
+      "meta_vars": [
+        "stage",
+        "role"
+      ],
+      "layers": {
+        "role": {
+          "path": "templates/role.md",
+          "sha256": "sha256:2b864dce1b301ac616c069a2c87c69a8acfa211d864408d7d87158569f2d98b6"
+        },
+        "task": {
+          "path": "templates/task.md",
+          "sha256": "sha256:19f4d4243c788e347b9fa32e10ca2481170af1599772b30672946d520c4777ae"
+        }
+      },
+      "content_hash": "sha256:60e8b4d405affe7f982d5d673ab6650fe4caf834e15f42cbac7e8af9e3e7ae8b"
+    }
+  ]
+}

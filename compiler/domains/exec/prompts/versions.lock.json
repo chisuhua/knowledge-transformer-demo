@@ -1,0 +1,6 @@
+{
+  "schema": "prompt-domain-lock-v1",
+  "entries": {
+    "exec-implementer-draft@1": "sha256:5245e46600ad7ca91b8d65b59460305053a492a6155b4aad949354528c6cf57b"
+  }
+}

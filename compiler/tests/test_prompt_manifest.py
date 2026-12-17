@@ -45,13 +45,20 @@ def _lock_entries_of(lock: dict) -> dict:
 
 
 def lockfile_history_violations(repo_root, lock_rel: str) -> list:
-    """提交历史基线守卫（tests 侧：运行时不 shell out，遵守 AC-B5 宿主白名单）。"""
+    """提交历史基线守卫（tests 侧：运行时不 shell out，遵守 AC-B5 宿主白名单）。
+
+    R7(compiler-prompt-domain-rollout): 未跟踪/无历史 lockfile 不得空通过（新建 lockfile 会踩中）。
+    """
     repo_root = pathlib.Path(repo_root)
     out = subprocess.run(["git", "log", "--format=%H", "--", lock_rel],
                          cwd=str(repo_root), capture_output=True, text=True, check=True)
     current = _lock_entries_of(json.loads((repo_root / lock_rel).read_text(encoding="utf-8")))
+    shas = [ln.strip() for ln in out.stdout.splitlines() if ln.strip()]
+    if not shas:
+        # 无历史基线：若文件存在则视为未建立基线（fail-closed）
+        return [f"<no-history>:{lock_rel}"]
     violations = []
-    for sha in [ln.strip() for ln in out.stdout.splitlines() if ln.strip()]:
+    for sha in shas:
         blob = subprocess.run(["git", "show", f"{sha}:{lock_rel}"], cwd=str(repo_root),
                               capture_output=True, text=True, check=True).stdout
         old = _lock_entries_of(json.loads(blob))
