@@ -1,0 +1,9 @@
+{
+  "schema": "prompt-kernel-lock-v1",
+  "protocol": {
+    "1": "sha256:02be51b60066a9ee64b4fa1eb46aabc68fe1daca262ba1d8d7c6b3f688ccf21d"
+  },
+  "renderer": {
+    "1": "sha256:8d4aafdcd05106d4d52ab922e2736a8c4bf24b80476d8ef6432b328497af6663"
+  }
+}

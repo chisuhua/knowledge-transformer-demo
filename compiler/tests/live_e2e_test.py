@@ -52,6 +52,14 @@ if "kernel" not in sys.modules:
 
 from kernel.backends.host_session.adapter import HostSessionBackend  # noqa: E402
 from kernel.ledger import Ledger  # noqa: E402
+from kernel.prompt import (  # noqa: E402
+    canonical_json_bytes,
+    kernel_block_text,
+    load_kernel_manifest,
+    load_manifest,
+    load_template_blocks,
+    render_prompt,
+)
 from kernel.runner import RunOptions, run  # noqa: E402
 
 DESIGN_DIR = ROOT / "workflow-transformer" / "design"
@@ -182,66 +190,75 @@ def _node(graph: dict, node_id: str) -> dict:
     raise AssertionError("图内缺少节点 %s" % node_id)
 
 
-def _phase1_prompt(requirement: str) -> str:
-    return f"""你是设计编译器的 specifier 角色。仅根据原始需求生成 JSON patch ops（add_node/add_edge），不要调用工具，不要输出解释或代码围栏，只输出一个 JSON 对象 {{"ops":[...]}}。ops 每项只允许键 op 与 node（或 op 与 edge），禁止任何额外键；op 的取值只能是 add_node 或 add_edge，禁止 add 简写；必须完整输出全部节点与边，不要省略。
+def _structure_failures(errors) -> tuple:
+    """把既有错误行的文本转成 K3 用的结构化失败项（四键对象）。"""
+    items = []
+    for line in list(errors or [])[-8:]:
+        text = str(line)
+        if ": " in text:
+            code, reason = text.split(": ", 1)
+        elif "：" in text:
+            code, reason = text.split("：", 1)
+        else:
+            code, reason = "FAIL", text
+        items.append({"code": code, "target": "graph", "field": "", "reason": reason})
+    return tuple(items)
 
-原始需求：{requirement}
-内核已建 SH-001（唯一使用者）与 V-001（需求原文片段，attributed_to=SH-001），不要重复创建。
 
-只创建以下 2 个节点与 2 条边（字段必须完整且非空，文本简明）：
-1) {{"op":"add_node","node":{{"id":"N-001","type":"NEED","statement":"...","inference_basis":"...","confidence":"high","falsifier":"...","origin":"stated","subject":"SH-001"}}}}
-2) {{"op":"add_node","node":{{"id":"R-001","type":"REQ","statement":"...","kind":"functional","acceptance":["..."],"strength":"hard"}}}}
-3) {{"op":"add_edge","edge":{{"from":"V-001","to":"N-001","type":"expresses"}}}}
-4) {{"op":"add_edge","edge":{{"from":"N-001","to":"R-001","type":"refines"}}}}
-只输出 JSON。"""
+_FIXTURE_MANIFEST = ROOT / "compiler" / "tests" / "fixtures" / "prompts" / "manifest.json"
+_FIXTURE_MANIFEST_CACHE = {}
 
 
-def _phase2_prompt(requirement: str, graph: dict) -> str:
+def _fixture_entry(scenario_id: str) -> dict:
+    if "manifest" not in _FIXTURE_MANIFEST_CACHE:
+        _FIXTURE_MANIFEST_CACHE["manifest"] = load_manifest(_FIXTURE_MANIFEST)
+    manifest = _FIXTURE_MANIFEST_CACHE["manifest"]
+    for entry in manifest["scenarios"]:
+        if entry["scenario_id"] == scenario_id:
+            return entry
+    raise AssertionError("fixture scenario missing: %s" % scenario_id)
+
+
+def _render_fixture(scenario_id: str, k2_obj: dict, attempt: int = 1, errors=None):
+    entry = _fixture_entry(scenario_id)
+    kernel = load_kernel_manifest()
+    blocks = {"k1": kernel_block_text(kernel)}
+    blocks.update(load_template_blocks(_FIXTURE_MANIFEST.parent, entry))
+    call_meta = {"stage": entry["stage"], "role": entry["role"],
+                 "instance": "fixture-1", "variant": entry["variant"],
+                 "run_id": "fixture", "attempt": attempt}
+    return render_prompt(
+        entry=entry, call_meta=call_meta,
+        k2=canonical_json_bytes(k2_obj).decode("utf-8"),
+        k3=_structure_failures(errors), kernel=kernel, block_texts=blocks)
+
+
+def _phase1_prompt(requirement: str, attempt: int = 1, errors=None):
+    return _render_fixture("fixture-s1-specifier", {"requirement": requirement},
+                           attempt=attempt, errors=errors)
+
+
+def _phase2_prompt(requirement: str, graph: dict, attempt: int = 1, errors=None):
     need = _node(graph, "N-001")
     req = _node(graph, "R-001")
-    return f"""你是设计编译器的 driver / architect / evaluator 角色。仅根据原始需求与已有节点信息生成 JSON patch ops，不要调用工具，不要输出解释或代码围栏，只输出一个 JSON 对象 {{"ops":[...]}}。ops 每项只允许键 op 与 node（或 op 与 edge），禁止任何额外键；op 的取值只能是 add_node 或 add_edge，禁止 add 简写；必须完整输出全部节点与边，不要省略。
-
-原始需求：{requirement}
-已有节点：N-001 NEED = {need['statement']}；R-001 REQ = {req['statement']}；SH-001 唯一使用者。
-
-必须且只创建下列节点与边：
-1) DRIVER D-001: {{"id":"D-001","type":"DRIVER","kind":"constraint","metric":"...","target":"...","weight":0.9,"source_ref":"R-001","measurement":{{"method":"...","verifiable":true}}}}
-2) OPTION O-001: {{"id":"O-001","type":"OPTION","instance":"A","style":"...","decomposition":["..."],"mechanisms":["..."],"costs":["..."],"data_ownership":["..."]}}（data_ownership 必须是字符串数组，不能是字符串）
-3) OPTION O-002: {{"id":"O-002","type":"OPTION","instance":"B","style":"...","decomposition":["..."],"mechanisms":["..."],"costs":["..."],"data_ownership":["..."]}}（data_ownership 必须是字符串数组，不能是字符串）
-4) CHOICE C-001: {{"id":"C-001","type":"CHOICE","question":"...","options":[{{"option_id":"O-001","label":"...","consequence":"...","difference":"..."}},{{"option_id":"O-002","label":"...","consequence":"...","difference":"..."}}],"deadline_stage":"GATE2","default_if_silent":"O-001","status":"user_chosen","chosen":"O-001","decider":"SH-001","beneficiary":"SH-001","recommendation":{{"option":"O-001","reason":"...","flip_condition":"..."}}}}
-5) 边 {{"op":"add_edge","edge":{{"from":"R-001","to":"D-001","type":"derives"}}}}
-6) 边 {{"op":"add_edge","edge":{{"from":"O-001","to":"N-001","type":"serves","how":"至少四字"}}}}
-7) 边 {{"op":"add_edge","edge":{{"from":"O-002","to":"N-001","type":"serves","how":"至少四字"}}}}
-8) 边 {{"op":"add_edge","edge":{{"from":"O-001","to":"D-001","type":"claims","impact":"satisfied"}}}}
-9) 边 {{"op":"add_edge","edge":{{"from":"O-002","to":"D-001","type":"claims","impact":"neutral"}}}}
-10) 边 {{"op":"add_edge","edge":{{"from":"D-001","to":"O-001","type":"assesses","impact":"satisfied"}}}}
-11) 边 {{"op":"add_edge","edge":{{"from":"D-001","to":"O-002","type":"assesses","impact":"neutral"}}}}
-边的字段只允许 from/to/type/impact/how。只输出 JSON。"""
+    return _render_fixture("fixture-s2-mixed", {
+        "requirement": requirement,
+        "need_statement": need["statement"],
+        "req_statement": req["statement"],
+    }, attempt=attempt, errors=errors)
 
 
-def _phase3_prompt(requirement: str, graph: dict) -> str:
+def _phase3_prompt(requirement: str, graph: dict, attempt: int = 1, errors=None):
     o1 = _node(graph, "O-001")
     o2 = _node(graph, "O-002")
     c1 = _node(graph, "C-001")
     reason = (c1.get("recommendation") or {}).get("reason", "")
-    return f"""你是设计编译器的 author 角色。仅根据原始需求与已选方案生成 JSON patch ops，不要调用工具，不要输出解释或代码围栏，只输出一个 JSON 对象 {{"ops":[...]}}。ops 每项只允许键 op 与 node（或 op 与 edge），禁止任何额外键；op 的取值只能是 add_node 或 add_edge，禁止 add 简写；必须完整输出全部节点与边，不要省略。
-
-原始需求：{requirement}
-已选架构方案：O-001（{o1.get('style', '')}）；被否方案：O-002（{o2.get('style', '')}）；推荐理由：{reason}
-
-必须且只创建下列节点与边：
-1) ADR A-001: {{"id":"A-001","type":"ADR","status":"accepted","context":"...","decision":"...","consequences":{{"positive":["..."],"negative":["..."],"tensions_resolved":[]}},"approved_by":"human"}}（negative 恰好 1 项）
-2) DESIGN DSN-001: {{"id":"DSN-001","type":"DESIGN","adr_ref":"A-001","approach":"...","decomposition":[{{"element_id":"E-001","name":"...","kind":"component","responsibility":"...","rationale":"至少八个字符的设计理由"}}],"design_invariants":["..."],"mitigations":[{{"consequence":"...","how":"至少六个字符的缓解方式"}}]}}（mitigations 恰好 1 项）
-3) ELEM E-001: {{"id":"E-001","type":"ELEM","name":"...","kind":"component","responsibility":"...","source_reqs":["R-001"]}}
-4) SCENARIO S-001: {{"id":"S-001","type":"SCENARIO","trigger":"...","steps":[{{"from":"SH-001","to":"E-001","action":"..."}}]}}
-5) MS M-001: {{"id":"M-001","type":"MS","deliverable":"...","depends_on":[],"verifies_reqs":["R-001"],"exit_criteria":"..."}}
-6) 边 {{"op":"add_edge","edge":{{"from":"O-001","to":"A-001","type":"selected_as"}}}}
-7) 边 {{"op":"add_edge","edge":{{"from":"O-002","to":"A-001","type":"rejected_in","note":"..."}}}}
-8) 边 {{"op":"add_edge","edge":{{"from":"A-001","to":"DSN-001","type":"specifies"}}}}
-9) 边 {{"op":"add_edge","edge":{{"from":"DSN-001","to":"E-001","type":"justifies"}}}}
-10) 边 {{"op":"add_edge","edge":{{"from":"E-001","to":"R-001","type":"realizes"}}}}
-11) 边 {{"op":"add_edge","edge":{{"from":"M-001","to":"R-001","type":"verifies"}}}}
-边的字段只允许 from/to/type/note。只输出 JSON。"""
+    return _render_fixture("fixture-s3-author", {
+        "requirement": requirement,
+        "chosen_option": "O-001", "chosen_style": o1.get("style", ""),
+        "rejected_option": "O-002", "rejected_style": o2.get("style", ""),
+        "recommendation_reason": reason,
+    }, attempt=attempt, errors=errors)
 
 
 class HostSessionRequirementToArtifactE2ETest(unittest.TestCase):
@@ -267,19 +284,17 @@ class HostSessionRequirementToArtifactE2ETest(unittest.TestCase):
     def _generate_phase(self, role, prompt_fn, graph, run_dir, raw_dir, ledger):
         errors = []
         for attempt in range(1, MAX_ATTEMPTS + 1):
-            prompt = prompt_fn(graph)
-            if errors:
-                prompt += (
-                    "\n\n上次输出未通过校验，错误如下：\n- " + "\n- ".join(errors[-8:]) +
-                    "\n请修正上述问题后重新完整输出 JSON。"
-                )
+            rendered = prompt_fn(graph, attempt, errors)
+            prompt = rendered.prompt
             sid, raw, provider, model = self._host_call(prompt)
             raw_name = "%s-%d.txt" % (role, attempt)
             (raw_dir / raw_name).write_text(raw, encoding="utf-8")
             ledger.append("model_called", backend="host-session", payload={
                 "session_id": sid, "provider": provider, "model": model,
                 "role": role,
-                "prompt_hash": sha256_text(prompt),
+                "prompt_hash": rendered.prompt_hash,
+                "prompt_ref": dict(rendered.prompt_ref),
+                "prompt_source": "active_default",
                 "raw_output_hash": sha256_text(raw),
                 "finish_reason": "stop",
                 "raw_ref": "raw/" + raw_name,
@@ -343,13 +358,16 @@ class HostSessionRequirementToArtifactE2ETest(unittest.TestCase):
 
         # 三个语义角色各一次真实 host-session 调用（失败带反馈重试，fresh session）
         graph = self._generate_phase(
-            "specifier", lambda g: _phase1_prompt(REQUIREMENT),
+            "specifier",
+            lambda g, attempt, errors: _phase1_prompt(REQUIREMENT, attempt, errors),
             graph, run_dir, raw_dir, ledger)
         graph = self._generate_phase(
-            "architect", lambda g: _phase2_prompt(REQUIREMENT, g),
+            "architect",
+            lambda g, attempt, errors: _phase2_prompt(REQUIREMENT, g, attempt, errors),
             graph, run_dir, raw_dir, ledger)
         graph = self._generate_phase(
-            "author", lambda g: _phase3_prompt(REQUIREMENT, g),
+            "author",
+            lambda g, attempt, errors: _phase3_prompt(REQUIREMENT, g, attempt, errors),
             graph, run_dir, raw_dir, ledger)
 
         graph_path = run_dir / "graph.json"

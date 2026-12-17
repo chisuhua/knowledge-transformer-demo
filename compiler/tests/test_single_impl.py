@@ -8,6 +8,8 @@
 """
 import ast
 import pathlib
+import re
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -22,6 +24,68 @@ DATA_DRIVEN_WHITELIST = {
     "compiler/kernel/gate_machine.py",
 }
 
+# ADR-compiler-001 窄例外：`compiler/kernel/prompt/` 对
+# `domains/<domain>/prompts/manifest.json` 的装载期配置校验（不产出域不变量/门禁判定）。
+DATA_DRIVEN_WHITELIST_PREFIXES = ("compiler/kernel/prompt/",)
+
+
+def _is_whitelisted(rel_path: str) -> bool:
+    return (rel_path in DATA_DRIVEN_WHITELIST
+            or rel_path.startswith(DATA_DRIVEN_WHITELIST_PREFIXES))
+
+
+# ADR-011 AC2(iii) 窄修订：domains/** 只允许 .json/.yaml；
+# 仅 domains/<domain>/prompts/** 额外允许 .md/.txt。
+DOMAIN_BASE_SUFFIXES = (".json", ".yaml")
+DOMAIN_PROMPT_SUFFIXES = (".md", ".txt")
+
+
+def check_prompt_vocabulary_text(text: str) -> list:
+    """扫一段文本（整词匹配）；含 `domains/` 的路径字面量行跳过（排除项）。"""
+    hits = []
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if "domains/" in line:
+            continue
+        for m in _PROMPT_TOKEN_RE.finditer(line):
+            hits.append((lineno, m.group(0)))
+    return hits
+
+
+def scan_prompt_vocabulary() -> list:
+    root = KERNEL / "prompt"
+    hits = []
+    if not root.exists():
+        return hits
+    for p in sorted(root.rglob("*")):
+        if not p.is_file() or "__pycache__" in p.parts or p.suffix == ".pyc":
+            continue
+        try:
+            text = p.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        for lineno, token in check_prompt_vocabulary_text(text):
+            hits.append(f"{rel(p)}:{lineno}:{token}")
+    return hits
+
+
+def scan_domain_extensions(root: pathlib.Path) -> list:
+    base = root / "compiler" / "domains"
+    offenders = []
+    if not base.exists():
+        return offenders
+    for p in sorted(base.rglob("*")):
+        if not p.is_file():
+            continue
+        rel_path = p.relative_to(root).as_posix()
+        parts = rel_path.split("/")
+        allowed = DOMAIN_BASE_SUFFIXES
+        if (len(parts) >= 5 and parts[0] == "compiler" and parts[1] == "domains"
+                and parts[3] == "prompts"):
+            allowed = allowed + DOMAIN_PROMPT_SUFFIXES
+        if p.suffix not in allowed:
+            offenders.append(rel_path)
+    return offenders
+
 # 不得被 import 的域实现模块（域实现的实现**全局只有一份**，在 workflow-transformer/design/）
 DOMAIN_MODULES = {
     "project", "validate", "check_artifacts", "ledger", "handoff",
@@ -32,6 +96,18 @@ DOMAIN_MODULES = {
 DESIGN_TOKENS = (
     "assesses", "CHOICE", "OPTION", "REQ", "DRIVER", "NEED", "ASSUME",
     "serves", "relaxes", "selected_as", "rejected_in", "info_snapshot_hash",
+)
+
+# 新语义词表守卫（ADR-compiler-001 AC1 / ADR-011 AC6 窄修订）：
+# 词表载体在 tests 侧；只扫 compiler/kernel/prompt/**；按标识符/整词匹配。
+PROMPT_SEMANTIC_TOKENS = DESIGN_TOKENS + (
+    "specifier", "driver", "architect", "evaluator", "author", "auditor",
+    "decomposer", "estimator", "reporter",
+)
+_PROMPT_TOKEN_RE = re.compile(
+    r"(?<![A-Za-z0-9_])(?:" + "|".join(
+        re.escape(t) for t in sorted(PROMPT_SEMANTIC_TOKENS, key=len, reverse=True)
+    ) + r")(?![A-Za-z0-9_])"
 )
 
 _BOOLISH = (ast.Compare, ast.BoolOp, ast.UnaryOp, ast.Constant, ast.Name, ast.Attribute, ast.Call)
@@ -184,14 +260,48 @@ class SingleImplBoundaryTest(unittest.TestCase):
         self.assertEqual([], offenders)
 
     def test_iii_no_py_under_domains(self):
-        # 平铺规则：compiler/domains/** 下不得存在任何 .py（ADR-011 AC2(iii)）
-        offenders = [rel(p) for p in iter_py(DOMAINS)]
-        self.assertEqual([], offenders)
+        # 平铺规则（ADR-011 AC2(iii) + ADR-compiler-001 窄修订）：
+        # domains/** 只允许 .json/.yaml；仅 domains/<domain>/prompts/** 额外允许 .md/.txt。
+        self.assertEqual([], scan_domain_extensions(ROOT))
+        self.assertEqual([], [rel(p) for p in iter_py(DOMAINS)])
+
+    def test_iii_domains_extension_whitelist_selfcheck(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+
+            def mk(rel_path):
+                p = root / rel_path
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text("x", encoding="utf-8")
+
+            mk("compiler/domains/design/x.txt")
+            mk("compiler/domains/design/prompts/x.md")
+            mk("compiler/domains/design/prompts/x.py")
+            mk("compiler/domains/design/x.yaml")
+            offenders = scan_domain_extensions(root)
+            self.assertIn("compiler/domains/design/x.txt", offenders)
+            self.assertIn("compiler/domains/design/prompts/x.py", offenders)
+            self.assertNotIn("compiler/domains/design/prompts/x.md", offenders)
+            self.assertNotIn("compiler/domains/design/x.yaml", offenders)
+
+    def test_iv_whitelist_narrow_exception(self):
+        self.assertTrue(_is_whitelisted("compiler/kernel/prompt/manifest.py"))
+        self.assertFalse(_is_whitelisted("compiler/kernel/other.py"))
+
+    def test_prompt_vocabulary_scan_is_clean(self):
+        self.assertEqual([], scan_prompt_vocabulary())
+
+    def test_prompt_vocabulary_guard_selfcheck(self):
+        self.assertTrue(check_prompt_vocabulary_text("x = 'CHOICE'\n"))
+        self.assertTrue(check_prompt_vocabulary_text("role = 'architect'\n"))
+        self.assertFalse(check_prompt_vocabulary_text("p = '/proc/<pid>/status'\n"))
+        self.assertFalse(check_prompt_vocabulary_text(
+            "p = 'compiler/domains/<domain>/prompts/manifest.json'\n"))
 
     def test_iv_no_data_driven_judge_outside_whitelist(self):
         offenders = []
         for p in iter_py(COMPILER):
-            if rel(p) in DATA_DRIVEN_WHITELIST:
+            if _is_whitelisted(rel(p)):
                 continue
             if rel(p).startswith("compiler/tests/"):
                 continue  # 测试按定义会「读 domains 数据并断言」；它们不是运行时判定

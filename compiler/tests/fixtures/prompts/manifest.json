@@ -1,0 +1,68 @@
+{
+  "schema": "prompt-domain-manifest-v1",
+  "scenarios": [
+    {
+      "scenario_id": "fixture-s1-specifier",
+      "domain": "fixture",
+      "stage": "S1_SPEC_DRAFT",
+      "role": "specifier",
+      "variant": "default",
+      "status": "active",
+      "version": 1,
+      "meta_vars": [],
+      "layers": {
+        "role": {
+          "path": "templates/s1_specifier.role.md",
+          "sha256": "sha256:b88978f72d8ad326a09add6a51c49354f3cb8f4bed422bef0b09861cfafd0ff6"
+        },
+        "task": {
+          "path": "templates/s1_specifier.task.md",
+          "sha256": "sha256:cca7102f1dff57e2e6aab495ff58874a2bdc32f42192f8faf04e0616e603e3ae"
+        }
+      },
+      "content_hash": "sha256:4ce60fbc87a4418cdcb2ef8f3da41bdccf5223d25ffaac15ad626be5527f0656"
+    },
+    {
+      "scenario_id": "fixture-s2-mixed",
+      "domain": "fixture",
+      "stage": "S4_EVALUATE",
+      "role": "mixed",
+      "variant": "default",
+      "status": "active",
+      "version": 1,
+      "meta_vars": [],
+      "layers": {
+        "role": {
+          "path": "templates/s2_mixed.role.md",
+          "sha256": "sha256:43c944755a5bcfbe427192f97335b7197b999d08bed8f85b058e6b9ed71ce094"
+        },
+        "task": {
+          "path": "templates/s2_mixed.task.md",
+          "sha256": "sha256:4337dfd21799290d9b2da30b10450e36a35fa51c9344e3e623e2611c7bdbae23"
+        }
+      },
+      "content_hash": "sha256:f27bbc971d9615c1f6f2b67032b145f2a6f11993bb8f094515bb9de6a45951c1"
+    },
+    {
+      "scenario_id": "fixture-s3-author",
+      "domain": "fixture",
+      "stage": "S5_AUTHOR",
+      "role": "author",
+      "variant": "default",
+      "status": "active",
+      "version": 1,
+      "meta_vars": [],
+      "layers": {
+        "role": {
+          "path": "templates/s3_author.role.md",
+          "sha256": "sha256:ffaa02b63847d48a66fb9ae7e17b65841fb452b91e2b5d2373df5d987c2f4069"
+        },
+        "task": {
+          "path": "templates/s3_author.task.md",
+          "sha256": "sha256:12cad6934b555692760060f67e95183934a7e23a3807df68a82ac308b2afff53"
+        }
+      },
+      "content_hash": "sha256:cbc482a9ab4d337b32e4823d13d1e7f310ba5f305a948cfe96c5866f88b0d85b"
+    }
+  ]
+}

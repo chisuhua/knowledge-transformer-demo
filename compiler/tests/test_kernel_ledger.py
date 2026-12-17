@@ -54,6 +54,19 @@ class LedgerTest(unittest.TestCase):
         self.assertEqual("sha256:after", row["payload"]["graph_hash_after"])
         self.assertEqual([{"op": "set_field"}], row["payload"]["ops"])
 
+    def test_context_rendered_event_is_allowed(self):
+        """ADR-compiler-001 同步：只新增 `context_rendered`，既有事件一个不少。"""
+        self.assertIn("context_rendered", EVENT_NAMES)
+        for name in ("run_started", "model_called", "model_retry",
+                     "capability_probe", "isolation_canary", "patch_applied"):
+            self.assertIn(name, EVENT_NAMES)
+        self.ledger.append("context_rendered",
+                           payload={"stage": "S1", "role": "specifier", "attempt": 1,
+                                    "context_hash": "sha256:" + "0" * 64})
+        row = self.ledger.events()[0]
+        self.assertEqual("context_rendered", row["event"])
+        self.assertEqual("sha256:" + "0" * 64, row["payload"]["context_hash"])
+
     def test_backend_is_immutable_per_run(self):
         """ADR-002 §5：作用域 = run 级不可变。"""
         self.ledger.append("run_started", backend="host-session", backend_source="default")

@@ -11,20 +11,35 @@ from __future__ import annotations
 
 import hashlib
 import pathlib
+import re
 from dataclasses import dataclass, field
 
 from kernel.backends.registry import DEFAULT_BACKEND, resolve_backend
 from kernel.errors import KernelError
 from kernel.ledger import (
     EVENT_CAPABILITY_PROBE,
+    EVENT_CONTEXT_RENDERED,
     EVENT_MODEL_CALLED,
     EVENT_RUN_STARTED,
     Ledger,
 )
 from kernel.probe import fatal_failures, probe_capabilities
+from kernel.prompt import (
+    PromptCall,
+    PromptError,
+    kernel_block_text,
+    load_kernel_manifest,
+    load_runtime_manifest,
+    load_template_blocks,
+    render_prompt,
+    resolve_scenario_for_call,
+    runtime_manifest_paths,
+)
 
 #: 探测不过时的降级目标（备用实现）
 FALLBACK_BACKEND = "llm-api"
+
+_ROLE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
 def _probe_detail(backend, probes: dict) -> dict:
@@ -60,10 +75,64 @@ class RunOptions:
     fragments: list = field(default_factory=list)
     #: 透传给后端构造器的参数（如 llm-api 的 endpoint / provider / model）
     backend_kwargs: dict = field(default_factory=dict)
+    #: Prompt 制品层配置（`PromptCall | None`）；None ⇒ legacy `fragments` 路径
+    prompt: PromptCall | None = None
+
+
+def _find_domain_manifest(domain: str) -> pathlib.Path:
+    for path in runtime_manifest_paths():
+        if path.parent.parent.name == domain:
+            return path
+    raise PromptError("unknown domain manifest: " + str(domain), code="PROMPT_RESOLVE")
+
+
+def _prepare_prompt(options: RunOptions):
+    """渲染 prompt 并落快照；任何失败都抛 PromptError（在台账写入/开会话之前调用）。"""
+    call = options.prompt
+    if not isinstance(call, PromptCall):
+        raise PromptError("prompt option must be a PromptCall", code="PROMPT_RENDER")
+    role = call.role
+    attempt = call.attempt
+    if not isinstance(role, str) or not _ROLE_RE.match(role):
+        raise PromptError("role invalid", code="PROMPT_RENDER")
+    if not isinstance(attempt, int) or isinstance(attempt, bool) or attempt < 1:
+        raise PromptError("attempt invalid", code="PROMPT_RENDER")
+    if options.fragments:
+        raise PromptError("prompt mode must not pass fragments", code="PROMPT_RENDER")
+    path = _find_domain_manifest(call.domain)
+    load_runtime_manifest(path)
+    entry, prompt_source = resolve_scenario_for_call(path, call.scenario_id,
+                                                     version=call.version)
+    expected = (call.domain, call.stage, call.role, call.variant)
+    actual = (entry["domain"], entry["stage"], entry["role"], entry["variant"])
+    if expected != actual:
+        raise PromptError("binding key mismatch", code="PROMPT_RESOLVE")
+    kernel = load_kernel_manifest()
+    block_texts = {"k1": kernel_block_text(kernel)}
+    block_texts.update(load_template_blocks(path.parent, entry))
+    call_meta = {
+        "stage": call.stage, "role": call.role, "instance": call.instance,
+        "variant": call.variant, "run_id": options.run_id, "attempt": call.attempt,
+    }
+    result = render_prompt(entry=entry, call_meta=call_meta, k2=call.k2,
+                           k3=call.k3, kernel=kernel, block_texts=block_texts)
+    raw_dir = pathlib.Path(options.ledger_path).parent / "raw"
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    snapshot = raw_dir / f"{call.role}-{call.attempt}.prompt.txt"
+    tmp = snapshot.with_name(snapshot.name + ".tmp")
+    tmp.write_bytes(result.prompt.encode("utf-8"))
+    tmp.replace(snapshot)
+    return result, prompt_source
 
 
 def run(options: RunOptions) -> dict:
     """跑一次 run；返回 `{events, backend, backend_source, degraded, failed, reason?}`。"""
+    prompt_result = None
+    prompt_source = None
+    fragments = list(options.fragments)
+    if getattr(options, "prompt", None) is not None:
+        prompt_result, prompt_source = _prepare_prompt(options)
+        fragments = [prompt_result.prompt]
     ledger = Ledger(options.ledger_path, run_id=options.run_id)
     declared = options.backend
     source = "explicit" if declared else "default"
@@ -93,21 +162,32 @@ def run(options: RunOptions) -> dict:
         )
     ledger.append(EVENT_RUN_STARTED, backend=backend.backend_id,
                   backend_source=source, payload={})
+    if prompt_result is not None:
+        ledger.append(
+            EVENT_CONTEXT_RENDERED,
+            payload={
+                "stage": options.prompt.stage,
+                "role": options.prompt.role,
+                "attempt": options.prompt.attempt,
+                "context_hash": prompt_result.context_hash,
+            },
+        )
     session = backend.start_session()
-    session.feed(options.fragments)
+    session.feed(fragments)
     provider, model = session.observe_provider_model()
     # ⚠️ 只在**真实取回 patch 之后**才落 `model_called`（不得记入未发生的调用）
     patch_text = session.collect_patch()
-    ledger.append(
-        EVENT_MODEL_CALLED,
-        backend=backend.backend_id,
-        payload={
-            "session_id": session.session_id, "provider": provider, "model": model,
-            "raw_output_hash": "sha256:" + hashlib.sha256(
-                patch_text.encode("utf-8")).hexdigest(),
-        },
-    )
-    return {
+    model_payload = {
+        "session_id": session.session_id, "provider": provider, "model": model,
+        "raw_output_hash": "sha256:" + hashlib.sha256(
+            patch_text.encode("utf-8")).hexdigest(),
+    }
+    if prompt_result is not None:
+        model_payload["prompt_hash"] = prompt_result.prompt_hash
+        model_payload["prompt_ref"] = dict(prompt_result.prompt_ref)
+        model_payload["prompt_source"] = prompt_source
+    ledger.append(EVENT_MODEL_CALLED, backend=backend.backend_id, payload=model_payload)
+    result = {
         "events": ledger.events(),
         "backend": backend.backend_id,
         "backend_source": source,
@@ -115,6 +195,9 @@ def run(options: RunOptions) -> dict:
         "failed": False,
         "patch": patch_text,
     }
+    if prompt_result is not None:
+        result["prompt_hash"] = prompt_result.prompt_hash
+    return result
 
 
 def main(argv=None) -> int:

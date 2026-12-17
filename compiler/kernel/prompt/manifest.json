@@ -1,0 +1,9 @@
+{
+  "schema": "prompt-kernel-manifest-v1",
+  "protocol_version": 1,
+  "protocol_hash": "sha256:02be51b60066a9ee64b4fa1eb46aabc68fe1daca262ba1d8d7c6b3f688ccf21d",
+  "protocol_block": "assets/k1_protocol.txt",
+  "renderer_version": 1,
+  "renderer_hash": "sha256:8d4aafdcd05106d4d52ab922e2736a8c4bf24b80476d8ef6432b328497af6663",
+  "renderer_source": "renderer.py"
+}

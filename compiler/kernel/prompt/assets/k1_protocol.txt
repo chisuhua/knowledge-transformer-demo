@@ -1,0 +1,7 @@
+Output protocol (domain-neutral):
+Reply with a single JSON object and nothing else.
+The object must contain an "ops" array. Each item uses exactly one of these three op verbs:
+{"op": "add_node", "node": {...}}
+{"op": "add_edge", "edge": {...}}
+{"op": "set_field", "node": "...", "field": "...", "value": ...}
+No other op verb is allowed. Do not wrap the JSON in code fences. Do not call tools. Do not explain.

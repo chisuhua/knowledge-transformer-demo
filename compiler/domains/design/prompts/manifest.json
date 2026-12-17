@@ -1,0 +1,33 @@
+{
+  "schema": "prompt-domain-manifest-v1",
+  "scenarios": [
+    {
+      "scenario_id": "design-specifier-draft",
+      "domain": "design",
+      "stage": "S1_SPEC_DRAFT",
+      "role": "specifier",
+      "variant": "default",
+      "status": "draft",
+      "version": 1,
+      "meta_vars": [
+        "stage",
+        "role",
+        "instance",
+        "variant",
+        "run_id",
+        "attempt"
+      ],
+      "layers": {
+        "role": {
+          "path": "templates/specifier.role.md",
+          "sha256": "sha256:0cff46ab2d3abe2b740e7ac676d93f467860d803006f13fb40c928ea2f11967a"
+        },
+        "task": {
+          "path": "templates/s1_spec_draft.task.md",
+          "sha256": "sha256:80662f9e7d7c77f0123167718a5cd8c9eff80d312c2cb44106e90eded3e0ab8d"
+        }
+      },
+      "content_hash": "sha256:7e07bd84feec471d9809219002b43363e3a593ab27a497335926976740428676"
+    }
+  ]
+}
