@@ -28,8 +28,12 @@ _FULL_CHOICE_ROLES = frozenset({"evaluator"})
 _STRIPPED_KEYS = ("recommendation", "options")
 #: 结构化失败项键集（D3 挡 1；机制真源 §3）
 _FAILURE_KEYS = ("code", "target", "field", "reason")
-#: 隐藏标记最短长度（过短标记易误伤正常文本）
-_MIN_MARKER_LEN = 4
+#: 隐藏标记 · 内容值最短长度（低于此长度的词区分度低，易误伤正常失败项，如 "open"）
+_MIN_CONTENT_MARKER_LEN = 6
+#: 隐藏标记 · 标识符（节点 id）最短长度
+_MIN_ID_MARKER_LEN = 4
+#: 结构字段：其值不作为隐藏标记（区分度低，且易与正常文本重合，如 status="open"）
+_STRUCTURAL_KEYS = ("type", "id", "status", "variant", "kind", "label")
 
 
 def _canon(obj) -> str:
@@ -66,10 +70,10 @@ def _strip(value, hidden: list):
 
 
 def _payload_strings(node: dict) -> list:
-    """节点载荷的字符串叶子（排除 `type` / `id` 键本身：类型名不是隐藏内容）。"""
+    """节点载荷的字符串叶子（排除结构字段：其值区分度低、易与正常文本重合）。"""
     out: list = []
     for k, v in node.items():
-        if k in ("type", "id"):
+        if k in _STRUCTURAL_KEYS:
             continue
         _leaf_strings(v, out)
     return out
@@ -83,15 +87,11 @@ def _project_choice(node: dict, *, full: bool) -> tuple[dict, list]:
     out = {k: node[k] for k in _CHOICE_SAFE_FIELDS if k in node}
     out.setdefault("type", "CHOICE")
     out.setdefault("id", node.get("id", ""))
-    visible: list = []
-    _leaf_strings(out, visible)
-    visible_set = set(visible)
     hidden: list = []
     for k in _STRIPPED_KEYS:
         if k in node:
             _leaf_strings(node[k], hidden)
-    # 可见字段里已出现的值（如 chosen 的取值）不算隐藏
-    return out, [h for h in hidden if h not in visible_set]
+    return out, hidden
 
 
 def _project_node(node: dict, *, full_choice: bool) -> tuple[dict, list]:
@@ -127,7 +127,8 @@ def project_role_scope(role: str, graph: dict, allowlist: list, *,
     if not isinstance(nodes, list):
         nodes = []
     projected: list = []
-    hidden: set = set()
+    hidden_content: list = []
+    hidden_ids: list = []
     for node in nodes:
         if not isinstance(node, dict):
             continue
@@ -135,19 +136,19 @@ def project_role_scope(role: str, graph: dict, allowlist: list, *,
         nid = str(node.get("id", ""))
         if ntype not in allowed:
             # 范围外节点：其 id 与载荷内容都不可见
-            if nid:
-                hidden.add(nid)
-            hidden.update(_payload_strings(node))
+            if len(nid) >= _MIN_ID_MARKER_LEN:
+                hidden_ids.append(nid)
+            hidden_content.extend(_payload_strings(node))
             continue
         if ntype == "CHOICE" and selected_choices is not None and nid not in selected_choices:
             # 未在已决映射内 ⇒ 该 CHOICE 不进本角色视野
-            if nid:
-                hidden.add(nid)
-            hidden.update(_payload_strings(node))
+            if len(nid) >= _MIN_ID_MARKER_LEN:
+                hidden_ids.append(nid)
+            hidden_content.extend(_payload_strings(node))
             continue
         pnode, phidden = _project_node(node, full_choice=full_choice)
         projected.append(pnode)
-        hidden.update(phidden)
+        hidden_content.extend(phidden)
     # 稳定排序：按 (type,id)；缺失值排后
     projected.sort(key=lambda n: (str(n.get("type", "")), str(n.get("id", ""))))
     # 可见 target 与 K2 投影同序（同一次投影的产物 ⇒ K2/K3 同范围）
@@ -155,9 +156,18 @@ def project_role_scope(role: str, graph: dict, allowlist: list, *,
     out = _canon(projected)
     if K2_OPEN in out or K2_CLOSE in out:
         raise ValueError("K2 delimiter collision in projected context")
-    markers = tuple(sorted(m for m in hidden
-                            if isinstance(m, str) and m and len(m) >= _MIN_MARKER_LEN))
-    return {"k2": out, "visible_targets": tuple(visible_targets), "hidden_markers": markers}
+    # 全局可见值集合：出现在 K2 里的值不算隐藏内容（避免误伤正常失败项）
+    visible_values: list = []
+    for node in projected:
+        _leaf_strings(node, visible_values)
+    visible_set = set(visible_values)
+    markers = set(hidden_ids)
+    for value in hidden_content:
+        if len(value) < _MIN_CONTENT_MARKER_LEN or value in visible_set:
+            continue
+        markers.add(value)
+    return {"k2": out, "visible_targets": tuple(visible_targets),
+            "hidden_markers": tuple(sorted(markers))}
 
 
 def project_prompt_context(role: str, graph: dict, allowlist: list, *,

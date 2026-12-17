@@ -70,5 +70,5 @@
 **前置依赖（go-live 前须完成，缺失则 scenario 不得标 `active`）**：
 
 1. 上下文投影器产出 K2；`context_rendered` 事件进入 `ledger.EVENT_NAMES`；`runner.py` 写 `prompt_hash`。
-2. `compiler/domains/design/role_read_allowlist.json` 与源方案读隔离矩阵**对齐（含补齐与收窄）**：补齐缺失键（`driver`、`specifier`→`VOICE`、`author`→`ADR`/`DESIGN`/`CHOICE` 等）；收窄过宽读集（design `architect` 已收窄为不含 `OPTION`，与源方案 §6.3「只见 `IntentBrief`、不看选项/推荐」一致；CHOICE 的 `recommendation`/`options` 由域侧投影器按角色做字段级隔离）。与源方案的逐角色差异登记在 allowlist 的 `_meta.read_isolation`（批准人 + 落点 + 机判），机判见 `compiler/tests/test_prompt_rollout_gate.py`。
+2. `compiler/domains/design/role_read_allowlist.json` 与源方案读隔离矩阵**对齐（含补齐与收窄）**：补齐缺失键（`driver`、`specifier`→`VOICE`、`author`→`ADR`/`DESIGN`/`CHOICE` 等）；收窄过宽读集（design `architect` 已收窄为不含 `OPTION`，与源方案 §6.3「只见 `IntentBrief`、不看选项/推荐」一致；CHOICE 的 `recommendation`/`options` 由域侧投影器按角色做字段级隔离）。与源方案的逐角色差异登记在 allowlist 的 `_meta.read_isolation`（批准人 + 落点 + 机判），机判见 `compiler/tests/test_prompt_rollout_gate.py`；**逐角色登记齐全即视为满足本前置**（登记须含批准人 + 落点 + 机判，且对应机判为绿）；残留项（architect 的 IntentBrief 化、auditor 的快照/`graph_hash` 投影、author 的冻结产物全集）归属后续 architect 裁决。
 3. 启用 prompt 重试的域须有域校验器 → 内核的结构化失败项接口（`code/target/field/reason`，可判可见性过滤）。

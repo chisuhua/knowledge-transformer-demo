@@ -209,6 +209,13 @@ class GoLiveGateTests(unittest.TestCase):
     def test_no_active_scenario_violates_gate(self):
         self.assertEqual(prompt_golive_gate.active_gate_violations(ROOT), [])
 
+    def test_all_domain_manifests_are_registered(self):
+        """新增域若忘登记到 DOMAIN_MANIFESTS，门禁会静默跳过 ⇒ 用例兜住。"""
+        found = {p.parent.parent.name
+                 for p in (ROOT / "compiler" / "domains").glob("*/prompts/manifest.json")}
+        self.assertTrue(found)
+        self.assertEqual(found, set(prompt_golive_gate.DOMAIN_MANIFESTS))
+
     def test_missing_projector_makes_matrix_fail(self):
         with tempfile.TemporaryDirectory() as d:
             root = _gate_tree(d, drop_projector=True)

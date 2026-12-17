@@ -68,7 +68,7 @@ def lockfile_history_violations(repo_root, lock_rel: str) -> list:
         blob = subprocess.run(["git", "show", f"HEAD:{lock_rel}"], cwd=str(repo_root),
                               capture_output=True, text=True, check=True).stdout
         old = _lock_entries_of(json.loads(blob))
-        return [f"HEAD:{key}" for key, value in old.items() if current.get(key) != value]
+        return [f"<HEAD>:{key}" for key, value in old.items() if current.get(key) != value]
     violations = []
     for sha in shas:
         blob = subprocess.run(["git", "show", f"{sha}:{lock_rel}"], cwd=str(repo_root),

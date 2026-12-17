@@ -95,6 +95,25 @@ class K2ProjectionTests(unittest.TestCase):
         self.assertNotIn("OPTION-1", markers)  # chosen 可见 ⇒ 不是隐藏内容
         self.assertNotIn("REQ-001", markers)  # 可见节点 id
 
+    def test_low_discriminative_values_are_not_hidden_markers(self):
+        """结构字段（status/type 等）与短词不得成为隐藏标记（否则吞掉正常失败项）。"""
+        graph = {
+            "nodes": [
+                {"id": "CHOICE-9", "type": "CHOICE", "chosen": "", "status": "open",
+                 "recommendation": "SECRET_REC_TEXT", "options": ["OPTION-9"]},
+                {"id": "REQ-001", "type": "REQ", "text": "must do X"},
+            ]
+        }
+        scope = project_role_scope("architect", graph, ["REQ"])
+        self.assertNotIn("open", scope["hidden_markers"])
+        self.assertNotIn("CHOICE", scope["hidden_markers"])
+        self.assertIn("SECRET_REC_TEXT", scope["hidden_markers"])
+        # 正常失败项（reason 含 "open"）不得被误丢
+        items = [{"code": "E1", "target": "REQ-001", "field": "text", "reason": "still open"}]
+        kept = filter_failure_items(items, visible_targets=scope["visible_targets"],
+                                    hidden_markers=scope["hidden_markers"])
+        self.assertEqual(len(kept), 1)
+
 
 class K3VisibilityTests(unittest.TestCase):
     def _items(self):

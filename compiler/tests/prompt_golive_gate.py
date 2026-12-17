@@ -1,14 +1,15 @@
-"""go-live 门禁（机制真源 §5 前置 1–5）的机判实现（R5，tests 侧）。
+"""go-live 门禁（机制真源 §5 前置 1–3 的 5 项机判）的实现（R5，tests 侧）。
 
-每个前置的判定都**读取实际制品 / 源码状态**，不写死结论字面量：
+机制真源 §5「前置依赖（go-live 前须完成）」列 3 条前置；本模块把它们拆成 5 项可机判项，
+每项判定都**读取实际制品 / 源码状态**，不写死结论字面量：
 
-| 前置 | 判据（读取对象） |
-|---|---|
-| `k2_projector` | 域投影器模块存在且暴露 `project_prompt_context` |
-| `context_rendered_event` | 内核台账 `EVENT_NAMES` 含 `context_rendered` |
-| `runner_prompt_hash` | 内核 runner 源码存在 `prompt_hash` 写入语句 |
-| `failure_item_interface` | 域侧结构化失败项接口存在（`normalize_failure_items` + `filter_visible_failures`） |
-| `allowlist_alignment` | 域 read allowlist 满足机制真源 §5 #2 的补齐/收窄判据，且与源方案 §6.3 的偏离**逐角色登记**（批准人 + 落点 + 机判齐全、无陈旧条目） |
+| 前置 | 判据（读取对象） | 对应真源前置 |
+|---|---|---|
+| `k2_projector` | 域投影器模块存在且暴露 `project_prompt_context` | §5 #1 |
+| `context_rendered_event` | 内核台账 `EVENT_NAMES` 含 `context_rendered` | §5 #1 |
+| `runner_prompt_hash` | 内核 runner 源码存在 `prompt_hash` 写入语句 | §5 #1 |
+| `failure_item_interface` | 域侧结构化失败项接口存在（`normalize_failure_items` + `filter_visible_failures`） | §5 #3 |
+| `allowlist_alignment` | 域 read allowlist 满足 §5 #2 的补齐/收窄判据，且与源方案 §6.3 的偏离**逐角色登记**（批准人 + 落点 + 机判齐全、无陈旧条目） | §5 #2 |
 
 门禁语义：**场景被标 `active` 的前提是该域全部适用前置为 `pass`**；未声明 go-live 的域
 （plan/exec）矩阵记 `N/A`（附理由），且其场景同样不得标 `active`。
@@ -70,13 +71,18 @@ def _load_module(path: pathlib.Path):
 
 
 def kernel_event_names(root: pathlib.Path) -> set:
-    """内核台账允许的事件名集合（解析 `EVENT_NAMES` 常量元组）。"""
+    """内核台账允许的事件名集合（解析 `EVENT_NAMES` 常量元组；注释不参与判定）。"""
     src = _read(root / "compiler" / "kernel" / "ledger.py")
     consts = dict(re.findall(r'^(EVENT_[A-Z_]+)\s*=\s*"([a-z_]+)"', src, re.M))
     match = re.search(r"EVENT_NAMES\s*=\s*\((.*?)\)", src, re.S)
     names = []
     if match:
-        names = [n.strip() for n in match.group(1).split(",") if n.strip()]
+        for line in match.group(1).splitlines():
+            line = line.split("#", 1)[0]  # 注释里的名字不算登记项
+            for token in line.split(","):
+                token = token.strip()
+                if token:
+                    names.append(token)
     return {consts.get(n, n) for n in names}
 
 
