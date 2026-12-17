@@ -47,19 +47,28 @@ def _lock_entries_of(lock: dict) -> dict:
 def lockfile_history_violations(repo_root, lock_rel: str) -> list:
     """提交历史基线守卫（tests 侧：运行时不 shell out，遵守 AC-B5 宿主白名单）。
 
-    R7(compiler-prompt-domain-rollout): 未跟踪/无历史 lockfile 不得空通过（新建 lockfile 会踩中）。
+    R7(compiler-prompt-domain-rollout)：未提交 / 无历史基线的 lockfile 不得空通过
+    （新建 lockfile 会踩中）；「未提交」与「浅克隆下 git log 取不到历史」分开判定：
+    - lockfile 不在 HEAD 中（未跟踪或未提交）⇒ `<uncommitted>` 违规（fail-closed）
+    - 在 HEAD 中但 git log 取不到历史（浅克隆边界）⇒ 以 HEAD 版本为基线继续校验，
+      既不误报也不空过
     """
     repo_root = pathlib.Path(repo_root)
+    current = _lock_entries_of(json.loads((repo_root / lock_rel).read_text(encoding="utf-8")))
+    head = subprocess.run(["git", "cat-file", "-e", f"HEAD:{lock_rel}"],
+                          cwd=str(repo_root), capture_output=True, text=True)
+    if head.returncode != 0:
+        # 不在 HEAD 中 ⇒ 无提交历史基线（fail-closed）
+        return [f"<uncommitted>:{lock_rel}"]
     out = subprocess.run(["git", "log", "--format=%H", "--", lock_rel],
                          cwd=str(repo_root), capture_output=True, text=True)
-    current = _lock_entries_of(json.loads((repo_root / lock_rel).read_text(encoding="utf-8")))
-    if out.returncode != 0:
-        # no commits / shallow without history: fail-closed
-        return [f"<no-history>:{lock_rel}"]
     shas = [ln.strip() for ln in out.stdout.splitlines() if ln.strip()]
     if not shas:
-        # 无历史基线：若文件存在则视为未建立基线（fail-closed）
-        return [f"<no-history>:{lock_rel}"]
+        # 浅克隆边界：git log 取不到历史，改用 HEAD 版本作基线（不误报、不空过）
+        blob = subprocess.run(["git", "show", f"HEAD:{lock_rel}"], cwd=str(repo_root),
+                              capture_output=True, text=True, check=True).stdout
+        old = _lock_entries_of(json.loads(blob))
+        return [f"HEAD:{key}" for key, value in old.items() if current.get(key) != value]
     violations = []
     for sha in shas:
         blob = subprocess.run(["git", "show", f"{sha}:{lock_rel}"], cwd=str(repo_root),

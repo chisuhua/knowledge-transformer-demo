@@ -2,7 +2,62 @@
   "_meta": {
     "purpose": "角色可读上下文范围的声明式清单（ADR-002 AC-B3：只收 allowlist 上下文）",
     "source": "docs/adr/ADR-design-002-execution-backend.md AC-B3 + ADR-design-011 §1（domains/ 只放数据）+ ADR-compiler-001 AC9（补齐+收窄）",
-    "note": "D2（compiler-prompt-domain-rollout）：节点类型粗筛真源；字段级隔离由 workflow-transformer/design 投影器负责（如 architect 仅暴露已决 CHOICE.chosen 必要字段，不暴露 recommendation/options）。本文件不含任何谓词定义。"
+    "note": "D2（compiler-prompt-domain-rollout）：节点类型粗筛真源；字段级隔离由 workflow-transformer/design 投影器负责（如 architect 仅暴露已决 CHOICE.chosen 必要字段，不暴露 recommendation/options；evaluator 按源方案 §6.3 可见 CHOICE 全字段）。本文件不含任何谓词定义。",
+    "read_isolation": {
+      "source_ref": "workflow-transformer/设计编译器架构方案.md §6.3 读隔离矩阵（逐角色可见范围）",
+      "alignment_criterion": "docs/architecture/prompt-artifact-layer.md §5 #2（补齐 + 收窄）",
+      "decision_ref": "compiler-prompt-domain-rollout P2.5 修复轮：偏离登记批准人 = 用户裁决 2026-12-18（保留收窄、不扩大读范围；architect 的 IntentBrief 化与 auditor 的快照/graph_hash 投影超出本 change 范围，留后续）",
+      "roles": {
+        "specifier": {
+          "expected_types": ["VOICE"],
+          "status": "deviation",
+          "deviation": "基线沿用：额外可读 SH/REQ/ASSUME（源方案 §6.3：Specifier = VOICE 全文）",
+          "approver": "user@2026-12-18",
+          "landing": "compiler/domains/design/role_read_allowlist.json#read_scopes.specifier",
+          "machine_check": "compiler/tests/test_prompt_rollout_gate.py::AllowlistDeviationTests"
+        },
+        "driver": {
+          "expected_types": ["NEED", "REQ", "ASSUME"],
+          "status": "deviation",
+          "deviation": "基线沿用：额外可读 SH/DRIVER（源方案 §6.3：Driver = NEED/REQ/ASSUME 冻结版）",
+          "approver": "user@2026-12-18",
+          "landing": "compiler/domains/design/role_read_allowlist.json#read_scopes.driver",
+          "machine_check": "compiler/tests/test_prompt_rollout_gate.py::AllowlistDeviationTests"
+        },
+        "architect": {
+          "expected_types": ["DRIVER", "REQ", "NEED", "ASSUME", "CHOICE"],
+          "status": "deviation",
+          "deviation": "基线沿用：额外可读 SH（源方案 §6.3：Architect = IntentBrief 内核投影；本 change 仍以节点类型粗筛近似，IntentBrief 化留后续）",
+          "approver": "user@2026-12-18",
+          "landing": "compiler/domains/design/role_read_allowlist.json#read_scopes.architect",
+          "machine_check": "compiler/tests/test_prompt_rollout_gate.py::AllowlistDeviationTests"
+        },
+        "evaluator": {
+          "expected_types": ["OPTION", "CHOICE"],
+          "status": "deviation",
+          "deviation": "基线沿用：额外可读 SH/REQ/DRIVER/TENSION/FINDING（源方案 §6.3：Evaluator = 全部 OPTION + claims + CHOICE 全字段；claims 非本域节点类型）",
+          "approver": "user@2026-12-18",
+          "landing": "compiler/domains/design/role_read_allowlist.json#read_scopes.evaluator",
+          "machine_check": "compiler/tests/test_prompt_rollout_gate.py::AllowlistDeviationTests"
+        },
+        "author": {
+          "expected_types": ["NEED", "REQ", "ASSUME", "CHOICE", "DRIVER", "TENSION", "OPTION", "FINDING", "ADR", "DESIGN", "ELEM", "SCENARIO", "MS"],
+          "status": "deviation",
+          "deviation": "收窄：少读 ELEM/SCENARIO/MS 等冻结产物（源方案 §6.3：Author = 全部冻结产物）",
+          "approver": "user@2026-12-18",
+          "landing": "compiler/domains/design/role_read_allowlist.json#read_scopes.author",
+          "machine_check": "compiler/tests/test_prompt_rollout_gate.py::AllowlistDeviationTests"
+        },
+        "auditor": {
+          "expected_types": ["SH", "REQ", "ASSUME", "VOICE", "NEED", "DRIVER", "TENSION", "OPTION", "FINDING", "CHOICE", "ADR", "DESIGN", "EXT", "ELEM", "SCENARIO", "MS"],
+          "status": "deviation",
+          "deviation": "收窄：空读集（源方案 §6.3：Auditor = 全部，含快照与各投影 graph_hash；快照/graph_hash 投影超出本 change 范围，放宽需 architect 裁决）",
+          "approver": "user@2026-12-18",
+          "landing": "compiler/domains/design/role_read_allowlist.json#read_scopes.auditor",
+          "machine_check": "compiler/tests/test_prompt_rollout_gate.py::AllowlistDeviationTests"
+        }
+      }
+    }
   },
   "read_scopes": {
     "specifier": ["SH", "REQ", "ASSUME", "VOICE"],
@@ -12,5 +67,5 @@
     "author": ["SH", "REQ", "DRIVER", "TENSION", "OPTION", "FINDING", "CHOICE", "ADR", "DESIGN"],
     "auditor": []
   },
-  "read_scope_note": "键 = 角色；值 = 该角色可读的节点类型集合（粗筛）。auditor 为空 = 不投影任何节点内容（显式偏离候选：源方案曾述‘全部’，但本真源以只收 allowlist 上下文为准；放宽需 architect 裁决）。"
+  "read_scope_note": "键 = 角色；值 = 该角色可读的节点类型集合（粗筛）。与源方案 §6.3 读隔离矩阵的差异逐角色登记在 _meta.read_isolation.roles（含批准人 + 落点 + 机判），机判见 compiler/tests/test_prompt_rollout_gate.py::AllowlistDeviationTests。"
 }
