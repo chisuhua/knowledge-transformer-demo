@@ -12,6 +12,7 @@
 | 关联 change | `design-projection-hardening`（**§6 同步清单已全部完成 ⇒ 门禁已解，可开工**；落地顺序见 `ADR-design-012` §5 与 `.rddf/roadmap.md`） |
 | AC 映射 | 本文 Verification 章 AC1–AC8 |
 | 审稿报告 | `.rddf/reviews/ADR-design-011-project-layout.md` |
+| 用户裁决 | 2026-12-16：批准为 `ADR-compiler-001`（Prompt 制品层）落地对本文的窄修订——§1 目录清单/职责表增补 `compiler/kernel/prompt/` 与 `compiler/domains/<domain>/prompts/`；AC2(iii) 允许 `prompts/` 下 `.md`/`.txt` 纯文本模板；AC2(iv) 增补 prompt 模块装载期配置校验窄例外；AC6 明确词表口径与扫描面。不改本文其他条款 |
 
 ## 背景与问题
 
@@ -54,6 +55,9 @@ compiler/
   kernel/                      维度无关：runner、RolePatchEnvelope、apply_patch、
                                events.jsonl 与重放、GATE 状态机骨架、stale 计算、
                                结构化错误码信封、纯函数(canonical hash 等，自带副本)
+    prompt/                    Prompt 制品层内核部分（`ADR-compiler-001`）：固定块模板、
+                               确定性渲染器、manifest 装载与版本校验（manifest.json /
+                               versions.lock.json）；域无关，不含域语义词
     backends/<backend_id>/     宿主适配层（`ADR-design-002` §3）：**只放宿主相关调用**
                               （开会话 / 投喂上下文 / 取回 patch / 禁工具 / 观测 provider-model /
                               提供请求体与工具轨迹），协议与状态机仍留 `kernel/`；
@@ -62,6 +66,9 @@ compiler/
                                prompt 约束来源、哨兵约定、错误码目录、受保护根字段清单、
                                 门禁阈值与清单、投影能力矩阵（阶段/允许缺失/仍强制字段/可发布）
                                 【只放声明式数据，判定逻辑一律在域实现；无 gates/ 目录】
+  domains/<domain>/prompts/    各域 Prompt 声明式包（`ADR-compiler-001`）：manifest.json、
+                               `.md`/`.txt` 纯文本模板、versions.lock.json；只放声明式数据
+                               （无 `.py`/执行逻辑），判定逻辑仍在域实现
   fixtures/                    只读输入图（入 git，字节守卫）
   runs/<run_id>/               单个 run 的自包含产物（gitignore）：
                                input_snapshot.json · graph.json · artifacts/ ·
@@ -80,6 +87,8 @@ docs/adr/ docs/architecture/ openspec/ .rddf/    治理与规划层（落点命�
 | P1/P2/P3/P5 fail-closed（缺边、缺 `how`、缺推荐载体、`costs` 空） | `workflow-transformer/design/project.py`（修正后**自身**中止，不由外部判） | `compiler/domains/design/` 阈值与清单 |
 | patch 鉴权、可见范围裁剪、台账与重放、状态机 | `compiler/kernel/` | `compiler/domains/design/` allowlist 与受保护字段清单 |
 | 宿主适配（会话创建 / 上下文投喂 / patch 取回 / 禁工具 / provider-model 观测 / 轨迹提供） | `compiler/kernel/backends/<backend_id>/`（**白名单目录**，见 `ADR-design-002` §3 与 AC-B5） | 读 allowlist 属**配置注入**（读 `compiler/domains/design/` 的可见范围清单并注入上下文）⇒ **属 AC2(iv) 允许的读侧**，**不构成**「新增固定白名单」（输出判定仍全在 `kernel/` 与域实现） |
+| Prompt 固定块渲染、manifest 装载与版本校验 | `compiler/kernel/prompt/`（`ADR-compiler-001`） | `compiler/domains/<domain>/prompts/manifest.json` 与 `versions.lock.json`（配置注入；校验属装载期 schema/完整性，不产出域不变量/门禁判定） |
+| 域 prompt 模板内容（D1 角色契约 / D2 场景任务） | 域拥有的声明式数据 `compiler/domains/<domain>/prompts/`（`.md`/`.txt`，无逻辑） | 域 prompt 包（非判定；措辞与角色任务内容属域 change） |
 
 由此不存在第二份 P1–P5 判定，也不存在「`gates/` 是数据还是代码」的二义。
 
@@ -177,8 +186,8 @@ docs/adr/ docs/architecture/ openspec/ .rddf/    治理与规划层（落点命�
 - [ ] **AC2 单实现（可机械执行的 AST 判据，不用文本 grep）**：对 `compiler/**/*.py` 做 AST 级检查，四项均由 `compiler/tests/test_single_impl.py` 断言：
   - **(i)** 不得 import 域实现符号：禁止 `from project import …`、`import validate`，以及任何指向 `workflow-transformer/**` 的 import / `sys.path` 注入。
   - **(ii)** 不得定义与 I0–I11 同语义的判定函数：函数体内同时出现 `NEED`/`REQ`/`OPTION` 等域字面量 **且** 返回布尔判定 ⇒ 违规。（已核实 `project.py:24-29` 的 `canon()/h()` 无域字面量且返回字符串，kernel 自带副本不会误判。）
-  - **(iii) 平铺规则**：`compiler/domains/**` 下**不得存在任何 `.py` 文件**，只有 `.json` / `.yaml` 声明数据。（不使用「判定模块」这一需要判定的措辞。）
-  - **(iv) 堵数据驱动逃逸口**：`compiler/` 读取 `domains/**` 的数据**只允许用于配置注入**（allowlist、受保护字段、错误码目录、阈值透传给域实现的 CLI 参数）；**不得据其返回不变量/门禁判定结果**。判据：允许「读 `domains/**` 并输出判定/抛违规」的模块**必须逐路径列入白名单**，清单固定为 `compiler/kernel/patch_auth.py` 与 `compiler/kernel/gate_machine.py` 两个文件（新增须改本 ADR）；其余任何 `compiler/**` 文件出现该模式即为违规。
+  - **(iii) 平铺规则**：`compiler/domains/**` 下**不得存在任何 `.py` 文件**；声明数据为 `.json` / `.yaml`，另按 `ADR-compiler-001`（用户 2026-12-16 批准的窄修订）允许 `compiler/domains/<domain>/prompts/` 下的 `.md` / `.txt` 纯文本模板（仍为声明式数据、无执行逻辑；不得其他扩展名）。（不使用「判定模块」这一需要判定的措辞。）
+  - **(iv) 堵数据驱动逃逸口**：`compiler/` 读取 `domains/**` 的数据**只允许用于配置注入**（allowlist、受保护字段、错误码目录、阈值透传给域实现的 CLI 参数）；**不得据其返回不变量/门禁判定结果**。判据：允许「读 `domains/**` 并输出判定/抛违规」的模块**必须逐路径列入白名单**，清单固定为 `compiler/kernel/patch_auth.py` 与 `compiler/kernel/gate_machine.py` 两个文件（新增须改本 ADR）；其余任何 `compiler/**` 文件出现该模式即为违规。**窄例外（`ADR-compiler-001`，用户 2026-12-16 批准）**：`compiler/kernel/prompt/` 对 `domains/<domain>/prompts/manifest.json` 的装载期 schema / 哈希 / 路径完整性校验属配置注入的装载校验，不产出域不变量或门禁判定；校验失败为配置错误（fail-closed 拒载），不得判断域图/产物合法性。
     - 配套：`domains/**` 中的**阈值与投影能力矩阵只允许透传为域实现 CLI 参数**，不得被 `kernel/` 任一函数直接读取用于判定——与首句「只允许用于配置注入」对齐。
     - 白名单是**必需**的：没有它，本条会误伤 AC6 明确要求的「`apply_patch` 角色写集与受保护根字段由 `domains/design/` 注入」，两条 AC 反咬。
 - [ ] **AC3** §5 的三类哈希断言分别可执行，且**基线来源是已提交的清单而非运行时现算**：
@@ -190,7 +199,7 @@ docs/adr/ docs/architecture/ openspec/ .rddf/    治理与规划层（落点命�
   - **(b) 被 ADR-design-010 阻塞**：载体落地后，终态 `project()` 以子进程连续两次投影同一合法图 ⇒ 逐字节一致，且哨兵文本出现在 `option-*.json` 的 `serves[].how`。
   - **禁止**为凑绿 (b) 而私设载体或绕过 P3 fail-closed（这正是 ADR-003 第 2 轮否决的过渡降级路线）。
 - [ ] **AC5** 无任何自动化脚本对 `workflow-transformer/` 执行 `git checkout` / `git clean`（CI 与 E2E 入口静态检查）。
-- [ ] **AC6** `compiler/kernel/` 不含 design 域词汇；**design 专属的可执行门禁一律在域实现 `workflow-transformer/design/`**（与 §1 边界裁决表逐条对齐），`compiler/domains/design/` **只提供其声明式输入**（激活表、阈值与清单、能力矩阵），**不存在 `gates/` 目录或等价的可执行判定物**。**且 `apply_patch` 的角色写集与受保护根字段（`raw_requirement` / `VOICE` / `SH`）必须由 `domains/design/` 以配置注入**，不得硬编码进 `kernel/`——否则泛化到 plan/exec 时通用层会带走 design 语义。
+- [ ] **AC6** `compiler/kernel/` 不含 design 域词汇；**design 专属的可执行门禁一律在域实现 `workflow-transformer/design/`**（与 §1 边界裁决表逐条对齐），`compiler/domains/design/` **只提供其声明式输入**（激活表、阈值与清单、能力矩阵），**不存在 `gates/` 目录或等价的可执行判定物**。**且 `apply_patch` 的角色写集与受保护根字段（`raw_requirement` / `VOICE` / `SH`）必须由 `domains/design/` 以配置注入**，不得硬编码进 `kernel/`——否则泛化到 plan/exec 时通用层会带走 design 语义。**词表口径（`ADR-compiler-001`，用户 2026-12-16 批准的窄修订）**：既有 `test_single_impl.py::DESIGN_TOKENS` 对既有 `compiler/kernel/**/*.py` 的口径不变（不含纯角色名 token、通用字段名如 `status`、或 `domains/...` 路径字面量）；新增语义词表守卫仅扫 `compiler/kernel/prompt/**`（模块 + 内核固定块模板资产），词表载体在 `compiler/tests/` 侧，词表 = 域专属语义标识符 + 域角色名，按标识符/整词匹配，排除通用词、裸目录名与路径字面量，并带阳性与阴性对照（详见 `docs/architecture/prompt-artifact-layer.md` §5）。**残余风险**：既有 `kernel/**/*.py` 内的域角色名（如 `writer=evaluator`）不在机判覆盖内，后续清理另案。
 - [ ] **AC7** §6 同步清单的**全部条目（当前 10 项，与表行数一致）**在同一批变更内完成；未完成时 `design-projection-hardening` 保持 `blocked`。
 - [ ] **AC8（交付包新鲜度；判据对象 = 提交内容，不是「某阶段做过一件刷新的事」）** AC1 只证明「E2E 不外泄写入」，不证明交付包内**已提交**的旧 artifact 已刷新；本 AC 判后者。
   1. **状态性质（本体）**：对**关闭提交**（第 2 条定义）与 **HEAD**，以固定注入串 `PROJECT_CLOCK=1970-01-01T00:00:00Z` 在其源图上运行终态投影（**两个入口**：`project.py` 与 `handoff.py`）**成功**时，已提交的 `workflow-transformer/design/*/artifacts/*.json` 与 `workflow-transformer/design/*/handoff.json` 必须**逐字节等于**该次运行的输出。该结论**只在同一注入串下成立**，不得外推为「同图重放逐字节一致」（ADR-003 AC4；ADR-004 未决）。⚠️ **依赖**：强制时钟（ADR-003 P4 / 本文 AC4(a)）须**先于**关闭提交落地 ⇒ 关闭提交**晚于** change A（顺序由 ADR-012 §5 保证）；在强制时钟落地前第 1 条**不可判定**（已提交产物的 `created_at` 是真实挂钟）。

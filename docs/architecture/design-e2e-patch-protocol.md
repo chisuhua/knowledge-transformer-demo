@@ -28,6 +28,12 @@
 }
 ```
 
+**模型语义输出与 runner 回填的分工**（`ADR-compiler-001` 同步）：
+
+- `ops` 是**模型语义输出**（协议级 op 动词仅 `add_node` / `add_edge` / `set_field`，见 `ADR-compiler-001` 的 K1 协议块）；模型不计算哈希。
+- 其余信封字段（`run_id` / `stage` / `role` / `instance` / `base_graph_hash` / `context_hash` / `provider` / `model` / `prompt_hash` / `finish_reason` / `raw_output_hash`）由 runner 回填或按协议校验（`provider` / `model` / `finish_reason` 来自后端观测）。
+- 信封字段集不变：本节示例共 **12 项**（旧称「11 项」为计数笔误；以本节示例为唯一口径，不增删字段）。
+
 ## 2. 提交规则（原子、幂等、防越界）
 
 | 规则 | 说明 | 拒绝示例 |
@@ -78,7 +84,7 @@
 {"ts":"…","event":"model_retry","backend":"host-session|llm-api","session_id":"…","cause":"rate_limited|session_reclaimed|transient"}
 {"ts":"…","event":"isolation_canary","run_id":"…","role":"…","canary_id":"…","leaked":false}
 {"ts":"…","event":"context_rendered","stage":"S1_SPEC_DRAFT","role":"specifier","context_hash":"…","allowlist":["VOICE","SH"]}
-{"ts":"…","event":"model_called","backend":"host-session|llm-api","session_id":"…","provider":"…","model":"…","prompt_hash":"…","raw_output_hash":"…","finish_reason":"stop","raw_ref":"raw/specifier-1.txt"}
+{"ts":"…","event":"model_called","backend":"host-session|llm-api","session_id":"…","provider":"…","model":"…","prompt_hash":"…","prompt_ref":{"scenario_id":"…","version":1,"content_hash":"sha256:…","protocol_version":1,"protocol_hash":"sha256:…","renderer_version":1,"renderer_hash":"sha256:…"},"prompt_source":"active_default|explicit_pin","raw_output_hash":"…","finish_reason":"stop","raw_ref":"raw/specifier-1.txt"}
 {"ts":"…","event":"patch_applied","run_id":"…","graph_hash_before":"…","graph_hash_after":"…","ops":[...完整 ops 数组，与信封一致...]}
 {"ts":"…","event":"patch_rejected","run_id":"…","graph_hash_before":"…","ops":[...],"error":{"code":"AUTH","offending_op":3,"reason":"…"}}
 {"ts":"…","event":"stage_validated","stage":"…","result":"pass|fail","fails":[]}
@@ -112,6 +118,7 @@
 - **⚠ 已知缺口**：`relaxes` 边目前只能携带 `note`（`graph.schema.json` 的 relaxes 分支），**没有可机判的确认事件引用字段**。因此「S5 的 relaxes 必须引用 G2 确认」只能靠**协议级**规则落实（提交批含 `relaxes` ⇒ 信封必须携带 `g2_rev`，见上），在该规则被实现前**无法闭环验证**，只能做存在性检查；不得声称已防造假。
 - **每条 patch 记录 `graph_hash_before/after`**，与 `ops` 一起构成可重放的最小编码；重放时校验前后哈希。
 - **raw 输出另存** `compiler/runs/<run_id>/raw/<role>-<n>.txt`，事件里存 `raw_ref` 与 `raw_output_hash`。
+- **Prompt 制品与快照（`ADR-compiler-001` 同步）**：`model_called` 追加 `prompt_ref = {scenario_id, version, content_hash, protocol_version, protocol_hash, renderer_version, renderer_hash}` 与 `prompt_source`（`active_default | explicit_pin`）；`prompt_hash` 的字节域 = runner 交付后端的**单一 fragment** 字节（含全部层与分隔符），该字节原样落盘 `compiler/runs/<run_id>/raw/<role>-<n>.prompt.txt`；宿主注入字节（P-4）不入 `prompt_hash`，另按 P-4 记；`raw_ref` 与 `raw_output_hash` 语义不变；信封字段集不变（`prompt_ref` 不进信封）。
 
 这样：live 重跑不承诺逐字节，但**基于 `events.jsonl`（含完整 ops 与 kernel_writes）+ raw 的无 LLM 重放**可以确定性地重建最终图与门决策。
 
