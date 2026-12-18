@@ -1047,3 +1047,18 @@ Expected: 全部 OK；用例数不低于 258 / 126 / 21 / 16；无 skipped；`SH
 2. **占位符扫描**：无 TBD/TODO/「类似 Task N」；每个 Step 都给出可执行命令或代码。
 3. **类型一致性**：`produce_failure_items(report, *, level="L2")` / `run_prompt_attempts(attempt_fn, *, max_attempts=3)` / `filter_failure_items(items, *, visible_targets, hidden_markers)` / `project_role_scope(role, graph, allowlist, *, selected_choices=None)` 的名字与签名在各 Task 间一致。
 4. **边界自检**：kernel 零 diff（F1）；`live_e2e_test` 的遗留登记；`model_retry` 不写；A2（kernel 测试后端）禁用；短 id 不进 marker（Task 7 结论登记）。
+
+---
+
+## 实施偏差记录（2026-12-18，实施期回填）
+
+| # | 计划写法 | 实际实现 | 原因 |
+|---|---|---|---|
+| 1 | Task 3 的「不 import validate / kernel」用子串断言 | 改为**AST 级**导入检查（`ast.parse` 收集模块级 import 名） | 子串断言被模块 docstring 里的「不 import validate」字样误判 ⇒ 假红 |
+| 2 | Task 4 的 `main()` 只交付 CLI 骨架 | `main()` 完成**真实装配**（读图 → 校验 → 产失败项 → 过滤 → `PromptCall(k3=…)` → `run()`），并新增 `build_domain_attempt_fn` | 门禁的「真实调用点」判据要求生产者被**产品入口**消费；骨架版不足以证明接线 |
+| 3 | Task 6 的证据字段名 `prompt_sha256`（原始字节哈希） | 改名 `normalized_prompt_sha256`（**掩码后**字节哈希：run_id / attempt 归一） | 模板含 `{{run_id}}`/`{{attempt}}` ⇒ 原始字节随运行变化，跨运行不可比（metis 已指出该判据无判别力） |
+| 4 | Task 6 的「同一命令两次结果一致」比对整份 events.jsonl | 只比对**确定性子集**（掩码后 prompt 字节 + K3 内容 + attempt 序列） | `llm_api` 的 `session_id` 依对象地址、`capability_probe` 含随机端口 ⇒ 整份比对必红 |
+| 5 | Task 7 的逐角色断言「可见失败项数 = 1」 | 改为「**期望值 = 该角色可见范围内则 1，否则 0**」（`auditor` 读集为空 ⇒ 0） | 计划原写法对 `auditor` 恒假（范围外 target 被层 1 过滤是结构性不可见，不是误伤） |
+| 6 | Task 9 的证据回填位置在 design.md 独立段 | 落在 design.md §5「R4 证据」 | 与上一 change 的 design.md 形态一致 |
+| 7 | 门禁「证据新鲜度」需覆盖 5 个域侧源文件 | 实际 5 个：`failure_codes.py` / `failure_items.py` / `prompt_projection.py` / `prompt_retry.py` / `validate.py` | 与「失败项生产 + 可见性过滤 + 编排」这条链路的全部可变源文件一致 |
+| 8 | Task 5 门禁判定「生产者有调用点」 | 实现为**源码扫描非 tests 路径**（排除生产器自身与 tests 目录） | 门禁不 import 生产器（避免 sibling import 的加载顺序问题）⇒ 源码扫描即可判「不是只被测试调用」 |
