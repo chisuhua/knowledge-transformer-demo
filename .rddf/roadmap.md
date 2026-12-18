@@ -19,6 +19,8 @@
 | `design-gate-machine` | G1/G2 状态机、逐子句激活、七条件、有界回退、stale 生命周期 | backlog | runtime 完成；**G2 条件 1 的第三维反例依赖 `design-adr012-data-ownership`** |
 | `design-doc-projection` | 架构文档与 ADR Markdown 投影、漂移检测、输出根与编号 | backlog | projection 完成；正式落点待 ADR-007 |
 | `design-e2e-vertical-slice` | 真实模型切片、`check_e2e`、六类对抗、Accepted 申请包 | backlog | 上述全部 + ADR-008（或降级口径） |
+| `compiler-gate-domain-param` | go-live 门禁的域登记改为**按域参数化**（`ADR-compiler-002`）：域相关硬编码收敛为按域参数表 + **双向对账 fail-closed**（未登记域 / 登记失效 / 域包残缺）+ `retry_status` 按域取证据（空证据不串域）+ 两处写死域集合测试改造 + lockfile 历史守卫覆盖 | **待开工**（`proposal.md` 归 **rdd-builder P0** 生成） | `ADR-compiler-002`（`Proposed`；oracle→critic 双审零 BLOCKER）。⚠️ **须先于** `knowledge-qa-e2e` 落地 —— 顺序是硬的：先落域包 manifest 而门禁仍是旧硬编码 ⇒ 两处写死域集合测试**直接红** |
+| `knowledge-qa-e2e` | knowledge（知识库问答）**第二域**落地（`ADR-knowledge-001`）：域实现 `workflow-transformer/knowledge/`（KG0–KG5 接地判定 + 确定性切片/检索 + 投影 + 结构化失败项）+ 声明式域包 `compiler/domains/knowledge/`（纯数据）+ 端到端示例 `examples/knowledge-e2e/` + 守卫扩展（`KG*` 定义式唯一 / schema 字节守卫 / 域包契约测试） | **待开工**（`proposal.md` 归 **rdd-builder P0** 生成） | `ADR-knowledge-001`（`Proposed`；oracle→critic 双审零 BLOCKER）+ `compiler-gate-domain-param` **已落地**（参数化表就位）。审稿档案 `.rddf/reviews/knowledge-domain-architecture.md` |
 
 ## 落地顺序（**硬约束**，来源 `ADR-012` §5 + `ADR-003` AC7 / AC7′）
 
@@ -84,6 +86,21 @@ design-adr012-data-ownership  →  design-projection-hardening  →  design-adr0
 4. 立项后回填 `ADR-compiler-001` 元数据「关联 change」行 —— 已回填（指向 `compiler-prompt-layer` 与 `compiler-prompt-domain-rollout`；其中 `compiler-prompt-layer` 的状态文字仍为「已立项 · awaiting rdd-builder P0」，已滞后于归档事实；ADR 文本维护属 architect）。
 
 ⇒ 门禁已解除，`compiler-prompt-layer` 已于 2026-12-17 归档（见 Change 表）。
+
+## 开工门禁（ADR-knowledge-001 + ADR-compiler-002 / 两个 knowledge 域 change）
+
+**已解除（2026-12-19）**。进入条件与完成度：
+
+1. 两篇 ADR 起草并双审 —— 完成 ✅（`ADR-knowledge-001` / `ADR-compiler-002`，均 `Proposed`；oracle 1 轮 + critic 4 轮，第 4 轮 `APPROVE` / `mergeable: yes` / **零 BLOCKER**；审稿档案 `.rddf/reviews/knowledge-domain-architecture.md`）。
+2. 4 篇机制文档落盘并同批入审 —— 完成 ✅（`docs/architecture/knowledge-e2e-{predicates,patch-protocol,stage-validation,projections}.md`；谓词真源唯一，判定式不复制）。
+3. 两份 improvement 草稿起草 + **metis 独立复审**（4 组 P0 全部折进）+ `pre_create_brainstorm_check.sh` **HARD-GATE 校验通过** —— 完成 ✅（`.rddf/improvements/{compiler-gate-domain-param,knowledge-qa-e2e}.md`）。
+4. **拆分裁决**（跨域门禁改造与单域实现分两个 change；顺序硬约束）—— 完成 ✅（用户 2026-12-19 裁决；依据：混在一批会破坏回滚归因，且 `ADR-knowledge-001` 回滚路径第 3 步依赖 `ADR-compiler-002` AC4 的逆序）。
+
+⇒ 门禁**已解除**，两个 change 进入 `awaiting_builder` 队列（`proposal.md` 归 **rdd-builder P0** 生成）。
+
+⚠️ **ADR 的 `Status` 仍为 `Proposed`**：按本仓先例（`compiler-prompt-layer` 在 `ADR-compiler-001` 为 `Proposed` 时即立项并归档），`Proposed` **不阻塞开工**；**转 `Accepted` 属 architect 动作，不在本批 AC 内**。
+⚠️ 两篇 ADR 的「关联 change」行仍是 `backlog: knowledge-qa-e2e` 占位 ⇒ **立项后回填**（architect 动作；`ADR-knowledge-001` → 两个 change，`ADR-compiler-002` → `compiler-gate-domain-param`）。
+⚠️ 本批 metis 复审发现**真源 `knowledge-e2e-predicates.md` §12 缺 KG4 专属反例**（现有那条只红 KG3）⇒ 列为 `knowledge-qa-e2e` 的实施任务（builder 补机制真源条目，非 ADR 决策变更）。
 
 ## backlog（登记项，来源 `ADR-design-012` §5 / critic 复审 SF5）
 

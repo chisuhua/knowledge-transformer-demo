@@ -6,8 +6,11 @@
 
 | 提案 | 优先级 | 来源 | 日期 |
 |---|---|---|---|
+| [compiler-gate-domain-param](improvements/compiler-gate-domain-param.md) | P1 | ADR-compiler-002（go-live 门禁按域参数化） | 2026-12-19 |
+| [knowledge-qa-e2e](improvements/knowledge-qa-e2e.md) | P1 | ADR-knowledge-001（knowledge 域形态与接地判定边界） | 2026-12-19 |
 | [compiler-prompt-layer](improvements/compiler-prompt-layer.md) | P1 | ADR-compiler-001（Prompt 统一制品层） | 2026-12-17 |
 
+> 2026-12-19 批准：`compiler-gate-domain-param` + `knowledge-qa-e2e` —— 用户在 architect 批次收口后明示「拆两个 change（metis 建议，推荐）」，并授权按 metis 的 4 组 P0 精化验收项；两份草稿均过 `pre_create_brainstorm_check.sh` HARD-GATE 校验，metis 独立复审结论已落盘在各自 improvement 的「metis 结论」段。
 > 批准依据：用户 2026-12-15 在 planner 阶段逐段审阅 5 段草稿后**明示批准**（「批准，按此写入」），并授权 rdd-planner → rdd-builder → rdd-verifier 的阶段链。
 > 2026-12-17：用户对 `compiler-prompt-layer` 选择**方案 A**（拆两个 change：`compiler-prompt-layer` 内核机制 + `compiler-prompt-domain-rollout` 域落地 backlog），批准立项。
 
