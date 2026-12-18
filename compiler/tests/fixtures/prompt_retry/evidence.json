@@ -20,7 +20,15 @@
     "workflow-transformer/design/failure_codes.py": "cb5c1634cfcd93bcc96245c4f6541b0e51eece8043ed9514e3ea00f0c582ad65",
     "workflow-transformer/design/failure_items.py": "3731ebab0edbe9f55e80b2cb7e13ad3ebf4f35f3e2a1eb43156807552e836c8a",
     "workflow-transformer/design/prompt_projection.py": "8676ea115ad2c22bd79db58b6a856f3c8d2bcb82b350b368f9390f798fb6d974",
-    "workflow-transformer/design/prompt_retry.py": "84a18825a244c5a3ae2e0548685d1a47bcc68c849fbc1933181bbc5f5e46ba95",
-    "workflow-transformer/design/validate.py": "ae369cf0e0edcd7e841703df7c02e6c1d9eab4309338a542e8b5721e6841ec47"
+    "workflow-transformer/design/prompt_retry.py": "c33569ba0d1dd78b097672c247ba793d4153e932335c12411764d260632b1bb1",
+    "workflow-transformer/design/validate.py": "1b2737e7186f96b797a4c2ad71712ede1b702df49ff0431eb38bf8b37018a34a",
+    "compiler/domains/design/role_read_allowlist.json": "dbf846cd395f9793edbc4e31178060134c5929461446c6caeb08f805843e43d1",
+    "compiler/domains/design/prompts/manifest.json": "1b8da4bf5d7512f22ff9739bb92677993d3a1a5e719f7fec9ddb88fb4bf91249",
+    "compiler/domains/design/prompts/templates/specifier.role.md": "0cff46ab2d3abe2b740e7ac676d93f467860d803006f13fb40c928ea2f11967a",
+    "compiler/domains/design/prompts/templates/s1_spec_draft.task.md": "80662f9e7d7c77f0123167718a5cd8c9eff80d312c2cb44106e90eded3e0ab8d",
+    "compiler/kernel/prompt/canonical.py": "fef95fce4465cf4202da0e67e0b48fc22354833014744da3e7d9b0f0ac8ee64a",
+    "compiler/kernel/prompt/manifest.json": "04f759179cc909212e224d493ed3b7503d23e7536afb356aab697e0939c0925d",
+    "compiler/kernel/prompt/renderer.py": "b5a534fec84ddc17dda0f252fa6389b64d0b318dfa7524a9fdac401cf937a2d3",
+    "compiler/kernel/prompt/assets/k1_protocol.txt": "9393580f9a894560d2320c7714b3ae814f26fee3d37a250db4d8efc0e74e4658"
   }
 }

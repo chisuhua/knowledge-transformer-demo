@@ -22,6 +22,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+_TESTS = pathlib.Path(__file__).resolve().parent
 
 # load kernel（与其它 compiler 测试同款：显式路径加载，不注入 sys.path —— 内核守卫禁止）
 _KERNEL_DIR = ROOT / "compiler" / "kernel"
@@ -35,13 +36,23 @@ if "kernel" not in sys.modules:
 K3_OPEN = "<<<RETRY_FEEDBACK>>>"
 K3_CLOSE = "<<<END_RETRY_FEEDBACK>>>"
 
-#: 证据新鲜度涉及的域侧源文件（改这些文件 ⇒ 证据陈旧 ⇒ 门禁 fail）
+#: 证据新鲜度涉及的源文件（改这些文件 ⇒ 证据陈旧 ⇒ 门禁 fail）。
+#: 覆盖**决定观测字节与 K3 条目的全部来源**：域侧生产/过滤/编排、读集真源、
+#: design 域 prompt 包（模板 + manifest）、内核 K1/K3 装配（renderer/canonical/资产）。
 EVIDENCE_SOURCES = (
     "workflow-transformer/design/failure_codes.py",
     "workflow-transformer/design/failure_items.py",
     "workflow-transformer/design/prompt_projection.py",
     "workflow-transformer/design/prompt_retry.py",
     "workflow-transformer/design/validate.py",
+    "compiler/domains/design/role_read_allowlist.json",
+    "compiler/domains/design/prompts/manifest.json",
+    "compiler/domains/design/prompts/templates/specifier.role.md",
+    "compiler/domains/design/prompts/templates/s1_spec_draft.task.md",
+    "compiler/kernel/prompt/canonical.py",
+    "compiler/kernel/prompt/manifest.json",
+    "compiler/kernel/prompt/renderer.py",
+    "compiler/kernel/prompt/assets/k1_protocol.txt",
 )
 
 EVIDENCE_PATH = ROOT / "compiler" / "tests" / "fixtures" / "prompt_retry" / "evidence.json"
@@ -78,6 +89,18 @@ class _Stub:
     def __exit__(self, *exc):
         self.server.shutdown()
         self.server.server_close()
+
+
+def _load_gate():
+    """门禁模块（证据哈希口径与写端同源）。"""
+    spec = importlib.util.spec_from_file_location("prompt_golive_gate_e2e",
+                                                  _TESTS / "prompt_golive_gate.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_gate = _load_gate()
 
 
 def _k3_items_from_prompt(text):
@@ -178,7 +201,7 @@ class RetryE2ETests(unittest.TestCase):
                     "attempt2": hashlib.sha256(
                         _normalize(raw2, run_id="design-a2", attempt=2).encode("utf-8")).hexdigest(),
                 },
-                "source_sha256": {rel: hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()
+                "source_sha256": {rel: _gate.evidence_source_digest(ROOT / rel)
                                   for rel in EVIDENCE_SOURCES},
             }
             if os_environ_write_evidence():
@@ -188,10 +211,14 @@ class RetryE2ETests(unittest.TestCase):
                 return
             self.assertTrue(EVIDENCE_PATH.exists(), "证据产物缺失（用 RDDF_WRITE_EVIDENCE=1 生成）")
             recorded = json.loads(EVIDENCE_PATH.read_text(encoding="utf-8"))
+            # 覆盖自锁：证据记录的文件集合必须等于期望集合（不许静默缩小覆盖面）
+            self.assertEqual(sorted(recorded["source_sha256"]), sorted(EVIDENCE_SOURCES))
             self.assertEqual(recorded["k3_items_attempt2"], observed["k3_items_attempt2"])
             self.assertEqual(recorded["k3_items_attempt1"], observed["k3_items_attempt1"])
             self.assertEqual(recorded["attempt_sequence"], observed["attempt_sequence"])
             self.assertEqual(recorded["source_sha256"], observed["source_sha256"])
+            self.assertEqual(recorded["normalized_prompt_sha256"],
+                             observed["normalized_prompt_sha256"])
 
 
 def os_environ_write_evidence():

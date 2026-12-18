@@ -196,7 +196,16 @@ def identify_steps():
         # （顺序违规本身另有 order_violations 兜住，但内容判据不得因此闭口。）
         end = rp if (rp is not None and rp > start) else len(order)
         step_0_all = order[start:end]      # 窗口内**全部**提交，不只改图的那些
-    return {"012": step_012, "A": a_commits[-1] if a_commits else None,
+    # 顺序锚点「A」= **change 0 落地之前**的最后一个 change A 提交（历史完成点）。
+    # ⚠️ 不能直接用 `a_commits[-1]`：change 0 之后任何**碰过 PROJ_FILES** 的提交都会
+    # 被追溯认成 change A（实测：后续 change 改 `validate.py` ⇒ 「A 必须早于 0」误红）。
+    # 内容 / 路径集判据仍用完整的 `A_ALL`（不缩窄），只有**顺序锚点**按历史窗口取。
+    step_a = a_commits[-1] if a_commits else None
+    if step_0 is not None and step_0 in commit_list():
+        order_all = commit_list()
+        before = [c for c in a_commits if order_all.index(c) < order_all.index(step_0)]
+        step_a = before[-1] if before else None
+    return {"012": step_012, "A": step_a,
             "A_ALL": a_commits, "0": step_0, "0_ALL": step_0_all, "reproj": step_reproj}
 
 

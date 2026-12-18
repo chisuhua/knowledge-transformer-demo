@@ -1060,5 +1060,8 @@ Expected: 全部 OK；用例数不低于 258 / 126 / 21 / 16；无 skipped；`SH
 | 4 | Task 6 的「同一命令两次结果一致」比对整份 events.jsonl | 只比对**确定性子集**（掩码后 prompt 字节 + K3 内容 + attempt 序列） | `llm_api` 的 `session_id` 依对象地址、`capability_probe` 含随机端口 ⇒ 整份比对必红 |
 | 5 | Task 7 的逐角色断言「可见失败项数 = 1」 | 改为「**期望值 = 该角色可见范围内则 1，否则 0**」（`auditor` 读集为空 ⇒ 0） | 计划原写法对 `auditor` 恒假（范围外 target 被层 1 过滤是结构性不可见，不是误伤） |
 | 6 | Task 9 的证据回填位置在 design.md 独立段 | 落在 design.md §5「R4 证据」 | 与上一 change 的 design.md 形态一致 |
-| 7 | 门禁「证据新鲜度」需覆盖 5 个域侧源文件 | 实际 5 个：`failure_codes.py` / `failure_items.py` / `prompt_projection.py` / `prompt_retry.py` / `validate.py` | 与「失败项生产 + 可见性过滤 + 编排」这条链路的全部可变源文件一致 |
-| 8 | Task 5 门禁判定「生产者有调用点」 | 实现为**源码扫描非 tests 路径**（排除生产器自身与 tests 目录） | 门禁不 import 生产器（避免 sibling import 的加载顺序问题）⇒ 源码扫描即可判「不是只被测试调用」 |
+| 7 | 门禁「证据新鲜度」需覆盖 5 个域侧源文件 | **13 个**（5 个域侧 + `role_read_allowlist.json` + design prompt 包 manifest/两个模板 + `compiler/kernel/prompt/` 的 `canonical.py`/`manifest.json`/`renderer.py`/`assets/k1_protocol.txt`）；E2E 侧加**覆盖自锁**（记录集合必须等于 `EVIDENCE_SOURCES`） | critic 第 1 轮 BLOCKER-3：只覆盖 5 个文件时，改模板 / 读集 / 内核装配都能让证据「看起来新鲜」⇒ 判据有洞 |
+| 8 | Task 5 门禁判定「生产者有调用点」 | **AST 级**：`ast.parse` 后找 `ast.Call` 节点（`Name`/`Attribute` 均认），注释与字符串**不算** | 门禁不 import 生产器（避免 sibling import 的加载顺序问题）；critic BLOCKER-3 指出纯子串扫描可被一行注释平凡满足 ⇒ 升级为 AST |
+| 9 | Task 4 的 `main()` 由调用方保证 `PYTHONPATH=compiler` | `main()` 内**自带** `sys.path` 注入（`<repo>/compiler`） | 产品入口必须能直接 `python3 prompt_retry.py …` 跑起来；`compiler/tests/test_prompt_retry_cli.py` 以**子进程不设 PYTHONPATH** 验证 |
+| 10 | Task 5 的 `main()` 只做「有调用点」的静态证明 | 新增 `compiler/tests/test_prompt_retry_cli.py` 实际跑 CLI 两轮 | critic BLOCKER-3：`main()` 未被任何测试执行 ⇒ 静态判据可被空壳满足；CLI 测试同时断言 K2 非硬编码 + 读集取自真源 |
+| 11 | Task 3/6 的 `validate.py` 生产链「在真实输入上产出失败项」只用手搓 `Report` 验证 | 补 `test_real_validator_produces_failure_items`（真实 `validate.validate()` 对删掉 `realizes` 边的图 ⇒ ≥1 条失败项） | critic BLOCKER-1：手搓 Report 绕过了「37 处 `rep.fail` 是否真的带靶向元数据」这一环 |

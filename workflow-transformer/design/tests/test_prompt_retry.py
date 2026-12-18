@@ -78,7 +78,7 @@ class DomainAttemptFnTests(unittest.TestCase):
             graph_path.write_text(json.dumps(graph), encoding="utf-8")
             calls = []
 
-            def run_one(attempt, k3):
+            def run_one(attempt, k3, scope):
                 calls.append((attempt, tuple(k3)))
 
             def validate_graph(path):
@@ -98,13 +98,53 @@ class DomainAttemptFnTests(unittest.TestCase):
             self.assertFalse(result["ok"])
             self.assertEqual(calls, [(1, ())])
 
+    def test_scope_is_recomputed_each_round(self):
+        """范围必须**按当轮图**重算：轮间图变化 ⇒ 新节点在本轮可见（不得复用上一轮 scope）。"""
+        import json
+        import tempfile
+
+        import validate as validate_mod
+
+        with tempfile.TemporaryDirectory() as d:
+            graph_path = pathlib.Path(d) / "graph.json"
+
+            def write_graph(node_ids):
+                graph = {"nodes": [{"id": nid, "type": "REQ", "text": nid} for nid in node_ids]}
+                graph_path.write_text(json.dumps(graph), encoding="utf-8")
+
+            def run_one(attempt, k3, scope):
+                self.assertIn("visible_targets", scope)
+
+            def validate_graph(path):
+                with open(path, encoding="utf-8") as fh:
+                    graph = json.load(fh)
+                rep = validate_mod.Report()
+                for node in graph["nodes"]:
+                    rep.fail("I1 覆盖性", f"REQ {node['id']} 没有任何 ELEM 承载（缺 realizes 入边）",
+                             target=node["id"], field="realizes")
+                return rep
+
+            attempt_fn = prompt_retry.build_domain_attempt_fn(
+                graph_path=str(graph_path), role="architect", allowlist=["REQ"],
+                run_one=run_one, validate_graph=validate_graph)
+
+            write_graph(["REQ-001"])
+            first = attempt_fn(1, ())
+            self.assertEqual({i["target"] for i in first["failure_items"]}, {"REQ-001"})
+
+            write_graph(["REQ-001", "REQ-002"])
+            second = attempt_fn(2, first["failure_items"])
+            # 第 2 轮：新节点 REQ-002 也在可见范围 ⇒ 证明 scope 按当轮图重算
+            self.assertEqual({i["target"] for i in second["failure_items"]},
+                             {"REQ-001", "REQ-002"})
+
     def test_attempt_fn_filters_out_of_scope_targets(self):
         graph = {"nodes": [{"id": "REQ-001", "type": "REQ", "text": "must do X"}]}
         with tempfile.TemporaryDirectory() as d:
             graph_path = pathlib.Path(d) / "graph.json"
             graph_path.write_text(json.dumps(graph), encoding="utf-8")
 
-            def run_one(attempt, k3):
+            def run_one(attempt, k3, scope):
                 pass
 
             def validate_graph(path):

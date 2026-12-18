@@ -47,6 +47,21 @@ class RetryGateTests(unittest.TestCase):
             self.assertEqual(res["failure_item_interface"]["state"], "fail")
             self.assertIn("调用点", res["failure_item_interface"]["detail"])
 
+    def test_comment_only_mention_is_not_a_call_site(self):
+        """BLOCKER-3 反例：把名字写进注释/字符串不算调用点（必须是 AST 级真实调用）。"""
+        with tempfile.TemporaryDirectory() as d:
+            root = _copy_tree(d)
+            retry_src = root / "workflow-transformer" / "design" / "prompt_retry.py"
+            text = retry_src.read_text(encoding="utf-8")
+            # 把真实调用改成同名注释 + 字符串（子串扫描会被骗过，AST 不会）
+            text = text.replace("items = failure_items.produce_failure_items(report)",
+                                'items = []  # failure_items.produce_failure_items(report)\n'
+                                '        _ = "produce_failure_items"')
+            retry_src.write_text(text, encoding="utf-8")
+            res = gate.evaluate_preconditions(root, "design")
+            self.assertEqual(res["failure_item_interface"]["state"], "fail")
+            self.assertIn("调用点", res["failure_item_interface"]["detail"])
+
     def test_stale_evidence_fails(self):
         with tempfile.TemporaryDirectory() as d:
             root = _copy_tree(d)

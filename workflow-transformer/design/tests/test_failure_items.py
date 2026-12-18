@@ -62,6 +62,36 @@ class FailureItemsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             failure_items.produce_failure_items({"items": "not-a-list", "details": {}})
 
+    def test_source_scope_excludes_other_validators(self):
+        """R1：来源只限 validate.py（check_artifacts/check_ledgers/check_handoff 排除 ⇒ 机判）。"""
+        import re
+        src = (DESIGN / "failure_items.py").read_text(encoding="utf-8")
+        imports = re.findall(r"^\s*(?:import|from)\s+(\w+)", src, re.M)
+        for excluded in ("validate", "kernel", "check_artifacts", "check_ledgers",
+                         "check_handoff"):
+            self.assertNotIn(excluded, imports)
+
+    def test_real_validator_produces_failure_items(self):
+        """真实校验器 ⇒ 真失败项（不靠手搓 Report）。"""
+        import json
+        import tempfile
+
+        import validate as validate_mod
+
+        case = DESIGN / "case" / "graph.json"
+        graph = json.loads(case.read_text(encoding="utf-8"))
+        graph["edges"] = [e for e in graph["edges"] if e["type"] != "realizes"]
+        with tempfile.TemporaryDirectory() as d:
+            path = pathlib.Path(d) / "graph.json"
+            path.write_text(json.dumps(graph), encoding="utf-8")
+            report = validate_mod.validate(str(path))
+        self.assertGreater(report.count("FAIL"), 0)
+        self.assertTrue(report.details, "真实校验失败必须带靶向元数据")
+        items = failure_items.produce_failure_items(report)
+        self.assertGreaterEqual(len(items), 1)
+        self.assertTrue(all(item["target"] and item["field"] for item in items))
+        self.assertIn("I1_COVERAGE", {item["code"] for item in items})
+
     def test_accepts_report_object(self):
         import validate
         rep = validate.Report()

@@ -31,10 +31,10 @@
 | 字段 | 值 |
 |---|---|
 | 偏离 | 重试编排（attempt 递增 + 终止判定 + 失败项回灌）落**域侧** `workflow-transformer/design/prompt_retry.py` |
-| 抵触条款 | `docs/architecture/design-e2e-patch-protocol.md` §8「状态跳转、**重试判定**、权限校验一律归 runner」 |
+| 抵触条款 | `docs/architecture/design-e2e-patch-protocol.md` **§1 首段**「状态跳转、**重试判定**、权限校验一律归 runner」 |
 | 批准人 | user@2026-12-18 |
 | 落点 | `workflow-transformer/design/prompt_retry.py`（编排）+ `workflow-transformer/design/prompt_retry.py::main`（CLI 产品入口） |
-| 机判 | ① `compiler/tests/test_prompt_retry_gate.py`（生产者有**非 tests** 调用点 ⇒ 不是只被测试调用）② `workflow-transformer/design/tests/test_prompt_retry.py`（上限 = 3 attempt；每轮重算 scope）③ `compiler/tests/test_prompt_retry_gate.py`（缺调用点 / 缺证据 / 证据陈旧 ⇒ 前置 fail ⇒ active 被拒） |
+| 机判 | ① `compiler/tests/prompt_golive_gate.py::_non_test_call_sites` —— **AST 级真实调用**（`ast.Call` 节点；注释/字符串不算） ② `workflow-transformer/design/tests/test_prompt_retry.py`（上限 = 3 attempt；`test_scope_is_recomputed_each_round` 断言每轮按当轮图重算 scope） ③ `compiler/tests/test_prompt_retry_cli.py`（**CLI 直接可执行**：不设 `PYTHONPATH` 跑一轮；K2 非硬编码；读集取自 allowlist 真源） ④ `compiler/tests/test_prompt_retry_gate.py`（缺调用点 / 缺证据 / 证据陈旧 ⇒ 前置 fail ⇒ active 被拒） ⑤ `compiler/tests/test_prompt_retry_e2e.py`（证据记录的源文件集合**自锁**：与 `EVIDENCE_SOURCES` 精确相等，不许静默缩小） |
 | 范围 | **仅 L2（不变量级）缺陷反馈**；不实现 L1（Schema 级）降级/路由；不改协议文本（改协议属 architect） |
 | 理由 | 内核无 ADR 依据的通用重试状态机；域侧编排可保持 kernel 零 diff，且让「重试判定」随域语义演进 |
 | 残留 | 若后续内核引入重试状态机，本偏离应被取代；协议文本未同步（登记项，非本 change 范围） |
@@ -53,6 +53,8 @@
 | `written_targets` | 本 change **无写入侧**（不做 patch 应用）⇒ 恒为空 ⇒ 只有可见范围参与过滤 |
 | attempt 上限 | 3 attempt = 2 次重试；达上限 ⇒ `retry_exhausted=True`（由调用方按 L1/L2 升级） |
 | 每次尝试 | 新 `run_id`（协议 §4「每个 run 各一条 `run_started`」）⇒ raw 分散，证据只取目标 attempt 文件 |
+| 读集来源 | CLI / 域侧编排**只从 allowlist 真源** `compiler/domains/design/role_read_allowlist.json#read_scopes[role]` 取读集（不硬编码、不扩大）；未知角色 ⇒ 抛错（fail-closed） |
+| K2 产出方 | K2 字节由 `prompt_projection.py::project_role_scope` 产出，**与 K3 过滤同源**（同一次 scope 调用）；禁止 `k2="[]"` 之类占位 |
 | `model_retry` | 本 change **不写**（L5 穷举事件） |
 | prompt 字节的可复跑性 | 模板含 `{{run_id}}`/`{{attempt}}` ⇒ 跨运行可比的是**掩码后**字节 + K3 内容；不比较 `session_id`（依对象地址）与 stub 端口 |
 | `live_e2e_test.py::_structure_failures` | legacy test-only（kernel 级形状：`field` 可空、`target="graph"`）⇒ 不满足域侧契约，已显式登记 |
@@ -60,7 +62,7 @@
 ## 4. 挡 2 状态与门禁
 
 - `retry_status` **由证据产物派生**（`compiler/tests/prompt_golive_gate.py::retry_status`）：证据存在且源文件 sha256 仍匹配 ⇒ `enabled`，否则 `N/A`。不写字面量、不改归档 design.md、不写 `.rddf/state`。
-- `failure_item_interface` 前置三项：① 接口暴露 ② 生产者有**非 tests** 调用点 ③ 证据存在且新鲜。三项齐备才 `pass`；缺任一 ⇒ `fail` ⇒ 标 `active` 的场景被 `active_gate_violations` 拒绝。
+- `failure_item_interface` 前置三项：① 接口暴露 ② 生产者有**非 tests 真实调用点**（AST `ast.Call` 节点；注释 / 字符串不算）③ 证据存在且**全部 13 个源文件**新鲜（域侧生产/过滤/编排 + 读集真源 + design prompt 包 + kernel prompt 装配；`manifest.json` 的 `status` 不参与哈希 ⇒ 场景 draft↔active 不令证据陈旧）。三项齐备才 `pass`；缺任一 ⇒ `fail` ⇒ 标 `active` 的场景被 `active_gate_violations` 拒绝。
 - `design-specifier-draft` **保持 `draft`**（启用 ≠ 场景 active；场景转 active 需另行走 go-live 流程）。
 
 ## 5. R4 证据（执行时回填）
@@ -68,5 +70,5 @@
 - base SHA：`b1148af4e1077daa6da8262f520d2fc5c03d1fac`（worktree 创建时 HEAD；P0 proposal + P1 plan 提交）
 - `git diff --name-only <base>...HEAD -- compiler/kernel`：空（0 行）
 - `git ls-files --others --exclude-standard -- compiler/kernel`：空（0 行）
-- 回归（worktree 内）：`compiler/tests` 269 OK（基线 258）、`workflow-transformer/design/tests` 157 OK（基线 126）、`plan/tests` 21 OK、`exec/tests` 16 OK；`sha256sum -c compiler/fixtures/SHA256SUMS` 6/6 OK；无 skipped。
-- 端到端证据产物：`compiler/tests/fixtures/prompt_retry/evidence.json`（attempt 序列 [1,2]、K3 条目集合、掩码后 prompt 哈希、5 个源文件 sha256）。
+- 回归（worktree 内）：`compiler/tests` 272 OK（基线 258，新增 14：E2E 5 / CLI 2 / 门禁反例 7）、`workflow-transformer/design/tests` 160 OK（基线 126）、`plan/tests` 21 OK、`exec/tests` 16 OK；`sha256sum -c compiler/fixtures/SHA256SUMS` 6/6 OK；无 skipped。
+- 端到端证据产物：`compiler/tests/fixtures/prompt_retry/evidence.json`（attempt 序列 [1,2]、K3 条目集合、**被断言消费的**掩码后 prompt 哈希、13 个源文件 sha256 + 覆盖自锁）。

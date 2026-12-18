@@ -52,13 +52,14 @@ def build_domain_attempt_fn(*, graph_path, role, allowlist, run_one, validate_gr
     from prompt_projection import filter_failure_items, project_role_scope
 
     def attempt_fn(attempt, k3):
-        run_one(attempt, k3)
+        # 范围先算后跑：K2 字节与 K3 过滤必须**同源**（同一次 project_role_scope 的产物）
         with open(graph_path, encoding="utf-8") as fh:
             graph = json.load(fh)
+        scope = project_role_scope(role, graph, allowlist)
+        run_one(attempt, k3, scope)
         report = (validate_graph(graph_path) if validate_graph is not None
                   else validate_mod.validate(graph_path))
         items = failure_items.produce_failure_items(report)
-        scope = project_role_scope(role, graph, allowlist)
         visible = filter_failure_items(items, visible_targets=scope["visible_targets"],
                                        hidden_markers=scope["hidden_markers"])
         return {"ok": not visible, "failure_items": visible}
@@ -66,11 +67,41 @@ def build_domain_attempt_fn(*, graph_path, role, allowlist, run_one, validate_gr
     return attempt_fn
 
 
+#: allowlist 真源（相对仓库根）
+ALLOWLIST_REL = "compiler/domains/design/role_read_allowlist.json"
+
+
+def _read_scope(role, override_path=""):
+    """读集取自 allowlist 真源（`read_scopes[role]`）；override 仅供显式指定文件。
+
+    ⚠️ 不硬编码读集：CLI 的读集不得比真源宽（机制真源 §3「prompt 包不得扩大读集」）。
+    """
+    import json
+    import pathlib
+
+    if override_path:
+        path = pathlib.Path(override_path)
+    else:
+        path = pathlib.Path(__file__).resolve().parents[2] / ALLOWLIST_REL
+    data = json.loads(path.read_text(encoding="utf-8"))
+    scopes = data.get("read_scopes") or {}
+    if role not in scopes:
+        raise ValueError(f"allowlist 真源里没有角色 {role!r}（合法：{sorted(scopes)}）")
+    return list(scopes[role])
+
+
 def main(argv=None):
     """CLI 产品入口：跑一次带重试的 design prompt 调用（内核 import 内联在函数内）。"""
     import argparse
     import json
     import pathlib
+    import sys
+
+    # CLI 自带内核路径（产品入口必须能直接运行，不依赖调用方设 PYTHONPATH）
+    repo_root = pathlib.Path(__file__).resolve().parents[2]
+    compiler_dir = str(repo_root / "compiler")
+    if compiler_dir not in sys.path:
+        sys.path.insert(0, compiler_dir)
 
     parser = argparse.ArgumentParser(description="design prompt 重试入口")
     parser.add_argument("--graph", required=True, help="design 图路径")
@@ -87,16 +118,17 @@ def main(argv=None):
     from kernel.runner import RunOptions, run
 
     graph_path = pathlib.Path(args.graph)
-    allowlist = ([json.loads(pathlib.Path(args.allowlist).read_text(encoding="utf-8"))]
-                 if args.allowlist else ["REQ", "DRIVER", "NEED", "ASSUME", "SH", "CHOICE"])
+    # 读集**取自真源**（allowlist 文件），不硬编码：CLI 的读集不得比真源宽
+    allowlist = _read_scope(args.role, args.allowlist)
     run_dir = pathlib.Path(args.run_dir) if args.run_dir else graph_path.parent / "runs"
     run_dir.mkdir(parents=True, exist_ok=True)
     ledger_path = run_dir / "events.jsonl"
 
-    def run_one(attempt, k3):
+    def run_one(attempt, k3, scope):
+        # K2 字节与 K3 过滤同源（scope 来自同一次 project_role_scope）
         call = PromptCall(domain="design", scenario_id=args.scenario_id, stage=args.stage,
                            role=args.role, instance="default", variant="default",
-                           attempt=attempt, version=1, k2="[]", k3=tuple(k3))
+                           attempt=attempt, version=1, k2=scope["k2"], k3=tuple(k3))
         run(RunOptions(ledger_path=ledger_path, run_id=f"design-{attempt}",
                        backend="llm-api",
                        backend_kwargs={"endpoint": args.endpoint, "provider": "cli",
