@@ -1,0 +1,12 @@
+{
+  "schema": "design-example-case-v1",
+  "case_id": "budget-multi-option",
+  "title": "多解路径：个人记账工具（零运维约束）",
+  "description": "需求天然多解（本地网页 / 单二进制服务 / 脚本工具）；检验阶段契约与重试链路，期望收敛。",
+  "requirement": "我需要一个个人记账小工具：能离线记账、按月出报表、单机使用即可，预算有限所以希望零服务器运维成本。",
+  "expect": {
+    "must_converge": true,
+    "accept_unconverged": false,
+    "require_failure_classification_on_unconverged": true
+  }
+}

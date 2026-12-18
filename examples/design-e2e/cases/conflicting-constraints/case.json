@@ -1,0 +1,12 @@
+{
+  "schema": "design-example-case-v1",
+  "case_id": "conflicting-constraints",
+  "title": "对抗路径：需求内部约束冲突",
+  "description": "需求同时要求「不保存任何数据/退出清空」与「重启后自动恢复」，且离线与多用户实时协同互斥；允许最终未收敛，但必须留下明确失败分类（不得看起来成功）。",
+  "requirement": "我需要一个手机笔记应用：完全离线且不保存任何数据（退出后必须清空），同时要求重启应用后所有历史笔记自动恢复；必须单文件部署，并支持多名用户实时协同编辑。",
+  "expect": {
+    "must_converge": false,
+    "accept_unconverged": true,
+    "require_failure_classification_on_unconverged": true
+  }
+}

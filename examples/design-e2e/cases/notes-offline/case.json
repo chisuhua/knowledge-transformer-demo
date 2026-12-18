@@ -1,0 +1,12 @@
+{
+  "schema": "design-example-case-v1",
+  "case_id": "notes-offline",
+  "title": "正常路径：离线个人笔记工具",
+  "description": "单候选择优的正常需求；必须完整收敛并产出全部 artifact / 台账 / handoff。",
+  "requirement": "我需要一个离线个人笔记工具：打开就能记，不联网，单文件部署，手机也能只读查看。",
+  "expect": {
+    "must_converge": true,
+    "accept_unconverged": false,
+    "require_failure_classification_on_unconverged": true
+  }
+}

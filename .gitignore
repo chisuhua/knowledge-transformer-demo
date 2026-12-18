@@ -5,6 +5,8 @@ __pycache__/
 
 # E2E 运行产物（每次 run 自包含；不入 git；见 ADR-design-011 §3）
 compiler/runs/
+examples/design-e2e/runs/
+examples/design-e2e/evidence/
 
 # 运行时状态（角色身份 / 租约 / 台账；见 ADR-role-session-identity）
 .rddf/state/

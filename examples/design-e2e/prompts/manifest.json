@@ -1,0 +1,68 @@
+{
+  "schema": "prompt-domain-manifest-v1",
+  "scenarios": [
+    {
+      "scenario_id": "example-s1-specifier",
+      "domain": "design-example",
+      "stage": "S1_SPEC_DRAFT",
+      "role": "specifier",
+      "variant": "default",
+      "status": "active",
+      "version": 1,
+      "meta_vars": [],
+      "layers": {
+        "role": {
+          "path": "templates/s1_specifier.role.md",
+          "sha256": "sha256:b88978f72d8ad326a09add6a51c49354f3cb8f4bed422bef0b09861cfafd0ff6"
+        },
+        "task": {
+          "path": "templates/s1_specifier.task.md",
+          "sha256": "sha256:cca7102f1dff57e2e6aab495ff58874a2bdc32f42192f8faf04e0616e603e3ae"
+        }
+      },
+      "content_hash": "sha256:de1e8700065f79c8fd52a08861f8a0bf6e4d1aa2ebad0bf3188999a6cd5232b6"
+    },
+    {
+      "scenario_id": "example-s2-evaluator",
+      "domain": "design-example",
+      "stage": "S4_EVALUATE",
+      "role": "evaluator",
+      "variant": "default",
+      "status": "active",
+      "version": 1,
+      "meta_vars": [],
+      "layers": {
+        "role": {
+          "path": "templates/s2_evaluator.role.md",
+          "sha256": "sha256:842e82ae41d0ed85824cedd71de417e0d145fdd6c3900ce9ceef43eb497650c3"
+        },
+        "task": {
+          "path": "templates/s2_evaluator.task.md",
+          "sha256": "sha256:d04c21e4358859543c50bf8d5a2b2c9660f9556805bb5621d643cd0a3202c189"
+        }
+      },
+      "content_hash": "sha256:e17c844b8bc88ee655837c88fb2824fdcacf0171b5357fdd88adfaabe1a09898"
+    },
+    {
+      "scenario_id": "example-s3-author",
+      "domain": "design-example",
+      "stage": "S5_AUTHOR",
+      "role": "author",
+      "variant": "default",
+      "status": "active",
+      "version": 1,
+      "meta_vars": [],
+      "layers": {
+        "role": {
+          "path": "templates/s3_author.role.md",
+          "sha256": "sha256:ffaa02b63847d48a66fb9ae7e17b65841fb452b91e2b5d2373df5d987c2f4069"
+        },
+        "task": {
+          "path": "templates/s3_author.task.md",
+          "sha256": "sha256:9887676dc780e26a0d21de6a41920f25c0cb005dd2ef9479eeb53af0e06755cb"
+        }
+      },
+      "content_hash": "sha256:bfd977dd61df6962c238279c297f393dcfa81b4deb1809bb8e3ac4e3aa5af68c"
+    }
+  ]
+}
