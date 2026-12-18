@@ -104,9 +104,15 @@ def _gate_tree(dst, *, active=False, drop_projector=False, break_allowlist=False
             scenario["status"] = "active"
     manifest_dst.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     if not drop_projector:
-        proj_dst = root / "workflow-transformer" / "design" / "prompt_projection.py"
-        proj_dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(ROOT / "workflow-transformer" / "design" / "prompt_projection.py", proj_dst)
+        for name in ("prompt_projection.py", "failure_codes.py", "failure_items.py",
+                     "prompt_retry.py", "validate.py"):
+            proj_dst = root / "workflow-transformer" / "design" / name
+            proj_dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / "workflow-transformer" / "design" / name, proj_dst)
+    ev_dst = root / "compiler" / "tests" / "fixtures" / "prompt_retry" / "evidence.json"
+    ev_dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(ROOT / "compiler" / "tests" / "fixtures" / "prompt_retry" / "evidence.json",
+                ev_dst)
     return root
 
 

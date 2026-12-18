@@ -191,7 +191,13 @@ def _node(graph: dict, node_id: str) -> dict:
 
 
 def _structure_failures(errors) -> tuple:
-    """把既有错误行的文本转成 K3 用的结构化失败项（四键对象）。"""
+    """把既有错误行的文本转成 K3 用的结构化失败项（四键对象）。
+
+    ⚠️ legacy test-only：这里产出的是 **kernel 级** 形状（`field` 可空、`target="graph"`
+    不在任何角色的可见范围），**不满足**域侧 `normalize_failure_items` 的非空 / 可见性
+    契约（域侧生产器见 `workflow-transformer/design/failure_items.py`，失败项须经
+    `filter_visible_failures` + `filter_failure_items` 才进 K3）。
+    """
     items = []
     for line in list(errors or [])[-8:]:
         text = str(line)

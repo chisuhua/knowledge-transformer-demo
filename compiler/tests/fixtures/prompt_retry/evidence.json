@@ -1,0 +1,26 @@
+{
+  "attempt_sequence": [
+    1,
+    2
+  ],
+  "k3_items_attempt2": [
+    {
+      "code": "I2_GROUNDING",
+      "field": "realizes",
+      "reason": "缺少 realizes 入边",
+      "target": "REQ-001"
+    }
+  ],
+  "k3_items_attempt1": [],
+  "normalized_prompt_sha256": {
+    "attempt1": "aaf01e5427a82734e2fc2e12e1c20d247592a50e1a59459a2e71f306c4ddaae0",
+    "attempt2": "b8aa19acede46eddf9ae4a3036abef15f02ccee6793443e977f504989a2ad732"
+  },
+  "source_sha256": {
+    "workflow-transformer/design/failure_codes.py": "cb5c1634cfcd93bcc96245c4f6541b0e51eece8043ed9514e3ea00f0c582ad65",
+    "workflow-transformer/design/failure_items.py": "3731ebab0edbe9f55e80b2cb7e13ad3ebf4f35f3e2a1eb43156807552e836c8a",
+    "workflow-transformer/design/prompt_projection.py": "8676ea115ad2c22bd79db58b6a856f3c8d2bcb82b350b368f9390f798fb6d974",
+    "workflow-transformer/design/prompt_retry.py": "84a18825a244c5a3ae2e0548685d1a47bcc68c849fbc1933181bbc5f5e46ba95",
+    "workflow-transformer/design/validate.py": "ae369cf0e0edcd7e841703df7c02e6c1d9eab4309338a542e8b5721e6841ec47"
+  }
+}

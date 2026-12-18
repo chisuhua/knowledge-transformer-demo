@@ -1,0 +1,75 @@
+import pathlib
+import sys
+import unittest
+
+DESIGN = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(DESIGN))
+
+import failure_items  # noqa: E402
+
+
+def _rep(items, details):
+    """构造与 validate.Report 同形的最小载体（items 三元组 + details 索引映射）。"""
+    return {"items": items, "details": details}
+
+
+class FailureItemsTests(unittest.TestCase):
+    def test_produces_four_key_items(self):
+        rep = _rep(
+            [("FAIL", "I2 依据性", "缺少 realizes 入边")],
+            {0: {"target": "N-001", "field": "realizes", "code": None, "level_class": "L2"}},
+        )
+        out = failure_items.produce_failure_items(rep)
+        self.assertEqual(out, ({"code": "I2_GROUNDING", "target": "N-001",
+                                "field": "realizes", "reason": "缺少 realizes 入边"},))
+
+    def test_untargeted_failure_produces_nothing(self):
+        rep = _rep([("FAIL", "I3 闭合性", "依赖成环 A -> B")], {})
+        self.assertEqual(failure_items.produce_failure_items(rep), ())
+
+    def test_l1_is_excluded_from_l2_stream(self):
+        rep = _rep([("FAIL", "Schema", "nodes/3: 类型错")],
+                   {0: {"target": None, "field": None, "code": None, "level_class": "L1"}})
+        self.assertEqual(failure_items.produce_failure_items(rep, level="L2"), ())
+
+    def test_empty_field_is_rejected(self):
+        rep = _rep([("FAIL", "I2 依据性", "缺依据")],
+                   {0: {"target": "N-001", "field": "", "code": None, "level_class": "L2"}})
+        with self.assertRaises(ValueError):
+            failure_items.produce_failure_items(rep)
+
+    def test_same_section_msg_yields_same_code(self):
+        rep = _rep([("FAIL", "I2 依据性", "缺依据"), ("FAIL", "I2 依据性", "缺依据")],
+                   {0: {"target": "N-001", "field": "realizes", "code": None, "level_class": "L2"},
+                    1: {"target": "N-002", "field": "realizes", "code": None, "level_class": "L2"}})
+        out = failure_items.produce_failure_items(rep)
+        self.assertEqual(out[0]["code"], out[1]["code"])
+        self.assertEqual(len(out), 2)          # 多节点 ⇒ 拆多条
+
+    def test_explicit_code_overrides_section_mapping(self):
+        rep = _rep([("FAIL", "I2 依据性", "缺依据")],
+                   {0: {"target": "N-001", "field": "realizes", "code": "CUSTOM", "level_class": "L2"}})
+        self.assertEqual(failure_items.produce_failure_items(rep)[0]["code"], "CUSTOM")
+
+    def test_module_has_no_validate_or_kernel_import(self):
+        import re
+        src = (DESIGN / "failure_items.py").read_text(encoding="utf-8")
+        imports = re.findall(r"^\s*(?:import|from)\s+(\w+)", src, re.M)
+        self.assertNotIn("validate", imports)
+        self.assertNotIn("kernel", imports)
+
+    def test_input_shape_is_validated(self):
+        with self.assertRaises(ValueError):
+            failure_items.produce_failure_items({"items": "not-a-list", "details": {}})
+
+    def test_accepts_report_object(self):
+        import validate
+        rep = validate.Report()
+        rep.fail("I2 依据性", "缺少依据", target="N-001", field="realizes")
+        out = failure_items.produce_failure_items(rep)
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["code"], "I2_GROUNDING")
+
+
+if __name__ == "__main__":
+    unittest.main()

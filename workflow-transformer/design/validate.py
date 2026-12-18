@@ -69,17 +69,35 @@ ETYPE = {
 
 
 class Report:
+    """校验报告。
+
+    - `items`：**三元组** `(level, section, message)` —— 形状不变（`render()` / `count()`
+      与既有 `design/tests` 断言都依赖它）。
+    - `details`：**选填**结构化元数据 `{item_index: {"target","field","code","level_class"}}`
+      —— 供 K3 失败项生产器使用（`workflow-transformer/design/failure_items.py`）。
+      索引键 = 该条目在 `items` 中的位置（append-only ⇒ 稳定）。
+    """
+
     def __init__(self):
         self.items = []   # (level, section, message)
+        self.details = {}  # {index: {"target","field","code","level_class"}}
 
-    def fail(self, section, msg):
+    def fail(self, section, msg, *, target=None, field=None, code=None, level_class="L2"):
         self.items.append(("FAIL", section, msg))
+        self._record(target, field, code, level_class)
 
-    def warn(self, section, msg):
+    def warn(self, section, msg, *, target=None, field=None, code=None, level_class="L2"):
         self.items.append(("WARN", section, msg))
+        self._record(target, field, code, level_class)
 
     def ok(self, section, msg):
         self.items.append(("OK", section, msg))
+
+    def _record(self, target, field, code, level_class):
+        if target is None and field is None and code is None:
+            return
+        self.details[len(self.items) - 1] = {
+            "target": target, "field": field, "code": code, "level_class": level_class}
 
     def count(self, level):
         return sum(1 for i in self.items if i[0] == level)
