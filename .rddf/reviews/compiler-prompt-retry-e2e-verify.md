@@ -31,3 +31,26 @@
 - 本次范围内新增/修改文件未发现 TODO/FIXME/临时调试日志/被 skip 测试/未替换 mock；`prompt_retry.py:141` 的 `print` 是 CLI 的 JSON 摘要输出（设计行为）。
 - 无 kernel / docs/adr / fixtures 越界改动；`live_e2e_test.py::_structure_failures` 已按 AC 显式登记 legacy test-only。
 - 备注：`docs/architecture/prompt-artifact-layer.md` 新增句仍写「协议 §8」，而协议只有 §1–§7（critic 第 1 轮已提为 SHOULD_FIX，设计文档已改 §1，真源句未同步）⇒ 记入 backlog，不阻断。
+
+---
+
+## 复验（第 2 轮，2026-12-18）
+
+- **实现基线**：分支 tip `openspec/compiler-prompt-retry-e2e` = `8b04700ccc968967d68d65bc705f1b6852fdeb40`（修复提交：`8b04700`）。
+- **verdict cache**：`.rddf/state/verifier/.ac-verdict-compiler-prompt-retry-e2e.json` 已更新为 `verification_state=passed`、`failed_acs=[]`；`.ac-verification.jsonl` 追加 exit_code=0 记录。
+- **loop state**：`route=archive-ready`、`verification_state=passed`（loop_count 1/3 保留首轮失败记录）。
+
+### 重验证据（AC-1 / AC-2 / AC-7 闭合）
+
+| AC | 判定 | 证据 |
+|---|---|---|
+| AC-1 | pass | 子进程无 design `sys.path` 直接 `spec_from_file_location` 加载 `failure_items.py` 并调用 `produce_failure_items`：`rc 0` 返回四键项；`failure_codes` 改按需加载；补四键缺一/空串/非串/多键与缺失/非串元数据反例；真实 `validate.validate("{}")` 的 Schema FAIL 带 `level_class=L1`（`test_schema_failure_is_marked_l1` ok）。 |
+| AC-2 | pass | `test_negative_wiring_mutation_leaks_canary`：真实 attempt 链路（scope→生产器→层1+2）过滤为空；变异去掉两层或只留层1 ⇒ `CANARY_REC_TEXT` / `OPTION-9` 进入 K3 失败项（对应断言失败）；E2E 已证明非空 K3 进入 raw prompt。 |
+| AC-7 | pass | `test_failure_marker_safety.py` 改为设计域夹具 + canary 图逐角色跑 `project_role_scope → produce_failure_items → filter_failure_items`；可见项被吞数=0；I7 被剥离 OPTION 载荷 reason 结论=应过滤；短 id(<4)/短载荷(<6) 不进 marker 断言齐全。 |
+
+### 第 2 轮全量回归
+
+- compiler 272 OK（基线 258）/ design 164 OK（基线 126）/ plan 21 OK / exec 16 OK；`sha256sum -c compiler/fixtures/SHA256SUMS` 6/6 OK；`compiler/kernel`、`docs/adr` 零 diff；worktree 干净。
+- `rddf rdd-verify`：`✅ aggregate exit 0 (states: ['passed'])`。
+
+**结论**：AC-1..AC-8 全部 pass，归档门可放行。
