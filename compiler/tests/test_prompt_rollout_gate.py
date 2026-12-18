@@ -89,24 +89,46 @@ def _gate_tree(dst, *, active=False, drop_projector=False, break_allowlist=False
     (root / "compiler" / "kernel").mkdir(parents=True, exist_ok=True)
     for name in ("ledger.py", "runner.py"):
         shutil.copy(ROOT / "compiler" / "kernel" / name, root / "compiler" / "kernel" / name)
+
+    # ① 先铺「证据自报的文件集合」（数据驱动，不写死清单）—— 证据新鲜度要校验它们
+    ev_dst = root / "compiler" / "tests" / "fixtures" / "prompt_retry" / "evidence.json"
+    ev_dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(ROOT / "compiler" / "tests" / "fixtures" / "prompt_retry" / "evidence.json",
+                ev_dst)
+    recorded = json.loads(ev_dst.read_text(encoding="utf-8")).get("source_sha256") or {}
+    for rel in recorded:
+        src = ROOT / rel
+        if not src.exists():
+            continue
+        dst = root / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(src, dst)
+
+    # ② 再按用例意图做「破坏」（必须晚于 ①，否则会被覆盖回去）
+    # ⚠️ 未被破坏的文件必须**逐字节**拷贝（allowlist / manifest 在证据哈希集内 ⇒
+    # 重新序列化会让证据「陈旧」⇒ 前置误判 fail）
     allow_dst = root / "compiler" / "domains" / "design" / "role_read_allowlist.json"
     allow_dst.parent.mkdir(parents=True, exist_ok=True)
-    allow = json.loads(ALLOW.read_text(encoding="utf-8"))
     if break_allowlist:
+        allow = json.loads(ALLOW.read_text(encoding="utf-8"))
         allow["_meta"]["read_isolation"]["roles"]["auditor"].pop("approver", None)
-    allow_dst.write_text(json.dumps(allow, ensure_ascii=False, indent=2), encoding="utf-8")
+        allow_dst.write_text(json.dumps(allow, ensure_ascii=False, indent=2), encoding="utf-8")
+    else:
+        shutil.copy(ALLOW, allow_dst)
     manifest_dst = root / "compiler" / "domains" / "design" / "prompts" / "manifest.json"
     manifest_dst.parent.mkdir(parents=True, exist_ok=True)
-    manifest = json.loads((ROOT / "compiler" / "domains" / "design" / "prompts"
-                           / "manifest.json").read_text(encoding="utf-8"))
     if active:
+        manifest = json.loads((ROOT / "compiler" / "domains" / "design" / "prompts"
+                               / "manifest.json").read_text(encoding="utf-8"))
         for scenario in manifest["scenarios"]:
             scenario["status"] = "active"
-    manifest_dst.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-    if not drop_projector:
-        proj_dst = root / "workflow-transformer" / "design" / "prompt_projection.py"
-        proj_dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(ROOT / "workflow-transformer" / "design" / "prompt_projection.py", proj_dst)
+        manifest_dst.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    else:
+        shutil.copy(ROOT / "compiler" / "domains" / "design" / "prompts" / "manifest.json",
+                    manifest_dst)
+    if drop_projector:
+        (root / "workflow-transformer" / "design" / "prompt_projection.py").unlink(
+            missing_ok=True)
     return root
 
 

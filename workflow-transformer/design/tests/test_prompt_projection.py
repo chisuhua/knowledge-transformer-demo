@@ -166,10 +166,17 @@ class K3VisibilityTests(unittest.TestCase):
         self.assertEqual(out, tuple())
 
     def test_normalize_schema_validation(self):
-        with self.assertRaises(ValueError):
-            normalize_failure_items([{"code": "E1"}])
-        with self.assertRaises(ValueError):
-            normalize_failure_items([{"code": "E1", "target": "T", "field": "f", "reason": 1}])
+        bad_cases = (
+            [{"code": "E1"}],                                              # 四键缺一
+            [{"code": "E1", "target": "T", "field": "f"}],
+            [{"code": "E1", "target": "T", "field": "", "reason": "r"}],   # 空串
+            [{"code": "E1", "target": "T", "field": "f", "reason": 1}],    # 非串
+            [{"code": "E1", "target": "T", "field": "f", "reason": "r",
+              "extra": "x"}],                                              # 多键
+        )
+        for bad in bad_cases:
+            with self.assertRaises(ValueError):
+                normalize_failure_items(bad)
 
     def _graph_for_k3(self):
         return {

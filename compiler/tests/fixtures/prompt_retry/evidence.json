@@ -1,0 +1,34 @@
+{
+  "attempt_sequence": [
+    1,
+    2
+  ],
+  "k3_items_attempt2": [
+    {
+      "code": "I2_GROUNDING",
+      "field": "realizes",
+      "reason": "缺少 realizes 入边",
+      "target": "REQ-001"
+    }
+  ],
+  "k3_items_attempt1": [],
+  "normalized_prompt_sha256": {
+    "attempt1": "aaf01e5427a82734e2fc2e12e1c20d247592a50e1a59459a2e71f306c4ddaae0",
+    "attempt2": "b8aa19acede46eddf9ae4a3036abef15f02ccee6793443e977f504989a2ad732"
+  },
+  "source_sha256": {
+    "workflow-transformer/design/failure_codes.py": "cb5c1634cfcd93bcc96245c4f6541b0e51eece8043ed9514e3ea00f0c582ad65",
+    "workflow-transformer/design/failure_items.py": "17878485cb2947dc72de68af0f97da2279b52814f2c4969a5d5eb276d0c92bc9",
+    "workflow-transformer/design/prompt_projection.py": "8676ea115ad2c22bd79db58b6a856f3c8d2bcb82b350b368f9390f798fb6d974",
+    "workflow-transformer/design/prompt_retry.py": "c33569ba0d1dd78b097672c247ba793d4153e932335c12411764d260632b1bb1",
+    "workflow-transformer/design/validate.py": "839b75c9bc7269bb844ac24a22f775c0ce41d992dbeae02939df66c2ceb0ffe8",
+    "compiler/domains/design/role_read_allowlist.json": "dbf846cd395f9793edbc4e31178060134c5929461446c6caeb08f805843e43d1",
+    "compiler/domains/design/prompts/manifest.json": "1b8da4bf5d7512f22ff9739bb92677993d3a1a5e719f7fec9ddb88fb4bf91249",
+    "compiler/domains/design/prompts/templates/specifier.role.md": "0cff46ab2d3abe2b740e7ac676d93f467860d803006f13fb40c928ea2f11967a",
+    "compiler/domains/design/prompts/templates/s1_spec_draft.task.md": "80662f9e7d7c77f0123167718a5cd8c9eff80d312c2cb44106e90eded3e0ab8d",
+    "compiler/kernel/prompt/canonical.py": "fef95fce4465cf4202da0e67e0b48fc22354833014744da3e7d9b0f0ac8ee64a",
+    "compiler/kernel/prompt/manifest.json": "04f759179cc909212e224d493ed3b7503d23e7536afb356aab697e0939c0925d",
+    "compiler/kernel/prompt/renderer.py": "b5a534fec84ddc17dda0f252fa6389b64d0b318dfa7524a9fdac401cf937a2d3",
+    "compiler/kernel/prompt/assets/k1_protocol.txt": "9393580f9a894560d2320c7714b3ae814f26fee3d37a250db4d8efc0e74e4658"
+  }
+}

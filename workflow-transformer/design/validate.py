@@ -69,17 +69,35 @@ ETYPE = {
 
 
 class Report:
+    """校验报告。
+
+    - `items`：**三元组** `(level, section, message)` —— 形状不变（`render()` / `count()`
+      与既有 `design/tests` 断言都依赖它）。
+    - `details`：**选填**结构化元数据 `{item_index: {"target","field","code","level_class"}}`
+      —— 供 K3 失败项生产器使用（`workflow-transformer/design/failure_items.py`）。
+      索引键 = 该条目在 `items` 中的位置（append-only ⇒ 稳定）。
+    """
+
     def __init__(self):
         self.items = []   # (level, section, message)
+        self.details = {}  # {index: {"target","field","code","level_class"}}
 
-    def fail(self, section, msg):
+    def fail(self, section, msg, *, target=None, field=None, code=None, level_class="L2"):
         self.items.append(("FAIL", section, msg))
+        self._record(target, field, code, level_class)
 
-    def warn(self, section, msg):
+    def warn(self, section, msg, *, target=None, field=None, code=None, level_class="L2"):
         self.items.append(("WARN", section, msg))
+        self._record(target, field, code, level_class)
 
     def ok(self, section, msg):
         self.items.append(("OK", section, msg))
+
+    def _record(self, target, field, code, level_class):
+        if target is None and field is None and code is None and level_class == "L2":
+            return
+        self.details[len(self.items) - 1] = {
+            "target": target, "field": field, "code": code, "level_class": level_class}
 
     def count(self, level):
         return sum(1 for i in self.items if i[0] == level)
@@ -134,7 +152,8 @@ def _check_refs(g, nodes, out, inc, rep, partial=False):
             pair = (nodes[e["from"]]["type"], nodes[e["to"]]["type"])
             if pair not in ETYPE.get(e["type"], set()):
                 rep.fail("端点类型", f"{e['type']} 不允许 {pair[0]} -> {pair[1]}"
-                                     f"（{e['from']} -> {e['to']}）")
+                                     f"（{e['from']} -> {e['to']}）",
+                         target=e["from"], field=e["type"])
     if rep.count("FAIL") == 0:
         rep.ok("引用完整性", f"{len(g['edges'])} 条边引用全部有效且端点类型合法")
 
@@ -148,7 +167,8 @@ def _check_verbatim(g, nodes, out, inc, rep, partial=False):
             a, b = n["span"]
             got = raw[a:b]
             if got != n["text"]:
-                rep.fail("原话保真", f"VOICE {n['id']} 的 span 截出的是 {got!r}，与登记的 text {n['text']!r} 不一致")
+                rep.fail("原话保真", f"VOICE {n['id']} 的 span 截出的是 {got!r}，与登记的 text {n['text']!r} 不一致",
+                         target=n["id"], field="span")
 
 
 def _check_i0(g, nodes, out, inc, rep, partial=False):
@@ -163,20 +183,26 @@ def _check_i0(g, nodes, out, inc, rep, partial=False):
         origin = n.get("origin")
         if origin == "inferred":
             if not n.get("inference_basis", "").strip():
-                rep.fail("I0 出处", f"NEED {n['id']} 标为推断但没有推断依据")
+                rep.fail("I0 出处", f"NEED {n['id']} 标为推断但没有推断依据",
+                         target=n["id"], field="inference_basis")
             if n.get("confidence") == "high":
-                rep.fail("I0 出处", f"NEED {n['id']} 是推断，推断不得标为高置信")
+                rep.fail("I0 出处", f"NEED {n['id']} 是推断，推断不得标为高置信",
+                         target=n["id"], field="confidence")
         elif origin == "proxy_stated":
             if not voices:
-                rep.fail("I0 出处", f"NEED {n['id']} 标为他人代述，却没有任何原话支撑")
+                rep.fail("I0 出处", f"NEED {n['id']} 标为他人代述，却没有任何原话支撑",
+                         target=n["id"], field="origin")
             elif all(v.get("attributed_to") == n.get("subject") for v in voices):
-                rep.fail("I0 出处", f"NEED {n['id']} 标为他人代述，但原话全部来自主体本人，应为 stated")
+                rep.fail("I0 出处", f"NEED {n['id']} 标为他人代述，但原话全部来自主体本人，应为 stated",
+                         target=n["id"], field="origin")
         else:
             if not voices:
-                rep.fail("I0 出处", f"NEED {n['id']} 标为原话陈述，却没有任何原话支撑")
+                rep.fail("I0 出处", f"NEED {n['id']} 标为原话陈述，却没有任何原话支撑",
+                         target=n["id"], field="origin")
             elif not any(v.get("attributed_to") == n.get("subject") for v in voices):
                 rep.fail("I0 出处",
-                         f"NEED {n['id']} 标为主体自述，但原话全部来自他人，应为 proxy_stated")
+                         f"NEED {n['id']} 标为主体自述，但原话全部来自他人，应为 proxy_stated",
+                         target=n["id"], field="origin")
     if rep.count("FAIL") == f0:
         rep.ok("I0 出处", "自述/代述/推断三类出处均已区分且有据")
 
@@ -185,7 +211,8 @@ def _check_i0(g, nodes, out, inc, rep, partial=False):
         if n["type"] == "ELEM":
             for r in n.get("source_reqs", []):
                 if r not in nodes or nodes[r]["type"] != "REQ":
-                    rep.fail("引用完整性", f"{n['id']}.source_reqs 指向非 REQ 节点 {r}")
+                    rep.fail("引用完整性", f"{n['id']}.source_reqs 指向非 REQ 节点 {r}",
+                             target=n["id"], field="source_reqs")
 
 
 def _check_i1(g, nodes, out, inc, rep, partial=False):
@@ -198,17 +225,20 @@ def _check_i1(g, nodes, out, inc, rep, partial=False):
     f0 = rep.count("FAIL")
     for n in g["nodes"]:
         if n["type"] == "NEED" and not any(e["type"] == "refines" for e in out.get(n["id"], [])):
-            rep.fail("I1 覆盖性", f"NEED {n['id']} 没有派生任何 REQ")
+            rep.fail("I1 覆盖性", f"NEED {n['id']} 没有派生任何 REQ",
+                         target=n["id"], field="refines")
         if partial:
             continue
         if n["type"] == "REQ" and not any(e["type"] == "realizes" for e in inc.get(n["id"], [])):
-            rep.fail("I1 覆盖性", f"REQ {n['id']} 没有任何 ELEM 承载（缺 realizes 入边）")
+            rep.fail("I1 覆盖性", f"REQ {n['id']} 没有任何 ELEM 承载（缺 realizes 入边）",
+                         target=n["id"], field="realizes")
         if n["type"] == "ELEM":
             declared = set(n.get("source_reqs", []))
             actual = {e["to"] for e in out.get(n["id"], []) if e["type"] == "realizes"}
             if declared != actual:
                 rep.fail("I1 覆盖性",
-                         f"ELEM {n['id']} 的 source_reqs {sorted(declared)} 与 realizes 边 {sorted(actual)} 不一致")
+                         f"ELEM {n['id']} 的 source_reqs {sorted(declared)} 与 realizes 边 {sorted(actual)} 不一致",
+                         target=n["id"], field="source_reqs")
     if rep.count("FAIL") == f0:
         rep.ok("I1 覆盖性",
                "每个 NEED 都派生了 REQ" + ("" if partial else "，每个 REQ 都有 ELEM 承载"))
@@ -220,10 +250,12 @@ def _check_i2(g, nodes, out, inc, rep, partial=False):
     f0 = rep.count("FAIL")
     for n in g["nodes"]:
         if n["type"] == "ELEM" and not any(e["type"] == "justifies" for e in inc.get(n["id"], [])):
-            rep.fail("I2 依据性", f"ELEM {n['id']} 没有方案细化依据（缺 DESIGN 的 justifies 入边）")
+            rep.fail("I2 依据性", f"ELEM {n['id']} 没有方案细化依据（缺 DESIGN 的 justifies 入边）",
+                         target=n["id"], field="justifies")
         if n["type"] == "DESIGN":
             if not any(e["type"] == "specifies" for e in inc.get(n["id"], [])):
-                rep.fail("I2 依据性", f"DESIGN {n['id']} 没有上游 ADR（缺 specifies 入边）")
+                rep.fail("I2 依据性", f"DESIGN {n['id']} 没有上游 ADR（缺 specifies 入边）",
+                         target=n["id"], field="specifies")
             adrs = [e["from"] for e in inc.get(n["id"], []) if e["type"] == "specifies"]
             for a in adrs:
                 if a in nodes:
@@ -231,23 +263,28 @@ def _check_i2(g, nodes, out, inc, rep, partial=False):
                     mits = len(n.get("mitigations", []))
                     if mits < neg:
                         rep.fail("I2 依据性",
-                                 f"DESIGN {n['id']} 只处理了 {mits}/{neg} 条负面后果，决策时承认的代价被设计遗忘")
+                                 f"DESIGN {n['id']} 只处理了 {mits}/{neg} 条负面后果，决策时承认的代价被设计遗忘",
+                                 target=n["id"], field="mitigations")
         if n["type"] == "ADR" and n.get("status") == "accepted":
             if not any(e["type"] == "specifies" for e in out.get(n["id"], [])):
-                rep.fail("I2 依据性", f"ADR {n['id']} 已 Accepted 但没有任何 DESIGN 展开它")
+                rep.fail("I2 依据性", f"ADR {n['id']} 已 Accepted 但没有任何 DESIGN 展开它",
+                         target=n["id"], field="specifies")
         if n["type"] != "ADR":
             continue
         if not any(e["type"] == "selected_as" for e in inc.get(n["id"], [])):
-            rep.fail("I2 依据性", f"ADR {n['id']} 没有选中的候选（缺 selected_as）")
+            rep.fail("I2 依据性", f"ADR {n['id']} 没有选中的候选（缺 selected_as）",
+                         target=n["id"], field="selected_as")
         if not any(e["type"] == "rejected_in" for e in inc.get(n["id"], [])):
-            rep.fail("I2 依据性", f"ADR {n['id']} 没有被否的候选（缺 rejected_in），无法填写 Alternatives")
+            rep.fail("I2 依据性", f"ADR {n['id']} 没有被否的候选（缺 rejected_in），无法填写 Alternatives",
+                         target=n["id"], field="rejected_in")
     # 每个候选必须被归属：要么被选中，要么被明确否掉，不允许悬空
     for n in g["nodes"]:
         if n["type"] != "OPTION":
             continue
         owned = any(e["type"] in ("selected_as", "rejected_in") for e in out.get(n["id"], []))
         if not owned:
-            rep.fail("I2 依据性", f"候选 {n['id']} 既未被选中也未被否掉，决策记录不完整")
+            rep.fail("I2 依据性", f"候选 {n['id']} 既未被选中也未被否掉，决策记录不完整",
+                         target=n["id"], field="selected_as")
     if rep.count("FAIL") == f0:
         rep.ok("I2 依据性", "每个 ELEM 可追到 DESIGN 再追到 ADR；负面后果全部有缓解；候选均已归属")
 
@@ -262,13 +299,16 @@ def _check_i3(g, nodes, out, inc, rep, partial=False):
     iface_ids = {n["id"] for n in g["nodes"] if n["type"] == "ELEM" and n.get("kind") == "interface"}
     for (p, i) in exposes:
         if not any(c[1] == i for c in consumes):
-            rep.fail("I3 闭合性", f"接口 {i} 被 {p} 暴露，但没有任何 ELEM 消费")
+            rep.fail("I3 闭合性", f"接口 {i} 被 {p} 暴露，但没有任何 ELEM 消费",
+                             target=i, field="exposes")
     for (c, i) in consumes:
         if not any(x[1] == i for x in exposes):
-            rep.fail("I3 闭合性", f"{c} 消费接口 {i}，但没有任何 ELEM 暴露它")
+            rep.fail("I3 闭合性", f"{c} 消费接口 {i}，但没有任何 ELEM 暴露它",
+                             target=c, field="consumes")
     for i in iface_ids:
         if not any(x[1] == i for x in exposes):
-            rep.fail("I3 闭合性", f"接口元素 {i} 没有被任何 ELEM 暴露")
+            rep.fail("I3 闭合性", f"接口元素 {i} 没有被任何 ELEM 暴露",
+                             target=i, field="exposes")
     # 3b 依赖无环
     r = cycle(nodes, g["edges"], "depends_on")
     if r:
@@ -280,7 +320,8 @@ def _check_i3(g, nodes, out, inc, rep, partial=False):
             sup.setdefault(e["from"], []).append(e["to"])
     for k, v in sup.items():
         if len(v) > 1:
-            rep.fail("I3 闭合性", f"ADR {k} 同时替代了多个 ADR：{v}")
+            rep.fail("I3 闭合性", f"ADR {k} 同时替代了多个 ADR：{v}",
+                             target=k, field="supersedes")
     r = cycle(nodes, g["edges"], "supersedes")
     if r:
         rep.fail("I3 闭合性", "supersedes 成环：" + " -> ".join(r))
@@ -298,12 +339,14 @@ def _check_i4(g, nodes, out, inc, rep, partial=False):
     for n in g["nodes"]:
         if n["type"] == "DRIVER":
             if not any(e["type"] in ("derives", "conditions", "obligates") for e in inc.get(n["id"], [])):
-                rep.fail("I4 来源性", f"DRIVER {n['id']} 无法上溯到任何 REQ/ASSUME")
+                rep.fail("I4 来源性", f"DRIVER {n['id']} 无法上溯到任何 REQ/ASSUME",
+                         target=n["id"], field="derives")
         if partial:
             continue
         if n["type"] == "MS":
             if not any(e["type"] == "verifies" for e in out.get(n["id"], [])):
-                rep.fail("I4 来源性", f"MS {n['id']} 未绑定任何验收判据（缺 verifies 出边）")
+                rep.fail("I4 来源性", f"MS {n['id']} 未绑定任何验收判据（缺 verifies 出边）",
+                         target=n["id"], field="verifies")
     if rep.count("FAIL") == f0:
         rep.ok("I4 来源性",
                "每个 DRIVER 可上溯需求" + ("" if partial else "，每个 MS 都绑定验收判据"))
@@ -316,9 +359,11 @@ def _check_i5(g, nodes, out, inc, rep, partial=False):
     for n in g["nodes"]:
         if n["type"] == "CHOICE":
             if n.get("status") == "pending":
-                rep.fail("I5 归属性", f"CHOICE {n['id']} 仍为 pending，关键选择未归属")
+                rep.fail("I5 归属性", f"CHOICE {n['id']} 仍为 pending，关键选择未归属",
+                             target=n["id"], field="status")
             if n.get("status") in ("user_chosen", "defaulted") and not n.get("chosen"):
-                rep.fail("I5 归属性", f"CHOICE {n['id']} 状态为 {n['status']} 但未记录 chosen")
+                rep.fail("I5 归属性", f"CHOICE {n['id']} 状态为 {n['status']} 但未记录 chosen",
+                             target=n["id"], field="chosen")
         if n["type"] == "NEED" and n.get("confidence") == "low":
             rep.warn("I5 归属性", f"NEED {n['id']} 置信度低，不得直接派生 REQ，须先进 must_ask")
     if rep.count("FAIL") == f0:
@@ -331,7 +376,8 @@ def _check_i6(g, nodes, out, inc, rep, partial=False):
     f0 = rep.count("FAIL")
     for n in g["nodes"]:
         if n["type"] == "NEED" and not any(e["type"] == "serves" for e in inc.get(n["id"], [])):
-            rep.fail("I6 意图承接", f"NEED {n['id']} 没有任何候选方案承接，这个真需求没人管")
+            rep.fail("I6 意图承接", f"NEED {n['id']} 没有任何候选方案承接，这个真需求没人管",
+                             target=n["id"], field="serves")
     need_to_req, req_to_drv = {}, {}
     for e in g["edges"]:
         if e["type"] == "refines":
@@ -369,7 +415,8 @@ def _check_i7(g, nodes, out, inc, rep, partial=False):
                 if not any((a, req["id"]) in relaxed for a in live_adrs):
                     rep.fail("I7 约束一致性",
                              f"CHOICE {n['id']} 选定 {n.get('chosen')} 会削弱硬需求 "
-                             f"{req['id']}（{im.get('why', '未说明')}），但没有任何 ADR 记录放宽它")
+                             f"{req['id']}（{im.get('why', '未说明')}），但没有任何 ADR 记录放宽它",
+                             target=n["id"], field="relaxes")
     if rep.count("FAIL") == f0:
         rep.ok("I7 约束一致性", "已做出的选择没有悄悄削弱任何硬需求")
 
@@ -384,14 +431,16 @@ def _check_i8(g, nodes, out, inc, rep, partial=False):
     f0 = rep.count("FAIL")
     for n in g["nodes"]:
         if n["type"] == "EXT" and not n.get("citation", "").strip():
-            rep.fail("I8 外部约束", f"EXT {n['id']} 外部约束必须有出处（citation 为空）")
+            rep.fail("I8 外部约束", f"EXT {n['id']} 外部约束必须有出处（citation 为空）",
+                             target=n["id"], field="citation")
     if not partial:
         ext_drv = {e["to"] for e in g["edges"] if e["type"] == "obligates"}
         ext_req = {e["from"] for e in g["edges"] if e["type"] == "derives" and e["to"] in ext_drv}
         for e in g["edges"]:
             if e["type"] == "relaxes" and e["to"] in ext_req:
                 rep.fail("I8 外部约束",
-                         f"ADR {e['from']} 试图放宽 {e['to']}，但它由外部约束支撑，外部约束不可放宽")
+                         f"ADR {e['from']} 试图放宽 {e['to']}，但它由外部约束支撑，外部约束不可放宽",
+                         target=e["from"], field="relaxes")
     if rep.count("FAIL") == f0:
         rep.ok("I8 外部约束",
                "外部约束均有出处" + ("" if partial else "，且未被任何决策放宽"))
@@ -405,15 +454,18 @@ def _check_i9(g, nodes, out, inc, rep, partial=False):
         if n["type"] == "NEED":
             sh = nodes.get(n.get("subject"))
             if not sh or sh["type"] != "SH":
-                rep.fail("I9 主体归属", f"NEED {n['id']} 的 subject 指向不存在的主体 {n.get('subject')}")
+                rep.fail("I9 主体归属", f"NEED {n['id']} 的 subject 指向不存在的主体 {n.get('subject')}",
+                             target=n["id"], field="subject")
             elif sh.get("can_express") is False and n.get("origin") == "stated":
                 rep.fail("I9 主体归属",
-                         f"NEED {n['id']} 声称 {sh['id']} 说过，但该主体无法表达，必须标为 inferred")
+                         f"NEED {n['id']} 声称 {sh['id']} 说过，但该主体无法表达，必须标为 inferred",
+                         target=n["id"], field="origin")
         if n["type"] == "CHOICE":
             d, b = n.get("decider"), n.get("beneficiary")
             if d and b and d != b and not n.get("proxy_note", "").strip():
                 rep.fail("I9 主体归属",
-                         f"CHOICE {n['id']} 替他人决定（{d} 代 {b}）但缺少 proxy_note")
+                         f"CHOICE {n['id']} 替他人决定（{d} 代 {b}）但缺少 proxy_note",
+                         target=n["id"], field="proxy_note")
     if rep.count("FAIL") == f0:
         rep.ok("I9 主体归属", "需求主体明确，代他人决策均已说明依据")
 
@@ -427,9 +479,11 @@ def _check_i10(g, nodes, out, inc, rep, partial=False):
             continue
         m = n.get("measurement")
         if not m:
-            rep.fail("I10 可测性", f"DRIVER {n['id']} 缺少 measurement，目标无法验收")
+            rep.fail("I10 可测性", f"DRIVER {n['id']} 缺少 measurement，目标无法验收",
+                             target=n["id"], field="measurement")
         elif m.get("verifiable") is False and not m.get("proxy", "").strip():
-            rep.fail("I10 可测性", f"DRIVER {n['id']} 不可客观验证，必须给出代理指标（proxy）")
+            rep.fail("I10 可测性", f"DRIVER {n['id']} 不可客观验证，必须给出代理指标（proxy）",
+                             target=n["id"], field="proxy")
     if rep.count("FAIL") == f0:
         rep.ok("I10 可测性", "每个目标都有测量方式，不可测的已给代理指标")
 
@@ -442,7 +496,8 @@ def _check_i11(g, nodes, out, inc, rep, partial=False):
         if n["type"] == "ELEM" and "provenance" in n:
             for k in ("source", "license", "review"):
                 if not str(n["provenance"].get(k, "")).strip():
-                    rep.fail("I11 资产来源", f"ELEM {n['id']} 的 provenance 缺少 {k}")
+                    rep.fail("I11 资产来源", f"ELEM {n['id']} 的 provenance 缺少 {k}",
+                             target=n["id"], field="provenance")
     if rep.count("FAIL") == f0:
         rep.ok("I11 资产来源", "外部引入的资产均登记来源、授权与复核方式")
 
@@ -496,7 +551,7 @@ def _run(path, stage=None):
                   key=lambda e: list(e.absolute_path))
     if errs:
         for e in errs:
-            rep.fail("Schema", f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}")
+            rep.fail("Schema", f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}", level_class="L1")
         return rep            # 结构都不对，不变量没意义
     rep.ok("Schema", "图结构通过 graph.schema.json")
 
@@ -531,7 +586,7 @@ def validate_structure(path):
                   key=lambda e: list(e.absolute_path))
     if errs:
         for e in errs:
-            rep.fail("Schema", f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}")
+            rep.fail("Schema", f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}", level_class="L1")
         return rep
     rep.ok("Schema", "图结构通过 graph.schema.json")
     nodes, out, inc = build_index(g)

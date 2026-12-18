@@ -16,6 +16,7 @@
 """
 from __future__ import annotations
 
+import ast
 import importlib.util
 import json
 import pathlib
@@ -173,10 +174,7 @@ def evaluate_preconditions(root, domain: str) -> dict:
                            else f"{mod_rel} 未暴露 project_prompt_context")}
             has_iface = all(hasattr(module, n) for n in
                             ("normalize_failure_items", "filter_visible_failures"))
-            out["failure_item_interface"] = {
-                "state": "pass" if has_iface else "fail",
-                "detail": (f"{mod_rel} 暴露 normalize_failure_items + filter_visible_failures"
-                           if has_iface else f"{mod_rel} 缺结构化失败项接口")}
+            out["failure_item_interface"] = _failure_interface_state(root, mod_rel, has_iface)
     events = kernel_event_names(root)
     out["context_rendered_event"] = {
         "state": "pass" if "context_rendered" in events else "fail",
@@ -205,10 +203,126 @@ def evaluate_preconditions(root, domain: str) -> dict:
     return out
 
 
+#: 失败项生产器与其编排器（域侧；R5 的「真实调用点」判据对象）
+RETRY_PRODUCER = "workflow-transformer/design/failure_items.py"
+RETRY_DRIVER = "workflow-transformer/design/prompt_retry.py"
+#: 端到端证据产物（R5 的「证据存在且新鲜」判据对象）
+RETRY_EVIDENCE = "compiler/tests/fixtures/prompt_retry/evidence.json"
+
+
+def _calls_function(tree, func_name):
+    """AST 级：是否存在对该函数的**真实调用**（注释 / 字符串不算）。"""
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if isinstance(func, ast.Attribute) and func.attr == func_name:
+            return True
+        if isinstance(func, ast.Name) and func.id == func_name:
+            return True
+    return False
+
+
+def _non_test_call_sites(root, func_name, *, exclude=()):
+    """调用了该函数的**非 tests** 源文件（产品入口判据：不是只被测试调用）。
+
+    ⚠️ 必须是**真实调用**（AST `Call` 节点）⇒ 在注释里写一行函数名不算数
+    （否则该判据可被一行注释平凡满足）。
+    """
+    hits = []
+    for base in ("workflow-transformer", "compiler"):
+        base_dir = root / base
+        if not base_dir.exists():
+            continue
+        for path in base_dir.rglob("*.py"):
+            parts = path.parts
+            if "tests" in parts or path.name.startswith("test_"):
+                continue
+            rel = str(path.relative_to(root))
+            if rel in exclude:
+                continue
+            try:
+                tree = ast.parse(path.read_text(encoding="utf-8"))
+            except (OSError, SyntaxError):
+                continue
+            if _calls_function(tree, func_name):
+                hits.append(rel)
+    return hits
+
+
+def evidence_source_digest(path):
+    """证据源文件的哈希（**统一口径**，写端与读端必须同源）。
+
+    ⚠️ 域 prompt manifest 的**状态字段不参与哈希**（机制真源 §4：`status` 不参与
+    `content_hash`）⇒ 场景 draft↔active 的状态迁移不应把证据判成陈旧。
+    """
+    import hashlib
+    path = pathlib.Path(path)
+    if path.name == "manifest.json" and path.parent.name == "prompts":
+        data = json.loads(path.read_text(encoding="utf-8"))
+        for scenario in data.get("scenarios", []):
+            scenario.pop("status", None)
+        payload = json.dumps(data, ensure_ascii=False, sort_keys=True,
+                             separators=(",", ":")).encode("utf-8")
+        return hashlib.sha256(payload).hexdigest()
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _evidence_state(root):
+    """证据产物状态：missing / stale / fresh（新鲜度 = 记录的源文件哈希仍匹配）。"""
+    ev_path = root / RETRY_EVIDENCE
+    if not ev_path.exists():
+        return "missing", f"证据产物缺失（{RETRY_EVIDENCE}）"
+    try:
+        data = json.loads(ev_path.read_text(encoding="utf-8"))
+    except ValueError:
+        return "stale", "证据产物不可解析"
+    recorded = data.get("source_sha256") or {}
+    if not recorded:
+        return "stale", "证据产物未记录源文件哈希"
+    for rel, digest in recorded.items():
+        target = root / rel
+        if not target.exists():
+            return "stale", f"证据引用的源文件缺失：{rel}"
+        actual = evidence_source_digest(target)
+        if actual != digest:
+            return "stale", f"证据已陈旧（源文件变更）：{rel}"
+    return "fresh", "证据新鲜"
+
+
+def _failure_interface_state(root, mod_rel, has_iface):
+    """R5 三项判定：接口暴露 + 生产者真实调用点 + 端到端证据（存在且新鲜）。"""
+    root = pathlib.Path(root)
+    missing = []
+    if not has_iface:
+        missing.append(f"接口（{mod_rel} 未暴露 normalize_failure_items/filter_visible_failures）")
+    producer_path = root / RETRY_PRODUCER
+    call_sites = []
+    if not producer_path.exists():
+        missing.append(f"生产器缺失（{RETRY_PRODUCER}）")
+    else:
+        call_sites = _non_test_call_sites(root, "produce_failure_items",
+                                          exclude=(RETRY_PRODUCER,))
+        if not call_sites:
+            missing.append("生产器无产品调用点（只被测试调用或无人调用）")
+    ev_state, ev_detail = _evidence_state(root)
+    if ev_state != "fresh":
+        missing.append(f"证据（{ev_detail}）")
+    if missing:
+        return {"state": "fail", "detail": "缺 " + "；".join(missing)}
+    return {"state": "pass",
+            "detail": f"接口暴露 + 调用点 {call_sites[:2]} + 证据新鲜"}
+
+
+def retry_status(root, domain):
+    """由证据派生挡 2 状态（enabled / N/A）；不写字面量、不读 .rddf/state。"""
+    state, _ = _evidence_state(pathlib.Path(root))
+    return "enabled" if state == "fresh" else "N/A"
+
+
 def in_golive_scope(domain: str) -> bool:
     """该域是否进入 go-live 前置评估范围（design 已声明；plan/exec 未声明）。"""
     return domain in DOMAIN_MODULES and domain in DOMAIN_ALLOWLISTS
-
 
 def domain_matrix(root, domain: str) -> dict:
     """某域的 go-live 前置矩阵（pass/fail/N/A + 理由）。"""
