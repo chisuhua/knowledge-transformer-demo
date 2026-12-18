@@ -160,6 +160,64 @@ class DomainAttemptFnTests(unittest.TestCase):
             self.assertEqual(result["failure_items"], ())   # target 不可见 ⇒ 被层 1 过滤
             self.assertTrue(result["ok"])
 
+    def test_negative_wiring_mutation_leaks_canary(self):
+        """R2 负向接线反例：真实 attempt 链路经层 1 + 层 2；去掉任一层 ⇒ canary 进 K3。"""
+        import prompt_projection
+        import validate as validate_mod
+
+        graph = {"nodes": [
+            {"id": "REQ-001", "type": "REQ", "text": "must do X"},
+            {"id": "OPTION-9", "type": "OPTION", "text": "CANARY_OPTION_TEXT",
+             "recommendation": "CANARY_REC_TEXT"},
+        ]}
+        with tempfile.TemporaryDirectory() as d:
+            graph_path = pathlib.Path(d) / "graph.json"
+            graph_path.write_text(json.dumps(graph), encoding="utf-8")
+
+            def run_one(attempt, k3, scope):
+                pass
+
+            def validate_graph(path):
+                rep = validate_mod.Report()
+                # 可见 target 但 reason 泄露隐藏载荷 ⇒ 层 2 必须拦
+                rep.fail("I2 依据性", "泄露 CANARY_REC_TEXT", target="REQ-001",
+                         field="realizes")
+                # 范围外 target ⇒ 层 1 必须拦
+                rep.fail("I2 依据性", "范围外 OPTION-9", target="OPTION-9",
+                         field="realizes")
+                return rep
+
+            def build():
+                return prompt_retry.build_domain_attempt_fn(
+                    graph_path=str(graph_path), role="architect", allowlist=["REQ"],
+                    run_one=run_one, validate_graph=validate_graph)
+
+            real = build()(1, ())
+            self.assertEqual(real["failure_items"], ())
+
+            orig = prompt_projection.filter_failure_items
+            try:
+                # 变异①：两层过滤调用都去掉 ⇒ canary 与范围外条目进入 K3
+                prompt_projection.filter_failure_items = lambda items, **kw: tuple(items)
+                leaked = build()(1, ())
+                blob = json.dumps(leaked["failure_items"], ensure_ascii=False)
+                self.assertIn("CANARY_REC_TEXT", blob)
+                self.assertIn("OPTION-9", blob)
+
+                # 变异②：只保留层 1（去掉层 2）⇒ 可见 target 的 canary reason 仍泄露
+                def layer1_only(items, **kw):
+                    return prompt_projection.filter_visible_failures(
+                        items, visible_targets=kw.get("visible_targets", ()),
+                        written_targets=kw.get("written_targets", ()))
+
+                prompt_projection.filter_failure_items = layer1_only
+                leaked_l2 = build()(1, ())
+                blob2 = json.dumps(leaked_l2["failure_items"], ensure_ascii=False)
+                self.assertIn("CANARY_REC_TEXT", blob2)
+                self.assertNotIn("OPTION-9", blob2)
+            finally:
+                prompt_projection.filter_failure_items = orig
+
 
 if __name__ == "__main__":
     unittest.main()

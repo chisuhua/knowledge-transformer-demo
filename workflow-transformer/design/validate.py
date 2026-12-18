@@ -94,7 +94,7 @@ class Report:
         self.items.append(("OK", section, msg))
 
     def _record(self, target, field, code, level_class):
-        if target is None and field is None and code is None:
+        if target is None and field is None and code is None and level_class == "L2":
             return
         self.details[len(self.items) - 1] = {
             "target": target, "field": field, "code": code, "level_class": level_class}
@@ -551,7 +551,7 @@ def _run(path, stage=None):
                   key=lambda e: list(e.absolute_path))
     if errs:
         for e in errs:
-            rep.fail("Schema", f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}")
+            rep.fail("Schema", f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}", level_class="L1")
         return rep            # 结构都不对，不变量没意义
     rep.ok("Schema", "图结构通过 graph.schema.json")
 
@@ -586,7 +586,7 @@ def validate_structure(path):
                   key=lambda e: list(e.absolute_path))
     if errs:
         for e in errs:
-            rep.fail("Schema", f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}")
+            rep.fail("Schema", f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}", level_class="L1")
         return rep
     rep.ok("Schema", "图结构通过 graph.schema.json")
     nodes, out, inc = build_index(g)

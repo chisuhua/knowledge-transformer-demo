@@ -1,8 +1,10 @@
 import pathlib
+import subprocess
 import sys
 import unittest
 
 DESIGN = pathlib.Path(__file__).resolve().parents[1]
+REPO = DESIGN.parents[1]
 sys.path.insert(0, str(DESIGN))
 
 import failure_items  # noqa: E402
@@ -37,6 +39,34 @@ class FailureItemsTests(unittest.TestCase):
                    {0: {"target": "N-001", "field": "", "code": None, "level_class": "L2"}})
         with self.assertRaises(ValueError):
             failure_items.produce_failure_items(rep)
+
+    def test_missing_or_non_string_metadata_is_rejected(self):
+        for meta in (
+            {"target": "N-001", "field": None, "code": None, "level_class": "L2"},
+            {"target": 123, "field": "realizes", "code": None, "level_class": "L2"},
+            {"target": "N-001", "field": 456, "code": None, "level_class": "L2"},
+        ):
+            rep = _rep([("FAIL", "I2 依据性", "缺依据")], {0: meta})
+            with self.assertRaises(ValueError):
+                failure_items.produce_failure_items(rep)
+
+    def test_importlib_direct_load_without_sys_path(self):
+        """R1：生产器可被 importlib 直接加载（不依赖 sys.path）。"""
+        code = (
+            "import importlib.util, pathlib\n"
+            f"p = pathlib.Path({str(DESIGN / 'failure_items.py')!r})\n"
+            "spec = importlib.util.spec_from_file_location('fi_direct', p)\n"
+            "m = importlib.util.module_from_spec(spec)\n"
+            "spec.loader.exec_module(m)\n"
+            "rep = {'items': [('FAIL', 'I2 依据性', '缺依据')], "
+            "'details': {0: {'target': 'N-001', 'field': 'realizes', "
+            "'code': None, 'level_class': 'L2'}}}\n"
+            "out = m.produce_failure_items(rep)\n"
+            "assert out[0]['code'] == 'I2_GROUNDING', out\n"
+        )
+        proc = subprocess.run([sys.executable, "-c", code], capture_output=True,
+                              text=True, cwd=str(REPO))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
 
     def test_same_section_msg_yields_same_code(self):
         rep = _rep([("FAIL", "I2 依据性", "缺依据"), ("FAIL", "I2 依据性", "缺依据")],

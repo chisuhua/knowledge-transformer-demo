@@ -43,6 +43,18 @@ class ReportMetaTests(unittest.TestCase):
         rep.fail("I2 依据性", "缺少依据", target="N-001", field="realizes")
         self.assertEqual(rep.details[0]["level_class"], "L2")
 
+    def test_schema_failure_is_marked_l1(self):
+        """真实 validate() 的 Schema 失败带 L1 分级（L1/L2 在真实链路可辨）。"""
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = pathlib.Path(d) / "bad.json"
+            path.write_text("{}", encoding="utf-8")
+            rep = validate.validate(str(path))
+        hits = [(i, item) for i, item in enumerate(rep.items)
+                if item[0] == "FAIL" and item[1] == "Schema"]
+        self.assertTrue(hits, "空图应触发 Schema 失败")
+        self.assertEqual(rep.details[hits[0][0]]["level_class"], "L1")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -12,14 +12,30 @@
 - `reason`：失败文案。
 - L1（Schema 级）与 L2（不变量级）分流：默认只出 L2。
 
-模块级只依赖同目录的 `failure_codes`（冻结表）；**不 import validate / kernel**
-⇒ 可被门禁（`compiler/tests/prompt_golive_gate.py`）用 importlib 直接加载。
+模块级无 sibling import（`failure_codes` 冻结表按需加载）；**不 import validate / kernel**
+⇒ 可被 importlib 直接加载（不依赖调用方设 `sys.path`）。
 """
 from __future__ import annotations
 
-from failure_codes import code_for_section
-
 _FAILURE_KEYS = ("code", "target", "field", "reason")
+
+
+def _code_for_section(section):
+    """按需加载同目录 `failure_codes`（避免模块级依赖 ⇒ importlib 可直接加载）。"""
+    import importlib.util
+    import pathlib
+    import sys
+
+    try:
+        import failure_codes
+        return failure_codes.code_for_section(section)
+    except ImportError:
+        path = pathlib.Path(__file__).resolve().with_name("failure_codes.py")
+        spec = importlib.util.spec_from_file_location("_design_failure_codes", path)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules.setdefault("_design_failure_codes", module)
+        spec.loader.exec_module(module)
+        return module.code_for_section(section)
 
 
 def _normalize(item):
@@ -65,7 +81,7 @@ def produce_failure_items(report, *, level="L2"):
         code = meta.get("code")
         if not code:
             try:
-                code = code_for_section(section)
+                code = _code_for_section(section)
             except ValueError:
                 continue                  # 未登记段 ⇒ 不产条目（不产不稳定 code）
         out.append(_normalize({"code": code, "target": target,
