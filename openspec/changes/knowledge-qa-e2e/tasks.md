@@ -44,19 +44,19 @@
 
 ## Tasks
 
-- [ ] ### Task 1: Schema + failure code foundation
-- [ ] ### Task 2: KG0–KG5 validator + stage subsets
-- [ ] ### Task 3: Deterministic retrieval
-- [ ] ### Task 4: Prompt projection (K2/K3 visibility)
-- [ ] ### Task 5: Projection artifacts + hash chain + fail-closed
-- [ ] ### Task 6: Knowledge domain declarative package
-- [ ] ### Task 7: Register knowledge in parameterized gate table
-- [ ] ### Task 8: V13 predicate-source uniqueness guard
-- [ ] ### Task 9: V14 schema byte guard
-- [ ] ### Task 10: Example cases + synthetic docs
-- [ ] ### Task 11: Example harness (orchestrator, phases, retries)
-- [ ] ### Task 12: Live runner CLI + README
-- [ ] ### Task 13: V3/V6 canary & mechanical guard
-- [ ] ### Task 14: V9 replay & out-of-graph reconciliation tests
-- [ ] ### Task 15: Full regression + V1 diff guard
+- [x] ### Task 1: Schema + failure code foundation
+- [x] ### Task 2: KG0–KG5 validator + stage subsets
+- [x] ### Task 3: Deterministic retrieval
+- [x] ### Task 4: Prompt projection (K2/K3 visibility)
+- [x] ### Task 5: Projection artifacts + hash chain + fail-closed
+- [x] ### Task 6: Knowledge domain declarative package
+- [x] ### Task 7: Register knowledge in parameterized gate table
+- [x] ### Task 8: V13 predicate-source uniqueness guard
+- [x] ### Task 9: V14 schema byte guard
+- [x] ### Task 10: Example cases + synthetic docs
+- [x] ### Task 11: Example harness (orchestrator, phases, retries)
+- [x] ### Task 12: Live runner CLI + README
+- [x] ### Task 13: V3/V6 canary & mechanical guard
+- [x] ### Task 14: V9 replay & out-of-graph reconciliation tests
+- [x] ### Task 15: Full regression + V1 diff guard
 - [ ] ### Task 16: Verification report + handoff
