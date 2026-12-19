@@ -38,16 +38,19 @@ def _registered_domains() -> list:
     """已登记域的域名列表（来自按域参数表；显式路径加载：不依赖 cwd / 包布局）。
 
     ⚠️ 复用 `sys.modules` 里的**同名单例**（与门禁实现读的是同一张表）。
+    ⚠️ 单例键**必须带绝对路径**（与 `prompt_golive_gate._load_sibling` /
+    `test_domain_gate_registry._load` 同一形态）：裸名键会与路径键并存 ⇒ 进程里
+    出现**两个** registry 实例 ⇒ 「同一张表」失实 + 跨树污染。
     """
     import importlib.util
 
-    name = "domain_gate_registry"
-    mod = sys.modules.get(name)
+    mod_path = (pathlib.Path(__file__).resolve().parent / "domain_gate_registry.py").resolve()
+    key = f"domain_gate_registry@{mod_path}"
+    mod = sys.modules.get(key)
     if mod is None:
-        mod_path = pathlib.Path(__file__).resolve().parent / "domain_gate_registry.py"
-        spec = importlib.util.spec_from_file_location(name, mod_path)
+        spec = importlib.util.spec_from_file_location(key, mod_path)
         mod = importlib.util.module_from_spec(spec)
-        sys.modules[name] = mod
+        sys.modules[key] = mod
         spec.loader.exec_module(mod)
     return sorted(mod.DOMAIN_TABLE)
 

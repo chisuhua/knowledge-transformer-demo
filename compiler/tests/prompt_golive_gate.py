@@ -410,10 +410,11 @@ def active_gate_violations(root) -> list:
             continue
         try:
             manifest = json.loads(_read(manifest_path))
-        except ValueError:
-            # manifest 不可解析 ⇒ 已由对账侧报为「登记失效」（走运行时入口校验）；
-            # 此处**不抛异常**（否则返回值契约「失配类 ∪ 前置类」被异常打断，
-            # 且其余域的前置类违规一并丢失 ⇒ 诊断失真）。
+        except (ValueError, OSError):
+            # manifest 不可解析（坏 JSON）或不可读（路径指向**目录**）⇒ 已由对账侧
+            # 报为「登记失效」（走运行时入口校验）；此处**不抛异常**（否则返回值契约
+            # 「失配类 ∪ 前置类」被异常打断，且其余域的前置类违规一并丢失 ⇒ 诊断失真）。
+            # ⚠️ `OSError` 覆盖 `IsADirectoryError`（manifest 路径指向目录的情形）。
             continue
         if not isinstance(manifest, dict):
             continue

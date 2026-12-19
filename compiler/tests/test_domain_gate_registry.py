@@ -210,12 +210,16 @@ class ReconciliationTests(unittest.TestCase):
 
         ⇒ 证明校验**走运行时入口**（路径在运行时根内 / domain == 目录名 / lockfile 等式链），
         而不是裸 `json.loads`（裸读不会因「不在运行时根」而失败）。
+
+        ⚠️ 注入路径的**表键与路径域保持一致**（`compiler/domains/plan/prompts/` 之外
+        但末两段仍是 `domains/plan`）⇒ 判别力落在「运行时根内」这一项上
+        ⇒ 不会被「表键↔路径域」预检提前接管。
         """
         with tempfile.TemporaryDirectory() as d:
             root = self._tree(d)
-            fixture = root / "compiler" / "tests" / "fixtures" / "prompts" / "manifest.json"
-            fixture.parent.mkdir(parents=True, exist_ok=True)
-            fixture.write_text(json.dumps({
+            outside = root / "compiler" / "domains" / "plan" / "elsewhere" / "manifest.json"
+            outside.parent.mkdir(parents=True, exist_ok=True)
+            outside.write_text(json.dumps({
                 "schema": "prompt-domain-manifest-v1",
                 "scenarios": [{
                     "scenario_id": "x", "domain": "plan", "stage": "S1", "role": "r",
@@ -224,9 +228,12 @@ class ReconciliationTests(unittest.TestCase):
                     "content_hash": "sha256:" + "0" * 64,
                 }],
             }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-            with _patched_table({"plan": {"manifest": "compiler/tests/fixtures/prompts/manifest.json"}}):
+            rel = "compiler/domains/plan/elsewhere/manifest.json"
+            with _patched_table({"plan": {"manifest": rel}}):
                 violations = registry.reconciliation_violations(root)
             self.assertTrue(any("plan" in v and "失效" in v for v in violations), violations)
+            # 判别力归属：必须是**运行时入口**拒绝（而非表键↔路径域预检）
+            self.assertFalse(any("指向别域" in v for v in violations), violations)
 
     def test_registration_pointing_to_another_domain_is_reported(self):
         """登记项指向**别域**的 manifest ⇒ 必须报「登记失效」（否则零违规通过）。
