@@ -26,7 +26,10 @@ import prompt_projection as kg_prompt  # type: ignore
 import retrieval as kg_retrieval  # type: ignore
 import validate as kg_validate  # type: ignore
 from live_common import (  # noqa: E402
+    BudgetExceeded,
+    LiveBackendError,
     LiveConfigError,
+    SessionBudget,
     call_llm_api,
     compose_prompt,
     discover_cases as _discover_cases,
@@ -34,9 +37,12 @@ from live_common import (  # noqa: E402
     load_llm_config as _load_llm_config,
     load_prompt_blocks,
     load_prompt_manifest,
+    new_run_id,
     promote_evidence as _promote_evidence,
+    resolve_max_sessions,
     sha256_bytes,
     sha256_text,
+    validate_run_id,
 )
 
 RUNS_ROOT = HERE / "runs"
@@ -291,19 +297,30 @@ def replay_recording(run_dir: pathlib.Path):
     return graph
 
 
-def run_case(case_path: pathlib.Path, *, answerer: Callable[..., dict] | None = None, run_id: str = "run-test",
-             max_attempts: int = 3, ingest_fn: Callable[[list[dict]], dict] | None = None) -> dict:
+def run_case(case_path: pathlib.Path, *, answerer: Callable[..., dict] | None = None,
+             run_id: str | None = None, max_attempts: int = 3,
+             max_sessions: int | None = None,
+             ingest_fn: Callable[[list[dict]], dict] | None = None) -> dict:
     clock = os.environ.get("PROJECT_CLOCK", "1970-01-01T00:00:00Z")
+    run_id = validate_run_id(run_id or new_run_id(case_path.parent.name))
     out_dir = RUNS_ROOT / run_id
-    out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=False)
     events: list[dict] = []
+    try:
+        max_sessions = resolve_max_sessions(cli_value=max_sessions)
+    except LiveConfigError as e:
+        graph = {"version": "1.0", "project": "knowledge-qa", "nodes": [], "edges": [], "documents_digest": "pending"}
+        return _finalize(out_dir, graph, classification="config_error",
+                         failure_items=[{"code": "CONFIG", "target": "run", "field": "max_sessions", "reason": str(e)}],
+                         clock=clock, model_sessions=0, max_sessions=0, events=events)
+    budget = SessionBudget(max_sessions)
     try:
         loaded = load_case(case_path)
     except ConfigError as e:
         graph = {"version": "1.0", "project": "knowledge-qa", "nodes": [], "edges": [], "documents_digest": "pending"}
         return _finalize(out_dir, graph, classification="config_error",
                          failure_items=[{"code": "CONFIG", "target": "case", "field": "input", "reason": str(e)}],
-                         clock=clock, model_sessions=0, events=events)
+                         clock=clock, model_sessions=0, max_sessions=budget.max_sessions, events=events)
     docs = loaded["docs"]
     questions = loaded["questions"]
     # input snapshot (raw bytes)
@@ -321,15 +338,14 @@ def run_case(case_path: pathlib.Path, *, answerer: Callable[..., dict] | None = 
         # config/internal classification
         codes = rep0.codes()
         cls = "internal_error" if fc.KG0_INGEST_AMBIGUOUS in codes else "config_error"
-        return _finalize(out_dir, graph, classification=cls, failure_items=[{"code":codes[0] if codes else fc.KG0_INGEST,"target":"graph","field":"ingest","reason":"S0 failed"}], clock=clock, model_sessions=0, events=events)
+        return _finalize(out_dir, graph, classification=cls, failure_items=[{"code":codes[0] if codes else fc.KG0_INGEST,"target":"graph","field":"ingest","reason":"S0 failed"}], clock=clock, model_sessions=0, max_sessions=budget.max_sessions, events=events)
 
     # S1
     graph = build_questions(graph, questions)
     rep1 = kg_validate.validate_stage(graph, "S1_RETRIEVE")
     if not rep1.passed:
-        return _finalize(out_dir, graph, classification="config_error", failure_items=[{"code":(rep1.codes() or [fc.REF_INTEGRITY])[0],"target":"graph","field":"candidates","reason":"S1 failed"}], clock=clock, model_sessions=0, events=events)
+        return _finalize(out_dir, graph, classification="config_error", failure_items=[{"code":(rep1.codes() or [fc.REF_INTEGRITY])[0],"target":"graph","field":"candidates","reason":"S1 failed"}], clock=clock, model_sessions=0, max_sessions=budget.max_sessions, events=events)
 
-    model_sessions = 0
     answerer = answerer or default_fake_answerer
     failure_code_distribution: dict[str,int] = {}
     final_failure_items: list[dict] = []
@@ -341,7 +357,17 @@ def run_case(case_path: pathlib.Path, *, answerer: Callable[..., dict] | None = 
         solved = False
         q_class = None
         for attempt in range(1, max_attempts + 1):
-            model_sessions += 1
+            try:
+                budget.consume()
+            except BudgetExceeded as e:
+                item = {"code": "BUDGET_EXCEEDED", "target": "run", "field": "sessions",
+                        "reason": str(e)}
+                return _finalize(out_dir, graph, classification="budget_exceeded",
+                                 failure_items=[item], clock=clock,
+                                 model_sessions=budget.sessions,
+                                 max_sessions=budget.max_sessions,
+                                 failure_code_distribution=failure_code_distribution,
+                                 events=events)
             before_ids = {n["id"] for n in graph["nodes"]}
             qnode = next(n for n in graph["nodes"] if n.get("id") == qid)
             visible_targets = {qid} | set(qnode.get("candidates") or [])
@@ -355,6 +381,16 @@ def run_case(case_path: pathlib.Path, *, answerer: Callable[..., dict] | None = 
                 if not isinstance(ops, list):
                     raise ValueError("ops missing")
                 trial = apply_ops(graph, ops, allowed_node_types={'ANSWER'}, allowed_edge_types={'answered_by'})
+            except LiveBackendError as e:
+                item = {"code": "BACKEND_ERROR", "target": "run", "field": "llm-api",
+                        "reason": str(e)}
+                events.append({"event":"s2_attempt","question_id":qid,"attempt":attempt,"accepted":False,"error":str(e)})
+                return _finalize(out_dir, graph, classification="backend_error",
+                                 failure_items=[item], clock=clock,
+                                 model_sessions=budget.sessions,
+                                 max_sessions=budget.max_sessions,
+                                 failure_code_distribution=failure_code_distribution,
+                                 events=events)
             except Exception as e:
                 q_failures = [{"code":"PATCH_INVALID","target":qid,"field":"ops","reason":str(e)}]
                 final_failure_items = q_failures
@@ -391,7 +427,7 @@ def run_case(case_path: pathlib.Path, *, answerer: Callable[..., dict] | None = 
             events.append({"event":"s2_attempt","question_id":qid,"attempt":attempt,"ops":ops,"accepted":False,"failure_codes":[x["code"] for x in q_failures]})
         if not solved:
             classification = q_class or "validation_failure"
-            return _finalize(out_dir, graph, classification=classification, failure_items=final_failure_items, clock=clock, model_sessions=model_sessions, failure_code_distribution=failure_code_distribution, events=events)
+            return _finalize(out_dir, graph, classification=classification, failure_items=final_failure_items, clock=clock, model_sessions=budget.sessions, max_sessions=budget.max_sessions, failure_code_distribution=failure_code_distribution, events=events)
 
     # S3
     rep3 = kg_validate.validate_stage(graph, "S3_GROUND")
@@ -399,7 +435,7 @@ def run_case(case_path: pathlib.Path, *, answerer: Callable[..., dict] | None = 
         items = _failure_items_from_report(rep3, "graph")
         for it in items:
             failure_code_distribution[it["code"]] = failure_code_distribution.get(it["code"], 0) + 1
-        return _finalize(out_dir, graph, classification="validation_failure", failure_items=items, clock=clock, model_sessions=model_sessions, failure_code_distribution=failure_code_distribution, events=events)
+        return _finalize(out_dir, graph, classification="validation_failure", failure_items=items, clock=clock, model_sessions=budget.sessions, max_sessions=budget.max_sessions, failure_code_distribution=failure_code_distribution, events=events)
 
     # project
     artifacts = kg_project.project_all(graph)
@@ -408,17 +444,17 @@ def run_case(case_path: pathlib.Path, *, answerer: Callable[..., dict] | None = 
     (out_dir / "artifacts" / "grounding-report.json").write_text(json.dumps(artifacts["grounding_report"], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (out_dir / "qa-index.json").write_text(json.dumps(artifacts["qa_index"], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (out_dir / "台账-问答.md").write_text(artifacts["ledger_md"], encoding="utf-8")
-    return _finalize(out_dir, graph, classification="ok", failure_items=[], clock=clock, model_sessions=model_sessions, failure_code_distribution=failure_code_distribution, events=events)
+    return _finalize(out_dir, graph, classification="ok", failure_items=[], clock=clock, model_sessions=budget.sessions, max_sessions=budget.max_sessions, failure_code_distribution=failure_code_distribution, events=events)
 
 
-def _finalize(out_dir: pathlib.Path, graph: dict, *, classification: str, failure_items: list[dict], clock: str, model_sessions: int, failure_code_distribution=None, events: list[dict] | None = None) -> dict:
+def _finalize(out_dir: pathlib.Path, graph: dict, *, classification: str, failure_items: list[dict], clock: str, model_sessions: int, max_sessions: int = 0, failure_code_distribution=None, events: list[dict] | None = None) -> dict:
     (out_dir / "graph.json").write_text(json.dumps(graph, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     run = {
         "schema":"knowledge-e2e-run-v1",
         "classification": classification,
         "failure_items": failure_items,
         "failure_code_distribution": failure_code_distribution or {},
-        "model_calls": {"sessions": model_sessions},
+        "model_calls": {"sessions": model_sessions, "max_sessions": max_sessions},
         "environment": {"clock": clock},
         "graph_hash": kg_project.graph_hash(graph),
     }

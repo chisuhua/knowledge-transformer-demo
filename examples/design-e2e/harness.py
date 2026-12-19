@@ -62,23 +62,24 @@ import failure_items as design_failure_items  # noqa: E402
 import prompt_projection  # noqa: E402
 import validate as design_validate  # noqa: E402
 from live_common import (  # noqa: E402
+    BudgetExceeded,
     LiveBackendError,
     LiveConfigError,
+    SessionBudget,
     call_llm_api,
     discover_cases as _discover_cases,
     extract_json_object as extract_json,
     load_llm_config as _load_llm_config,
     load_prompt_blocks,
     load_prompt_manifest,
+    new_run_id,
     now_utc,
     promote_evidence as _promote_evidence,
+    resolve_max_sessions,
     sha256_file,
     sha256_text,
+    validate_run_id,
 )
-
-
-class BudgetExceeded(Exception):
-    """模型调用 session 额度耗尽。"""
 
 
 class VerificationError(Exception):
@@ -440,10 +441,14 @@ class RunContext:
         self.ledger = Ledger(self.events_path, run_id=run_id)
         self.max_attempts = max_attempts
         self.max_sessions = max_sessions
-        self.session_count = 0
+        self.budget = SessionBudget(max_sessions)
         self.cache_reuse_count = 0
         self.cache = {}
         self.checks = []
+
+    @property
+    def session_count(self):
+        return self.budget.sessions
 
 
 def _call_model(ctx: RunContext, phase: Phase, attempt: int, prompt: str) -> dict:
@@ -473,10 +478,7 @@ def _call_model(ctx: RunContext, phase: Phase, attempt: int, prompt: str) -> dic
             "reused_from": cached["label"],
         }
 
-    if ctx.session_count >= ctx.max_sessions:
-        raise BudgetExceeded(
-            "模型调用 session 数已达上限 %d（ADR-002 §4.1：重试 = 新 session，计入）"
-            % ctx.max_sessions)
+    ctx.budget.consume()
 
     attempt_run_id = "%s:%s:a%d" % (ctx.run_id, phase.role, attempt)
     call = call_llm_api(ctx.cfg, prompt, run_id=attempt_run_id,
@@ -486,7 +488,6 @@ def _call_model(ctx: RunContext, phase: Phase, attempt: int, prompt: str) -> dic
     model = call["model"]
 
     raw_path.write_text(raw_text, encoding="utf-8")
-    ctx.session_count += 1
     label = "%s-a%d" % (phase.role, attempt)
     ctx.cache[prompt_hash] = {
         "raw_text": raw_text,
@@ -740,13 +741,10 @@ def run_case(case: dict, cfg: dict, *, run_root: pathlib.Path = RUNS_ROOT,
              run_id: str | None = None, max_attempts: int = DEFAULT_MAX_ATTEMPTS,
              max_sessions: int | None = None) -> tuple:
     case_id = case["case_id"]
-    if not run_id:
-        run_id = "%s-%s-%d" % (case_id, time.strftime("%Y%m%dT%H%M%S"), os.getpid())
+    run_id = validate_run_id(run_id or new_run_id(case_id))
     run_dir = run_root / run_id
     run_dir.mkdir(parents=True, exist_ok=False)
-    if max_sessions is None:
-        max_sessions = int(os.environ.get("E2E_MAX_SESSIONS", str(DEFAULT_MAX_SESSIONS)))
-    ctx = RunContext(case, cfg, run_id, run_dir, max_attempts, max_sessions)
+    ctx = None
     requirement = case["requirement"]
     started_at = now_utc()
     phases = _phases()
@@ -757,6 +755,8 @@ def run_case(case: dict, cfg: dict, *, run_root: pathlib.Path = RUNS_ROOT,
     failure_items = []
 
     try:
+        max_sessions = resolve_max_sessions(cli_value=max_sessions)
+        ctx = RunContext(case, cfg, run_id, run_dir, max_attempts, max_sessions)
         # 内核前置：raw_requirement → SH / VOICE（不是模型语义职责）
         ctx.ledger.append("run_started", backend="llm-api", backend_source="explicit",
                           payload={"case_id": case_id, "example": "design-e2e"})
@@ -877,12 +877,12 @@ def run_case(case: dict, cfg: dict, *, run_root: pathlib.Path = RUNS_ROOT,
         "failure_items": failure_items,
         "phases": phases_log,
         "model_calls": {
-            "sessions": ctx.session_count,
-            "cache_reuses": ctx.cache_reuse_count,
-            "max_sessions": ctx.max_sessions,
+            "sessions": ctx.budget.sessions if ctx is not None else 0,
+            "cache_reuses": ctx.cache_reuse_count if ctx is not None else 0,
+            "max_sessions": ctx.max_sessions if ctx is not None else 0,
         },
         "graph_hash": canon_hash(current_graph) if current_graph is not None else None,
-        "checks": ctx.checks,
+        "checks": ctx.checks if ctx is not None else [],
         "run_dir": str(run_dir),
         "artifacts": sorted(p.name for p in (run_dir / "artifacts").glob("*.json"))
         if (run_dir / "artifacts").is_dir() else [],
@@ -892,7 +892,8 @@ def run_case(case: dict, cfg: dict, *, run_root: pathlib.Path = RUNS_ROOT,
         "validation": "validation.json" if (run_dir / "validation.json").is_file() else None,
         "raw_files": [
             {"path": "raw/" + p.name, "sha256": sha256_file(p), "size": p.stat().st_size}
-            for p in sorted(ctx.raw_dir.glob("*")) if p.is_file()
+            for p in sorted((ctx.raw_dir if ctx is not None else (run_dir / "raw")).glob("*"))
+            if p.is_file()
         ],
     }
     (run_dir / "run.json").write_text(

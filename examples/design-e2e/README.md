@@ -82,6 +82,9 @@ python3 examples/design-e2e/run_live.py --case notes-offline \
 ```
 
 退出码：`0` 所有选用例满足期望；`1` 有用例未满足；`2` 配置/参数错误。
+未指定 `--run-id` 时自动生成唯一 run_id（同进程同秒不碰撞）；显式 `--run-id` 非法或
+run 目录已存在时拒绝执行（exit 2）；`--timeout <= 0` / `--max-sessions < 0` 同样 exit 2。
+`--list` 不需要凭据。session 计数为「发起即计」（失败调用也计入上限）。
 
 ## 用例集
 

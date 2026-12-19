@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import datetime
 import hashlib
+import itertools
 import json
 import os
 import pathlib
 import shutil
+import uuid
 
 REQUIRED_ENV = (
     "E2E_LLM_ENDPOINT",
@@ -28,6 +30,67 @@ class LiveConfigError(Exception):
 
 class LiveBackendError(Exception):
     """真实后端调用失败。"""
+
+
+class BudgetExceeded(Exception):
+    """模型调用 session 预算耗尽。"""
+
+
+class SessionBudget:
+    """简单 session 预算：发起即计（调用前 consume，失败也计）。"""
+
+    def __init__(self, max_sessions: int):
+        if (not isinstance(max_sessions, int) or isinstance(max_sessions, bool)
+                or max_sessions < 0):
+            raise LiveConfigError("max_sessions 必须是非负整数：%r" % (max_sessions,))
+        self.max_sessions = max_sessions
+        self.sessions = 0
+
+    def consume(self) -> None:
+        if self.sessions >= self.max_sessions:
+            raise BudgetExceeded(
+                "模型调用 session 数已达上限 %d（ADR-002 §4.1：重试 = 新 session，计入）"
+                % self.max_sessions)
+        self.sessions += 1
+
+
+def resolve_max_sessions(cli_value=None, env_value=None, default: int = 9) -> int:
+    """CLI > E2E_MAX_SESSIONS > default；非法值抛 LiveConfigError。"""
+    if cli_value is not None:
+        value, source = cli_value, "--max-sessions"
+    else:
+        raw = env_value if env_value is not None else os.environ.get("E2E_MAX_SESSIONS")
+        if raw is None or str(raw).strip() == "":
+            value, source = default, "default"
+        else:
+            try:
+                value = int(str(raw).strip())
+            except ValueError as exc:
+                raise LiveConfigError("E2E_MAX_SESSIONS 必须是非负整数：%r" % (raw,)) from exc
+            source = "E2E_MAX_SESSIONS"
+    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+        raise LiveConfigError("%s 必须是非负整数：%r" % (source, value))
+    return value
+
+
+_RUN_ID_COUNTER = itertools.count()
+
+
+def validate_run_id(run_id: str) -> str:
+    """拒绝空串 / 绝对路径 / 路径分隔符 / .. / NUL，防止逃逸 RUNS_ROOT。"""
+    if not isinstance(run_id, str) or not run_id:
+        raise LiveConfigError("run_id 不能为空")
+    if (run_id in (".", "..") or "/" in run_id or "\\" in run_id
+            or "\x00" in run_id or pathlib.PurePath(run_id).is_absolute()):
+        raise LiveConfigError("run_id 非法：%r" % (run_id,))
+    return run_id
+
+
+def new_run_id(case_id: str) -> str:
+    """UTC 时间戳 + pid + 计数器 + 短 uuid；同进程同秒连续调用不碰撞。"""
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S")
+    return "%s-%s-%d-%d-%s" % (case_id, stamp, os.getpid(),
+                               next(_RUN_ID_COUNTER), uuid.uuid4().hex[:6])
 
 
 # ---------------------------------------------------------------- 配置

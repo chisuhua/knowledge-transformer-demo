@@ -96,5 +96,43 @@ class CommonHelpersTests(unittest.TestCase):
                                              copy_names=("run.json",))
 
 
+class RuntimeHelperTests(unittest.TestCase):
+    def test_session_budget_consumes_before_call_and_raises_at_limit(self):
+        budget = live_common.SessionBudget(2)
+        budget.consume()
+        budget.consume()
+        self.assertEqual(2, budget.sessions)
+        with self.assertRaises(live_common.BudgetExceeded):
+            budget.consume()
+        self.assertEqual(2, budget.sessions)
+
+    def test_session_budget_zero_is_valid_and_rejects_negative(self):
+        budget = live_common.SessionBudget(0)
+        with self.assertRaises(live_common.BudgetExceeded):
+            budget.consume()
+        with self.assertRaises(live_common.LiveConfigError):
+            live_common.SessionBudget(-1)
+
+    def test_resolve_max_sessions_precedence_and_validation(self):
+        self.assertEqual(9, live_common.resolve_max_sessions(None, None))
+        self.assertEqual(3, live_common.resolve_max_sessions(None, "3"))
+        self.assertEqual(2, live_common.resolve_max_sessions(2, "3"))
+        self.assertEqual(0, live_common.resolve_max_sessions(0, "3"))
+        with self.assertRaises(live_common.LiveConfigError):
+            live_common.resolve_max_sessions(None, "abc")
+        with self.assertRaises(live_common.LiveConfigError):
+            live_common.resolve_max_sessions(None, "-1")
+
+    def test_new_run_id_unique_and_validate_rejects_unsafe_values(self):
+        first = live_common.new_run_id("doc-single")
+        second = live_common.new_run_id("doc-single")
+        self.assertNotEqual(first, second)
+        self.assertTrue(first.startswith("doc-single-"))
+        for bad in ("", "a/b", "../x", "/abs", "a\\b", "a\x00b"):
+            with self.assertRaises(live_common.LiveConfigError):
+                live_common.validate_run_id(bad)
+        self.assertEqual("ok-1", live_common.validate_run_id("ok-1"))
+
+
 if __name__ == "__main__":
     unittest.main()

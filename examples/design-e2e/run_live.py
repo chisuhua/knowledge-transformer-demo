@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import pathlib
 import sys
 
 import harness
@@ -51,6 +52,18 @@ def main(argv=None) -> int:
     if args.backend != "llm-api":
         print("本示例只使用显式声明的 llm-api 后端；收到 %r" % args.backend, file=sys.stderr)
         return 2
+    if args.timeout is not None and args.timeout <= 0:
+        print("--timeout 必须 > 0", file=sys.stderr)
+        return 2
+    if args.max_sessions is not None and args.max_sessions < 0:
+        print("--max-sessions 必须 >= 0", file=sys.stderr)
+        return 2
+    if args.run_id:
+        try:
+            harness.validate_run_id(args.run_id)
+        except harness.LiveConfigError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
 
     selected = list(args.case)
     if args.all:
@@ -78,10 +91,16 @@ def main(argv=None) -> int:
         multiple = len(selected) > 1
         if run_id and multiple:
             run_id = "%s-%s" % (run_id, case_id)
+        if run_id and (pathlib.Path(harness.RUNS_ROOT) / run_id).exists():
+            print("run 目录已存在：%s" % run_id, file=sys.stderr)
+            return 2
         try:
             summary, run_dir = harness.run_case(
                 case, cfg, run_id=run_id,
                 max_attempts=args.max_attempts, max_sessions=args.max_sessions)
+        except FileExistsError as exc:
+            print("run 目录已存在：%s" % exc, file=sys.stderr)
+            return 2
         except Exception as exc:  # noqa: BLE001 - CLI 汇总
             print("[FAIL] %s 运行异常：%s" % (case_id, exc), file=sys.stderr)
             all_ok = False

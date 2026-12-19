@@ -1,10 +1,12 @@
 import copy
 import importlib.util
 import json
+import os
 import pathlib
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 EX = ROOT / "examples" / "knowledge-e2e"
@@ -75,10 +77,10 @@ class ExampleCasesTests(HarnessTestBase):
 class CanaryTests(HarnessTestBase):
     """V3：模型输出含 DOC/PASSAGE/QUESTION 节点或 contains 边 ⇒ 必须被拒。"""
 
-    def _run_with_ops(self, ops):
+    def _run_with_ops(self, ops, run_id="canary"):
         def answerer(**kwargs):
             return {"ops": ops}
-        return harness.run_case(self.case("doc-single"), answerer=answerer, run_id="canary", max_attempts=1)
+        return harness.run_case(self.case("doc-single"), answerer=answerer, run_id=run_id, max_attempts=1)
 
     def test_reject_doc_node(self):
         node = {"id": "evil", "type": "DOC", "title": "t", "text": "x", "sha256": "sha256:" + "0" * 64}
@@ -90,7 +92,8 @@ class CanaryTests(HarnessTestBase):
     def test_reject_passage_and_question_nodes(self):
         for ntype in ("PASSAGE", "QUESTION"):
             node = {"id": "evil", "type": ntype, "text": "x", "start": 0, "end": 1, "candidates": []}
-            run = self._run_with_ops([{"op": "add_node", "node": node}])
+            run = self._run_with_ops([{"op": "add_node", "node": node}],
+                                     run_id=f"canary-{ntype.lower()}")
             self.assertEqual(run["classification"], "patch_invalid", ntype)
 
     def test_reject_contains_edge(self):
@@ -120,6 +123,120 @@ class LivePromptTests(unittest.TestCase):
             self.assertEqual(obj, harness.extract_json_object(text))
         with self.assertRaises(ValueError):
             harness.extract_json_object("没有 JSON")
+
+
+class KnowledgeCliTests(unittest.TestCase):
+    def _run(self, *args):
+        import subprocess
+        import sys
+        root = pathlib.Path(__file__).resolve().parents[2]
+        env = {k: v for k, v in os.environ.items() if not k.startswith("E2E_LLM_")}
+        return subprocess.run(
+            [sys.executable, str(root / "examples/knowledge-e2e/run_live.py"), *args],
+            capture_output=True, text=True, env=env)
+
+    def test_help_has_timeout_and_max_sessions(self):
+        p = self._run("--help")
+        self.assertEqual(0, p.returncode)
+        self.assertIn("--timeout", p.stdout)
+        self.assertIn("--max-sessions", p.stdout)
+
+    def test_list_does_not_require_credentials(self):
+        self.assertEqual(0, self._run("--list").returncode)
+
+    def test_invalid_timeout_and_max_sessions_exit_2(self):
+        self.assertEqual(2, self._run("--case", "doc-single", "--timeout", "0").returncode)
+        self.assertEqual(2, self._run("--case", "doc-single", "--max-sessions", "-1").returncode)
+
+    def test_missing_credentials_exit_2(self):
+        self.assertEqual(2, self._run("--case", "doc-single").returncode)
+
+    def test_cli_timeout_and_max_sessions_forwarded(self):
+        import importlib.util
+        root = pathlib.Path(__file__).resolve().parents[2]
+        spec = importlib.util.spec_from_file_location(
+            "knowledge_run_live", root / "examples/knowledge-e2e/run_live.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        cfg = {"endpoint": "e", "api_key": "k", "provider": "p", "model": "m", "timeout": 33.0}
+        captured = {}
+        with mock.patch.dict(os.environ, {k: "1" for k in (
+                "E2E_LLM_ENDPOINT", "E2E_LLM_API_KEY", "E2E_LLM_PROVIDER", "E2E_LLM_MODEL")}):
+            with mock.patch.object(mod.harness, "load_llm_config",
+                                   lambda timeout=None: (captured.setdefault("timeout", timeout), cfg)[1]):
+                def fake_run_case(case_path, *, answerer, run_id, max_attempts, max_sessions=None):
+                    captured["run_id"] = run_id
+                    captured["max_sessions"] = max_sessions
+                    return {"classification": "ok", "model_calls": {"sessions": 1}}
+                with mock.patch.object(mod.harness, "run_case", fake_run_case), \
+                     mock.patch.object(mod.harness, "make_live_answerer",
+                                       lambda cfg, run_id_prefix="": (lambda **kw: {"ops": []})):
+                    rc = mod.main(["--case", "doc-single", "--timeout", "33",
+                                   "--max-sessions", "2", "--run-id", "cli-check"])
+        self.assertEqual(0, rc)
+        self.assertEqual(33.0, captured["timeout"])
+        self.assertEqual(2, captured["max_sessions"])
+        self.assertEqual("cli-check", captured["run_id"])
+
+
+class RuntimeGuardTests(HarnessTestBase):
+    def test_backend_error_not_patch_invalid_and_terminates(self):
+        calls = []
+
+        def answerer(*, graph, question, attempt, failure_items, prompt):
+            calls.append(question["id"])
+            raise harness.LiveBackendError("backend down")
+
+        run = harness.run_case(self.case("doc-multi"), answerer=answerer,
+                               run_id="backend-err", max_attempts=3)
+        self.assertEqual("backend_error", run["classification"])
+        self.assertEqual(["q1"], calls)
+        item = run["failure_items"][0]
+        self.assertEqual(("BACKEND_ERROR", "run", "llm-api"),
+                         (item["code"], item["target"], item["field"]))
+        self.assertTrue(item["reason"])
+
+    def test_budget_exhaustion_stops_before_extra_call(self):
+        calls = []
+
+        def answerer(*, graph, question, attempt, failure_items, prompt):
+            calls.append(question["id"])
+            p = _candidate_passages(graph, question["id"])[0]
+            return _ops_for(question["id"], attempt,
+                            _answer_node(question["id"], attempt, p["id"], p["text"][:20]))
+
+        run = harness.run_case(self.case("doc-multi"), answerer=answerer,
+                               run_id="budget-1", max_sessions=1)
+        self.assertEqual("budget_exceeded", run["classification"])
+        self.assertLessEqual(len(calls), 1)
+        self.assertEqual(1, run["model_calls"]["sessions"])
+        self.assertEqual(1, run["model_calls"]["max_sessions"])
+        self.assertEqual("BUDGET_EXCEEDED", run["failure_items"][0]["code"])
+
+    def test_run_id_reuse_rejected_without_side_effects(self):
+        harness.run_case(self.case("doc-single"), run_id="dup")
+        run_dir = harness.RUNS_ROOT / "dup"
+        before = {p.relative_to(run_dir).as_posix(): p.read_bytes()
+                  for p in run_dir.rglob("*") if p.is_file()}
+        called = []
+
+        def answerer(**kwargs):
+            called.append(1)
+            return {"ops": []}
+
+        with self.assertRaises(FileExistsError):
+            harness.run_case(self.case("doc-single"), answerer=answerer, run_id="dup")
+        self.assertEqual([], called)
+        after = {p.relative_to(run_dir).as_posix(): p.read_bytes()
+                 for p in run_dir.rglob("*") if p.is_file()}
+        self.assertEqual(before, after)
+
+    def test_invalid_max_sessions_env_is_config_error(self):
+        with mock.patch.dict(os.environ, {"E2E_MAX_SESSIONS": "abc"}):
+            run = harness.run_case(self.case("doc-single"), run_id="bad-env",
+                                   max_attempts=1)
+        self.assertEqual("config_error", run["classification"])
+        self.assertEqual(0, run["model_calls"]["sessions"])
 
 
 class RetryTests(HarnessTestBase):

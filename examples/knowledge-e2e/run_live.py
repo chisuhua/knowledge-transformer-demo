@@ -34,13 +34,30 @@ def main(argv=None) -> int:
     ap.add_argument("--case", action="append", default=[], help="用例 id（可重复）")
     ap.add_argument("--all", action="store_true", help="跑全部用例")
     ap.add_argument("--promote-evidence", action="store_true", help="运行后把证据复制到 examples/knowledge-e2e/evidence/<run_id>/")
-    ap.add_argument("--run-id", default="", help="自定义 run_id（多用例时自动追加 -<case>）")
+    ap.add_argument("--run-id", default=None, help="自定义 run_id（多用例时自动追加 -<case>）")
     ap.add_argument("--max-attempts", type=int, default=3)
+    ap.add_argument("--max-sessions", type=int, default=None,
+                    help="单用例模型调用 session 上限（默认 E2E_MAX_SESSIONS 或 9）")
+    ap.add_argument("--timeout", type=float, default=None,
+                    help="单次模型调用超时秒数（默认 E2E_LLM_TIMEOUT 或 120）")
     args = ap.parse_args(argv)
 
     if args.list:
         cmd_list()
         return 0
+
+    if args.timeout is not None and args.timeout <= 0:
+        print("--timeout 必须 > 0", file=sys.stderr)
+        return 2
+    if args.max_sessions is not None and args.max_sessions < 0:
+        print("--max-sessions 必须 >= 0", file=sys.stderr)
+        return 2
+    if args.run_id is not None:
+        try:
+            harness.validate_run_id(args.run_id)
+        except harness.LiveConfigError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
 
     selected = list(args.case)
     if args.all:
@@ -52,7 +69,8 @@ def main(argv=None) -> int:
     try:
         for case_id in selected:
             harness.case_path(case_id)
-        cfg = harness.load_llm_config()
+        cfg = harness.load_llm_config(timeout=args.timeout)
+        max_sessions = harness.resolve_max_sessions(args.max_sessions)
     except harness.LiveConfigError as exc:
         print(str(exc), file=sys.stderr)
         return 2
@@ -60,13 +78,26 @@ def main(argv=None) -> int:
     multiple = len(selected) > 1
     all_ok = True
     for case_id in selected:
-        run_id = args.run_id or case_id
-        if args.run_id and multiple:
-            run_id = f"{args.run_id}-{case_id}"
+        if args.run_id is not None:
+            run_id = f"{args.run_id}-{case_id}" if multiple else args.run_id
+        else:
+            run_id = harness.new_run_id(case_id)
+        try:
+            harness.validate_run_id(run_id)
+        except harness.LiveConfigError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        if (pathlib.Path(harness.RUNS_ROOT) / run_id).exists():
+            print(f"run 目录已存在：{run_id}", file=sys.stderr)
+            return 2
         answerer = harness.make_live_answerer(cfg, run_id_prefix=run_id)
         try:
             run = harness.run_case(harness.case_path(case_id), answerer=answerer,
-                                   run_id=run_id, max_attempts=args.max_attempts)
+                                   run_id=run_id, max_attempts=args.max_attempts,
+                                   max_sessions=max_sessions)
+        except FileExistsError as exc:
+            print(f"run 目录已存在：{exc}", file=sys.stderr)
+            return 2
         except Exception as exc:  # noqa: BLE001 - CLI 汇总
             print(f"[FAIL] {case_id} 运行异常：{exc}", file=sys.stderr)
             all_ok = False
