@@ -302,7 +302,9 @@ def run_case(case_path: pathlib.Path, *, answerer: Callable[..., dict] | None = 
              max_sessions: int | None = None,
              ingest_fn: Callable[[list[dict]], dict] | None = None) -> dict:
     clock = os.environ.get("PROJECT_CLOCK", "1970-01-01T00:00:00Z")
-    run_id = validate_run_id(run_id or new_run_id(case_path.parent.name))
+    if run_id is None:
+        run_id = new_run_id(case_path.parent.name)
+    run_id = validate_run_id(run_id)
     out_dir = RUNS_ROOT / run_id
     out_dir.mkdir(parents=True, exist_ok=False)
     events: list[dict] = []

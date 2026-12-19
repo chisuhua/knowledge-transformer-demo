@@ -55,6 +55,14 @@ class DesignRuntimeGuardTests(unittest.TestCase):
         self.assertEqual("config_error", summary["failure_classification"])
         self.assertEqual(0, summary["model_calls"]["sessions"])
 
+    def test_empty_run_id_rejected(self):
+        cfg = {"endpoint": "e", "api_key": "k", "provider": "p", "model": "m", "timeout": 1.0}
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(self.h.LiveConfigError):
+                self.h.run_case(self.h.load_case("notes-offline"), cfg,
+                                run_root=pathlib.Path(d), run_id="")
+            self.assertEqual([], list(pathlib.Path(d).iterdir()))
+
 
 class DesignCliValidationTests(unittest.TestCase):
     def setUp(self):
@@ -93,6 +101,16 @@ class DesignCliValidationTests(unittest.TestCase):
              mock.patch.object(self.mod.harness, "run_case",
                                lambda *a, **k: called.append(("run",))):
             rc = self.mod.main(["--case", "notes-offline", "--max-sessions", "-1"])
+        self.assertEqual(2, rc)
+        self.assertEqual([], called)
+
+    def test_empty_run_id_rejected_before_config_or_run(self):
+        called = []
+        with mock.patch.object(self.mod.harness, "load_llm_config",
+                               lambda timeout=None: called.append(("load", timeout)) or {}), \
+             mock.patch.object(self.mod.harness, "run_case",
+                               lambda *a, **k: called.append(("run",))):
+            rc = self.mod.main(["--case", "notes-offline", "--run-id", ""])
         self.assertEqual(2, rc)
         self.assertEqual([], called)
 

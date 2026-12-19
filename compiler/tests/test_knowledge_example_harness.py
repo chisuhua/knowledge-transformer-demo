@@ -148,6 +148,11 @@ class KnowledgeCliTests(unittest.TestCase):
         self.assertEqual(2, self._run("--case", "doc-single", "--timeout", "0").returncode)
         self.assertEqual(2, self._run("--case", "doc-single", "--max-sessions", "-1").returncode)
 
+    def test_empty_run_id_exit_2(self):
+        p = self._run("--case", "doc-single", "--run-id", "")
+        self.assertEqual(2, p.returncode)
+        self.assertIn("run_id", p.stderr)
+
     def test_missing_credentials_exit_2(self):
         self.assertEqual(2, self._run("--case", "doc-single").returncode)
 
@@ -237,6 +242,12 @@ class RuntimeGuardTests(HarnessTestBase):
                                    max_attempts=1)
         self.assertEqual("config_error", run["classification"])
         self.assertEqual(0, run["model_calls"]["sessions"])
+
+    def test_empty_run_id_rejected(self):
+        before = sorted(p.name for p in harness.RUNS_ROOT.iterdir())
+        with self.assertRaises(harness.LiveConfigError):
+            harness.run_case(self.case("doc-single"), run_id="")
+        self.assertEqual(before, sorted(p.name for p in harness.RUNS_ROOT.iterdir()))
 
 
 class RetryTests(HarnessTestBase):

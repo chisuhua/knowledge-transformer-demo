@@ -741,7 +741,9 @@ def run_case(case: dict, cfg: dict, *, run_root: pathlib.Path = RUNS_ROOT,
              run_id: str | None = None, max_attempts: int = DEFAULT_MAX_ATTEMPTS,
              max_sessions: int | None = None) -> tuple:
     case_id = case["case_id"]
-    run_id = validate_run_id(run_id or new_run_id(case_id))
+    if run_id is None:
+        run_id = new_run_id(case_id)
+    run_id = validate_run_id(run_id)
     run_dir = run_root / run_id
     run_dir.mkdir(parents=True, exist_ok=False)
     ctx = None

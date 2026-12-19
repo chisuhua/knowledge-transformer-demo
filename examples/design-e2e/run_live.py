@@ -36,7 +36,7 @@ def main(argv=None) -> int:
     parser.add_argument("--all", action="store_true", help="跑全部用例")
     parser.add_argument("--promote-evidence", action="store_true",
                         help="运行后把可审计证据复制到 examples/design-e2e/evidence/<run_id>/")
-    parser.add_argument("--run-id", default="", help="自定义 run_id（多用例时自动追加 -<case>）")
+    parser.add_argument("--run-id", default=None, help="自定义 run_id（多用例时自动追加 -<case>）")
     parser.add_argument("--backend", default="llm-api", help="仅支持 llm-api（显式声明）")
     parser.add_argument("--max-attempts", type=int, default=harness.DEFAULT_MAX_ATTEMPTS)
     parser.add_argument("--max-sessions", type=int, default=None,
@@ -58,7 +58,7 @@ def main(argv=None) -> int:
     if args.max_sessions is not None and args.max_sessions < 0:
         print("--max-sessions 必须 >= 0", file=sys.stderr)
         return 2
-    if args.run_id:
+    if args.run_id is not None:
         try:
             harness.validate_run_id(args.run_id)
         except harness.LiveConfigError as exc:
@@ -87,11 +87,11 @@ def main(argv=None) -> int:
     all_ok = True
     for case_id in selected:
         case = harness.load_case(case_id)
-        run_id = args.run_id or None
+        run_id = args.run_id
         multiple = len(selected) > 1
-        if run_id and multiple:
+        if run_id is not None and multiple:
             run_id = "%s-%s" % (run_id, case_id)
-        if run_id and (pathlib.Path(harness.RUNS_ROOT) / run_id).exists():
+        if run_id is not None and (pathlib.Path(harness.RUNS_ROOT) / run_id).exists():
             print("run 目录已存在：%s" % run_id, file=sys.stderr)
             return 2
         try:

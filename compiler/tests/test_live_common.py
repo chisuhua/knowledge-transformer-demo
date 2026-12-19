@@ -3,12 +3,23 @@ import importlib.util
 import json
 import os
 import pathlib
+import sys
 import tempfile
 import unittest
 from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 COMMON_PATH = ROOT / "examples" / "live_common.py"
+
+# 注册 kernel 包（不注入 sys.path；compiler/tests 守卫禁止）
+_KERNEL_DIR = ROOT / "compiler" / "kernel"
+if "kernel" not in sys.modules:
+    _spec = importlib.util.spec_from_file_location(
+        "kernel", _KERNEL_DIR / "__init__.py",
+        submodule_search_locations=[str(_KERNEL_DIR)])
+    _module = importlib.util.module_from_spec(_spec)
+    sys.modules["kernel"] = _module
+    _spec.loader.exec_module(_module)
 
 
 def _load_common():
@@ -132,6 +143,47 @@ class RuntimeHelperTests(unittest.TestCase):
             with self.assertRaises(live_common.LiveConfigError):
                 live_common.validate_run_id(bad)
         self.assertEqual("ok-1", live_common.validate_run_id("ok-1"))
+
+
+class CallLlmApiErrorSourceTests(unittest.TestCase):
+    def setUp(self):
+        self.cfg = {"endpoint": "e", "api_key": "k", "provider": "p",
+                    "model": "m", "timeout": 1.0}
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def _call(self):
+        ledger = pathlib.Path(self.tmp.name) / "ledger.jsonl"
+        return live_common.call_llm_api(
+            self.cfg, "prompt", run_id="r1", ledger_path=ledger)
+
+    def test_exception_source_raises_live_backend_error(self):
+        with mock.patch("kernel.runner.run", side_effect=OSError("boom")):
+            with self.assertRaises(live_common.LiveBackendError):
+                self._call()
+
+    def test_result_failed_source_raises_live_backend_error(self):
+        with mock.patch("kernel.runner.run",
+                        return_value={"failed": True, "reason": "bad"}):
+            with self.assertRaises(live_common.LiveBackendError):
+                self._call()
+
+    def test_empty_text_source_raises_live_backend_error(self):
+        with mock.patch("kernel.runner.run",
+                        return_value={"patch": "   ", "events": []}):
+            with self.assertRaises(live_common.LiveBackendError):
+                self._call()
+
+    def test_ledger_provider_or_model_invalid_raises_live_backend_error(self):
+        for payload in ({"provider": "fake", "model": "m"},
+                        {"provider": "p", "model": "unknown"}):
+            with self.subTest(payload=payload):
+                with mock.patch("kernel.runner.run", return_value={
+                        "patch": "ok", "events": [{
+                            "event": "model_called", "run_id": "r1",
+                            "payload": payload}]}):
+                    with self.assertRaises(live_common.LiveBackendError):
+                        self._call()
 
 
 if __name__ == "__main__":
