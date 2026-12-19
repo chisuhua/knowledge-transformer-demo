@@ -69,7 +69,23 @@ knowledge-transformer-demo/
 └── AGENTS.md                  ⑨ agent 协作规约（rdd-workflow 协议块）
 ```
 
-### ③ `compiler/`：运行时与域实现的边界
+### ③ `workflow-transformer/knowledge/`：knowledge 域实现（第二域）
+
+- `schema/graph.schema.json`：knowledge 图权威 schema（唯一原件，受 SHA256SUMS 守卫）
+- `validate.py`：KG0–KG5 校验 + 阶段子集（S0/S1/S2/S3）
+- `retrieval.py`：确定性切片/候选集（零第三方依赖）
+- `project.py`：answers/grounding-report/qa-index/台账投影与 hash chain
+- `prompt_projection.py`：K2 候选集收窄 + K3 失败项过滤
+- `failure_codes.py` / `failure_items.py`：冻结机码与结构化失败项
+
+### ④ `examples/knowledge-e2e/`：knowledge 端到端示例
+
+- `cases/`：合成夹具（doc-single/doc-multi/doc-unanswerable）
+- `docs/`：合成输入文档
+- `harness.py`：S0–S3 编排（按题作答、重试、证据落盘）
+- `run_live.py`：CLI（缺凭据 fail-not-skip）
+
+### ⑤ `compiler/`：运行时与域实现的边界
 
 这是本仓最容易被误读、也最值得吵的部分。铁律（见 `compiler/README.md` 与 `ADR-design-011`）：
 

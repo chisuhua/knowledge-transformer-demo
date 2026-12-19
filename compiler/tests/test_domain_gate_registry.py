@@ -112,9 +112,10 @@ def _make_ghost(root: pathlib.Path) -> pathlib.Path:
 def _make_real_domains(root: pathlib.Path) -> None:
     """把真实域包复制到临时树（保持 manifest / lockfile 原样 ⇒ 校验链成立）。"""
     (root / "compiler" / "domains").mkdir(parents=True)
-    for domain in ("design", "plan", "exec"):
-        shutil.copytree(ROOT / "compiler" / "domains" / domain,
-                        root / "compiler" / "domains" / domain)
+    for domain in ("design", "plan", "exec", "knowledge"):
+        src = ROOT / "compiler" / "domains" / domain
+        if src.exists():
+            shutil.copytree(src, root / "compiler" / "domains" / domain)
 
 
 class DomainTableTests(unittest.TestCase):

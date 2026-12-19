@@ -1,0 +1,33 @@
+{
+  "schema": "prompt-domain-manifest-v1",
+  "scenarios": [
+    {
+      "scenario_id": "knowledge-answerer-draft",
+      "domain": "knowledge",
+      "stage": "S2_ANSWER",
+      "role": "answerer",
+      "variant": "default",
+      "status": "draft",
+      "version": 1,
+      "meta_vars": [
+        "stage",
+        "role",
+        "instance",
+        "variant",
+        "run_id",
+        "attempt"
+      ],
+      "layers": {
+        "role": {
+          "path": "templates/role.md",
+          "sha256": "sha256:73d284ed55bbab914e05470746651fa4bd9168f803b75aebdfeceb651c214eef"
+        },
+        "task": {
+          "path": "templates/task.md",
+          "sha256": "sha256:bd897a6d3c0ba0ceae6c936a777a51f6013ba2c7d325f5bc56581b9c0755145a"
+        }
+      },
+      "content_hash": "sha256:0f626ba1738153de28d6ca186f835c8ab8feeb0e20c272264df1aff57a3a2556"
+    }
+  ]
+}

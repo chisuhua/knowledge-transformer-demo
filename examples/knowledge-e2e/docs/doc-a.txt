@@ -1,0 +1,4 @@
+知识库示例文档 A
+产品名称是 AlphaNote。
+AlphaNote 支持离线使用。
+AlphaNote 不支持多人协作。

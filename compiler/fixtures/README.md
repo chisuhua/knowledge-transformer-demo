@@ -13,7 +13,8 @@
 |---|---|---|
 | 1 | 五份**域内**夹具 | `workflow-transformer/design/{sample,case,case2,case3,case4}/graph.json` |
 | 2 | **权威 schema 原件** | `workflow-transformer/design/schema/graph.schema.json`（**禁止**复制副本进本目录——副本会让守卫只覆盖副本、权威文件改了不红） |
-| 3 | 本目录自有输入 | `compiler/fixtures/**`（当前 0 条） |
+| 3 | knowledge 域 schema 原件 | `workflow-transformer/knowledge/schema/graph.schema.json`（同样禁止副本；V14 显式登记） |
+| 4 | 本目录自有输入 | `compiler/fixtures/**`（当前 0 条） |
 
 ## 状态
 

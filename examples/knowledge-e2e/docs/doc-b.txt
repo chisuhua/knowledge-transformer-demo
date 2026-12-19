@@ -1,0 +1,4 @@
+知识库示例文档 B
+BetaSync 支持多人协作。
+BetaSync 需要网络连接。
+BetaSync 的价格是每月 10 元。

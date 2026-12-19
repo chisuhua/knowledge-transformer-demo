@@ -132,7 +132,7 @@ def _gate_tree(dst, *, active=False, drop_projector=False, break_allowlist=False
 
     # ③ plan/exec 域包也要存在（参数表登记了它们；否则双向对账会报「登记失效」）
     #    同时补齐 design 的 lockfile/templates（证据哈希集可能没覆盖全部；对账会走 load_runtime_manifest）
-    for domain in ("plan", "exec", "design"):
+    for domain in ("plan", "exec", "design", "knowledge"):
         src = ROOT / "compiler" / "domains" / domain
         dst = root / "compiler" / "domains" / domain
         if src.exists():

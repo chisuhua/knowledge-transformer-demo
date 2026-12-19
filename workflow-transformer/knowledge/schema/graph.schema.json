@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.local/knowledge-graph.schema.json",
+  "title": "Knowledge QA Graph",
+  "type": "object",
+  "required": ["version", "project", "nodes", "edges", "documents_digest"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {"type": "string", "minLength": 1},
+    "project": {"type": "string", "minLength": 1},
+    "documents_digest": {"type": "string", "minLength": 1},
+    "nodes": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/node"}
+    },
+    "edges": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/edge"}
+    }
+  },
+  "$defs": {
+    "node": {
+      "oneOf": [
+        {"$ref": "#/$defs/doc"},
+        {"$ref": "#/$defs/passage"},
+        {"$ref": "#/$defs/question"},
+        {"$ref": "#/$defs/answer"}
+      ]
+    },
+    "doc": {
+      "type": "object",
+      "required": ["id", "type", "title", "text", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "type": {"const": "DOC"},
+        "title": {"type": "string", "minLength": 1},
+        "text": {"type": "string"},
+        "sha256": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+      }
+    },
+    "passage": {
+      "type": "object",
+      "required": ["id", "type", "start", "end", "text"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "type": {"const": "PASSAGE"},
+        "start": {"type": "integer", "minimum": 0},
+        "end": {"type": "integer", "minimum": 1},
+        "text": {"type": "string"}
+      }
+    },
+    "question": {
+      "type": "object",
+      "required": ["id", "type", "text", "candidates"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "type": {"const": "QUESTION"},
+        "text": {"type": "string", "minLength": 1},
+        "candidates": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "answer": {
+      "type": "object",
+      "required": ["id", "type", "status", "text", "refusal_reason", "citations"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "type": {"const": "ANSWER"},
+        "status": {"enum": ["answered", "unanswerable"]},
+        "text": {"type": "string"},
+        "refusal_reason": {"type": "string"},
+        "citations": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/citation"}
+        }
+      }
+    },
+    "citation": {
+      "type": "object",
+      "required": ["passage_id", "quote"],
+      "additionalProperties": false,
+      "properties": {
+        "passage_id": {"type": "string", "minLength": 1},
+        "quote": {"type": "string"}
+      }
+    },
+    "edge": {
+      "type": "object",
+      "required": ["from", "to", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "from": {"type": "string", "minLength": 1},
+        "to": {"type": "string", "minLength": 1},
+        "type": {"enum": ["contains", "answered_by"]}
+      }
+    }
+  }
+}

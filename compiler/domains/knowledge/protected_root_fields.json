@@ -1,0 +1,58 @@
+{
+  "_meta": {
+    "purpose": "knowledge 域受保护字段（模型不得改写）",
+    "source": "docs/architecture/knowledge-e2e-patch-protocol.md §5"
+  },
+  "protected_root_fields": [
+    {
+      "path": "DOC.text",
+      "reason": "原文坐标基准",
+      "enforced_by": "role_write_allowlist + domain validation"
+    },
+    {
+      "path": "DOC.title",
+      "reason": "原文标识",
+      "enforced_by": "role_write_allowlist + domain validation"
+    },
+    {
+      "path": "DOC.sha256",
+      "reason": "原文内容哈希",
+      "enforced_by": "role_write_allowlist + domain validation"
+    },
+    {
+      "path": "PASSAGE.start",
+      "reason": "摄取保真基准",
+      "enforced_by": "role_write_allowlist + domain validation"
+    },
+    {
+      "path": "PASSAGE.end",
+      "reason": "摄取保真基准",
+      "enforced_by": "role_write_allowlist + domain validation"
+    },
+    {
+      "path": "PASSAGE.text",
+      "reason": "摄取保真基准",
+      "enforced_by": "role_write_allowlist + domain validation"
+    },
+    {
+      "path": "PASSAGE.id",
+      "reason": "引用与归属锚点",
+      "enforced_by": "role_write_allowlist + domain validation"
+    },
+    {
+      "path": "QUESTION.text",
+      "reason": "用户原话",
+      "enforced_by": "role_write_allowlist + domain validation"
+    },
+    {
+      "path": "QUESTION.candidates",
+      "reason": "KG4 候选集基准",
+      "enforced_by": "role_write_allowlist + domain validation"
+    },
+    {
+      "path": "EDGE.contains",
+      "reason": "片段归属",
+      "enforced_by": "role_write_allowlist + domain validation"
+    }
+  ]
+}

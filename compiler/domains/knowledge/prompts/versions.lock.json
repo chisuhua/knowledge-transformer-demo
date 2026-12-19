@@ -1,0 +1,6 @@
+{
+  "schema": "prompt-domain-lock-v1",
+  "entries": {
+    "knowledge-answerer-draft@1": "sha256:0f626ba1738153de28d6ca186f835c8ab8feeb0e20c272264df1aff57a3a2556"
+  }
+}

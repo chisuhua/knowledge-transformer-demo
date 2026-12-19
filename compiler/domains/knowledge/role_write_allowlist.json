@@ -1,0 +1,26 @@
+{
+  "_meta": {
+    "purpose": "knowledge 域 answerer 写集（结构性）",
+    "source": "docs/architecture/knowledge-e2e-patch-protocol.md §4.1"
+  },
+  "roles": {
+    "answerer": {
+      "stage": "S2_ANSWER",
+      "node_types": [
+        "ANSWER"
+      ],
+      "fields": [
+        "id",
+        "type",
+        "status",
+        "text",
+        "refusal_reason",
+        "citations"
+      ],
+      "edges": [
+        "answered_by"
+      ],
+      "rationale": "模型只产 ANSWER + answered_by；不得创建 DOC/PASSAGE/QUESTION/contains"
+    }
+  }
+}

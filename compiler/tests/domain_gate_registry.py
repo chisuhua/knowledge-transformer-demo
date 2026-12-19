@@ -48,6 +48,7 @@ DOMAIN_TABLE = {
     },
     "plan": {"manifest": "compiler/domains/plan/prompts/manifest.json"},
     "exec": {"manifest": "compiler/domains/exec/prompts/manifest.json"},
+    "knowledge": {"manifest": "compiler/domains/knowledge/prompts/manifest.json"},
 }
 
 DOMAINS_DIR = ("compiler", "domains")

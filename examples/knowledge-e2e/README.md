@@ -1,0 +1,31 @@
+# knowledge-e2e
+
+knowledge 域最小端到端示例（确定性摄取/检索/校验/投影 + 模型只产 ANSWER+引用）。
+
+## 运行
+
+```bash
+python3 examples/knowledge-e2e/run_live.py --list
+```
+
+## 凭据（live）
+
+需要环境变量（缺任一 **fail**，不得 skip）：
+
+- `E2E_LLM_ENDPOINT`
+- `E2E_LLM_API_KEY`
+- `E2E_LLM_PROVIDER`
+- `E2E_LLM_MODEL`
+
+本目录离线测试使用 fake answerer；live 调用不作为 CI 依赖。
+
+## 三类重放边界（V9）
+
+- 录像重放：依赖 `events.jsonl` + `raw/` + 输入快照；逐字节一致（不含 `created_at`）。
+- 投影重放：同一 `graph.json` 重投影；不承诺逐字节一致（`created_at`/格式化噪声）。
+- live 重跑：仅比较 KG0–KG5 谓词判定结果一致；**不**承诺“答案正确”。
+
+## 证据
+
+`runs/<run_id>/` 含 `graph.json`、`events.jsonl`、`raw/`、`input_snapshot.json`、`run.json`、`artifacts/`、`台账-问答.md`、`qa-index.json`。
+证据提升为显式动作；证据必须包含输入快照。
