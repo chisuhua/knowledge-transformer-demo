@@ -316,7 +316,9 @@ class GoLiveGateTests(unittest.TestCase):
             root = _gate_tree(d, active=True, drop_projector=True)
             violations = prompt_golive_gate.active_gate_violations(root)
             self.assertTrue(violations)
-            self.assertIn("k2_projector", violations[0])
+            # 断言**整体集合**（不依赖 `violations[0]` 的顺序）⇒ 失配类违规
+            # 排在前面时，失败信息仍指向真正的成因。
+            self.assertTrue(any("k2_projector" in v for v in violations), violations)
 
     def test_active_with_unregistered_deviation_is_rejected(self):
         """反例：偏离登记缺批准人 ⇒ allowlist 前置不通过 ⇒ active 被拒。"""
@@ -326,7 +328,7 @@ class GoLiveGateTests(unittest.TestCase):
             self.assertEqual(result["matrix"]["allowlist_alignment"], "fail")
             violations = prompt_golive_gate.active_gate_violations(root)
             self.assertTrue(violations)
-            self.assertIn("allowlist_alignment", violations[0])
+            self.assertTrue(any("allowlist_alignment" in v for v in violations), violations)
 
     def test_active_with_all_prerequisites_passes(self):
         """反例对照：前置齐备时 active 不被误拒（门禁不空转）。"""

@@ -20,20 +20,22 @@ _TESTS_DIR = pathlib.Path(__file__).resolve().parent
 def _load(name: str):
     """按显式路径加载同目录模块（内核守卫禁止 sys.path 注入）。
 
-    ⚠️ **单例**：同名模块复用 `sys.modules` 里那一份 ⇒ 「测试改表」与「门禁读表」
-    落在**同一个** dict 上（否则补丁静默失效，判据会平凡通过）。
+    ⚠️ **单例键带绝对路径**：同一棵树内复用（⇒ 「测试改表」与「门禁读表」落在
+    **同一个** dict 上，否则补丁静默失效、判据平凡通过）；**另一棵树**的同名模块
+    不复用（跨树污染）。
     """
-    existing = sys.modules.get(name)
+    mod_path = (_TESTS_DIR / f"{name}.py").resolve()
+    key = f"{name}@{mod_path}"
+    existing = sys.modules.get(key)
     if existing is not None:
         return existing
-    mod_path = _TESTS_DIR / f"{name}.py"
-    spec = importlib.util.spec_from_file_location(name, mod_path)
+    spec = importlib.util.spec_from_file_location(key, mod_path)
     mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
+    sys.modules[key] = mod
     try:
         spec.loader.exec_module(mod)
     except BaseException:
-        sys.modules.pop(name, None)
+        sys.modules.pop(key, None)
         raise
     return mod
 
@@ -226,6 +228,18 @@ class ReconciliationTests(unittest.TestCase):
                 violations = registry.reconciliation_violations(root)
             self.assertTrue(any("plan" in v and "失效" in v for v in violations), violations)
 
+    def test_registration_pointing_to_another_domain_is_reported(self):
+        """登记项指向**别域**的 manifest ⇒ 必须报「登记失效」（否则零违规通过）。
+
+        ⚠️ `load_runtime_manifest` 只校验 manifest 自身 `domain` 字段 vs **路径所在
+        目录名**，与**表键**无关 ⇒ 别名登记会全部通过校验 ⇒ 必须由对账侧补判。
+        """
+        with tempfile.TemporaryDirectory() as d:
+            root = self._tree(d)
+            with _patched_table({"plan": {"manifest": "compiler/domains/design/prompts/manifest.json"}}):
+                violations = registry.reconciliation_violations(root)
+            self.assertTrue(any("plan" in v and "失效" in v for v in violations), violations)
+
     def test_clean_tree_has_no_violations(self):
         """阴性对照：无失配 ⇒ 空集合（防「永远红」的假守卫）。"""
         with tempfile.TemporaryDirectory() as d:
@@ -247,11 +261,29 @@ class ReconciliationTests(unittest.TestCase):
             self.assertTrue(any("plan" in v and "未登记" in v for v in violations), violations)
 
     def test_ignored_dirs_are_not_reported(self):
-        """测试注入口：忽略指定目录（生产路径**不**忽略任何目录）。"""
+        """测试注入口：忽略指定目录（**仅**内部入口有该能力）。"""
         with tempfile.TemporaryDirectory() as d:
             root = self._tree(d)
-            violations = registry.reconciliation_violations(root, ignored_dirs=("ghost", "orphan"))
+            violations = registry._reconciliation_violations(root, ignored_dirs=("ghost", "orphan"))
             self.assertEqual([], violations)
+
+    def test_public_entry_has_no_ignore_switch(self):
+        """门禁的公开入口**不得**提供忽略/放行开关（fail-closed 不可被绕过）。
+
+        ⚠️ 早期实现有 `ignored_dirs` 形参 ⇒ 任何调用方传一个域名即可静默关掉
+        本 ADR 存在的理由 ⇒ 已移除；忽略能力只存在于私有名 `_reconciliation_violations`。
+        """
+        import inspect
+
+        params = inspect.signature(registry.reconciliation_violations).parameters
+        self.assertEqual(["root"], list(params), "公开门禁入口不得带任何可选形参")
+        self.assertNotIn("ignored_dirs", params)
+
+    def test_gate_call_path_uses_public_entry(self):
+        """门禁实现调用的必须是**公开入口**（不得走带忽略开关的内部入口）。"""
+        src = (_TESTS_DIR / "prompt_golive_gate.py").read_text(encoding="utf-8")
+        self.assertIn("registry.reconciliation_violations(", src)
+        self.assertNotIn("registry._reconciliation_violations(", src)
 
 
 class EvidenceIsolationTests(unittest.TestCase):
@@ -324,6 +356,18 @@ def knowledge_predicate_tokens() -> list:
     return sorted(names | numbers)
 
 
+def knowledge_predicate_numbers() -> set:
+    """真源中出现的**全部** `KG\\d+` 编号（不论其书写形态）。
+
+    ⇒ 用于「词表抽取完整性」断言：抽出的编号集合必须等于全部编号集合
+    ⇒ 谓词若以别的形态写入真源（表格行格式变了），完整性断言即红
+    ⇒ 守卫覆盖面不会随文档格式漂移而静默缩小。
+    """
+    if not _PREDICATE_DOC.is_file():
+        return set()
+    return set(re.findall(r"\bKG\d+\b", _PREDICATE_DOC.read_text(encoding="utf-8")))
+
+
 #: 判定谓词的**标识符**匹配（整词；避免 `citation_x` 命中 `citation_xy`）
 def _predicate_hits(text: str, tokens) -> list:
     hits = []
@@ -340,6 +384,94 @@ _GATE_SCAN_TARGETS = ("compiler/tests/prompt_golive_gate.py",
                        "compiler/tests/domain_gate_registry.py")
 
 
+class ModuleSingletonScopeTests(unittest.TestCase):
+    """模块单例的**作用域**：同树复用、跨树不复用（防跨树污染）。"""
+
+    def test_sibling_singleton_does_not_leak_across_trees(self):
+        """sibling 单例**不得**跨树复用：另一棵树的门禁必须用另一棵树的参数表。
+
+        ⚠️ 裸名索引（`sys.modules["domain_gate_registry"]`）会让 BASE 侧与 HEAD 侧
+        共用同一张表 ⇒ parity 对照失真（本轮已修过一次的「双实例」问题的变体）。
+
+        ⚠️ 在**子进程**里跑：跨树验证要动 `sys.modules`（同一进程内切换 kernel /
+        registry）⇒ 若在父进程做，会污染后续用例的模块状态（本轮曾因此把
+        `test_kernel_runner` 等打红）⇒ 子进程隔离。
+        """
+        import shutil
+        import subprocess
+        import textwrap
+
+        other = pathlib.Path(tempfile.mkdtemp(prefix="other-tree-"))
+        try:
+            shutil.copytree(_TESTS_DIR, other / "tests")
+            script = textwrap.dedent(f"""
+                import importlib.util, pathlib, sys
+                other = pathlib.Path({str(other)!r})
+                spec = importlib.util.spec_from_file_location(
+                    "prompt_golive_gate_other", other / "tests" / "prompt_golive_gate.py")
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                print(mod.registry.__file__)
+            """)
+            out = subprocess.run([sys.executable, "-c", script],
+                                 capture_output=True, text=True, check=True).stdout.strip()
+            self.assertIn(str(other), out,
+                          f"另一棵树的门禁加载的仍是本树 registry ⇒ 跨树污染（实际 {out}）")
+            self.assertNotIn(str(ROOT.resolve()), out)
+        finally:
+            shutil.rmtree(other, ignore_errors=True)
+
+    def test_kernel_module_follows_the_tree_that_uses_it(self):
+        """同进程内先后用两棵树 ⇒ `kernel` 必须**随树切换**（不得串树）。
+
+        ⚠️ 这是本轮已修过一次的「双实例」问题的**变体**：裸名 `sys.modules["kernel"]`
+        会让 BASE 侧与 HEAD 侧共用同一份 kernel ⇒ parity 对照失真。
+
+        ⚠️ 在**子进程**里跑（跨树验证要切换 `sys.modules["kernel"]` ⇒ 父进程内做会
+        污染后续用例的模块状态）。
+        """
+        import shutil
+        import subprocess
+        import textwrap
+
+        other = pathlib.Path(tempfile.mkdtemp(prefix="other-tree-"))
+        try:
+            shutil.copytree(ROOT / "compiler", other / "compiler")
+            script = textwrap.dedent(f"""
+                import importlib.util, pathlib, sys
+                other = pathlib.Path({str(other)!r})
+                here = pathlib.Path({str(ROOT)!r})
+
+                def load_reg(root, tag):
+                    p = root / "compiler" / "tests" / "domain_gate_registry.py"
+                    spec = importlib.util.spec_from_file_location(tag, p)
+                    m = importlib.util.module_from_spec(spec)
+                    spec.loader.exec_module(m)
+                    return m
+
+                a = load_reg(here, "reg_a")
+                a._load_runtime_manifest(
+                    here / "compiler" / "domains" / "design" / "prompts" / "manifest.json", here)
+                print("A", sys.modules["kernel"].__file__)
+                b = load_reg(other, "reg_b")
+                b._load_runtime_manifest(
+                    other / "compiler" / "domains" / "design" / "prompts" / "manifest.json", other)
+                print("B", sys.modules["kernel"].__file__)
+                print("B_PROMPT", sys.modules["kernel.prompt"].__file__)
+            """)
+            out = subprocess.run([sys.executable, "-c", script],
+                                 capture_output=True, text=True, check=True).stdout
+            lines = dict(line.split(" ", 1) for line in out.strip().splitlines())
+            self.assertIn(str(ROOT.resolve()), lines["A"],
+                          "本树加载后 kernel 未指向本树")
+            self.assertIn(str(other.resolve()), lines["B"],
+                          "kernel 未随树切换 ⇒ 跨树污染（BASE/HEAD parity 会失真）")
+            self.assertIn(str(other.resolve()), lines["B_PROMPT"],
+                          "kernel 子模块未随树切换 ⇒ 跨树污染")
+        finally:
+            shutil.rmtree(other, ignore_errors=True)
+
+
 class GateAbsorbsNoDomainPredicateTests(unittest.TestCase):
     """AC5：门禁实现与参数化表**不得**出现域判定谓词。"""
 
@@ -347,6 +479,17 @@ class GateAbsorbsNoDomainPredicateTests(unittest.TestCase):
         """真源可读且能抽出谓词 ⇒ 否则后续扫描会平凡通过。"""
         tokens = knowledge_predicate_tokens()
         self.assertTrue(tokens, f"谓词真源不可读或抽不出谓词：{_PREDICATE_DOC}")
+
+    def test_predicate_extraction_is_complete(self):
+        """词表抽取**完整**：抽出的 KG 编号集合 == 真源中出现的全部 KG 编号。
+
+        ⇒ 真源若改了书写形态（表格行不再是「粗体编号 | 判定式名」两列），本断言即红
+        ⇒ 守卫覆盖面不会随文档格式漂移而静默缩小（否则谓词进了门禁也不被扫出）。
+        """
+        extracted = {t for t in knowledge_predicate_tokens() if t.startswith("KG")}
+        self.assertTrue(extracted, "抽不出任何 KG 编号 ⇒ 词表不完整")
+        self.assertEqual(knowledge_predicate_numbers(), extracted,
+                         "谓词词表抽取不完整（真源书写形态可能已变 ⇒ 抽取规则需同步）")
 
     def test_gate_implementation_has_no_domain_predicate(self):
         tokens = knowledge_predicate_tokens()
@@ -411,38 +554,54 @@ class ClosureScopeRegistrationTests(unittest.TestCase):
     def test_docs_do_not_claim_runtime_blocks_unregistered_domains(self):
         """文档层负向断言：仓内文档**不得**表述为「运行时已拦未登记的域」。
 
-        口径：命中「运行时已拦」的行必须同时含**否定语境**标记（不得 / 禁止 / 不表述）
+        口径：命中「运行时…(已拦|拦截|拦下|阻断|挡住)…未登记」的行必须同时含
+        **否定语境**标记（不得 / 禁止 / 不表述 / 不应 / 不可表述）
         ⇒ 引用该禁令的句子合法；**断言**该事实的句子非法。
+
+        ⚠️ 用**模式对**而非字面短语 ⇒ 同义表述（「运行时已经拦截未登记的域」）
+        同样被拦（G5 要求覆盖「等价表述」）。
         """
-        negatives = ("不得", "禁止", "不表述", "不应", "不可表述")
         offenders = []
         for path in _repo_markdown_files(ROOT):
             for lineno, line in enumerate(
                     path.read_text(encoding="utf-8").splitlines(), start=1):
-                if "运行时已拦" not in line:
-                    continue
-                if any(word in line for word in negatives):
+                if not _doc_claims_runtime_blocks_line(line):
                     continue
                 offenders.append(f"{path.relative_to(ROOT).as_posix()}:{lineno}: {line.strip()}")
         self.assertEqual([], offenders)
 
     def test_doc_claim_scan_has_positive_control(self):
         """阳性对照：断言式表述必被扫出（否则负向断言是空转）。"""
-        self.assertTrue(_doc_claims_runtime_blocks({"x": ["运行时已拦未登记的域"]}))
+        for claim in ("运行时已拦未登记的域",
+                      "运行时已经拦截未登记的域",
+                      "运行时拦下了未登记的域",
+                      "运行时层已阻断未登记域"):
+            self.assertTrue(_doc_claims_runtime_blocks({"x": [claim]}), claim)
         self.assertEqual([], _doc_claims_runtime_blocks({"x": ["不得表述为运行时已拦未登记的域"]}))
 
 
+#: 否定语境标记（命中则该行是「引用禁令」而非「断言事实」⇒ 合法）
+_DOC_NEGATION_MARKERS = ("不得", "禁止", "不表述", "不应", "不可表述", "不应表述")
+
+#: 「运行时 + 拦截动作 + 未登记」的模式对（等价表述全覆盖）
+_DOC_RUNTIME_BLOCK_RE = re.compile(
+    r"运行时[^。；\n]{0,12}?(已拦|拦截|拦下|阻断|挡住)[^。；\n]{0,12}?未登记")
+
+
+def _doc_claims_runtime_blocks_line(line: str) -> bool:
+    """该行是否**断言**「运行时已拦未登记的域」。"""
+    if not _DOC_RUNTIME_BLOCK_RE.search(line):
+        return False
+    return not any(word in line for word in _DOC_NEGATION_MARKERS)
+
+
 def _doc_claims_runtime_blocks(lines_by_file: dict) -> list:
-    """给定「文件 → 行列表」，返回断言「运行时已拦」的违规行。"""
-    negatives = ("不得", "禁止", "不表述", "不应", "不可表述")
+    """给定「文件 → 行列表」，返回断言「运行时已拦未登记的域」的违规行。"""
     offenders = []
     for name, lines in lines_by_file.items():
         for lineno, line in enumerate(lines, start=1):
-            if "运行时已拦" not in line:
-                continue
-            if any(word in line for word in negatives):
-                continue
-            offenders.append(f"{name}:{lineno}: {line.strip()}")
+            if _doc_claims_runtime_blocks_line(line):
+                offenders.append(f"{name}:{lineno}: {line.strip()}")
     return offenders
 
 

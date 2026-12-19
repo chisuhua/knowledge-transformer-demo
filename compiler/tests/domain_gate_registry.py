@@ -64,11 +64,18 @@ def registered_domains() -> list:
 
 
 def discover_domain_dirs(root) -> set:
-    """磁盘上存在的**域包目录**名（含缺 manifest 的残缺域包）。"""
+    """磁盘上存在的**域包目录**名（含缺 manifest 的残缺域包）。
+
+    ⚠️ 排除 `_` 前缀目录与 `__pycache__`（**非**域包：共享目录 / 工具目录 /
+    Python 缓存）⇒ 否则它们会被误报「域包残缺」（噪声 ⇒ 守卫被稀释）。
+    域名约定：不以 `_` 开头（现有 design / plan / exec 均符合）。
+    """
     base = pathlib.Path(root).joinpath(*DOMAINS_DIR)
     if not base.is_dir():
         return set()
-    return {d.name for d in base.iterdir() if d.is_dir()}
+    return {d.name for d in base.iterdir()
+            if d.is_dir() and not d.name.startswith("_")
+            and d.name != "__pycache__"}
 
 
 def discover_manifest_domains(root) -> set:
@@ -93,7 +100,17 @@ def _load_runtime_manifest(path, repo_root):
     import importlib.util
     import sys
 
-    kernel_dir = pathlib.Path(__file__).resolve().parents[1] / "kernel"
+    kernel_dir = (pathlib.Path(__file__).resolve().parents[1] / "kernel").resolve()
+    existing = sys.modules.get("kernel")
+    if existing is not None:
+        current = pathlib.Path(getattr(existing, "__file__", "") or "").resolve().parent
+        if current != kernel_dir:
+            # 同一进程内的**另一棵树**（BASE/HEAD 对照、worktree 与主树并存）
+            # 注册过 kernel ⇒ 连同其子模块缓存一起清掉（否则 `from kernel.prompt
+            # import ...` 会复用旧树的子模块 ⇒ 跨树污染）。
+            for name in [n for n in list(sys.modules)
+                         if n == "kernel" or n.startswith("kernel.")]:
+                sys.modules.pop(name, None)
     if "kernel" not in sys.modules:
         spec = importlib.util.spec_from_file_location(
             "kernel", kernel_dir / "__init__.py", submodule_search_locations=[str(kernel_dir)])
@@ -104,15 +121,28 @@ def _load_runtime_manifest(path, repo_root):
     return load_runtime_manifest(path, repo_root=repo_root)
 
 
-def reconciliation_violations(root, *, ignored_dirs=()) -> list:
+def reconciliation_violations(root) -> list:
     """双向对账：磁盘发现集 ∪ 登记表集 ⇒ 三类失配各自报违规（决策二）。
 
     三类：
       ① 未登记域 —— 磁盘有 `prompts/manifest.json`，表里没有
-      ② 登记失效 —— 表项的 manifest 路径不存在 / 校验失败（domain 不符 / lockfile 不匹配）
+      ② 登记失效 —— 表项的 manifest 路径不存在 / **表键与路径的域不符** /
+                     校验失败（domain 不符 / lockfile 不匹配）
       ③ 域包残缺 —— `compiler/domains/<d>/` 存在但无 `prompts/manifest.json`
+                     （且该域**未登记** —— 已登记域缺 manifest 归 ②，不重复报）
 
-    ⚠️ `ignored_dirs` **仅供测试注入**；生产路径不忽略任何目录（不得传非空值）。
+    ⚠️ **本函数不提供任何忽略/放行开关** ⇒ 门禁的 fail-closed 不可被调用方绕过
+    （早期实现有 `ignored_dirs` 形参 ⇒ 任何人传一个域名即可静默关掉本 ADR
+    存在的理由 ⇒ 已移除；测试注入改走内部 `_reconciliation_violations`）。
+    """
+    return _reconciliation_violations(root, ignored_dirs=())
+
+
+def _reconciliation_violations(root, *, ignored_dirs=()) -> list:
+    """`reconciliation_violations` 的内部实现（**仅供测试注入**忽略目录）。
+
+    ⚠️ 私有名 ⇒ 生产路径不调用；门禁的公开入口 `reconciliation_violations`
+    恒以 `ignored_dirs=()` 调用 ⇒ 无绕过面。
     """
     root = pathlib.Path(root)
     registered = set(DOMAIN_TABLE)
@@ -132,12 +162,22 @@ def reconciliation_violations(root, *, ignored_dirs=()) -> list:
         if not path.is_file():
             violations.append(f"{domain}: 登记的 manifest 不存在（登记失效）: {rel}")
             continue
+        # 表键 ↔ 路径的域必须一致：否则登记项可指向**别域**的 manifest
+        # （`load_runtime_manifest` 只校验 manifest 自身 `domain` 字段 vs
+        #  **路径所在目录名**，与表键无关 ⇒ 别名登记会零违规通过）。
+        path_domain = path.resolve().parent.parent.name
+        if path_domain != domain:
+            violations.append(
+                f"{domain}: 登记的 manifest 指向别域（登记失效）: {rel}（其目录域为 {path_domain}）")
+            continue
         try:
             _load_runtime_manifest(path, root)
         except Exception as exc:  # noqa: BLE001 - 任何校验失败都是登记失效
             violations.append(f"{domain}: 登记的 manifest 校验失败（登记失效）: {exc}")
 
     for domain in sorted(dirs - with_manifest):
+        if domain in registered:
+            continue  # 已登记域缺 manifest ⇒ 已由「登记失效」报出（不重复）
         violations.append(f"{domain}: 域包目录存在但缺 prompts/manifest.json（域包残缺）")
 
     return violations

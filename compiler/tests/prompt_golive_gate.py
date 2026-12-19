@@ -28,23 +28,26 @@ PRECONDITIONS = ("k2_projector", "context_rendered_event", "runner_prompt_hash",
 def _load_sibling(name: str):
     """按显式路径加载同目录模块（内核守卫禁止 sys.path 注入）。
 
-    ⚠️ **单例**：同名模块若已在 `sys.modules` 中则**复用**那一份 ⇒ 参数表只有一个实例
-    （否则「测试改表」与「门禁读表」会落在两个互不相干的 dict 上 ⇒ 补丁静默失效）。
+    ⚠️ **单例键带绝对路径**：同名模块若已加载且**来自同一棵树**则复用那一份
+    ⇒ 参数表只有一个实例（否则「测试改表」与「门禁读表」落在两个互不相干的
+    dict 上 ⇒ 补丁静默失效）；但**另一棵树**（BASE/HEAD 对照、worktree 与主树
+    并存）的同名模块**不复用** ⇒ 跨树污染。
     """
     import importlib.util
     import sys
 
-    existing = sys.modules.get(name)
+    mod_path = (pathlib.Path(__file__).resolve().parent / f"{name}.py").resolve()
+    key = f"{name}@{mod_path}"
+    existing = sys.modules.get(key)
     if existing is not None:
         return existing
-    mod_path = pathlib.Path(__file__).resolve().parent / f"{name}.py"
-    spec = importlib.util.spec_from_file_location(name, mod_path)
+    spec = importlib.util.spec_from_file_location(key, mod_path)
     mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
+    sys.modules[key] = mod
     try:
         spec.loader.exec_module(mod)
     except BaseException:
-        sys.modules.pop(name, None)
+        sys.modules.pop(key, None)
         raise
     return mod
 
@@ -405,7 +408,15 @@ def active_gate_violations(root) -> list:
         manifest_path = root / rel
         if not manifest_path.exists():
             continue
-        manifest = json.loads(_read(manifest_path))
+        try:
+            manifest = json.loads(_read(manifest_path))
+        except ValueError:
+            # manifest 不可解析 ⇒ 已由对账侧报为「登记失效」（走运行时入口校验）；
+            # 此处**不抛异常**（否则返回值契约「失配类 ∪ 前置类」被异常打断，
+            # 且其余域的前置类违规一并丢失 ⇒ 诊断失真）。
+            continue
+        if not isinstance(manifest, dict):
+            continue
         for scenario in manifest.get("scenarios", []):
             if scenario.get("status") != "active":
                 continue
