@@ -50,3 +50,21 @@ run_id 会被拒绝（exit 2）。退出码：`0` 全部用例满足期望；`1`
 
 `runs/<run_id>/` 含 `graph.json`、`events.jsonl`、`raw/`、`input_snapshot.json`、`run.json`、`artifacts/`、`台账-问答.md`、`qa-index.json`。
 证据提升为显式动作；证据必须包含输入快照。
+
+「run + evidence 并读」：
+
+- `run.json.environment`：live 运行写固定 8 字段指纹（`backend` / `backend_source` /
+  `provider` / `model` / `endpoint` / `timeout_s` / `python` / `clock`，**不含 `api_key`**）；
+  离线调用载入缺省 `environment` 时仍只含 `clock`；`run.json` 的 `started_at` / `finished_at`
+  记录运行起止（UTC）。
+- `events.jsonl` 的 `s2_attempt`（live）带 `prompt_hash`、`raw_hash`（raw 缺席时为 `null`）、
+  `llm_duration_ms`、`prompt_ref`（`scenario_id` / `version` / `content_hash`，对应
+  `compiler/domains/knowledge/prompts/manifest.json`）；成功、`patch_invalid`、
+  `backend_error` 路径都保留已有字段与 `error`。
+- `raw/` 本体留在 run 目录：每次 live 调用先落盘
+  `raw/llm-<qid>-a<n>.prompt.txt`，再落盘 `raw/llm-<qid>-a<n>.txt`，然后才解析 JSON
+  （`backend_error` 时 prompt 必已落盘、raw 缺席；`patch_invalid` 两者都有）；
+  与 `<doc_id>.txt`、`llm-<qid>-a<n>.jsonl` 不冲突，录像重放不受影响。
+- `evidence/<run_id>/raw_manifest.json`：统一 `schema="raw-manifest-v1"`，条目
+  `{name, sha256, size}` 按 `name` 排序；sha256/size 可与 run 目录 raw 文件复算对账。
+  旧 `knowledge-evidence-raw-manifest-v1` 证据保持可读（不迁移旧目录）。

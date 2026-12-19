@@ -115,12 +115,23 @@ run 目录已存在时拒绝执行（exit 2）；`--timeout <= 0` / `--max-sessi
 ## 证据（`--promote-evidence`）
 
 `evidence/<run_id>/` 包含：`run.json`（环境指纹、逐 attempt 的 prompt/raw 哈希、
-K3 集合、失败分类）、`events.jsonl`、`graph.json`、`artifacts/*.json`、`handoff.json`、
-`台账-需求.md`、`台账-决策.md`、`validation.json`。
+K3 集合、`llm_duration_ms` / `duration_ms`、失败分类）、`events.jsonl`、`graph.json`、
+`artifacts/*.json`、`handoff.json`、`台账-需求.md`、`台账-决策.md`、`validation.json`、
+`raw_manifest.json`。
 
-- raw 本体留在 `runs/<run_id>/raw/`，证据只记其 `sha256` 与大小（可与本地对账）；
-- 第三方只读证据目录即可复算 `graph_hash`（`graph.json` 与 `arch-doc.graph_hash`）
-  并核对产物清单；
+- `run.json.environment` 为固定 8 字段指纹（`backend` / `backend_source` / `provider` /
+  `model` / `endpoint` / `timeout_s` / `python` / `clock`），**不含 `api_key`**；
+  `started_at` / `finished_at` 记录运行起止（UTC）；
+- raw 本体留在 `runs/<run_id>/raw/`：每次 attempt 落盘
+  `<role>-a<n>.prompt.txt` / `<role>-a<n>.txt`（先落 prompt 再调用，后端失败也保留 prompt）；
+- attempt 记录里 `llm_duration_ms` = 单次模型调用耗时，`duration_ms` = attempt 总耗时
+  （解析/校验/应用），两者分离；
+- `raw_manifest.json`：`schema="raw-manifest-v1"`，条目 `{name, sha256, size}` 按 name
+  排序，sha256/size 可与 run 目录 raw 文件复算对账；`run.json.raw_files` 保留为
+  **deprecated** 兼容字段（与 manifest 同源），新消费者请读 manifest；
+- 「run + evidence 并读」：run 目录看原始 prompt/raw 本体，evidence 目录看 `run.json` /
+  `events.jsonl` 与 manifest 清单；第三方只读证据目录即可复算 `graph_hash`
+  （`graph.json` 与 `arch-doc.graph_hash`）并核对产物清单；
 - 证据提升是显式动作，默认不自动写入 `evidence/`；`evidence/` 与 `runs/` 同属运行产物，
   已加入 `.gitignore`。如需归档入库，显式 `git add -f`（或调整 `.gitignore`）。
 

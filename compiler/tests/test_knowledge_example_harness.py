@@ -1,4 +1,5 @@
 import copy
+import hashlib
 import importlib.util
 import json
 import os
@@ -24,6 +25,10 @@ harness = _load_harness()
 
 def _load_json(p):
     return json.loads(pathlib.Path(p).read_text(encoding="utf-8"))
+
+
+def _sha_file(p):
+    return "sha256:" + hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
 
 
 def _answer_node(qid, attempt, pid, quote, text="根据文档可知。"):
@@ -163,15 +168,18 @@ class KnowledgeCliTests(unittest.TestCase):
             "knowledge_run_live", root / "examples/knowledge-e2e/run_live.py")
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        cfg = {"endpoint": "e", "api_key": "k", "provider": "p", "model": "m", "timeout": 33.0}
+        cfg = {"endpoint": "e", "api_key": "SECRET-CLI-KEY", "provider": "p",
+               "model": "m", "timeout": 33.0}
         captured = {}
         with mock.patch.dict(os.environ, {k: "1" for k in (
                 "E2E_LLM_ENDPOINT", "E2E_LLM_API_KEY", "E2E_LLM_PROVIDER", "E2E_LLM_MODEL")}):
             with mock.patch.object(mod.harness, "load_llm_config",
                                    lambda timeout=None: (captured.setdefault("timeout", timeout), cfg)[1]):
-                def fake_run_case(case_path, *, answerer, run_id, max_attempts, max_sessions=None):
+                def fake_run_case(case_path, *, answerer, run_id, max_attempts,
+                                  max_sessions=None, environment=None):
                     captured["run_id"] = run_id
                     captured["max_sessions"] = max_sessions
+                    captured["environment"] = environment
                     return {"classification": "ok", "model_calls": {"sessions": 1}}
                 with mock.patch.object(mod.harness, "run_case", fake_run_case), \
                      mock.patch.object(mod.harness, "make_live_answerer",
@@ -182,6 +190,13 @@ class KnowledgeCliTests(unittest.TestCase):
         self.assertEqual(33.0, captured["timeout"])
         self.assertEqual(2, captured["max_sessions"])
         self.assertEqual("cli-check", captured["run_id"])
+        env = captured["environment"]
+        self.assertEqual({
+            "backend", "backend_source", "provider", "model",
+            "endpoint", "timeout_s", "python", "clock"}, set(env))
+        self.assertEqual("p", env["provider"])
+        self.assertEqual(33.0, env["timeout_s"])
+        self.assertNotIn("SECRET-CLI-KEY", json.dumps(env, ensure_ascii=False))
 
 
 class RuntimeGuardTests(HarnessTestBase):
@@ -458,6 +473,204 @@ class ReplayTests(HarnessTestBase):
             next(n["text"] for n in g1["nodes"] if n.get("type") == "ANSWER"),
             next(n["text"] for n in g2["nodes"] if n.get("type") == "ANSWER"),
         )
+
+
+class LiveEvidenceTests(HarnessTestBase):
+    def _cfg(self):
+        return {"endpoint": "https://example.invalid/v1/chat/completions",
+                "api_key": "SECRET-KNOWLEDGE-KEY", "provider": "p",
+                "model": "m", "timeout": 5.0}
+
+    def _valid_raw_for_doc_single(self):
+        loaded = harness.load_case(self.case("doc-single"))
+        graph = harness.ingest(loaded["docs"])
+        g = harness.build_questions(graph, loaded["questions"])
+        q = next(n for n in g["nodes"] if n.get("type") == "QUESTION")
+        pid = q["candidates"][0]
+        p = next(n for n in g["nodes"] if n.get("id") == pid)
+        node = _answer_node(q["id"], 1, pid, p["text"][:20])
+        return json.dumps(_ops_for(q["id"], 1, node), ensure_ascii=False)
+
+    def _events(self, run_dir):
+        return [json.loads(line)
+                for line in (run_dir / "events.jsonl").read_text(encoding="utf-8").splitlines()
+                if line.strip()]
+
+    def _domain_prompt_entry(self):
+        manifest = json.loads((harness.DOMAIN_PROMPTS_DIR / "manifest.json")
+                              .read_text(encoding="utf-8"))
+        return manifest["scenarios"][0]
+
+    def _assert_manifest_matches_disk_and_events(self, run_dir, dest, events):
+        manifest = json.loads((dest / "raw_manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual("raw-manifest-v1", manifest["schema"])
+        entries = manifest["files"]
+        self.assertEqual(sorted(e["name"] for e in entries),
+                         [e["name"] for e in entries])
+        by_name = {e["name"]: e for e in entries}
+        for entry in entries:
+            self.assertEqual({"name", "sha256", "size"}, set(entry))
+            disk = run_dir / "raw" / entry["name"]
+            self.assertTrue(disk.is_file(), entry["name"])
+            self.assertEqual(_sha_file(disk), entry["sha256"])
+            self.assertEqual(disk.stat().st_size, entry["size"])
+        return by_name
+
+    def test_live_success_records_artifacts_event_fields_and_manifest(self):
+        cfg = self._cfg()
+        raw_json = self._valid_raw_for_doc_single()
+        calls = []
+
+        def fake_call(cfg_, prompt, *, run_id, ledger_path):
+            calls.append({"prompt": prompt, "run_id": run_id,
+                          "ledger_path": ledger_path})
+            return {"raw_text": raw_json, "provider": "p", "model": "m",
+                    "session_id": "s1", "raw_output_hash": "sha256:x",
+                    "duration_ms": 123}
+
+        with mock.patch.object(harness, "call_llm_api", fake_call):
+            answerer = harness.make_live_answerer(cfg, run_id_prefix="live-ok")
+            run = harness.run_case(self.case("doc-single"), answerer=answerer,
+                                   run_id="live-ok", max_attempts=1)
+        self.assertEqual("ok", run["classification"])
+        run_dir = harness.RUNS_ROOT / "live-ok"
+        prompt_file = run_dir / "raw" / "llm-q1-a1.prompt.txt"
+        raw_file = run_dir / "raw" / "llm-q1-a1.txt"
+        self.assertTrue(prompt_file.is_file())
+        self.assertTrue(raw_file.is_file())
+        self.assertEqual(raw_json, raw_file.read_text(encoding="utf-8"))
+        self.assertTrue(prompt_file.read_text(encoding="utf-8").endswith(
+            calls[0]["prompt"]))
+        # 输入文档 raw 不被新文件覆盖
+        loaded = harness.load_case(self.case("doc-single"))
+        self.assertEqual(loaded["docs"][0]["bytes"],
+                         (run_dir / "raw" / "doc-a.txt").read_bytes())
+
+        events = self._events(run_dir)
+        attempt_ev = next(e for e in events
+                          if e.get("event") == "s2_attempt" and e.get("accepted"))
+        self.assertEqual(_sha_file(prompt_file), attempt_ev["prompt_hash"])
+        self.assertEqual(_sha_file(raw_file), attempt_ev["raw_hash"])
+        self.assertEqual(123, attempt_ev["llm_duration_ms"])
+        entry = self._domain_prompt_entry()
+        self.assertEqual({
+            "scenario_id": entry["scenario_id"],
+            "version": entry["version"],
+            "content_hash": entry["content_hash"],
+        }, attempt_ev["prompt_ref"])
+        self.assertTrue(attempt_ev["ops"])
+
+        run_json = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
+        self.assertEqual({"clock": harness.resolve_clock()}, run_json["environment"])
+        self.assertTrue(run_json.get("started_at"))
+        self.assertTrue(run_json.get("finished_at"))
+        for path in [run_dir / "run.json", run_dir / "events.jsonl",
+                     *sorted((run_dir / "raw").glob("*"))]:
+            self.assertNotIn("SECRET-KNOWLEDGE-KEY",
+                             path.read_text(encoding="utf-8", errors="ignore"))
+
+        dest = harness.promote_evidence(
+            run_dir, "live-ok", pathlib.Path(self._tmp.name) / "evidence")
+        by_name = self._assert_manifest_matches_disk_and_events(run_dir, dest, events)
+        self.assertEqual(attempt_ev["prompt_hash"],
+                         by_name["llm-q1-a1.prompt.txt"]["sha256"])
+        self.assertEqual(attempt_ev["raw_hash"],
+                         by_name["llm-q1-a1.txt"]["sha256"])
+
+        replayed = harness.replay_recording(run_dir)
+        recorded_bytes = (run_dir / "graph.json").read_bytes()
+        replayed_bytes = (json.dumps(replayed, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        self.assertEqual(recorded_bytes, replayed_bytes)
+
+    def test_live_patch_invalid_saves_prompt_and_raw_before_parse(self):
+        cfg = self._cfg()
+
+        def fake_call(cfg_, prompt, *, run_id, ledger_path):
+            return {"raw_text": "这不是 JSON", "provider": "p", "model": "m",
+                    "session_id": "s1", "raw_output_hash": None,
+                    "duration_ms": 7}
+
+        with mock.patch.object(harness, "call_llm_api", fake_call):
+            answerer = harness.make_live_answerer(cfg, run_id_prefix="live-bad")
+            run = harness.run_case(self.case("doc-single"), answerer=answerer,
+                                   run_id="live-bad", max_attempts=1)
+        self.assertEqual("patch_invalid", run["classification"])
+        run_dir = harness.RUNS_ROOT / "live-bad"
+        prompt_file = run_dir / "raw" / "llm-q1-a1.prompt.txt"
+        raw_file = run_dir / "raw" / "llm-q1-a1.txt"
+        self.assertTrue(prompt_file.is_file())
+        self.assertTrue(raw_file.is_file())
+        self.assertEqual("这不是 JSON", raw_file.read_text(encoding="utf-8"))
+        event = next(e for e in self._events(run_dir)
+                     if e.get("event") == "s2_attempt" and not e.get("accepted"))
+        self.assertIn("error", event)
+        self.assertEqual(_sha_file(prompt_file), event["prompt_hash"])
+        self.assertEqual(_sha_file(raw_file), event["raw_hash"])
+        self.assertEqual(7, event["llm_duration_ms"])
+        entry = self._domain_prompt_entry()
+        self.assertEqual(entry["content_hash"], event["prompt_ref"]["content_hash"])
+
+    def test_live_backend_error_saves_prompt_only_and_manifest_skips_missing_raw(self):
+        cfg = self._cfg()
+
+        def fake_call(cfg_, prompt, *, run_id, ledger_path):
+            err = harness.LiveBackendError("backend down")
+            err.duration_ms = 33
+            raise err
+
+        with mock.patch.object(harness, "call_llm_api", fake_call):
+            answerer = harness.make_live_answerer(cfg, run_id_prefix="live-err")
+            run = harness.run_case(self.case("doc-single"), answerer=answerer,
+                                   run_id="live-err", max_attempts=3)
+        self.assertEqual("backend_error", run["classification"])
+        run_dir = harness.RUNS_ROOT / "live-err"
+        prompt_file = run_dir / "raw" / "llm-q1-a1.prompt.txt"
+        raw_file = run_dir / "raw" / "llm-q1-a1.txt"
+        self.assertTrue(prompt_file.is_file())
+        self.assertFalse(raw_file.exists())
+        self.assertTrue((run_dir / "raw" / "doc-a.txt").is_file())
+        event = next(e for e in self._events(run_dir)
+                     if e.get("event") == "s2_attempt" and not e.get("accepted"))
+        self.assertIn("backend down", event["error"])
+        self.assertEqual(_sha_file(prompt_file), event["prompt_hash"])
+        self.assertIsNone(event["raw_hash"])
+        self.assertEqual(33, event["llm_duration_ms"])
+        entry = self._domain_prompt_entry()
+        self.assertEqual(entry["scenario_id"], event["prompt_ref"]["scenario_id"])
+
+        dest = harness.promote_evidence(
+            run_dir, "live-err", pathlib.Path(self._tmp.name) / "evidence")
+        by_name = self._assert_manifest_matches_disk_and_events(
+            run_dir, dest, self._events(run_dir))
+        self.assertIn("llm-q1-a1.prompt.txt", by_name)
+        self.assertNotIn("llm-q1-a1.txt", by_name)
+
+    def test_run_case_explicit_environment_is_written(self):
+        env = {"clock": "1970-01-01T00:00:00Z", "backend": "llm-api",
+               "backend_source": "explicit", "provider": "p", "model": "m",
+               "endpoint": "https://e", "timeout_s": 5.0, "python": "x"}
+        run = harness.run_case(self.case("doc-single"), run_id="env-pass",
+                               environment=env)
+        self.assertEqual("ok", run["classification"])
+        self.assertEqual(env, run["environment"])
+
+    def test_legacy_evidence_manifest_not_overwritten(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+            ev_root = root / "evidence"
+            legacy_dir = ev_root / "old-run"
+            legacy_dir.mkdir(parents=True)
+            legacy = {"schema": "knowledge-evidence-raw-manifest-v1",
+                      "files": [{"name": "doc-a.txt", "sha256": "sha256:" + "0" * 64,
+                                 "size": 3}]}
+            (legacy_dir / "raw_manifest.json").write_text(
+                json.dumps(legacy), encoding="utf-8")
+            run_dir = root / "run"
+            (run_dir / "raw").mkdir(parents=True)
+            with self.assertRaises(FileExistsError):
+                harness.promote_evidence(run_dir, "old-run", ev_root)
+            self.assertEqual(legacy, json.loads(
+                (legacy_dir / "raw_manifest.json").read_text(encoding="utf-8")))
 
 
 if __name__ == "__main__":

@@ -33,13 +33,16 @@ from live_common import (  # noqa: E402
     call_llm_api,
     compose_prompt,
     discover_cases as _discover_cases,
+    environment_fingerprint,
     extract_json_object,
     load_llm_config as _load_llm_config,
     load_prompt_blocks,
     load_prompt_manifest,
     new_run_id,
+    now_utc,
     promote_evidence as _promote_evidence,
     resolve_max_sessions,
+    save_call_artifacts,
     sha256_bytes,
     sha256_text,
     validate_run_id,
@@ -50,7 +53,8 @@ EVIDENCE_ROOT = HERE / "evidence"
 CASES_ROOT = HERE / "cases"
 DOMAIN_PROMPTS_DIR = ROOT / "compiler" / "domains" / "knowledge" / "prompts"
 
-_PROMPT_BLOCKS_CACHE = None
+_PROMPT_ARTIFACT_CACHE = None
+DEFAULT_CLOCK = "1970-01-01T00:00:00Z"
 
 _PREDICATE_BY_CODE = {
     "KG0_INGEST": "KG0",
@@ -88,14 +92,30 @@ def load_llm_config(timeout: float | None = None) -> dict:
     return _load_llm_config(timeout)
 
 
-def _prompt_artifact_blocks() -> dict:
-    """领域 prompt 制品的 role/task 块（manifest 校验 + 哈希）。"""
-    global _PROMPT_BLOCKS_CACHE
-    if _PROMPT_BLOCKS_CACHE is None:
+def _prompt_artifact() -> tuple[dict, dict]:
+    """领域 prompt 制品的 role/task 块与 prompt_ref（manifest 校验 + 哈希）。"""
+    global _PROMPT_ARTIFACT_CACHE
+    if _PROMPT_ARTIFACT_CACHE is None:
         manifest = load_prompt_manifest(DOMAIN_PROMPTS_DIR, runtime=True, repo_root=ROOT)
         entry = manifest["scenarios"][0]
-        _PROMPT_BLOCKS_CACHE = load_prompt_blocks(DOMAIN_PROMPTS_DIR, entry)
-    return _PROMPT_BLOCKS_CACHE
+        blocks = load_prompt_blocks(DOMAIN_PROMPTS_DIR, entry)
+        prompt_ref = {
+            "scenario_id": entry["scenario_id"],
+            "version": entry["version"],
+            "content_hash": entry["content_hash"],
+        }
+        _PROMPT_ARTIFACT_CACHE = (blocks, prompt_ref)
+    return _PROMPT_ARTIFACT_CACHE
+
+
+def _prompt_artifact_blocks() -> dict:
+    """领域 prompt 制品的 role/task 块（manifest 校验 + 哈希）。"""
+    return _prompt_artifact()[0]
+
+
+def _prompt_ref() -> dict:
+    """prompt 制品回指（scenario_id / version / content_hash）。"""
+    return dict(_prompt_artifact()[1])
 
 
 def _compose_live_prompt(prompt: str) -> str:
@@ -104,16 +124,50 @@ def _compose_live_prompt(prompt: str) -> str:
 
 
 def make_live_answerer(cfg: dict, *, run_id_prefix: str = "live") -> Callable[..., dict]:
-    """按题调用模型的 answerer（模型只产 ops：ANSWER + answered_by）。"""
+    """按题调用模型的 answerer（模型只产 ops：ANSWER + answered_by）。
+
+    先落盘 prompt（后端失败也保留）→ 调用模型 → 落盘 raw → 再解析 JSON；
+    证据字段经返回值 / 异常属性 evidence 传给 run_case 写入 s2_attempt。
+    """
     def answerer(*, graph, question, attempt, failure_items, prompt):
-        run_id = f"{run_id_prefix}:{question['id']}:a{attempt}"
-        ledger_path = RUNS_ROOT / run_id_prefix / "raw" / f"llm-{question['id']}-a{attempt}.jsonl"
+        qid = question["id"]
+        run_id = f"{run_id_prefix}:{qid}:a{attempt}"
+        raw_dir = RUNS_ROOT / run_id_prefix / "raw"
+        ledger_path = raw_dir / f"llm-{qid}-a{attempt}.jsonl"
         full_prompt = _compose_live_prompt(prompt)
-        call = call_llm_api(cfg, full_prompt, run_id=run_id, ledger_path=ledger_path)
-        payload = extract_json_object(call["raw_text"])
-        if not isinstance(payload, dict) or not isinstance(payload.get("ops"), list):
-            raise ValueError("模型输出不是合法 JSON ops")
-        return payload
+        label = f"llm-{qid}-a{attempt}"
+        saved = save_call_artifacts(raw_dir, label, full_prompt)
+        evidence = {
+            "prompt_hash": saved["prompt_sha256"],
+            "raw_hash": None,
+            "llm_duration_ms": None,
+            "prompt_ref": _prompt_ref(),
+        }
+        try:
+            call = call_llm_api(cfg, full_prompt, run_id=run_id, ledger_path=ledger_path)
+        except Exception as exc:
+            evidence["llm_duration_ms"] = getattr(exc, "duration_ms", None)
+            try:
+                exc.evidence = evidence
+            except Exception:
+                pass
+            raise
+        raw_text = call["raw_text"]
+        saved = save_call_artifacts(raw_dir, label, full_prompt, raw_text)
+        evidence["prompt_hash"] = saved["prompt_sha256"]
+        evidence["raw_hash"] = saved["raw_sha256"]
+        evidence["llm_duration_ms"] = call.get("duration_ms")
+        try:
+            payload = extract_json_object(raw_text)
+            if not isinstance(payload, dict) or not isinstance(payload.get("ops"), list):
+                raise ValueError("模型输出不是合法 JSON ops")
+        except Exception as exc:
+            try:
+                exc.evidence = evidence
+            except Exception:
+                pass
+            raise
+        return {"ops": payload["ops"], "evidence": evidence}
     return answerer
 
 
@@ -125,15 +179,12 @@ def promote_evidence(run_dir: pathlib.Path, run_id: str,
         copy_names=("run.json", "events.jsonl", "graph.json", "input_snapshot.json",
                     "qa-index.json", "台账-问答.md"),
         raw_manifest_name="raw_manifest.json",
-        raw_manifest_schema="knowledge-evidence-raw-manifest-v1",
+        raw_manifest_schema="raw-manifest-v1",
     )
 
 
 def resolve_clock() -> str:
-    c = os.environ.get("PROJECT_CLOCK")
-    if not c:
-        raise ConfigError("PROJECT_CLOCK missing")
-    return c
+    return os.environ.get("PROJECT_CLOCK") or DEFAULT_CLOCK
 
 
 def load_case(case_path: pathlib.Path) -> dict:
@@ -300,29 +351,36 @@ def replay_recording(run_dir: pathlib.Path):
 def run_case(case_path: pathlib.Path, *, answerer: Callable[..., dict] | None = None,
              run_id: str | None = None, max_attempts: int = 3,
              max_sessions: int | None = None,
-             ingest_fn: Callable[[list[dict]], dict] | None = None) -> dict:
-    clock = os.environ.get("PROJECT_CLOCK", "1970-01-01T00:00:00Z")
+             ingest_fn: Callable[[list[dict]], dict] | None = None,
+             environment: dict | None = None) -> dict:
+    clock = resolve_clock()
+    started_at = now_utc()
     if run_id is None:
         run_id = new_run_id(case_path.parent.name)
     run_id = validate_run_id(run_id)
     out_dir = RUNS_ROOT / run_id
     out_dir.mkdir(parents=True, exist_ok=False)
     events: list[dict] = []
+
+    def _finish(graph, **kwargs):
+        return _finalize(out_dir, graph, environment=environment,
+                         started_at=started_at, **kwargs)
+
     try:
         max_sessions = resolve_max_sessions(cli_value=max_sessions)
     except LiveConfigError as e:
         graph = {"version": "1.0", "project": "knowledge-qa", "nodes": [], "edges": [], "documents_digest": "pending"}
-        return _finalize(out_dir, graph, classification="config_error",
-                         failure_items=[{"code": "CONFIG", "target": "run", "field": "max_sessions", "reason": str(e)}],
-                         clock=clock, model_sessions=0, max_sessions=0, events=events)
+        return _finish(graph, classification="config_error",
+                       failure_items=[{"code": "CONFIG", "target": "run", "field": "max_sessions", "reason": str(e)}],
+                       clock=clock, model_sessions=0, max_sessions=0, events=events)
     budget = SessionBudget(max_sessions)
     try:
         loaded = load_case(case_path)
     except ConfigError as e:
         graph = {"version": "1.0", "project": "knowledge-qa", "nodes": [], "edges": [], "documents_digest": "pending"}
-        return _finalize(out_dir, graph, classification="config_error",
-                         failure_items=[{"code": "CONFIG", "target": "case", "field": "input", "reason": str(e)}],
-                         clock=clock, model_sessions=0, max_sessions=budget.max_sessions, events=events)
+        return _finish(graph, classification="config_error",
+                       failure_items=[{"code": "CONFIG", "target": "case", "field": "input", "reason": str(e)}],
+                       clock=clock, model_sessions=0, max_sessions=budget.max_sessions, events=events)
     docs = loaded["docs"]
     questions = loaded["questions"]
     # input snapshot (raw bytes)
@@ -340,13 +398,13 @@ def run_case(case_path: pathlib.Path, *, answerer: Callable[..., dict] | None = 
         # config/internal classification
         codes = rep0.codes()
         cls = "internal_error" if fc.KG0_INGEST_AMBIGUOUS in codes else "config_error"
-        return _finalize(out_dir, graph, classification=cls, failure_items=[{"code":codes[0] if codes else fc.KG0_INGEST,"target":"graph","field":"ingest","reason":"S0 failed"}], clock=clock, model_sessions=0, max_sessions=budget.max_sessions, events=events)
+        return _finish(graph, classification=cls, failure_items=[{"code":codes[0] if codes else fc.KG0_INGEST,"target":"graph","field":"ingest","reason":"S0 failed"}], clock=clock, model_sessions=0, max_sessions=budget.max_sessions, events=events)
 
     # S1
     graph = build_questions(graph, questions)
     rep1 = kg_validate.validate_stage(graph, "S1_RETRIEVE")
     if not rep1.passed:
-        return _finalize(out_dir, graph, classification="config_error", failure_items=[{"code":(rep1.codes() or [fc.REF_INTEGRITY])[0],"target":"graph","field":"candidates","reason":"S1 failed"}], clock=clock, model_sessions=0, max_sessions=budget.max_sessions, events=events)
+        return _finish(graph, classification="config_error", failure_items=[{"code":(rep1.codes() or [fc.REF_INTEGRITY])[0],"target":"graph","field":"candidates","reason":"S1 failed"}], clock=clock, model_sessions=0, max_sessions=budget.max_sessions, events=events)
 
     answerer = answerer or default_fake_answerer
     failure_code_distribution: dict[str,int] = {}
@@ -364,12 +422,12 @@ def run_case(case_path: pathlib.Path, *, answerer: Callable[..., dict] | None = 
             except BudgetExceeded as e:
                 item = {"code": "BUDGET_EXCEEDED", "target": "run", "field": "sessions",
                         "reason": str(e)}
-                return _finalize(out_dir, graph, classification="budget_exceeded",
-                                 failure_items=[item], clock=clock,
-                                 model_sessions=budget.sessions,
-                                 max_sessions=budget.max_sessions,
-                                 failure_code_distribution=failure_code_distribution,
-                                 events=events)
+                return _finish(graph, classification="budget_exceeded",
+                               failure_items=[item], clock=clock,
+                               model_sessions=budget.sessions,
+                               max_sessions=budget.max_sessions,
+                               failure_code_distribution=failure_code_distribution,
+                               events=events)
             before_ids = {n["id"] for n in graph["nodes"]}
             qnode = next(n for n in graph["nodes"] if n.get("id") == qid)
             visible_targets = {qid} | set(qnode.get("candidates") or [])
@@ -377,27 +435,36 @@ def run_case(case_path: pathlib.Path, *, answerer: Callable[..., dict] | None = 
                 graph, qid, attempt=attempt, failure_items=q_failures,
                 visible_targets=visible_targets, written_targets=written_targets,
             )
+            evidence: dict = {}
             try:
                 out = answerer(graph=copy.deepcopy(graph), question=q, attempt=attempt, failure_items=q_failures, prompt=prompt)
-                ops = out.get("ops")
+                if isinstance(out, dict):
+                    evidence = out.get("evidence") or {}
+                ops = out.get("ops") if isinstance(out, dict) else None
                 if not isinstance(ops, list):
                     raise ValueError("ops missing")
                 trial = apply_ops(graph, ops, allowed_node_types={'ANSWER'}, allowed_edge_types={'answered_by'})
             except LiveBackendError as e:
+                ev = getattr(e, "evidence", None)
+                if ev is not None:
+                    evidence = ev
                 item = {"code": "BACKEND_ERROR", "target": "run", "field": "llm-api",
                         "reason": str(e)}
-                events.append({"event":"s2_attempt","question_id":qid,"attempt":attempt,"accepted":False,"error":str(e)})
-                return _finalize(out_dir, graph, classification="backend_error",
-                                 failure_items=[item], clock=clock,
-                                 model_sessions=budget.sessions,
-                                 max_sessions=budget.max_sessions,
-                                 failure_code_distribution=failure_code_distribution,
-                                 events=events)
+                events.append({"event":"s2_attempt","question_id":qid,"attempt":attempt,"accepted":False,"error":str(e), **evidence})
+                return _finish(graph, classification="backend_error",
+                               failure_items=[item], clock=clock,
+                               model_sessions=budget.sessions,
+                               max_sessions=budget.max_sessions,
+                               failure_code_distribution=failure_code_distribution,
+                               events=events)
             except Exception as e:
+                ev = getattr(e, "evidence", None)
+                if ev is not None:
+                    evidence = ev
                 q_failures = [{"code":"PATCH_INVALID","target":qid,"field":"ops","reason":str(e)}]
                 final_failure_items = q_failures
                 q_class = "patch_invalid"
-                events.append({"event":"s2_attempt","question_id":qid,"attempt":attempt,"accepted":False,"error":str(e)})
+                events.append({"event":"s2_attempt","question_id":qid,"attempt":attempt,"accepted":False,"error":str(e), **evidence})
                 continue
             for n in trial["nodes"]:
                 if n.get("id") not in before_ids:
@@ -407,7 +474,7 @@ def run_case(case_path: pathlib.Path, *, answerer: Callable[..., dict] | None = 
                 q_failures = pc
                 final_failure_items = pc
                 q_class = "phase_contract_missing"
-                events.append({"event":"s2_attempt","question_id":qid,"attempt":attempt,"ops":ops,"accepted":False,"failure_codes":[x["code"] for x in pc]})
+                events.append({"event":"s2_attempt","question_id":qid,"attempt":attempt,"ops":ops,"accepted":False,"failure_codes":[x["code"] for x in pc], **evidence})
                 if attempt == max_attempts:
                     break
                 continue
@@ -417,7 +484,7 @@ def run_case(case_path: pathlib.Path, *, answerer: Callable[..., dict] | None = 
                 solved = True
                 q_failures = []
                 q_class = None
-                events.append({"event":"s2_attempt","question_id":qid,"attempt":attempt,"ops":ops,"accepted":True})
+                events.append({"event":"s2_attempt","question_id":qid,"attempt":attempt,"ops":ops,"accepted":True, **evidence})
                 break
             # collect failure items
             q_failures = _failure_items_from_report(rep, qid)
@@ -426,10 +493,10 @@ def run_case(case_path: pathlib.Path, *, answerer: Callable[..., dict] | None = 
                 failure_code_distribution[code] = failure_code_distribution.get(code,0)+1
             final_failure_items = q_failures
             q_class = "validation_failure"
-            events.append({"event":"s2_attempt","question_id":qid,"attempt":attempt,"ops":ops,"accepted":False,"failure_codes":[x["code"] for x in q_failures]})
+            events.append({"event":"s2_attempt","question_id":qid,"attempt":attempt,"ops":ops,"accepted":False,"failure_codes":[x["code"] for x in q_failures], **evidence})
         if not solved:
             classification = q_class or "validation_failure"
-            return _finalize(out_dir, graph, classification=classification, failure_items=final_failure_items, clock=clock, model_sessions=budget.sessions, max_sessions=budget.max_sessions, failure_code_distribution=failure_code_distribution, events=events)
+            return _finish(graph, classification=classification, failure_items=final_failure_items, clock=clock, model_sessions=budget.sessions, max_sessions=budget.max_sessions, failure_code_distribution=failure_code_distribution, events=events)
 
     # S3
     rep3 = kg_validate.validate_stage(graph, "S3_GROUND")
@@ -437,7 +504,7 @@ def run_case(case_path: pathlib.Path, *, answerer: Callable[..., dict] | None = 
         items = _failure_items_from_report(rep3, "graph")
         for it in items:
             failure_code_distribution[it["code"]] = failure_code_distribution.get(it["code"], 0) + 1
-        return _finalize(out_dir, graph, classification="validation_failure", failure_items=items, clock=clock, model_sessions=budget.sessions, max_sessions=budget.max_sessions, failure_code_distribution=failure_code_distribution, events=events)
+        return _finish(graph, classification="validation_failure", failure_items=items, clock=clock, model_sessions=budget.sessions, max_sessions=budget.max_sessions, failure_code_distribution=failure_code_distribution, events=events)
 
     # project
     artifacts = kg_project.project_all(graph)
@@ -446,10 +513,10 @@ def run_case(case_path: pathlib.Path, *, answerer: Callable[..., dict] | None = 
     (out_dir / "artifacts" / "grounding-report.json").write_text(json.dumps(artifacts["grounding_report"], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (out_dir / "qa-index.json").write_text(json.dumps(artifacts["qa_index"], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (out_dir / "台账-问答.md").write_text(artifacts["ledger_md"], encoding="utf-8")
-    return _finalize(out_dir, graph, classification="ok", failure_items=[], clock=clock, model_sessions=budget.sessions, max_sessions=budget.max_sessions, failure_code_distribution=failure_code_distribution, events=events)
+    return _finish(graph, classification="ok", failure_items=[], clock=clock, model_sessions=budget.sessions, max_sessions=budget.max_sessions, failure_code_distribution=failure_code_distribution, events=events)
 
 
-def _finalize(out_dir: pathlib.Path, graph: dict, *, classification: str, failure_items: list[dict], clock: str, model_sessions: int, max_sessions: int = 0, failure_code_distribution=None, events: list[dict] | None = None) -> dict:
+def _finalize(out_dir: pathlib.Path, graph: dict, *, classification: str, failure_items: list[dict], clock: str, model_sessions: int, max_sessions: int = 0, failure_code_distribution=None, events: list[dict] | None = None, environment: dict | None = None, started_at: str | None = None) -> dict:
     (out_dir / "graph.json").write_text(json.dumps(graph, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     run = {
         "schema":"knowledge-e2e-run-v1",
@@ -457,7 +524,9 @@ def _finalize(out_dir: pathlib.Path, graph: dict, *, classification: str, failur
         "failure_items": failure_items,
         "failure_code_distribution": failure_code_distribution or {},
         "model_calls": {"sessions": model_sessions, "max_sessions": max_sessions},
-        "environment": {"clock": clock},
+        "environment": {"clock": clock} if environment is None else dict(environment),
+        "started_at": started_at or now_utc(),
+        "finished_at": now_utc(),
         "graph_hash": kg_project.graph_hash(graph),
     }
     (out_dir / "run.json").write_text(json.dumps(run, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

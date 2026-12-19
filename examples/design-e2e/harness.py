@@ -68,6 +68,7 @@ from live_common import (  # noqa: E402
     SessionBudget,
     call_llm_api,
     discover_cases as _discover_cases,
+    environment_fingerprint,
     extract_json_object as extract_json,
     load_llm_config as _load_llm_config,
     load_prompt_blocks,
@@ -75,8 +76,9 @@ from live_common import (  # noqa: E402
     new_run_id,
     now_utc,
     promote_evidence as _promote_evidence,
+    raw_manifest_entries,
     resolve_max_sessions,
-    sha256_file,
+    save_call_artifacts,
     sha256_text,
     validate_run_id,
 )
@@ -452,27 +454,28 @@ class RunContext:
 
 
 def _call_model(ctx: RunContext, phase: Phase, attempt: int, prompt: str) -> dict:
-    prompt_name = "%s-a%d.prompt.txt" % (phase.role, attempt)
-    raw_name = "%s-a%d.txt" % (phase.role, attempt)
-    prompt_path = ctx.raw_dir / prompt_name
-    raw_path = ctx.raw_dir / raw_name
-    prompt_path.write_text(prompt, encoding="utf-8")
+    label = "%s-a%d" % (phase.role, attempt)
+    prompt_name = "%s.prompt.txt" % label
+    raw_name = "%s.txt" % label
+    # 先落 prompt（后端失败路径也保留 prompt 证据）
+    saved = save_call_artifacts(ctx.raw_dir, label, prompt)
     prompt_hash = sha256_text(prompt)
 
     if prompt_hash in ctx.cache:
         cached = ctx.cache[prompt_hash]
         ctx.cache_reuse_count += 1
-        raw_path.write_text(cached["raw_text"], encoding="utf-8")
+        saved = save_call_artifacts(ctx.raw_dir, label, prompt, cached["raw_text"])
         return {
             "raw_text": cached["raw_text"],
             "prompt_file": "raw/" + prompt_name,
-            "prompt_file_sha256": sha256_file(prompt_path),
+            "prompt_file_sha256": saved["prompt_sha256"],
             "raw_file": "raw/" + raw_name,
-            "raw_sha256": sha256_text(cached["raw_text"]),
+            "raw_sha256": saved["raw_sha256"],
             "prompt_hash": prompt_hash,
             "session_id": cached["session_id"],
             "provider": cached["provider"],
             "model": cached["model"],
+            "llm_duration_ms": None,
             "cached": True,
             "run_id": None,
             "reused_from": cached["label"],
@@ -487,8 +490,7 @@ def _call_model(ctx: RunContext, phase: Phase, attempt: int, prompt: str) -> dic
     provider = call["provider"]
     model = call["model"]
 
-    raw_path.write_text(raw_text, encoding="utf-8")
-    label = "%s-a%d" % (phase.role, attempt)
+    saved = save_call_artifacts(ctx.raw_dir, label, prompt, raw_text)
     ctx.cache[prompt_hash] = {
         "raw_text": raw_text,
         "session_id": call["session_id"],
@@ -499,14 +501,15 @@ def _call_model(ctx: RunContext, phase: Phase, attempt: int, prompt: str) -> dic
     return {
         "raw_text": raw_text,
         "prompt_file": "raw/" + prompt_name,
-        "prompt_file_sha256": sha256_file(prompt_path),
+        "prompt_file_sha256": saved["prompt_sha256"],
         "raw_file": "raw/" + raw_name,
-        "raw_sha256": sha256_text(raw_text),
+        "raw_sha256": saved["raw_sha256"],
         "prompt_hash": prompt_hash,
         "session_id": call["session_id"],
         "provider": provider,
         "model": model,
         "raw_output_hash": call["raw_output_hash"],
+        "llm_duration_ms": call.get("duration_ms"),
         "cached": False,
         "run_id": attempt_run_id,
     }
@@ -560,7 +563,9 @@ def _run_phase(ctx: RunContext, phase: Phase, graph: dict):
         except BudgetExceeded:
             raise
         except Exception as exc:
-            rec.update(result="error", error=str(exc), duration_ms=int((time.time() - started) * 1000))
+            rec.update(result="error", error=str(exc),
+                       duration_ms=int((time.time() - started) * 1000),
+                       llm_duration_ms=getattr(exc, "duration_ms", None))
             attempts.append(rec)
             raise
 
@@ -574,6 +579,7 @@ def _run_phase(ctx: RunContext, phase: Phase, graph: dict):
             "provider": call["provider"],
             "model": call["model"],
             "cached": call["cached"],
+            "llm_duration_ms": call.get("llm_duration_ms"),
         })
         if call.get("reused_from"):
             rec["reused_from"] = call["reused_from"]
@@ -864,16 +870,7 @@ def run_case(case: dict, cfg: dict, *, run_root: pathlib.Path = RUNS_ROOT,
         "run_id": run_id,
         "started_at": started_at,
         "finished_at": now_utc(),
-        "environment": {
-            "backend": "llm-api",
-            "backend_source": "explicit",
-            "provider": cfg["provider"],
-            "model": cfg["model"],
-            "endpoint": cfg["endpoint"],
-            "timeout_s": cfg["timeout"],
-            "python": sys.version.split()[0],
-            "clock": PROJECT_CLOCK,
-        },
+        "environment": environment_fingerprint(cfg, clock=PROJECT_CLOCK),
         "outcome": outcome,
         "failure_classification": classification,
         "failure_items": failure_items,
@@ -892,10 +889,12 @@ def run_case(case: dict, cfg: dict, *, run_root: pathlib.Path = RUNS_ROOT,
                     if (run_dir / name).is_file()],
         "handoff": "handoff.json" if (run_dir / "handoff.json").is_file() else None,
         "validation": "validation.json" if (run_dir / "validation.json").is_file() else None,
+        # deprecated 兼容字段：与 evidence/raw_manifest.json 同源（新消费者请读 manifest）
         "raw_files": [
-            {"path": "raw/" + p.name, "sha256": sha256_file(p), "size": p.stat().st_size}
-            for p in sorted((ctx.raw_dir if ctx is not None else (run_dir / "raw")).glob("*"))
-            if p.is_file()
+            {"path": "raw/" + entry["name"], "sha256": entry["sha256"],
+             "size": entry["size"]}
+            for entry in raw_manifest_entries(
+                ctx.raw_dir if ctx is not None else (run_dir / "raw"))
         ],
     }
     (run_dir / "run.json").write_text(
@@ -927,4 +926,5 @@ def promote_evidence(run_dir: pathlib.Path, run_id: str,
         run_dir, run_id, evidence_root,
         copy_names=("run.json", "events.jsonl", "graph.json", "handoff.json",
                     "台账-需求.md", "台账-决策.md", "validation.json"),
+        raw_manifest_name="raw_manifest.json",
     )

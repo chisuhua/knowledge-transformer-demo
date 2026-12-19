@@ -14,6 +14,8 @@ import json
 import os
 import pathlib
 import shutil
+import sys
+import time
 import uuid
 
 REQUIRED_ENV = (
@@ -134,6 +136,58 @@ def now_utc() -> str:
     return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def environment_fingerprint(cfg: dict, *, clock: str) -> dict:
+    """固定的 8 字段环境指纹；绝不包含 api_key。"""
+    return {
+        "backend": "llm-api",
+        "backend_source": "explicit",
+        "provider": cfg["provider"],
+        "model": cfg["model"],
+        "endpoint": cfg["endpoint"],
+        "timeout_s": cfg["timeout"],
+        "python": sys.version.split()[0],
+        "clock": clock,
+    }
+
+
+def save_call_artifacts(raw_dir: pathlib.Path, label: str, prompt: str,
+                        raw_text: str | None = None) -> dict:
+    """落盘一次模型调用的 prompt（及可选 raw）并返回路径与 sha256。
+
+    raw_text=None 时只落 prompt（后端失败路径仍需保留 prompt 证据）。
+    """
+    raw_dir = pathlib.Path(raw_dir)
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    prompt_path = raw_dir / (label + ".prompt.txt")
+    prompt_path.write_text(prompt, encoding="utf-8")
+    result = {
+        "prompt_path": prompt_path,
+        "prompt_sha256": sha256_text(prompt),
+    }
+    if raw_text is None:
+        result["raw_path"] = None
+        result["raw_sha256"] = None
+    else:
+        raw_path = raw_dir / (label + ".txt")
+        raw_path.write_text(raw_text, encoding="utf-8")
+        result["raw_path"] = raw_path
+        result["raw_sha256"] = sha256_text(raw_text)
+    return result
+
+
+def raw_manifest_entries(raw_dir: pathlib.Path) -> list:
+    """raw/ 目录下所有文件的规范清单条目（按 name 排序）。"""
+    raw_dir = pathlib.Path(raw_dir)
+    entries = []
+    if raw_dir.is_dir():
+        for p in sorted(raw_dir.iterdir(), key=lambda item: item.name):
+            if p.is_file():
+                data = p.read_bytes()
+                entries.append({"name": p.name, "sha256": sha256_bytes(data),
+                                "size": len(data)})
+    return entries
+
+
 def extract_json_object(text: str):
     """从模型输出里取 JSON 对象（容忍代码围栏与前后说明文字）。"""
     text = (text or "").strip()
@@ -159,14 +213,25 @@ def call_llm_api(cfg: dict, prompt: str, *, run_id: str,
                  ledger_path: pathlib.Path) -> dict:
     """经内核 llm-api 显式后端调用模型一次（一次调用 = 一个 session）。
 
-    返回 {"raw_text", "provider", "model", "session_id", "raw_output_hash"}；
-    调用失败 / 空文本 / 台账 provider/model 非法 ⇒ LiveBackendError。
+    返回 {"raw_text", "provider", "model", "session_id", "raw_output_hash",
+    "duration_ms"}；调用失败 / 空文本 / 台账 provider/model 非法 ⇒
+    LiveBackendError（异常带 duration_ms 属性，可为 None）。
     """
     from kernel.errors import KernelError
     from kernel.runner import RunOptions, run as run_kernel
 
     ledger_path = pathlib.Path(ledger_path)
     ledger_path.parent.mkdir(parents=True, exist_ok=True)
+    started = time.monotonic()
+
+    def _elapsed_ms() -> int:
+        return int((time.monotonic() - started) * 1000)
+
+    def _backend_error(message: str) -> LiveBackendError:
+        err = LiveBackendError(message)
+        err.duration_ms = _elapsed_ms()
+        return err
+
     try:
         result = run_kernel(RunOptions(
             ledger_path=ledger_path,
@@ -183,27 +248,28 @@ def call_llm_api(cfg: dict, prompt: str, *, run_id: str,
             },
         ))
     except (KernelError, ValueError, OSError) as exc:
-        raise LiveBackendError("llm-api 调用失败：%s" % exc) from exc
+        raise _backend_error("llm-api 调用失败：%s" % exc) from exc
     if result.get("failed"):
-        raise LiveBackendError("llm-api run failed：%s" % result.get("reason", ""))
+        raise _backend_error("llm-api run failed：%s" % result.get("reason", ""))
     raw_text = result.get("patch") or ""
     if not raw_text.strip():
-        raise LiveBackendError("模型返回空文本")
+        raise _backend_error("模型返回空文本")
     called = [e for e in result.get("events", [])
               if e.get("event") == "model_called" and e.get("run_id") == run_id]
     payload = called[-1]["payload"] if called else {}
     provider = str(payload.get("provider", ""))
     model = str(payload.get("model", ""))
     if not provider or provider.strip().lower() in ("fake", "unknown"):
-        raise LiveBackendError("台账 provider 非法：%r" % provider)
+        raise _backend_error("台账 provider 非法：%r" % provider)
     if not model or model.strip().lower() in ("fake", "unknown"):
-        raise LiveBackendError("台账 model 非法：%r" % model)
+        raise _backend_error("台账 model 非法：%r" % model)
     return {
         "raw_text": raw_text,
         "provider": provider,
         "model": model,
         "session_id": payload.get("session_id", ""),
         "raw_output_hash": payload.get("raw_output_hash"),
+        "duration_ms": _elapsed_ms(),
     }
 
 
@@ -257,14 +323,7 @@ def promote_evidence(run_dir: pathlib.Path, run_id: str,
     if copy_artifacts and (run_dir / "artifacts").is_dir():
         shutil.copytree(run_dir / "artifacts", dest / "artifacts")
     if raw_manifest_name:
-        raw_dir = run_dir / "raw"
-        raw_files = []
-        if raw_dir.is_dir():
-            for p in sorted(raw_dir.iterdir()):
-                if p.is_file():
-                    data = p.read_bytes()
-                    raw_files.append({"name": p.name, "sha256": sha256_bytes(data),
-                                      "size": len(data)})
+        raw_files = raw_manifest_entries(run_dir / "raw")
         (dest / raw_manifest_name).write_text(
             json.dumps({"schema": raw_manifest_schema, "files": raw_files},
                        ensure_ascii=False, indent=2) + "\n",

@@ -106,6 +106,28 @@ class CommonHelpersTests(unittest.TestCase):
                 live_common.promote_evidence(run_dir, "run-1", root / "evidence",
                                              copy_names=("run.json",))
 
+    def test_promote_evidence_manifest_is_sorted_with_exact_entry_keys(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+            run_dir = root / "run"
+            (run_dir / "raw").mkdir(parents=True)
+            for name, text in (("z.txt", "z"), ("a.txt", "aa"),
+                               ("m.prompt.txt", "mmm")):
+                (run_dir / "raw" / name).write_text(text, encoding="utf-8")
+            dest = live_common.promote_evidence(
+                run_dir, "run-1", root / "evidence", copy_names=(),
+                raw_manifest_name="raw_manifest.json")
+            manifest = json.loads((dest / "raw_manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual("raw-manifest-v1", manifest["schema"])
+            entries = manifest["files"]
+            self.assertEqual(["a.txt", "m.prompt.txt", "z.txt"],
+                             [e["name"] for e in entries])
+            for entry in entries:
+                self.assertEqual({"name", "sha256", "size"}, set(entry))
+                disk = run_dir / "raw" / entry["name"]
+                self.assertEqual(live_common.sha256_file(disk), entry["sha256"])
+                self.assertEqual(disk.stat().st_size, entry["size"])
+
 
 class RuntimeHelperTests(unittest.TestCase):
     def test_session_budget_consumes_before_call_and_raises_at_limit(self):
@@ -143,6 +165,80 @@ class RuntimeHelperTests(unittest.TestCase):
             with self.assertRaises(live_common.LiveConfigError):
                 live_common.validate_run_id(bad)
         self.assertEqual("ok-1", live_common.validate_run_id("ok-1"))
+
+
+class EnvironmentFingerprintTests(unittest.TestCase):
+    def test_fixed_eight_fields_and_no_api_key(self):
+        cfg = {"endpoint": "https://example.invalid/v1/chat/completions",
+               "api_key": "SECRET-API-KEY", "provider": "p", "model": "m",
+               "timeout": 12.5}
+        fp = live_common.environment_fingerprint(
+            cfg, clock="1970-01-01T00:00:00Z")
+        self.assertEqual({
+            "backend": "llm-api",
+            "backend_source": "explicit",
+            "provider": "p",
+            "model": "m",
+            "endpoint": "https://example.invalid/v1/chat/completions",
+            "timeout_s": 12.5,
+            "python": sys.version.split()[0],
+            "clock": "1970-01-01T00:00:00Z",
+        }, fp)
+        self.assertEqual(8, len(fp))
+        self.assertNotIn("api_key", fp)
+        self.assertNotIn("SECRET-API-KEY", json.dumps(fp, ensure_ascii=False))
+
+
+class SaveCallArtifactsTests(unittest.TestCase):
+    def test_writes_prompt_and_raw_with_hashes(self):
+        with tempfile.TemporaryDirectory() as d:
+            raw_dir = pathlib.Path(d) / "raw"
+            res = live_common.save_call_artifacts(raw_dir, "llm-q1-a1", "PROMPT", "RAW")
+            prompt_path = raw_dir / "llm-q1-a1.prompt.txt"
+            raw_path = raw_dir / "llm-q1-a1.txt"
+            self.assertEqual(prompt_path, res["prompt_path"])
+            self.assertEqual(raw_path, res["raw_path"])
+            self.assertEqual("PROMPT", prompt_path.read_text(encoding="utf-8"))
+            self.assertEqual("RAW", raw_path.read_text(encoding="utf-8"))
+            self.assertEqual(live_common.sha256_file(prompt_path), res["prompt_sha256"])
+            self.assertEqual(live_common.sha256_file(raw_path), res["raw_sha256"])
+
+    def test_prompt_only_when_raw_text_is_none(self):
+        with tempfile.TemporaryDirectory() as d:
+            raw_dir = pathlib.Path(d) / "raw"
+            res = live_common.save_call_artifacts(raw_dir, "llm-q1-a1", "PROMPT")
+            self.assertTrue(res["prompt_path"].is_file())
+            self.assertIsNone(res["raw_path"])
+            self.assertIsNone(res["raw_sha256"])
+            self.assertFalse((raw_dir / "llm-q1-a1.txt").exists())
+
+
+class CallLlmApiDurationTests(unittest.TestCase):
+    def test_success_returns_duration_ms(self):
+        cfg = {"endpoint": "e", "api_key": "k", "provider": "p",
+               "model": "m", "timeout": 1.0}
+        with tempfile.TemporaryDirectory() as d:
+            with mock.patch("kernel.runner.run", return_value={
+                    "patch": "ok",
+                    "events": [{"event": "model_called", "run_id": "r1",
+                                "payload": {"provider": "p", "model": "m"}}]}):
+                res = live_common.call_llm_api(
+                    cfg, "prompt", run_id="r1",
+                    ledger_path=pathlib.Path(d) / "ledger.jsonl")
+        self.assertIn("duration_ms", res)
+        self.assertIsInstance(res["duration_ms"], int)
+        self.assertGreaterEqual(res["duration_ms"], 0)
+
+    def test_backend_error_carries_duration_ms(self):
+        cfg = {"endpoint": "e", "api_key": "k", "provider": "p",
+               "model": "m", "timeout": 1.0}
+        with tempfile.TemporaryDirectory() as d:
+            with mock.patch("kernel.runner.run", side_effect=OSError("boom")):
+                with self.assertRaises(live_common.LiveBackendError) as ctx:
+                    live_common.call_llm_api(
+                        cfg, "prompt", run_id="r1",
+                        ledger_path=pathlib.Path(d) / "ledger.jsonl")
+        self.assertIsInstance(ctx.exception.duration_ms, int)
 
 
 class CallLlmApiErrorSourceTests(unittest.TestCase):

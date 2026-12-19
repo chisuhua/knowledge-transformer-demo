@@ -75,6 +75,7 @@ def main(argv=None) -> int:
         print(str(exc), file=sys.stderr)
         return 2
 
+    environment = harness.environment_fingerprint(cfg, clock=harness.resolve_clock())
     multiple = len(selected) > 1
     all_ok = True
     for case_id in selected:
@@ -94,7 +95,8 @@ def main(argv=None) -> int:
         try:
             run = harness.run_case(harness.case_path(case_id), answerer=answerer,
                                    run_id=run_id, max_attempts=args.max_attempts,
-                                   max_sessions=max_sessions)
+                                   max_sessions=max_sessions,
+                                   environment=environment)
         except FileExistsError as exc:
             print(f"run 目录已存在：{exc}", file=sys.stderr)
             return 2
