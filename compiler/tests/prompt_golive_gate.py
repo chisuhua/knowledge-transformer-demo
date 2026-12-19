@@ -25,39 +25,56 @@ import re
 PRECONDITIONS = ("k2_projector", "context_rendered_event", "runner_prompt_hash",
                  "failure_item_interface", "allowlist_alignment")
 
-#: 域 → 投影器 / 结构化失败项接口模块（相对仓库根）
-DOMAIN_MODULES = {"design": "workflow-transformer/design/prompt_projection.py"}
+def _load_sibling(name: str):
+    """按显式路径加载同目录模块（内核守卫禁止 sys.path 注入）。
 
-#: 域 → read allowlist（相对仓库根）
-DOMAIN_ALLOWLISTS = {"design": "compiler/domains/design/role_read_allowlist.json"}
+    ⚠️ **单例**：同名模块若已在 `sys.modules` 中则**复用**那一份 ⇒ 参数表只有一个实例
+    （否则「测试改表」与「门禁读表」会落在两个互不相干的 dict 上 ⇒ 补丁静默失效）。
+    """
+    import importlib.util
+    import sys
 
-#: 域 → prompt manifest（相对仓库根）
-DOMAIN_MANIFESTS = {
-    "design": "compiler/domains/design/prompts/manifest.json",
-    "plan": "compiler/domains/plan/prompts/manifest.json",
-    "exec": "compiler/domains/exec/prompts/manifest.json",
-}
+    existing = sys.modules.get(name)
+    if existing is not None:
+        return existing
+    mod_path = pathlib.Path(__file__).resolve().parent / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(name, mod_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    try:
+        spec.loader.exec_module(mod)
+    except BaseException:
+        sys.modules.pop(name, None)
+        raise
+    return mod
 
-#: 本域已知节点类型（用于登记表的类型合法性校验）
-KNOWN_NODE_TYPES = frozenset({
-    "SH", "REQ", "ASSUME", "VOICE", "NEED", "DRIVER", "TENSION", "OPTION",
-    "FINDING", "CHOICE", "ADR", "DESIGN", "EXT", "ELEM", "SCENARIO", "MS",
-})
+
+#: 域登记参数表（ADR-compiler-002 决策一）：表在 `compiler/tests/domain_gate_registry.py`
+registry = _load_sibling("domain_gate_registry")
+
+DOMAIN_TABLE = registry.DOMAIN_TABLE
+
+#: 域 → 投影器 / 结构化失败项接口模块（相对仓库根）—— **派生视图**（口径不变）
+DOMAIN_MODULES = {d: e["projector"] for d, e in DOMAIN_TABLE.items() if e.get("projector")}
+
+#: 域 → read allowlist（相对仓库根）—— **派生视图**（口径不变）
+DOMAIN_ALLOWLISTS = {d: e["allowlist"] for d, e in DOMAIN_TABLE.items() if e.get("allowlist")}
+
+#: 域 → prompt manifest（相对仓库根）—— **派生视图**（口径不变）
+DOMAIN_MANIFESTS = {d: e["manifest"] for d, e in DOMAIN_TABLE.items() if e.get("manifest")}
+
+#: 本域已知节点类型（用于登记表的类型合法性校验）—— design 域口径
+KNOWN_NODE_TYPES = registry.DESIGN_NODE_TYPES
 
 #: 机制真源 §5 #2 的补齐判据：必须存在的角色 + 必须包含的节点类型
-ALLOWLIST_REQUIRED_ROLES = ("driver",)
-ALLOWLIST_REQUIRED_TYPES = {
-    "specifier": ("VOICE",),
-    "author": ("ADR", "DESIGN", "CHOICE"),
-}
+ALLOWLIST_REQUIRED_ROLES = registry.DESIGN_ALLOWLIST_CRITERIA["required_roles"]
+ALLOWLIST_REQUIRED_TYPES = registry.DESIGN_ALLOWLIST_CRITERIA["required_types"]
 
 #: 机制真源 §5 #2 的收窄判据：不得包含的节点类型
-ALLOWLIST_FORBIDDEN_TYPES = {
-    "architect": ("OPTION",),
-}
+ALLOWLIST_FORBIDDEN_TYPES = registry.DESIGN_ALLOWLIST_CRITERIA["forbidden_types"]
 
 #: 偏离登记必填字段
-DEVIATION_REQUIRED_FIELDS = ("approver", "landing", "machine_check")
+DEVIATION_REQUIRED_FIELDS = registry.DESIGN_ALLOWLIST_CRITERIA["deviation_required_fields"]
 
 
 def _read(path: pathlib.Path) -> str:
@@ -93,35 +110,44 @@ def runner_writes_prompt_hash(root: pathlib.Path) -> bool:
     return bool(re.search(r"""\[\s*["']prompt_hash["']\s*\]\s*=""", src))
 
 
-def check_allowlist_alignment(allow_path: pathlib.Path) -> dict:
+def check_allowlist_alignment(allow_path: pathlib.Path, *, criteria=None) -> dict:
     """校验 read allowlist：补齐/收窄判据 + 偏离登记完整性。
 
+    `criteria` 为 None 时回退到 design 域判据（兼容既有单参调用）。
     返回 `{"violations": [...], "deviations": {role: entry}}`。
     """
+    if criteria is None:
+        criteria = registry.DESIGN_ALLOWLIST_CRITERIA
+    required_roles = criteria.get("required_roles", ())
+    required_types = criteria.get("required_types", {})
+    forbidden_types = criteria.get("forbidden_types", {})
+    deviation_required_fields = criteria.get("deviation_required_fields", ())
+    known_node_types = criteria.get("known_node_types", KNOWN_NODE_TYPES)
+
     violations = []
     data = json.loads(_read(allow_path))
     scopes = data.get("read_scopes")
     if not isinstance(scopes, dict) or not scopes:
         return {"violations": ["read_scopes 缺失或为空"], "deviations": {}}
-    for role in ALLOWLIST_REQUIRED_ROLES:
+    for role in required_roles:
         if role not in scopes or not scopes[role]:
             violations.append(f"补齐失败：角色 {role} 缺失或读集为空")
-    for role, types in ALLOWLIST_REQUIRED_TYPES.items():
+    for role, types in required_types.items():
         got = scopes.get(role) or []
         for t in types:
             if t not in got:
                 violations.append(f"补齐失败：{role} 读集缺 {t}")
-    for role, types in ALLOWLIST_FORBIDDEN_TYPES.items():
+    for role, types in forbidden_types.items():
         got = scopes.get(role) or []
         for t in types:
             if t in got:
                 violations.append(f"收窄失败：{role} 读集仍含 {t}")
-    registry = ((data.get("_meta") or {}).get("read_isolation") or {}).get("roles")
-    if not isinstance(registry, dict) or not registry:
+    deviation_registry = ((data.get("_meta") or {}).get("read_isolation") or {}).get("roles")
+    if not isinstance(deviation_registry, dict) or not deviation_registry:
         violations.append("偏离登记缺失：_meta.read_isolation.roles")
         return {"violations": violations, "deviations": {}}
     for role, types in scopes.items():
-        entry = registry.get(role)
+        entry = deviation_registry.get(role)
         if not isinstance(entry, dict):
             violations.append(f"偏离登记缺失：角色 {role} 无登记条目")
             continue
@@ -130,7 +156,7 @@ def check_allowlist_alignment(allow_path: pathlib.Path) -> dict:
             violations.append(f"偏离登记无效：{role} 缺 expected_types")
             continue
         for t in expected:
-            if t not in KNOWN_NODE_TYPES:
+            if t not in known_node_types:
                 violations.append(f"偏离登记无效：{role} 的 expected_types 含未知类型 {t}")
         actual = list(types)
         differs = sorted(set(expected)) != sorted(set(actual))
@@ -138,22 +164,23 @@ def check_allowlist_alignment(allow_path: pathlib.Path) -> dict:
         if differs:
             if status != "deviation":
                 violations.append(f"偏离未登记：{role} 与源方案期望不一致但 status={status!r}")
-            for field in DEVIATION_REQUIRED_FIELDS:
+            for field in deviation_required_fields:
                 if not str(entry.get(field, "")).strip():
                     violations.append(f"偏离登记缺字段：{role}.{field}")
         elif status == "deviation":
             violations.append(f"陈旧偏离条目：{role} 实际读集已与期望一致")
-    for role in registry:
+    for role in deviation_registry:
         if role not in scopes:
             violations.append(f"陈旧偏离条目：登记含不存在的角色 {role}")
-    return {"violations": violations, "deviations": registry}
+    return {"violations": violations, "deviations": deviation_registry}
 
 
 def evaluate_preconditions(root, domain: str) -> dict:
     """判定某域的 go-live 前置状态（读实际制品/源码）。"""
     root = pathlib.Path(root)
     out = {}
-    mod_rel = DOMAIN_MODULES.get(domain)
+    entry = registry.domain_entry(domain)
+    mod_rel = entry.get("projector")
     if mod_rel is None:
         out["k2_projector"] = {"state": "fail",
                                "detail": f"域 {domain} 未登记投影器（无 DOMAIN_MODULES 条目）"}
@@ -174,7 +201,7 @@ def evaluate_preconditions(root, domain: str) -> dict:
                            else f"{mod_rel} 未暴露 project_prompt_context")}
             has_iface = all(hasattr(module, n) for n in
                             ("normalize_failure_items", "filter_visible_failures"))
-            out["failure_item_interface"] = _failure_interface_state(root, mod_rel, has_iface)
+            out["failure_item_interface"] = _failure_interface_state(root, domain, mod_rel, has_iface)
     events = kernel_event_names(root)
     out["context_rendered_event"] = {
         "state": "pass" if "context_rendered" in events else "fail",
@@ -185,7 +212,7 @@ def evaluate_preconditions(root, domain: str) -> dict:
         "state": "pass" if writes else "fail",
         "detail": "runner 存在 prompt_hash 写入语句" if writes
                   else "runner 未见 prompt_hash 写入语句"}
-    allow_rel = DOMAIN_ALLOWLISTS.get(domain)
+    allow_rel = entry.get("allowlist")
     if allow_rel is None:
         out["allowlist_alignment"] = {"state": "fail",
                                       "detail": f"域 {domain} 无 read allowlist（未声明 go-live）"}
@@ -195,7 +222,8 @@ def evaluate_preconditions(root, domain: str) -> dict:
             out["allowlist_alignment"] = {"state": "fail",
                                           "detail": f"read allowlist 缺失：{allow_rel}"}
         else:
-            res = check_allowlist_alignment(allow_path)
+            criteria = entry.get("allowlist_criteria")
+            res = check_allowlist_alignment(allow_path, criteria=criteria)
             out["allowlist_alignment"] = {
                 "state": "pass" if not res["violations"] else "fail",
                 "detail": ("补齐/收窄判据满足 + 偏离登记完整" if not res["violations"]
@@ -203,11 +231,14 @@ def evaluate_preconditions(root, domain: str) -> dict:
     return out
 
 
-#: 失败项生产器与其编排器（域侧；R5 的「真实调用点」判据对象）
-RETRY_PRODUCER = "workflow-transformer/design/failure_items.py"
-RETRY_DRIVER = "workflow-transformer/design/prompt_retry.py"
-#: 端到端证据产物（R5 的「证据存在且新鲜」判据对象）
-RETRY_EVIDENCE = "compiler/tests/fixtures/prompt_retry/evidence.json"
+#: 失败项生产器与其编排器（域侧；R5 的「真实调用点」判据对象）—— design 域默认（兼容视图）
+RETRY_PRODUCER = (DOMAIN_TABLE.get("design") or {}).get(
+    "retry_producer", "workflow-transformer/design/failure_items.py")
+RETRY_DRIVER = (DOMAIN_TABLE.get("design") or {}).get(
+    "retry_driver", "workflow-transformer/design/prompt_retry.py")
+#: 端到端证据产物（R5 的「证据存在且新鲜」判据对象）—— design 域默认（兼容视图）
+RETRY_EVIDENCE = (DOMAIN_TABLE.get("design") or {}).get(
+    "retry_evidence", "compiler/tests/fixtures/prompt_retry/evidence.json")
 
 
 def _calls_function(tree, func_name):
@@ -268,11 +299,19 @@ def evidence_source_digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _evidence_state(root):
-    """证据产物状态：missing / stale / fresh（新鲜度 = 记录的源文件哈希仍匹配）。"""
-    ev_path = root / RETRY_EVIDENCE
+def _evidence_state(root, domain="design"):
+    """证据产物状态：missing / stale / fresh（新鲜度 = 记录的源文件哈希仍匹配）。
+
+    按域取证据路径（ADR-compiler-002 AC6）：某域无证据 ⇒ `missing`（上游记 `N/A`），
+    **不得**回退读别域证据。
+    """
+    entry = registry.domain_entry(domain)
+    ev_rel = entry.get("retry_evidence")
+    if not ev_rel:
+        return "missing", f"域 {domain} 未声明端到端证据（未登记 retry_evidence）"
+    ev_path = pathlib.Path(root) / ev_rel
     if not ev_path.exists():
-        return "missing", f"证据产物缺失（{RETRY_EVIDENCE}）"
+        return "missing", f"证据产物缺失（{ev_rel}）"
     try:
         data = json.loads(ev_path.read_text(encoding="utf-8"))
     except ValueError:
@@ -281,7 +320,7 @@ def _evidence_state(root):
     if not recorded:
         return "stale", "证据产物未记录源文件哈希"
     for rel, digest in recorded.items():
-        target = root / rel
+        target = pathlib.Path(root) / rel
         if not target.exists():
             return "stale", f"证据引用的源文件缺失：{rel}"
         actual = evidence_source_digest(target)
@@ -290,22 +329,27 @@ def _evidence_state(root):
     return "fresh", "证据新鲜"
 
 
-def _failure_interface_state(root, mod_rel, has_iface):
+def _failure_interface_state(root, domain, mod_rel, has_iface):
     """R5 三项判定：接口暴露 + 生产者真实调用点 + 端到端证据（存在且新鲜）。"""
     root = pathlib.Path(root)
     missing = []
     if not has_iface:
         missing.append(f"接口（{mod_rel} 未暴露 normalize_failure_items/filter_visible_failures）")
-    producer_path = root / RETRY_PRODUCER
+    entry = registry.domain_entry(domain)
+    producer_rel = entry.get("retry_producer")
     call_sites = []
-    if not producer_path.exists():
-        missing.append(f"生产器缺失（{RETRY_PRODUCER}）")
+    if not producer_rel:
+        missing.append(f"生产器未登记（域 {domain} 无 retry_producer）")
     else:
-        call_sites = _non_test_call_sites(root, "produce_failure_items",
-                                          exclude=(RETRY_PRODUCER,))
-        if not call_sites:
-            missing.append("生产器无产品调用点（只被测试调用或无人调用）")
-    ev_state, ev_detail = _evidence_state(root)
+        producer_path = root / producer_rel
+        if not producer_path.exists():
+            missing.append(f"生产器缺失（{producer_rel}）")
+        else:
+            call_sites = _non_test_call_sites(root, "produce_failure_items",
+                                              exclude=(producer_rel,))
+            if not call_sites:
+                missing.append("生产器无产品调用点（只被测试调用或无人调用）")
+    ev_state, ev_detail = _evidence_state(root, domain)
     if ev_state != "fresh":
         missing.append(f"证据（{ev_detail}）")
     if missing:
@@ -316,13 +360,14 @@ def _failure_interface_state(root, mod_rel, has_iface):
 
 def retry_status(root, domain):
     """由证据派生挡 2 状态（enabled / N/A）；不写字面量、不读 .rddf/state。"""
-    state, _ = _evidence_state(pathlib.Path(root))
+    state, _ = _evidence_state(pathlib.Path(root), domain)
     return "enabled" if state == "fresh" else "N/A"
 
 
 def in_golive_scope(domain: str) -> bool:
     """该域是否进入 go-live 前置评估范围（design 已声明；plan/exec 未声明）。"""
-    return domain in DOMAIN_MODULES and domain in DOMAIN_ALLOWLISTS
+    entry = registry.domain_entry(domain)
+    return bool(entry.get("projector")) and bool(entry.get("allowlist"))
 
 def domain_matrix(root, domain: str) -> dict:
     """某域的 go-live 前置矩阵（pass/fail/N/A + 理由）。"""
@@ -343,10 +388,20 @@ def domain_matrix(root, domain: str) -> dict:
 
 
 def active_gate_violations(root) -> list:
-    """任何被标 `active` 的场景，其域的全部适用前置必须为 pass。"""
+    """双向对账（失配类）∪ `active` 前置类违规。
+
+    - 失配类：未登记域 / 登记失效 / 域包残缺 —— 与该域有无 active 场景无关。
+    - 前置类：被标 `active` 的场景，其域的全部适用前置必须为 pass。
+    """
     root = pathlib.Path(root)
     violations = []
-    for domain, rel in DOMAIN_MANIFESTS.items():
+    # 失配类（决策二）：只要有失配，gate 必须非空（防「多了一个域但门禁全绿」）
+    violations.extend(registry.reconciliation_violations(root))
+    # 前置类：active 场景的前置判定
+    for domain, entry in registry.DOMAIN_TABLE.items():
+        rel = entry.get("manifest")
+        if not rel:
+            continue
         manifest_path = root / rel
         if not manifest_path.exists():
             continue

@@ -38,7 +38,7 @@
 - Create: `compiler/tests/domain_gate_registry.py`
 - Create: `compiler/tests/test_domain_gate_registry.py`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 在 `compiler/tests/test_domain_gate_registry.py` 写：
 
@@ -93,12 +93,12 @@ if __name__ == "__main__":
     unittest.main()
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `python3 -m unittest discover -s compiler/tests -p "test_domain_gate_registry.py" -v`
 Expected: FAIL —— `FileNotFoundError`（`compiler/tests/domain_gate_registry.py` 尚不存在）
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 创建 `compiler/tests/domain_gate_registry.py`：
 
@@ -177,12 +177,12 @@ def discover_manifest_domains(root) -> set:
             if d.is_dir() and (d / "prompts" / "manifest.json").is_file()}
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `python3 -m unittest discover -s compiler/tests -p "test_domain_gate_registry.py" -v`
 Expected: PASS（4 tests）
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit；所有变更将在 archive 阶段统一提交。
 
@@ -194,7 +194,7 @@ Expected: PASS（4 tests）
 - Modify: `compiler/tests/domain_gate_registry.py`
 - Modify: `compiler/tests/test_domain_gate_registry.py`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 追加到 `compiler/tests/test_domain_gate_registry.py`：
 
@@ -297,12 +297,12 @@ def _without_ghost():
 
 ⚠️ `_clean_tree_has_no_violations` 需要把 `ghost` / `orphan` 从发现集里排除 —— 实现时**给 `reconciliation_violations` 加一个可选参数 `extra_dirs_ignored=()`** 供测试注入，**不要**改产品语义（生产路径不得忽略任何目录）。
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `python3 -m unittest discover -s compiler/tests -p "test_domain_gate_registry.py" -v`
 Expected: FAIL —— `AttributeError: module 'domain_gate_registry' has no attribute 'reconciliation_violations'`
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 在 `compiler/tests/domain_gate_registry.py` 追加：
 
@@ -364,12 +364,12 @@ def reconciliation_violations(root, *, ignored_dirs=()) -> list:
     return violations
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `python3 -m unittest discover -s compiler/tests -p "test_domain_gate_registry.py" -v`
 Expected: PASS（8 tests）
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit。
 
@@ -381,7 +381,7 @@ Expected: PASS（8 tests）
 - Modify: `compiler/tests/prompt_golive_gate.py:29-57`（常量改为派生）、`:96-149`（`check_allowlist_alignment` 读该域判据）、`:345-362`（`active_gate_violations` 扩为双向对账）
 - Modify: `compiler/tests/test_prompt_rollout_gate.py`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 追加到 `compiler/tests/test_prompt_rollout_gate.py` 的 `GoLiveGateTests`：
 
@@ -403,12 +403,12 @@ Expected: PASS（8 tests）
             self.assertTrue(any("orphan" in v for v in violations), violations)
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `python3 -m unittest discover -s compiler/tests -p "test_prompt_rollout_gate.py" -v -k unregistered`
 Expected: FAIL —— 当前实现遍历登记集合 ⇒ 磁盘上的 ghost/orphan **不**被报出
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 在 `compiler/tests/prompt_golive_gate.py` 顶部（常量区）替换 `:29-57`：
 
@@ -492,12 +492,12 @@ def active_gate_violations(root) -> list:
     return violations
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `python3 -m unittest discover -s compiler/tests -p "test_prompt_rollout_gate.py" -v`
 Expected: PASS（全部；**尤其**既有 `test_matrix_is_derived_from_artifacts` 与 `test_no_active_scenario_violates_gate` 仍绿 = design 结论不变）
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit。
 
@@ -509,7 +509,7 @@ Expected: PASS（全部；**尤其**既有 `test_matrix_is_derived_from_artifact
 - Modify: `compiler/tests/prompt_golive_gate.py`（`_evidence_state` / `retry_status` / `_failure_interface_state`）
 - Modify: `compiler/tests/test_domain_gate_registry.py`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 追加到 `compiler/tests/test_domain_gate_registry.py`：
 
@@ -526,12 +526,12 @@ class EvidenceIsolationTests(unittest.TestCase):
                 self.assertEqual(gate.retry_status(root, "design"), "N/A")
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `python3 -m unittest discover -s compiler/tests -p "test_domain_gate_registry.py" -v -k EvidenceIsolation`
 Expected: FAIL —— 当前 `retry_status` **忽略 `domain` 参数**、只读全局 `RETRY_EVIDENCE` ⇒ 仍返回 `enabled`
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 在 `compiler/tests/prompt_golive_gate.py`：
 
@@ -576,12 +576,12 @@ def retry_status(root, domain: str = "design"):
 
 `_failure_interface_state(root, mod_rel, has_iface)` 改为按域取生产器/证据（`RETRY_PRODUCER` → `DOMAIN_TABLE[domain]["retry_producer"]`），签名加 `domain` 关键字参数（默认 `design` ⇒ 既有调用不变）。
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `python3 -m unittest discover -s compiler/tests -p "test_domain_gate_registry.py" -v` 与 `python3 -m unittest discover -s compiler/tests -p "test_prompt_retry_gate.py" -v`
 Expected: PASS（既有 `test_retry_status_is_derived_from_evidence` 仍绿 ⇒ design 域结论不变）
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit。
 
@@ -593,7 +593,7 @@ Expected: PASS（既有 `test_retry_status_is_derived_from_evidence` 仍绿 ⇒ 
 - Modify: `compiler/tests/test_prompt_rollout_gate.py:194-197`、`:234-239`
 - Modify: `compiler/tests/test_prompt_manifest.py:416-418`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 在 `compiler/tests/test_prompt_rollout_gate.py` 替换 `:194-197`：
 
@@ -633,21 +633,21 @@ Expected: PASS（既有 `test_retry_status_is_derived_from_evidence` 仍绿 ⇒ 
             self.assertEqual([], lockfile_history_violations(ROOT, rel))
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `python3 -m unittest discover -s compiler/tests -p "test_prompt_manifest.py" -v -k lockfile`
 Expected: FAIL —— 现有守卫只覆盖 design 一条（plan/exec 的 lockfile 未纳入；实现前先确认 plan/exec 的 lockfile 确实无 `<uncommitted>` 违规，否则本步是**修既有缺陷**而非新缺陷）
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 若 Step 2 显示 plan/exec 的 lockfile 有历史基线违规 ⇒ 先在 `compiler/domains/{plan,exec}/prompts/versions.lock.json` 补齐历史基线（**只增不改**既有键）；若无违规 ⇒ 本步只需把覆盖面从「design 一条」改为「遍历全部已登记域」（即 Step 1 的代码即实现）。
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `python3 -m unittest discover -s compiler/tests -v`
 Expected: PASS（全部）
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit。
 
@@ -659,7 +659,7 @@ Expected: PASS（全部）
 - Modify: `compiler/tests/test_domain_gate_registry.py`（新增 parity 断言）
 - Modify: `docs/architecture/prompt-artifact-layer.md` §5（**事实性**登记）
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 在 `compiler/tests/test_domain_gate_registry.py` 追加：
 
@@ -675,12 +675,12 @@ class ParityTests(unittest.TestCase):
         self.assertEqual([], gate.active_gate_violations(ROOT))
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `python3 -m unittest discover -s compiler/tests -p "test_domain_gate_registry.py" -v -k Parity`
 Expected: PASS（**阴性对照**：当前实现本就满足 ⇒ 本步验证的是「改造后仍满足」；**故意不失败** —— 这是 parity 的**回归护栏**，不是新功能）
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 在 `docs/architecture/prompt-artifact-layer.md` §5「前置依赖（go-live 前须完成）」之后补一段**事实性**登记：
 
@@ -691,12 +691,12 @@ Expected: PASS（**阴性对照**：当前实现本就满足 ⇒ 本步验证的
 > 的场景在运行时**不会**被本门禁拦。⇒ 关闭范围只到「门禁函数内 + CI 层」；运行时接入属另案。
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `python3 -m unittest discover -s compiler/tests -v` 与 `sha256sum -c compiler/fixtures/SHA256SUMS`
 Expected: PASS（全部）+ 6/6 OK
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit；所有变更将在 archive 阶段统一提交。
 

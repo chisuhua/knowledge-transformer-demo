@@ -84,7 +84,7 @@ def _canary_graph():
 
 
 def _gate_tree(dst, *, active=False, drop_projector=False, break_allowlist=False):
-    """搭一棵最小可判的树（内核源 + design allowlist + design manifest）。"""
+    """搭一棵最小可判的树（内核源 + 三域 manifest + design allowlist）。"""
     root = pathlib.Path(dst)
     (root / "compiler" / "kernel").mkdir(parents=True, exist_ok=True)
     for name in ("ledger.py", "runner.py"):
@@ -129,6 +129,30 @@ def _gate_tree(dst, *, active=False, drop_projector=False, break_allowlist=False
     if drop_projector:
         (root / "workflow-transformer" / "design" / "prompt_projection.py").unlink(
             missing_ok=True)
+
+    # ③ plan/exec 域包也要存在（参数表登记了它们；否则双向对账会报「登记失效」）
+    #    同时补齐 design 的 lockfile/templates（证据哈希集可能没覆盖全部；对账会走 load_runtime_manifest）
+    for domain in ("plan", "exec", "design"):
+        src = ROOT / "compiler" / "domains" / domain
+        dst = root / "compiler" / "domains" / domain
+        if src.exists():
+            shutil.copytree(src, dst, dirs_exist_ok=True)
+    # design 的 manifest/allowlist 已按用例意图写好，别被 copytree 覆盖回去
+    if active:
+        manifest = json.loads((ROOT / "compiler" / "domains" / "design" / "prompts"
+                               / "manifest.json").read_text(encoding="utf-8"))
+        for scenario in manifest["scenarios"]:
+            scenario["status"] = "active"
+        manifest_dst.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    else:
+        shutil.copy(ROOT / "compiler" / "domains" / "design" / "prompts" / "manifest.json",
+                    manifest_dst)
+    if break_allowlist:
+        allow = json.loads(ALLOW.read_text(encoding="utf-8"))
+        allow["_meta"]["read_isolation"]["roles"]["auditor"].pop("approver", None)
+        allow_dst.write_text(json.dumps(allow, ensure_ascii=False, indent=2), encoding="utf-8")
+    else:
+        shutil.copy(ALLOW, allow_dst)
     return root
 
 
@@ -191,10 +215,18 @@ class PromptPackageTests(unittest.TestCase):
             self.assertEqual(manifest["scenarios"][0]["domain"], domain)
             self.assertEqual(manifest["scenarios"][0]["status"], "draft")
 
-    def test_runtime_manifest_paths_include_three_domains(self):
+    def test_runtime_manifest_paths_match_registered_domains(self):
+        """磁盘域集合 == 登记域集合（**独立**集合相等；⚠️ 不得两边同源自证）。
+
+        两侧来源不同：磁盘侧来自内核 `runtime_manifest_paths()`（扫 `domains/**`），
+        登记侧来自参数表派生的 `DOMAIN_MANIFESTS`（声明式登记）⇒ 不是恒真。
+        """
         paths = runtime_manifest_paths(ROOT)
-        names = {p.parent.parent.name for p in paths}
-        self.assertEqual(names, {"design", "plan", "exec"})
+        disk = {p.parent.parent.name for p in paths}
+        registered = set(prompt_golive_gate.DOMAIN_MANIFESTS)
+        self.assertTrue(disk, "磁盘域集合为空 ⇒ 断言平凡通过")
+        self.assertTrue(registered, "登记域集合为空 ⇒ 断言平凡通过")
+        self.assertEqual(disk, registered)
 
     def test_draft_not_resolved_without_version(self):
         for domain in ("plan", "exec"):
@@ -232,11 +264,44 @@ class GoLiveGateTests(unittest.TestCase):
         self.assertEqual(prompt_golive_gate.active_gate_violations(ROOT), [])
 
     def test_all_domain_manifests_are_registered(self):
-        """新增域若忘登记到 DOMAIN_MANIFESTS，门禁会静默跳过 ⇒ 用例兜住。"""
+        """磁盘上每个域包都在登记表里（未登记 ⇒ 门禁会静默跳过 ⇒ 用例兜住）。
+
+        两侧来源不同：磁盘侧走 glob，登记侧走参数表派生视图 ⇒ 非自证。
+        """
         found = {p.parent.parent.name
                  for p in (ROOT / "compiler" / "domains").glob("*/prompts/manifest.json")}
-        self.assertTrue(found)
-        self.assertEqual(found, set(prompt_golive_gate.DOMAIN_MANIFESTS))
+        registered = set(prompt_golive_gate.DOMAIN_MANIFESTS)
+        self.assertTrue(found, "磁盘域集合为空 ⇒ 断言平凡通过")
+        self.assertTrue(registered, "登记域集合为空 ⇒ 断言平凡通过")
+        self.assertEqual(found, registered)
+
+    def test_unregistered_domain_is_reported_by_gate(self):
+        """决策二：磁盘有未登记域包 ⇒ `active_gate_violations` 必须报违规（不得静默跳过）。"""
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+            ghost = root / "compiler" / "domains" / "ghost" / "prompts"
+            ghost.mkdir(parents=True)
+            (ghost / "manifest.json").write_text(json.dumps({
+                "schema": "prompt-domain-manifest-v1",
+                "scenarios": [{
+                    "scenario_id": "ghost-draft", "domain": "ghost", "stage": "S1",
+                    "role": "ghost", "variant": "default", "status": "draft",
+                    "version": 1, "meta_vars": [], "layers": {},
+                    "content_hash": "sha256:" + "0" * 64,
+                }],
+            }, ensure_ascii=False, indent=2), encoding="utf-8")
+            violations = prompt_golive_gate.active_gate_violations(root)
+            self.assertTrue(any("ghost" in v and "未登记" in v for v in violations), violations)
+
+    def test_broken_domain_package_is_reported_by_gate(self):
+        """域包残缺（目录在、无 manifest）⇒ 门禁必须报违规（不在 manifest glob 内 ⇒ 靠目录扫描发现）。"""
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+            orphan = root / "compiler" / "domains" / "orphan"
+            orphan.mkdir(parents=True)
+            (orphan / "role_read_allowlist.json").write_text("{}\n", encoding="utf-8")
+            violations = prompt_golive_gate.active_gate_violations(root)
+            self.assertTrue(any("orphan" in v and "残缺" in v for v in violations), violations)
 
     def test_missing_projector_makes_matrix_fail(self):
         with tempfile.TemporaryDirectory() as d:
