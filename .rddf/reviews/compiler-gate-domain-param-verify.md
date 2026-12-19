@@ -2,7 +2,7 @@
 
 > **判据来源**：`openspec/changes/compiler-gate-domain-param/proposal.md` § Acceptance（G1–G7）
 > 与 `docs/adr/ADR-compiler-002-domain-parametrized-golive-gate.md` § Verification（AC1–AC7）的映射。
-> **基线（BASE）** = `021ce06`（本 change 实现前的最后一次主仓提交）；**HEAD** = `ed71b39`。
+> **基线（BASE）** = `021ce06`（本 change 实现前的最后一次主仓提交）；**HEAD** = `29a51a6`。
 > **判定**：本地验收（角色内建 1–5 步）—— 未走 `rdd-verifier` skill（分流三条件未全部命中：
 > P3 archive gate 未触发 ⇒ 其 verdict cache 尚不存在）。
 
@@ -119,10 +119,20 @@ G5 要求「调用方清单被登记」+「运行时层未关闭被**显式登�
 
 | 轮次 | 结论 | 处置 |
 |---|---|---|
-| critic 第 1 轮（实现增量） | `APPROVE_WITH_CONDITIONS` / `mergeable: yes` / **零 BLOCKER**；8 条 SHOULD_FIX + 5 条 NITS | #2 / #3 / #4 经复现确认为**真缺口** ⇒ 全部修掉并加反例；其余补齐（详见提交 `ed71b39` 的说明） |
-| critic 复审轮 | 见下方追加 | — |
+| critic 第 1 轮（实现增量） | `APPROVE_WITH_CONDITIONS` / `mergeable: yes` / **零 BLOCKER**；8 条 SHOULD_FIX + 5 条 NITS | #2 / #3 / #4 经复现确认为**真缺口** ⇒ 全部修掉并加反例；其余补齐（提交 `ed71b39`） |
+| critic 复审轮（只判闭合 + 新 diff） | `APPROVE_WITH_CONDITIONS` / `mergeable: yes` / **零 BLOCKER**；8 条 **全部闭合**；留 2 条同类残余（裸名单例 / `OSError` 形态）+ 3 条 NITS | 2 条残余 + 1 条 NIT 已修（提交 `29a51a6`）：`test_prompt_manifest` 改路径键（双实例消除）、前置分支捕获扩为 `(ValueError, OSError)`、运行时根外用例的注入路径改为末两段仍是 `domains/plan`（判别力归位） |
+| — | — | ⚠️ **critic 预算已用满 2 轮**（同一 change 上限）⇒ `29a51a6` 之后**未再调复审**，改由本报告的机械证据自查（309 OK / parity 逐字节相等 / SHA 6/6） |
+
+### critic 复审后残余项的处置明细（提交 `29a51a6`）
+
+| 残余 | 实测（修前 → 修后） |
+|---|---|
+| 裸名 registry 键 ⇒ 进程内两个实例 | `sys.modules` 中同时存在 `domain_gate_registry` 与 `domain_gate_registry@…` ⇒ 修后**只剩路径键**，指向**单一实例** |
+| manifest 路径指向**目录** ⇒ `IsADirectoryError` 抛出 | 修前抛异常 ⇒ 修后返回 `['plan: 登记的 manifest 不存在（登记失效）: …']` |
+| 运行时根外用例的判别力被表键预检接管 | 注入路径改为 `compiler/domains/plan/elsewhere/manifest.json` ⇒ 表键预检**不**触发，并加断言确认违规信息**非**「指向别域」 |
 
 ## 8. 已用轮次
 
 - 本地验收轮次：**1**（判据来源 = proposal § Acceptance；未走 `rdd-verifier` skill）。
-- 架构面 critic：**2** 轮（第 1 轮实现增量 + 复审轮）—— 与「每 change 2 轮」预算一致。
+- 架构面 critic：**2** 轮（第 1 轮实现增量 + 复审轮）—— **已用满**「每 change 2 轮」预算
+  ⇒ 复审后的残余修复（`29a51a6`）不再触发复审轮，改由本报告的机械证据自查。
