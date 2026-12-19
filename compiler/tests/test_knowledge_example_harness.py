@@ -102,6 +102,26 @@ class CanaryTests(HarnessTestBase):
         self.assertEqual(run["classification"], "patch_invalid")
 
 
+class LivePromptTests(unittest.TestCase):
+    def test_live_prompt_includes_role_task_output_contract(self):
+        prompt = harness._compose_live_prompt("question_id: q1\n")
+        self.assertIn("只输出 JSON", prompt)
+        self.assertIn("add_node", prompt)
+        self.assertIn("answered_by", prompt)
+        self.assertTrue(prompt.endswith("question_id: q1\n"))
+
+    def test_extract_json_object_tolerates_fence_and_prose(self):
+        obj = {"ops": [{"op": "add_node"}]}
+        for text in (
+            json.dumps(obj, ensure_ascii=False),
+            "```json\n" + json.dumps(obj, ensure_ascii=False) + "\n```",
+            "结果如下：\n" + json.dumps(obj, ensure_ascii=False) + "\n完毕",
+        ):
+            self.assertEqual(obj, harness.extract_json_object(text))
+        with self.assertRaises(ValueError):
+            harness.extract_json_object("没有 JSON")
+
+
 class RetryTests(HarnessTestBase):
     def test_v4a_k3_feedback_bytes_attempt_and_clean_final(self):
         calls = []

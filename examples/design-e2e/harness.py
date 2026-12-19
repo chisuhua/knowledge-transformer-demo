@@ -19,18 +19,17 @@
 from __future__ import annotations
 
 import copy
-import datetime
 import hashlib
 import json
 import os
 import pathlib
-import shutil
 import subprocess
 import sys
 import time
 
 EXAMPLE_DIR = pathlib.Path(__file__).resolve().parent
 ROOT = EXAMPLE_DIR.parents[1]
+EXAMPLES_DIR = EXAMPLE_DIR.parent
 DESIGN_DIR = ROOT / "workflow-transformer" / "design"
 COMPILER_DIR = ROOT / "compiler"
 PROMPTS_DIR = EXAMPLE_DIR / "prompts"
@@ -42,41 +41,44 @@ ALLOWLIST_PATH = COMPILER_DIR / "domains" / "design" / "role_read_allowlist.json
 PROJECT_CLOCK = "1970-01-01T00:00:00Z"
 DEFAULT_MAX_ATTEMPTS = 3
 DEFAULT_MAX_SESSIONS = 9
-REQUIRED_ENV = ("E2E_LLM_ENDPOINT", "E2E_LLM_API_KEY", "E2E_LLM_PROVIDER", "E2E_LLM_MODEL")
 
+if str(EXAMPLES_DIR) not in sys.path:
+    sys.path.insert(0, str(EXAMPLES_DIR))
 if str(COMPILER_DIR) not in sys.path:
     sys.path.insert(0, str(COMPILER_DIR))
 if str(DESIGN_DIR) not in sys.path:
     sys.path.insert(0, str(DESIGN_DIR))
 
-from kernel.errors import KernelError  # noqa: E402
 from kernel.ledger import Ledger  # noqa: E402
 from kernel.prompt import (  # noqa: E402
     canonical_json_bytes,
     kernel_block_text,
     load_kernel_manifest,
-    load_manifest,
-    load_template_blocks,
     render_prompt,
 )
 from kernel.prompt.renderer import K3_CLOSE, K3_LIMIT, K3_OPEN, K3_SORT_KEY  # noqa: E402
-from kernel.runner import RunOptions, run as run_kernel  # noqa: E402
 
 import failure_items as design_failure_items  # noqa: E402
 import prompt_projection  # noqa: E402
 import validate as design_validate  # noqa: E402
-
-
-class LiveConfigError(Exception):
-    """真实 LLM 配置缺失/非法（fail，不 skip）。"""
+from live_common import (  # noqa: E402
+    LiveBackendError,
+    LiveConfigError,
+    call_llm_api,
+    discover_cases as _discover_cases,
+    extract_json_object as extract_json,
+    load_llm_config as _load_llm_config,
+    load_prompt_blocks,
+    load_prompt_manifest,
+    now_utc,
+    promote_evidence as _promote_evidence,
+    sha256_file,
+    sha256_text,
+)
 
 
 class BudgetExceeded(Exception):
     """模型调用 session 额度耗尽。"""
-
-
-class LiveBackendError(Exception):
-    """真实后端调用失败。"""
 
 
 class VerificationError(Exception):
@@ -99,37 +101,6 @@ def canon_hash(graph: dict) -> str:
     """与 `workflow-transformer/design/project.py::h` 同口径的图哈希。"""
     raw = json.dumps(graph, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return "sha256:" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
-
-
-def sha256_text(text: str) -> str:
-    return "sha256:" + hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
-def sha256_file(path: pathlib.Path) -> str:
-    return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def _now() -> str:
-    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def extract_json(text: str):
-    text = text.strip()
-    if text.startswith("```"):
-        lines = text.splitlines()
-        if len(lines) >= 2 and lines[0].strip().startswith("```"):
-            lines = lines[1:]
-        if lines and lines[-1].strip() == "```":
-            lines = lines[:-1]
-        text = "\n".join(lines).strip()
-    try:
-        return json.loads(text)
-    except Exception:
-        pass
-    start, end = text.find("{"), text.rfind("}")
-    if start >= 0 and end > start:
-        return json.loads(text[start:end + 1])
-    raise ValueError("模型输出里没有 JSON 对象")
 
 
 def parse_ops(text: str) -> list:
@@ -198,27 +169,11 @@ def _synthetic(code: str, target: str, field: str, reason: str) -> dict:
 
 # ---------------------------------------------------------------- 配置/用例/allowlist
 def load_llm_config(timeout: float | None = None) -> dict:
-    missing = [k for k in REQUIRED_ENV if not os.environ.get(k)]
-    if missing:
-        raise LiveConfigError(
-            "真 LLM E2E 需要环境变量（缺失：%s）；缺凭据 ⇒ fail，不得 skip" % ", ".join(missing))
-    provider = os.environ["E2E_LLM_PROVIDER"].strip()
-    model = os.environ["E2E_LLM_MODEL"].strip()
-    for key, value in (("E2E_LLM_PROVIDER", provider), ("E2E_LLM_MODEL", model)):
-        if not value or value.lower() in ("fake", "unknown"):
-            raise LiveConfigError("%s 不得为空 / fake / unknown：%r" % (key, value))
-    return {
-        "endpoint": os.environ["E2E_LLM_ENDPOINT"].strip(),
-        "api_key": os.environ["E2E_LLM_API_KEY"],
-        "provider": provider,
-        "model": model,
-        "timeout": float(timeout if timeout is not None
-                         else os.environ.get("E2E_LLM_TIMEOUT", "120")),
-    }
+    return _load_llm_config(timeout)
 
 
 def discover_cases() -> list:
-    return sorted(p.parent.name for p in CASES_DIR.glob("*/case.json"))
+    return _discover_cases(CASES_DIR)
 
 
 def load_case(case_id: str) -> dict:
@@ -254,7 +209,7 @@ _KERNEL_MANIFEST_CACHE = None
 def _entries() -> dict:
     global _MANIFEST_CACHE
     if _MANIFEST_CACHE is None:
-        manifest = load_manifest(PROMPTS_DIR / "manifest.json")
+        manifest = load_prompt_manifest(PROMPTS_DIR)
         _MANIFEST_CACHE = {e["scenario_id"]: e for e in manifest["scenarios"]}
     return _MANIFEST_CACHE
 
@@ -270,7 +225,7 @@ def _render_prompt(phase, k2, attempt, run_id, k3) -> object:
     entry = _entries()[phase.scenario_id]
     kernel = _kernel_manifest()
     blocks = {"k1": kernel_block_text(kernel)}
-    blocks.update(load_template_blocks(PROMPTS_DIR, entry))
+    blocks.update(load_prompt_blocks(PROMPTS_DIR, entry))
     call_meta = {
         "stage": entry["stage"], "role": entry["role"], "instance": "example-1",
         "variant": entry["variant"], "run_id": run_id, "attempt": attempt,
@@ -524,46 +479,18 @@ def _call_model(ctx: RunContext, phase: Phase, attempt: int, prompt: str) -> dic
             % ctx.max_sessions)
 
     attempt_run_id = "%s:%s:a%d" % (ctx.run_id, phase.role, attempt)
-    try:
-        result = run_kernel(RunOptions(
-            ledger_path=ctx.events_path,
-            backend="llm-api",
-            backend_source="explicit",
-            run_id=attempt_run_id,
-            fragments=[prompt],
-            backend_kwargs={
-                "endpoint": ctx.cfg["endpoint"],
-                "api_key": ctx.cfg["api_key"],
-                "provider": ctx.cfg["provider"],
-                "model": ctx.cfg["model"],
-                "timeout": ctx.cfg["timeout"],
-            },
-        ))
-    except (KernelError, ValueError, OSError) as exc:
-        raise LiveBackendError("llm-api 调用失败：%s" % exc) from exc
-
-    if result.get("failed"):
-        raise LiveBackendError("llm-api run failed：%s" % result.get("reason", ""))
-    raw_text = result.get("patch") or ""
-    if not raw_text.strip():
-        raise LiveBackendError("模型返回空文本")
-
-    called = [e for e in result.get("events", [])
-              if e.get("event") == "model_called" and e.get("run_id") == attempt_run_id]
-    payload = called[-1]["payload"] if called else {}
-    provider = str(payload.get("provider", ""))
-    model = str(payload.get("model", ""))
-    if not provider or provider.strip().lower() in ("fake", "unknown"):
-        raise LiveBackendError("台账 provider 非法：%r" % provider)
-    if not model or model.strip().lower() in ("fake", "unknown"):
-        raise LiveBackendError("台账 model 非法：%r" % model)
+    call = call_llm_api(ctx.cfg, prompt, run_id=attempt_run_id,
+                        ledger_path=ctx.events_path)
+    raw_text = call["raw_text"]
+    provider = call["provider"]
+    model = call["model"]
 
     raw_path.write_text(raw_text, encoding="utf-8")
     ctx.session_count += 1
     label = "%s-a%d" % (phase.role, attempt)
     ctx.cache[prompt_hash] = {
         "raw_text": raw_text,
-        "session_id": payload.get("session_id", ""),
+        "session_id": call["session_id"],
         "provider": provider,
         "model": model,
         "label": label,
@@ -575,10 +502,10 @@ def _call_model(ctx: RunContext, phase: Phase, attempt: int, prompt: str) -> dic
         "raw_file": "raw/" + raw_name,
         "raw_sha256": sha256_text(raw_text),
         "prompt_hash": prompt_hash,
-        "session_id": payload.get("session_id", ""),
+        "session_id": call["session_id"],
         "provider": provider,
         "model": model,
-        "raw_output_hash": payload.get("raw_output_hash"),
+        "raw_output_hash": call["raw_output_hash"],
         "cached": False,
         "run_id": attempt_run_id,
     }
@@ -821,7 +748,7 @@ def run_case(case: dict, cfg: dict, *, run_root: pathlib.Path = RUNS_ROOT,
         max_sessions = int(os.environ.get("E2E_MAX_SESSIONS", str(DEFAULT_MAX_SESSIONS)))
     ctx = RunContext(case, cfg, run_id, run_dir, max_attempts, max_sessions)
     requirement = case["requirement"]
-    started_at = _now()
+    started_at = now_utc()
     phases = _phases()
     phases_log = []
     current_graph = None
@@ -934,7 +861,7 @@ def run_case(case: dict, cfg: dict, *, run_root: pathlib.Path = RUNS_ROOT,
         "requirement": requirement,
         "run_id": run_id,
         "started_at": started_at,
-        "finished_at": _now(),
+        "finished_at": now_utc(),
         "environment": {
             "backend": "llm-api",
             "backend_source": "explicit",
@@ -993,15 +920,8 @@ def case_satisfied(case: dict, summary: dict) -> bool:
 # ---------------------------------------------------------------- 证据提升
 def promote_evidence(run_dir: pathlib.Path, run_id: str,
                      evidence_root: pathlib.Path = EVIDENCE_ROOT) -> pathlib.Path:
-    dest = evidence_root / run_id
-    if dest.exists():
-        raise FileExistsError("证据目录已存在：%s" % dest)
-    dest.mkdir(parents=True)
-    for name in ("run.json", "events.jsonl", "graph.json", "handoff.json",
-                 "台账-需求.md", "台账-决策.md", "validation.json"):
-        src = run_dir / name
-        if src.is_file():
-            shutil.copy2(src, dest / name)
-    if (run_dir / "artifacts").is_dir():
-        shutil.copytree(run_dir / "artifacts", dest / "artifacts")
-    return dest
+    return _promote_evidence(
+        run_dir, run_id, evidence_root,
+        copy_names=("run.json", "events.jsonl", "graph.json", "handoff.json",
+                    "台账-需求.md", "台账-决策.md", "validation.json"),
+    )

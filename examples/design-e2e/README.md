@@ -53,6 +53,7 @@ examples/design-e2e/
 - 真实 LLM 凭据（四个环境变量，缺任一即 **fail**，不 skip）：
   `E2E_LLM_ENDPOINT` / `E2E_LLM_API_KEY` / `E2E_LLM_PROVIDER` / `E2E_LLM_MODEL`
 - 可选：`E2E_LLM_TIMEOUT`（默认 120 秒）、`E2E_MAX_SESSIONS`（默认 9）
+- 凭据加载、`llm-api` 调用、模型 JSON 解析与证据提升由共享基础设施 `examples/live_common.py` 提供
 
 示例（通义千问 / DashScope 兼容端点）：
 

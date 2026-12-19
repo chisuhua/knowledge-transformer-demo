@@ -20,6 +20,7 @@ python3 examples/knowledge-e2e/run_live.py --all --promote-evidence
 - `E2E_LLM_MODEL`
 
 本目录离线测试使用 fake answerer；live 调用不作为 CI 依赖。
+凭据加载、`llm-api` 调用、模型 JSON 解析与证据提升由共享基础设施 `examples/live_common.py` 提供。
 
 ## 三类重放边界（V9）
 

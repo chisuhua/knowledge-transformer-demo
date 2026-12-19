@@ -3,17 +3,18 @@
 from __future__ import annotations
 
 import copy
-import hashlib
 import json
 import os
 import pathlib
-import shutil
 import sys
 from typing import Callable
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+EXAMPLES_DIR = HERE.parent
 KG = ROOT / "workflow-transformer" / "knowledge"
+if str(EXAMPLES_DIR) not in sys.path:
+    sys.path.insert(0, str(EXAMPLES_DIR))
 if str(KG) not in sys.path:
     sys.path.insert(0, str(KG))
 if str(ROOT / "compiler") not in sys.path:
@@ -24,11 +25,26 @@ import project as kg_project  # type: ignore
 import prompt_projection as kg_prompt  # type: ignore
 import retrieval as kg_retrieval  # type: ignore
 import validate as kg_validate  # type: ignore
+from live_common import (  # noqa: E402
+    LiveConfigError,
+    call_llm_api,
+    compose_prompt,
+    discover_cases as _discover_cases,
+    extract_json_object,
+    load_llm_config as _load_llm_config,
+    load_prompt_blocks,
+    load_prompt_manifest,
+    promote_evidence as _promote_evidence,
+    sha256_bytes,
+    sha256_text,
+)
 
 RUNS_ROOT = HERE / "runs"
 EVIDENCE_ROOT = HERE / "evidence"
 CASES_ROOT = HERE / "cases"
-REQUIRED_ENV = ("E2E_LLM_ENDPOINT", "E2E_LLM_API_KEY", "E2E_LLM_PROVIDER", "E2E_LLM_MODEL")
+DOMAIN_PROMPTS_DIR = ROOT / "compiler" / "domains" / "knowledge" / "prompts"
+
+_PROMPT_BLOCKS_CACHE = None
 
 _PREDICATE_BY_CODE = {
     "KG0_INGEST": "KG0",
@@ -45,17 +61,13 @@ class ConfigError(Exception):
     pass
 
 
-class LiveConfigError(ConfigError):
-    pass
-
-
 class InternalError(Exception):
     pass
 
 
 def discover_cases() -> list:
     """用例 id 列表（排序）。"""
-    return sorted(p.parent.name for p in CASES_ROOT.glob("*/case.json"))
+    return _discover_cases(CASES_ROOT)
 
 
 def case_path(case_id: str) -> pathlib.Path:
@@ -66,49 +78,23 @@ def case_path(case_id: str) -> pathlib.Path:
 
 
 def load_llm_config(timeout: float | None = None) -> dict:
-    """live 配置：缺任一凭据变量 ⇒ fail（不得 skip）。"""
-    missing = [k for k in REQUIRED_ENV if not os.environ.get(k)]
-    if missing:
-        raise LiveConfigError(
-            "live example requires credentials; fail (not skip). missing: " + ", ".join(missing))
-    provider = os.environ["E2E_LLM_PROVIDER"].strip()
-    model = os.environ["E2E_LLM_MODEL"].strip()
-    for key, value in (("E2E_LLM_PROVIDER", provider), ("E2E_LLM_MODEL", model)):
-        if not value or value.lower() in ("fake", "unknown"):
-            raise LiveConfigError(f"{key} 不得为空 / fake / unknown：{value!r}")
-    return {
-        "endpoint": os.environ["E2E_LLM_ENDPOINT"].strip(),
-        "api_key": os.environ["E2E_LLM_API_KEY"],
-        "provider": provider,
-        "model": model,
-        "timeout": float(timeout if timeout is not None else os.environ.get("E2E_LLM_TIMEOUT", "120")),
-    }
+    """live 配置（委托共享基础设施）。"""
+    return _load_llm_config(timeout)
 
 
-def _call_live_model(cfg: dict, prompt: str, *, run_id: str, ledger_path: pathlib.Path) -> str:
-    """走内核 llm-api 后端调用模型（与 design 示例同形，不复制后端）。"""
-    from kernel.runner import RunOptions, run as run_kernel  # type: ignore
-    ledger_path.parent.mkdir(parents=True, exist_ok=True)
-    result = run_kernel(RunOptions(
-        ledger_path=ledger_path,
-        backend="llm-api",
-        backend_source="explicit",
-        run_id=run_id,
-        fragments=[prompt],
-        backend_kwargs={
-            "endpoint": cfg["endpoint"],
-            "api_key": cfg["api_key"],
-            "provider": cfg["provider"],
-            "model": cfg["model"],
-            "timeout": cfg["timeout"],
-        },
-    ))
-    if result.get("failed"):
-        raise RuntimeError(f"llm-api run failed: {result.get('reason', '')}")
-    patch = result.get("patch") or ""
-    if not patch.strip():
-        raise RuntimeError("模型返回空文本")
-    return patch
+def _prompt_artifact_blocks() -> dict:
+    """领域 prompt 制品的 role/task 块（manifest 校验 + 哈希）。"""
+    global _PROMPT_BLOCKS_CACHE
+    if _PROMPT_BLOCKS_CACHE is None:
+        manifest = load_prompt_manifest(DOMAIN_PROMPTS_DIR, runtime=True, repo_root=ROOT)
+        entry = manifest["scenarios"][0]
+        _PROMPT_BLOCKS_CACHE = load_prompt_blocks(DOMAIN_PROMPTS_DIR, entry)
+    return _PROMPT_BLOCKS_CACHE
+
+
+def _compose_live_prompt(prompt: str) -> str:
+    """在 K2/K3 投影前加上 role/task 制品块（含输出格式约束）。"""
+    return compose_prompt(_prompt_artifact_blocks(), prompt)
 
 
 def make_live_answerer(cfg: dict, *, run_id_prefix: str = "live") -> Callable[..., dict]:
@@ -116,8 +102,9 @@ def make_live_answerer(cfg: dict, *, run_id_prefix: str = "live") -> Callable[..
     def answerer(*, graph, question, attempt, failure_items, prompt):
         run_id = f"{run_id_prefix}:{question['id']}:a{attempt}"
         ledger_path = RUNS_ROOT / run_id_prefix / "raw" / f"llm-{question['id']}-a{attempt}.jsonl"
-        patch = _call_live_model(cfg, prompt, run_id=run_id, ledger_path=ledger_path)
-        payload = json.loads(patch)
+        full_prompt = _compose_live_prompt(prompt)
+        call = call_llm_api(cfg, full_prompt, run_id=run_id, ledger_path=ledger_path)
+        payload = extract_json_object(call["raw_text"])
         if not isinstance(payload, dict) or not isinstance(payload.get("ops"), list):
             raise ValueError("模型输出不是合法 JSON ops")
         return payload
@@ -127,37 +114,13 @@ def make_live_answerer(cfg: dict, *, run_id_prefix: str = "live") -> Callable[..
 def promote_evidence(run_dir: pathlib.Path, run_id: str,
                      evidence_root: pathlib.Path = EVIDENCE_ROOT) -> pathlib.Path:
     """证据提升（显式动作）：raw/ 本体留在 run 目录，证据只记 sha256 与大小。"""
-    run_dir = pathlib.Path(run_dir)
-    dest = evidence_root / run_id
-    if dest.exists():
-        raise FileExistsError(f"证据目录已存在：{dest}")
-    dest.mkdir(parents=True)
-    for name in ("run.json", "events.jsonl", "graph.json", "input_snapshot.json",
-                 "qa-index.json", "台账-问答.md"):
-        src = run_dir / name
-        if src.is_file():
-            shutil.copy2(src, dest / name)
-    if (run_dir / "artifacts").is_dir():
-        shutil.copytree(run_dir / "artifacts", dest / "artifacts")
-    raw_dir = run_dir / "raw"
-    raw_manifest = []
-    if raw_dir.is_dir():
-        for p in sorted(raw_dir.iterdir()):
-            if p.is_file():
-                data = p.read_bytes()
-                raw_manifest.append({"name": p.name, "sha256": _sha256_bytes(data), "size": len(data)})
-    (dest / "raw_manifest.json").write_text(
-        json.dumps({"schema": "knowledge-evidence-raw-manifest-v1", "files": raw_manifest},
-                   ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    return dest
-
-
-def _sha256_bytes(b: bytes) -> str:
-    return "sha256:" + hashlib.sha256(b).hexdigest()
-
-
-def _sha256_text(s: str) -> str:
-    return "sha256:" + hashlib.sha256(s.encode("utf-8")).hexdigest()
+    return _promote_evidence(
+        run_dir, run_id, evidence_root,
+        copy_names=("run.json", "events.jsonl", "graph.json", "input_snapshot.json",
+                    "qa-index.json", "台账-问答.md"),
+        raw_manifest_name="raw_manifest.json",
+        raw_manifest_schema="knowledge-evidence-raw-manifest-v1",
+    )
 
 
 def resolve_clock() -> str:
@@ -179,7 +142,7 @@ def load_case(case_path: pathlib.Path) -> dict:
         except Exception as e:
             raise ConfigError(f"invalid utf-8: {p}") from e
         doc_id = p.stem
-        docs.append({"id": doc_id, "title": p.name, "text": text, "raw_sha256": _sha256_bytes(raw), "bytes": raw})
+        docs.append({"id": doc_id, "title": p.name, "text": text, "raw_sha256": sha256_bytes(raw), "bytes": raw})
     # id conflict
     ids = [d["id"] for d in docs]
     if len(ids) != len(set(ids)):
@@ -194,7 +157,7 @@ def ingest(docs: list[dict]) -> dict:
     nodes = []
     edges = []
     for d in docs:
-        nodes.append({"id": d["id"], "type": "DOC", "title": d["title"], "text": d["text"], "sha256": _sha256_text(d["text"])})
+        nodes.append({"id": d["id"], "type": "DOC", "title": d["title"], "text": d["text"], "sha256": sha256_text(d["text"])})
         passages = kg_retrieval.slice_doc({"id": d["id"], "text": d["text"]})
         for p in passages:
             nodes.append(p)
@@ -310,10 +273,10 @@ def replay_recording(run_dir: pathlib.Path):
             raise ConfigError(f"missing raw/{d['id']}.txt")
         raw = raw_path.read_bytes()
         recorded = d.get("sha256")
-        if recorded is not None and _sha256_bytes(raw) != recorded:
+        if recorded is not None and sha256_bytes(raw) != recorded:
             raise ConfigError(f"raw bytes hash mismatch for {d['id']}")
         docs.append({"id": d["id"], "title": d.get("title", ""), "text": raw.decode("utf-8"),
-                     "raw_sha256": _sha256_bytes(raw), "bytes": raw})
+                     "raw_sha256": sha256_bytes(raw), "bytes": raw})
     graph = ingest(docs)
     graph = build_questions(graph, snap.get("questions") or [])
     events_path = run_dir / "events.jsonl"
