@@ -1,9 +1,18 @@
 #!/usr/bin/env python3
+"""knowledge 域 E2E 示例 CLI（真实 LLM · llm-api 显式后端）。
+
+用法（需 E2E_LLM_ENDPOINT / E2E_LLM_API_KEY / E2E_LLM_PROVIDER / E2E_LLM_MODEL）：
+
+    python3 examples/knowledge-e2e/run_live.py --list
+    python3 examples/knowledge-e2e/run_live.py --case doc-single
+    python3 examples/knowledge-e2e/run_live.py --all --promote-evidence
+
+退出码：0 = 所有选用例满足期望；1 = 有用例未满足；2 = 配置/参数错误。
+"""
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import pathlib
 import sys
 
@@ -12,47 +21,68 @@ sys.path.insert(0, str(HERE))
 
 import harness  # type: ignore
 
-REQUIRED_ENV = ["E2E_LLM_ENDPOINT", "E2E_LLM_API_KEY", "E2E_LLM_PROVIDER", "E2E_LLM_MODEL"]
-
-
-def discover_cases():
-    cases = []
-    for p in sorted((HERE / "cases").glob("*/case.json")):
-        cases.append(p)
-    return cases
-
 
 def cmd_list():
-    for p in discover_cases():
-        case = json.loads(p.read_text(encoding="utf-8"))
-        print(f"{case.get('case_id')}\t{case.get('title','')}")
+    for case_id in harness.discover_cases():
+        case = json.loads(harness.case_path(case_id).read_text(encoding="utf-8"))
+        print(f"{case.get('case_id', case_id)}\t{case.get('title', '')}")
 
 
-def ensure_credentials():
-    missing = [k for k in REQUIRED_ENV if not os.environ.get(k)]
-    if missing:
-        print("missing required env vars: " + ", ".join(missing), file=sys.stderr)
-        print("live example requires credentials; fail (not skip).", file=sys.stderr)
-        raise SystemExit(2)
-
-
-def main(argv=None):
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--list", action="store_true")
-    ap.add_argument("--case")
-    ap.add_argument("--all", action="store_true")
-    ap.add_argument("--promote-evidence", action="store_true")
-    ap.add_argument("--run-id", default="run-live")
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="knowledge 域 E2E 示例（真实 LLM）")
+    ap.add_argument("--list", action="store_true", help="列出用例")
+    ap.add_argument("--case", action="append", default=[], help="用例 id（可重复）")
+    ap.add_argument("--all", action="store_true", help="跑全部用例")
+    ap.add_argument("--promote-evidence", action="store_true", help="运行后把证据复制到 examples/knowledge-e2e/evidence/<run_id>/")
+    ap.add_argument("--run-id", default="", help="自定义 run_id（多用例时自动追加 -<case>）")
+    ap.add_argument("--max-attempts", type=int, default=3)
     args = ap.parse_args(argv)
 
     if args.list:
         cmd_list()
         return 0
 
-    ensure_credentials()
-    # live model call path not fully wired in this minimal harness; require explicit --case/--all but fail clearly
-    print("live model execution is not wired in this minimal offline harness; credentials were validated (present).", file=sys.stderr)
-    return 2
+    selected = list(args.case)
+    if args.all:
+        selected = harness.discover_cases()
+    if not selected:
+        print("请指定 --case <id> 或 --all（--list 查看用例）", file=sys.stderr)
+        return 2
+
+    try:
+        for case_id in selected:
+            harness.case_path(case_id)
+        cfg = harness.load_llm_config()
+    except harness.LiveConfigError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+
+    multiple = len(selected) > 1
+    all_ok = True
+    for case_id in selected:
+        run_id = args.run_id or case_id
+        if args.run_id and multiple:
+            run_id = f"{args.run_id}-{case_id}"
+        answerer = harness.make_live_answerer(cfg, run_id_prefix=run_id)
+        try:
+            run = harness.run_case(harness.case_path(case_id), answerer=answerer,
+                                   run_id=run_id, max_attempts=args.max_attempts)
+        except Exception as exc:  # noqa: BLE001 - CLI 汇总
+            print(f"[FAIL] {case_id} 运行异常：{exc}", file=sys.stderr)
+            all_ok = False
+            continue
+        ok = run.get("classification") == "ok"
+        all_ok = all_ok and ok
+        print(f"[{'OK' if ok else 'FAIL'}] case={case_id} classification={run.get('classification')} "
+              f"sessions={run.get('model_calls', {}).get('sessions')} run_id={run_id}")
+        if args.promote_evidence:
+            try:
+                dest = harness.promote_evidence(pathlib.Path(harness.RUNS_ROOT) / run_id, run_id)
+                print(f"     [evidence] {dest}")
+            except FileExistsError as exc:
+                print(f"     [evidence] {exc}", file=sys.stderr)
+                all_ok = False
+    return 0 if all_ok else 1
 
 
 if __name__ == "__main__":

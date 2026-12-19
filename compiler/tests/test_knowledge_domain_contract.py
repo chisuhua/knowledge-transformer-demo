@@ -1,6 +1,5 @@
 import json
 import pathlib
-import subprocess
 import unittest
 import importlib.util
 import sys

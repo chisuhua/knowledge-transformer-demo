@@ -253,12 +253,24 @@ class GoLiveGateTests(unittest.TestCase):
         self.assertEqual(result["matrix"]["allowlist_alignment"], "pass")
 
     def test_undeclared_domains_are_not_a(self):
-        for domain in ("plan", "exec"):
+        for domain in ("plan", "exec", "knowledge"):
             result = prompt_golive_gate.domain_matrix(ROOT, domain)
             self.assertFalse(result["in_scope"])
             for name in prompt_golive_gate.PRECONDITIONS:
                 self.assertEqual(result["matrix"][name], "N/A")
                 self.assertIn("未声明 go-live", result["reasons"][name])
+
+    def test_knowledge_active_scenario_is_rejected(self):
+        """V7：knowledge 未声明 go-live ⇒ 强行把它某场景置 active 必被门禁报违规。"""
+        with tempfile.TemporaryDirectory() as d:
+            root = _gate_tree(d)
+            manifest_path = root / "compiler" / "domains" / "knowledge" / "prompts" / "manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["scenarios"][0]["status"] = "active"
+            manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+            violations = prompt_golive_gate.active_gate_violations(root)
+            self.assertTrue(any(v.startswith("knowledge/") for v in violations),
+                            f"knowledge active 未触发违规: {violations}")
 
     def test_no_active_scenario_violates_gate(self):
         self.assertEqual(prompt_golive_gate.active_gate_violations(ROOT), [])

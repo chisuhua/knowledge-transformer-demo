@@ -5,6 +5,7 @@ Fail-closed: 缺字段/非法形态 => ProjectionError。
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import os
@@ -153,7 +154,6 @@ def project_answers(graph: dict) -> dict:
 def project_grounding_report(graph: dict) -> dict:
     _validate_for_projection(graph)
     gh = graph_hash(graph)
-    nodes = _nodes(graph)
     q_to_a = _question_answer_map(graph)
     # collect failure codes by revalidating (should be green but keep structure)
     rep = validate_mod.validate_graph(graph)
@@ -258,3 +258,77 @@ def project_all(graph: dict) -> dict:
         "ledger_md": ledger,
         "ledger_hash": ledger_hash,
     }
+
+
+def mark_stale(artifacts: dict, graph: dict) -> dict:
+    """Return a copy of projected artifacts with stale flags.
+
+    Upstream change => downstream marked stale; per-question granularity:
+    only questions whose projected entry hash changed are marked stale
+    (unaffected subgraphs stay fresh).
+    """
+    out = copy.deepcopy(artifacts)
+    gh = graph_hash(graph)
+    if "answers" in out:
+        art = out["answers"]
+        art["stale"] = art.get("graph_hash") != gh
+        try:
+            current = {it["question_id"]: it for it in project_answers(graph)["items"]}
+        except ProjectionError:
+            current = {}
+        for item in art.get("items", []):
+            cur = current.get(item.get("question_id"))
+            item["stale"] = cur is None or cur.get("hash") != item.get("hash")
+    if "grounding_report" in out:
+        art = out["grounding_report"]
+        art["stale"] = art.get("graph_hash") != gh
+        try:
+            current = {it["question_id"]: it for it in project_grounding_report(graph)["items"]}
+        except ProjectionError:
+            current = {}
+        for item in art.get("items", []):
+            cur = current.get(item.get("question_id"))
+            item["stale"] = cur is None or cur.get("hash") != item.get("hash")
+    if "qa_index" in out:
+        art = out["qa_index"]
+        art["stale"] = art.get("graph_hash") != gh
+        try:
+            cur = project_qa_index(graph)
+            if art.get("documents_digest") != cur.get("documents_digest"):
+                art["stale"] = True
+        except ProjectionError:
+            art["stale"] = True
+    return out
+
+
+def reconcile_input_snapshot(snapshot: dict, graph: dict) -> list[str]:
+    """图外对账点：input_snapshot 原始字节 sha256 vs 图内 DOC.sha256。
+
+    文档字节变更但未重摄取时，图内谓词仍绿；只有本对账能发现。
+    返回违规描述列表（空列表 = 对账通过）。
+    """
+    violations: list[str] = []
+    snap_docs: dict[str, dict] = {}
+    if isinstance(snapshot, dict):
+        for d in snapshot.get("docs", []) or []:
+            if isinstance(d, dict) and isinstance(d.get("id"), str):
+                snap_docs[d["id"]] = d
+    graph_docs = {
+        n.get("id"): n
+        for n in (graph.get("nodes", []) if isinstance(graph, dict) else [])
+        if isinstance(n, dict) and n.get("type") == "DOC"
+    }
+    for did in sorted(graph_docs):
+        gd = graph_docs[did]
+        sd = snap_docs.get(did)
+        if sd is None:
+            violations.append(f"DOC {did} 缺失于 input_snapshot")
+            continue
+        snap_sha = sd.get("sha256")
+        if not isinstance(snap_sha, str) or snap_sha != gd.get("sha256"):
+            violations.append(
+                f"DOC {did} 字节哈希不一致: snapshot={snap_sha!r} graph={gd.get('sha256')!r}"
+            )
+    for did in sorted(set(snap_docs) - set(graph_docs)):
+        violations.append(f"input_snapshot 文档 {did} 不在图内（未摄取或已删除）")
+    return violations

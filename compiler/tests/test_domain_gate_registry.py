@@ -130,6 +130,10 @@ class DomainTableTests(unittest.TestCase):
             self.assertTrue((ROOT / entry["manifest"]).is_file(),
                             f"{domain} 的 manifest 不存在：{entry['manifest']}")
 
+    def test_knowledge_registers_manifest_only(self):
+        """V7：knowledge 只登记 manifest 一项（未声明 go-live 范围）。"""
+        self.assertEqual(set(registry.DOMAIN_TABLE["knowledge"].keys()), {"manifest"})
+
     def test_discovered_domains_are_all_registered(self):
         found = registry.discover_manifest_domains(ROOT)
         self.assertTrue(found, "磁盘上未发现任何域 manifest ⇒ 发现逻辑平凡通过")

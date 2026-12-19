@@ -1,4 +1,5 @@
 import pathlib
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -17,11 +18,12 @@ def manifest_paths():
     return paths
 
 
-def has_copy_under(dir_rel: str) -> list[str]:
-    base = ROOT / dir_rel
+def has_copy_under(dir_rel: str, *, root: pathlib.Path = ROOT) -> list[str]:
+    base = root / dir_rel
     if not base.exists():
         return []
-    return [str(p.relative_to(ROOT)) for p in base.rglob("graph.schema.json") if "workflow-transformer/knowledge/schema" not in str(p.relative_to(ROOT))]
+    return [str(p.relative_to(root)) for p in base.rglob("graph.schema.json")
+            if SCHEMA not in str(p.relative_to(root))]
 
 
 class KnowledgeSchemaGuardTests(unittest.TestCase):
@@ -37,11 +39,30 @@ class KnowledgeSchemaGuardTests(unittest.TestCase):
         self.assertEqual([], copies, f"发现 schema 副本: {copies}")
 
     def test_reverse_detects_copy(self):
-        # synthetic check: function should detect a copy path
-        # simulate by checking a path we know would be bad
-        bad = "examples/knowledge-e2e/schema/graph.schema.json"
-        self.assertTrue(bad.endswith("graph.schema.json"))
-        self.assertNotEqual(bad, SCHEMA)
+        """反向测试：示例目录 / 夹具目录放入 schema 副本 ⇒ has_copy_under 必须报出。"""
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+            copy = root / "examples" / "knowledge-e2e" / "schema" / "graph.schema.json"
+            copy.parent.mkdir(parents=True)
+            copy.write_text("{}", encoding="utf-8")
+            self.assertEqual(["examples/knowledge-e2e/schema/graph.schema.json"],
+                             has_copy_under("examples/knowledge-e2e", root=root))
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+            copy = root / "compiler" / "fixtures" / "graph.schema.json"
+            copy.parent.mkdir(parents=True)
+            copy.write_text("{}", encoding="utf-8")
+            self.assertEqual(["compiler/fixtures/graph.schema.json"],
+                             has_copy_under("compiler/fixtures", root=root))
+
+    def test_reverse_original_path_not_flagged(self):
+        """阴性对照：权威原件的落点不得被当作副本报出。"""
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+            orig = root / SCHEMA
+            orig.parent.mkdir(parents=True)
+            orig.write_text("{}", encoding="utf-8")
+            self.assertEqual([], has_copy_under("workflow-transformer/knowledge", root=root))
 
 
 if __name__ == "__main__":

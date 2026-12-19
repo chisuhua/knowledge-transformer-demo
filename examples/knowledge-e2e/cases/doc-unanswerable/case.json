@@ -2,9 +2,17 @@
   "schema": "knowledge-e2e-case-v1",
   "case_id": "doc-unanswerable",
   "title": "无证据应拒答",
-  "docs": ["../docs/doc-a.txt"],
-  "questions": [
-    {"id":"q1","text":"BetaSync 的价格是多少？","expected_status":"unanswerable"}
+  "docs": [
+    "../../docs/doc-a.txt"
   ],
-  "expect": {"must_converge": true}
+  "questions": [
+    {
+      "id": "q1",
+      "text": "BetaSync 的价格是多少？",
+      "expected_status": "unanswerable"
+    }
+  ],
+  "expect": {
+    "must_converge": true
+  }
 }

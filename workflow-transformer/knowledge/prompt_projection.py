@@ -5,7 +5,7 @@
 """
 from __future__ import annotations
 
-from typing import Any
+import json
 
 K3_KEYS = ("code", "target", "field", "reason")
 
@@ -82,3 +82,33 @@ def build_retry_feedback(items: list[dict], *, attempt: int) -> dict:
     norm = [normalize_failure_item(it) for it in items]
     norm.sort(key=lambda x: (x["code"], x["target"], x["field"], x["reason"]))
     return {"attempt": attempt, "items": norm}
+
+
+def render_prompt(graph: dict, question_id: str, *, attempt: int = 1,
+                  failure_items: list[dict] | None = None,
+                  visible_targets: set[str] | None = None,
+                  written_targets: set[str] | None = None) -> str:
+    """渲染发给模型的 prompt 文本（K2 候选取窄 + K3 重试反馈块）。
+
+    - K2 只含题干与 `C_q` 内的 PASSAGE（不泄露候选集之外的节点/文本）。
+    - K3 失败项经两层可见性过滤后，以 `code/target/field/reason` 四键结构出现。
+    """
+    scope = project_role_scope(graph, question_id)
+    lines = [
+        f"question_id: {scope['question']['id']}",
+        f"question_text: {scope['question']['text']}",
+        f"attempt: {attempt}",
+    ]
+    for c in scope["candidates"]:
+        lines.append(f"passage_id: {c['passage_id']}")
+        lines.append(f"passage_range: {c['start']}:{c['end']}")
+        lines.append(f"passage_text: {c['text']}")
+    if failure_items:
+        filtered = filter_failure_items(
+            list(failure_items),
+            visible_targets=visible_targets,
+            written_targets=written_targets,
+        )
+        feedback = build_retry_feedback(filtered, attempt=attempt)
+        lines.append("failure_feedback: " + json.dumps(feedback, ensure_ascii=False, sort_keys=True))
+    return "\n".join(lines) + "\n"

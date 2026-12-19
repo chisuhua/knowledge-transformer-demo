@@ -311,5 +311,181 @@ class CoordinateTests(unittest.TestCase):
         self.assertTrue(rep.passed, codes(rep))
 
 
+def _codes_of(graph, stage="S3_GROUND", question_id=None):
+    if stage == "S3_GROUND":
+        rep = validate.validate_stage(graph, stage)
+    else:
+        rep = validate.validate_stage(graph, stage, question_id=question_id)
+    return set(codes(rep))
+
+
+class ReverseSelfCheckTests(unittest.TestCase):
+    """V2a ⑥：把谓词故意实现错 ⇒ 对应反例必须抓得住。
+
+    每个用例：(1) 真实现抓得住定向反例；(2) 故意写错的实现对该反例返回绿；
+    (3) 把反例断言套在错实现上必须 AssertionError（证明反例有判别力）。
+    """
+
+    def _assert_catches(self, expected_code, real_codes, wrong_codes):
+        self.assertIn(expected_code, real_codes)
+        self.assertNotIn(expected_code, wrong_codes)
+        with self.assertRaises(AssertionError):
+            self.assertIn(expected_code, wrong_codes)
+
+    def _kg0_offset_graph(self):
+        g = base_graph()
+        g["nodes"][1]["end"] = 13
+        return g
+
+    def test_kg0_ingest_reverse(self):
+        graph = self._kg0_offset_graph()
+        real = _codes_of(graph, "S0_INTAKE")
+
+        def wrong(graph):
+            # 错实现：只判区间不越界，不判切片文本一致
+            nodes, edges, _out, inc = validate._index(graph)
+            out = set()
+            for n in graph.get("nodes", []):
+                if not isinstance(n, dict) or n.get("type") != "PASSAGE":
+                    continue
+                cedges = validate._contains_in_edges(inc, edges, n.get("id"))
+                if len(cedges) != 1:
+                    out.add(fc.KG0_INGEST)
+                    continue
+                doc = nodes.get(cedges[0].get("from"))
+                if isinstance(doc, dict) and not (0 <= n.get("start", -1) < n.get("end", -1) <= len(doc.get("text", ""))):
+                    out.add(fc.KG0_INGEST)
+            return out
+
+        self._assert_catches(fc.KG0_INGEST, real, wrong(graph))
+
+    def test_kg0_ambiguous_reverse(self):
+        g = base_graph()
+        g["nodes"].append({"id": "d2", "type": "DOC", "title": "D2", "text": "Hello world.", "sha256": sha256_text("Hello world.")})
+        g["edges"].append({"from": "d2", "to": "p1", "type": "contains"})
+        real = _codes_of(g, "S0_INTAKE")
+
+        def wrong(graph):
+            # 错实现：只取第一条 contains 入边（忽略归属不唯一）
+            nodes, edges, _out, inc = validate._index(graph)
+            out = set()
+            for n in graph.get("nodes", []):
+                if not isinstance(n, dict) or n.get("type") != "PASSAGE":
+                    continue
+                cedges = validate._contains_in_edges(inc, edges, n.get("id"))
+                if len(cedges) >= 1:
+                    doc = nodes.get(cedges[0].get("from"))
+                    if isinstance(doc, dict) and isinstance(doc.get("text"), str) and n.get("text") != doc["text"][n.get("start", 0):n.get("end", 0)]:
+                        out.add(fc.KG0_INGEST)
+                else:
+                    out.add(fc.KG0_INGEST)
+            return out
+
+        self._assert_catches(fc.KG0_INGEST_AMBIGUOUS, real, wrong(g))
+
+    def test_kg1_reverse(self):
+        g = base_graph()
+        g["nodes"][3]["citations"] = []
+        real = _codes_of(g, "S2_ANSWER", "q1")
+
+        def wrong(graph):
+            # 错实现：只看 status 与文本，漏判 citations 为空
+            out = set()
+            for n in graph.get("nodes", []):
+                if isinstance(n, dict) and n.get("type") == "ANSWER" and n.get("status") not in ("answered", "unanswerable"):
+                    out.add(fc.KG1_CLOSURE)
+            return out
+
+        self._assert_catches(fc.KG1_CLOSURE, real, wrong(g))
+
+    def test_kg2_reverse(self):
+        g = base_graph()
+        g["nodes"][3]["citations"] = [{"passage_id": "nope", "quote": "Hello world."}]
+        real = _codes_of(g, "S2_ANSWER", "q1")
+
+        def wrong(graph):
+            # 错实现：不可达引用直接跳过（不报 KG2）
+            nodes, _edges, _out, inc = validate._index(graph)
+            out = set()
+            for n in graph.get("nodes", []):
+                if not isinstance(n, dict) or n.get("type") != "ANSWER":
+                    continue
+                for c in n.get("citations") or []:
+                    p, _doc, status = validate._passage_doc(nodes, inc, c.get("passage_id"))
+                    if status != "ok":
+                        continue  # 错：静默放行不可达引用
+            return out
+
+        self._assert_catches(fc.KG_CITATION_UNRESOLVED, real, wrong(g))
+
+    def test_kg3_reverse_text_containment(self):
+        # V2b 文本包含对抗反例：quote 取自 p2，但 passage_id=p1
+        g = base_graph()
+        g["nodes"].insert(2, {"id": "p2", "type": "PASSAGE", "start": 13, "end": 29, "text": "Second sentence."})
+        g["edges"].append({"from": "d1", "to": "p2", "type": "contains"})
+        g["nodes"][4]["citations"] = [{"passage_id": "p1", "quote": "Second sentence."}]
+        real = _codes_of(g, "S2_ANSWER", "q1")
+
+        def wrong(graph):
+            # 错实现：只要 quote 出现在任一 DOC 原文中就放行（文本包含判定）
+            doc_texts = [n.get("text", "") for n in graph.get("nodes", []) if isinstance(n, dict) and n.get("type") == "DOC"]
+            out = set()
+            for n in graph.get("nodes", []):
+                if not isinstance(n, dict) or n.get("type") != "ANSWER":
+                    continue
+                for c in n.get("citations") or []:
+                    q = c.get("quote")
+                    if not any(isinstance(t, str) and q in t for t in doc_texts):
+                        out.add(fc.KG_CITATION_NOT_VERBATIM)
+            return out
+
+        self._assert_catches(fc.KG_CITATION_NOT_VERBATIM, real, wrong(g))
+
+    def test_kg4_reverse(self):
+        g = base_graph()
+        g["nodes"].insert(2, {"id": "p2", "type": "PASSAGE", "start": 13, "end": 29, "text": "Second sentence."})
+        g["edges"].append({"from": "d1", "to": "p2", "type": "contains"})
+        g["nodes"][4]["citations"] = [{"passage_id": "p2", "quote": "Second sentence."}]
+        real = _codes_of(g, "S2_ANSWER", "q1")
+
+        def wrong(graph):
+            # 错实现：不判候选集闭包（只看引用可达/逐字）
+            nodes, _edges, _out, inc = validate._index(graph)
+            out = set()
+            for n in graph.get("nodes", []):
+                if not isinstance(n, dict) or n.get("type") != "ANSWER":
+                    continue
+                for c in n.get("citations") or []:
+                    p, _doc, status = validate._passage_doc(nodes, inc, c.get("passage_id"))
+                    if status != "ok":
+                        out.add(fc.KG_CITATION_UNRESOLVED)
+                        continue
+                    if not isinstance(c.get("quote"), str) or c["quote"] not in p.get("text", ""):
+                        out.add(fc.KG_CITATION_NOT_VERBATIM)
+            return out
+
+        self._assert_catches(fc.KG_CITATION_OUT_OF_SCOPE, real, wrong(g))
+
+    def test_kg5_reverse(self):
+        g = base_graph()
+        g["nodes"].append({"id": "a2", "type": "ANSWER", "status": "answered", "text": "A2", "refusal_reason": "",
+                           "citations": [{"passage_id": "p1", "quote": "Hello world."}]})
+        g["edges"].append({"from": "q1", "to": "a2", "type": "answered_by"})
+        real = _codes_of(g, "S3_GROUND")
+
+        def wrong(graph):
+            # 错实现：只判每题至少一条出边（漏判一一对应）
+            nodes, _edges, _out, _inc = validate._index(graph)
+            out = set()
+            for e in graph.get("edges", []):
+                if isinstance(e, dict) and e.get("type") == "answered_by":
+                    if validate._node_type(nodes, e.get("from")) != "QUESTION" or validate._node_type(nodes, e.get("to")) != "ANSWER":
+                        out.add(fc.KG5_BIJECTION)
+            # wrong: 不检查数量（一题多答 / 孤儿答案都放行）
+            return out
+
+        self._assert_catches(fc.KG5_BIJECTION, real, wrong(g))
+
+
 if __name__ == "__main__":
     unittest.main()

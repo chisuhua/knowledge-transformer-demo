@@ -6,6 +6,8 @@ knowledge 域最小端到端示例（确定性摄取/检索/校验/投影 + 模�
 
 ```bash
 python3 examples/knowledge-e2e/run_live.py --list
+python3 examples/knowledge-e2e/run_live.py --case doc-single
+python3 examples/knowledge-e2e/run_live.py --all --promote-evidence
 ```
 
 ## 凭据（live）
