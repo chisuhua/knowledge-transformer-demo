@@ -59,10 +59,21 @@ compiler/tests/
 | 层 | 状态 |
 |---|---|
 | 门禁函数内 | ✅ 关闭（决策二的改动生效于此） |
-| CI 门禁层 | ✅ 生效（`compiler/tests/test_prompt_rollout_gate.py` 是唯一调用方） |
+| CI 门禁层 | ✅ 生效（调用方**全部**在 `compiler/tests/` 侧） |
 | **运行时层** | ❌ **未关闭** —— `compiler/kernel/runner.py` **不调用**本门禁 ⇒ 被标 `active` 的场景在运行时**不会**被拦 |
 
-⇒ 该事实登记在 `docs/architecture/prompt-artifact-layer.md` §5（机制真源），并由负向断言守护：仓内文档**不得**出现「运行时已拦未登记域」等价表述。
+⇒ **登记落点（本 change 的写集边界内）**：本 change 只碰 `compiler/tests/**`（improvement 的
+In Scope 明文），而 `docs/architecture/**` 属 `arch_paths`（architect 写集）⇒ 本 change **不改**
+architect 的机制文档。改为**在契约测试侧把该事实变成可执行判据**：
+
+| 登记项 | 实现 |
+|---|---|
+| 调用方清单 | `compiler/tests/test_domain_gate_registry.py::ClosureScopeRegistrationTests::test_gate_callers_are_all_on_tests_side` —— 扫全仓调用点，断言**全部**在 `compiler/tests/` 侧 ⇒ 有人把门禁接进运行时即红 |
+| 「运行时层未关闭」 | 同文件 `test_kernel_runner_does_not_call_the_gate` —— 断言 `compiler/kernel/runner.py` 不含该调用 |
+| 文档不得夸大 | 同文件 `test_docs_do_not_claim_runtime_blocks_unregistered_domains` —— 扫仓内 markdown，禁「运行时已拦未登记域」等价**断言**（**引用禁令**的句子合法 ⇒ 按否定语境豁免） |
+
+⚠️ 机制文档（`docs/architecture/prompt-artifact-layer.md` §5）的对应登记**属 architect 写集**，
+由 architect 在 ADR 转 `Accepted` 时一并处理 ⇒ 本 change **不越权**代改。
 
 ## 5. 两条防「假绿」的判据（必须实现到位）
 
