@@ -12,6 +12,8 @@ compiler/tests/
 ├── test_domain_gate_registry.py ★新增：表一致性 + 三类失配反例 + 证据隔离 + parity
 ├── test_prompt_rollout_gate.py  修改：两处写死域集合测试改造
 └── test_prompt_manifest.py      修改：lockfile 历史基线守卫覆盖面 → 遍历全部已登记域
+└── gate_parity_snapshot.py     ★新增：design 域结论的稳定 JSON 取值器
+                                          （G1 parity 的「同一份取值代码」载体）
 ```
 
 **参数表 schema**（每域一行）：
@@ -43,6 +45,36 @@ compiler/tests/
 | `runtime_manifest_paths()` | `test_prompt_manifest.py:410,431` | 来自 kernel，**不改** |
 
 ⇒ 既有常量**不删除**、只改为派生视图 ⇒ design 域的 `domain_matrix` 与 `active_gate_violations` 结论**逐项不变**（parity 判据 G1）。
+
+### 2.1 G1 parity 的**命令载体**（critic SHOULD_FIX #8 ⇒ 补登记）
+
+`compiler/tests/gate_parity_snapshot.py` 是 G1「断言须用**命令**表达」的载体：
+
+```
+# BASE 侧（实现前的基线提交）与 HEAD 侧跑**同一份**取值代码 ⇒ 输出逐字节相等
+git archive <BASE> | tar -x -C /tmp/base
+cp compiler/tests/gate_parity_snapshot.py /tmp/base/compiler/tests/
+python3 /tmp/base/compiler/tests/gate_parity_snapshot.py /tmp/base > /tmp/base.json
+python3 compiler/tests/gate_parity_snapshot.py > /tmp/head.json
+diff /tmp/base.json /tmp/head.json      # 期望：无输出
+```
+
+⚠️ 快照取 `matrix` / `reasons` / `preconditions` / `in_scope` **与**
+`active_gate_violations`（**排序后**的列表）⇒ 集合语义（AC1 要求「违规集合相等」，
+顺序不属契约）。`test_domain_gate_registry.py::ParityTests` 是**工作区内**的回归护栏
+（防后续改动悄悄漂移），**不替代**上面这条 BASE/HEAD 跨提交对照。
+
+⚠️ **单例键带绝对路径**（critic SHOULD_FIX #4）：`domain_gate_registry` 与 `kernel`
+的模块单例键均含**绝对路径** ⇒ 同一进程内**另一棵树**（BASE/HEAD 对照、worktree 与
+主树并存）**不会**复用本树实例 ⇒ 跨树污染被排除；同一棵树内仍复用同一实例 ⇒
+「测试改表」与「门禁读表」落在同一张表上（补丁真实生效）。
+
+### 2.2 门禁入口**不提供**放行开关（critic SHOULD_FIX #1）
+
+`reconciliation_violations(root)` 的签名**只有** `root` ⇒ 任何调用方都无法传
+「忽略某目录」而静默关掉本 ADR 存在的理由。测试注入改走**私有名**
+`_reconciliation_violations(root, *, ignored_dirs=())`；并有两条机判守护：
+公开入口无任何可选形参 + 门禁实现**不**调用私有名入口。
 
 ## 3. 函数契约扩展（必须显式承认）
 
@@ -90,7 +122,10 @@ architect 的机制文档。改为**在契约测试侧把该事实变成可执�
 | **`retry_driver` 登记但不消费** | 该常量全仓零引用 ⇒ 参数化**不得**新增对它的强制校验（否则改变 design 域既有判定 ⇒ 破 parity） |
 | **manifest 校验走运行时入口** | 不得裸 `json.loads` —— 那会放弃「路径在运行时根内 / `domain` == 目录名 / lockfile 等式链」三项检查 |
 | **`allowlist_criteria` 按域自定义** | design 的判据是「角色 × 节点类型」粗筛；别的域可能是**集合关系** ⇒ 表项不可复用 design 的判据形态 |
-| **域包残缺的发现路径** | `compiler/domains/<d>/` 存在但无 `prompts/manifest.json` ⇒ **不在** manifest glob 内 ⇒ 必须**另外扫目录** |
+| **域包残缺的发现路径** | `compiler/domains/<d>/` 存在但无 `prompts/manifest.json` ⇒ **不在** manifest glob 内 ⇒ 必须**另外扫目录**（且排除 `_` 前缀目录与 `__pycache__` —— 非域包） |
+| **表键 ↔ manifest 路径的域必须一致** | `load_runtime_manifest` 只校验 manifest 自身 `domain` 字段 vs **路径所在目录名**，与**表键**无关 ⇒ 登记项若指向**别域**的 manifest，别名登记会零违规通过 ⇒ 对账侧必须补判 `路径所在域 == 表键` |
+| **manifest 损坏时不得抛异常** | 前置类分支若裸 `json.loads` ⇒ manifest 不可解析即抛异常 ⇒ 返回值契约（失配类 ∪ 前置类）被异常打断，且其余域的前置类违规一并丢失 ⇒ 该分支跳过（损坏已由对账侧报为「登记失效」） |
+| **`RETRY_PRODUCER` / `RETRY_DRIVER` / `RETRY_EVIDENCE` 是兼容视图** | 参数化后三者由表派生，但**无任何消费点**（`retry_driver` 按 ADR 决策四要求「登记但不消费」）⇒ 保留仅为向后兼容，不得据此新增校验（会破 parity） |
 
 ## 7. 与 change B 的关系
 
