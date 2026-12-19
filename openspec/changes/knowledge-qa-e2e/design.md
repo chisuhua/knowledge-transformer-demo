@@ -67,10 +67,10 @@
 
 > `docs/adr/**`、`docs/architecture/**` 在 arch_paths 下，builder 不编辑。以下事项在本 change 记录并交接。
 
-| 事项 | 责任人 | 落点 | 原因 |
-|---|---|---|---|
-| ADR-knowledge-001 “关联 change / AC 编号映射”回填 | architect | `docs/adr/ADR-knowledge-001-deterministic-grounding.md` 元数据区 | ADR 在 arch_paths；本 change 实现完成后补 `knowledge-qa-e2e` AC->V* 映射 |
-| ADR-compiler-002 “关联 change / AC 编号映射”回填 | architect | `docs/adr/ADR-compiler-002-domain-parametrized-golive-gate.md` 元数据区 | 同上（涉及 AC3/AC5） |
-| 真源 §12 补 KG4 专属反例文字（V2b 要求） | architect | `docs/architecture/knowledge-e2e-predicates.md` §12 | 真源在 arch_paths；V2b 实现/测试会落地反例并在 reviews 记录“真源文字待 architect 回填” |
+| 事项 | 责任人 | 落点 | 原因 | 状态 |
+|---|---|---|---|---|
+| ADR-knowledge-001 “关联 change / AC 编号映射”回填 | architect | `docs/adr/ADR-knowledge-001-deterministic-grounding.md` 元数据区 | ADR 在 arch_paths；本 change 实现完成后补 `knowledge-qa-e2e` AC->V* 映射 | **已闭合**（BASE `50a04f4` 已含第 12–13 行映射） |
+| ADR-compiler-002 “关联 change / AC 编号映射”回填 | architect | `docs/adr/ADR-compiler-002-domain-parametrized-golive-gate.md` 元数据区 | 同上（涉及 AC3/AC5） | **已闭合**（BASE `50a04f4` 已含第 12–13 行映射） |
+| 真源 §12 补 KG4 专属反例文字（V2b 要求） | architect | `docs/architecture/knowledge-e2e-predicates.md` §12 | 真源在 arch_paths；V2b 实现/测试会落地反例并在 reviews 记录“真源文字待 architect 回填” | **已闭合**（architect 提交 `545e943`，oracle+critic APPROVE；经 `4f502c0` 合入本分支） |
 
 验收报告需显式记录上述 deferral（不是静默缺口）。
