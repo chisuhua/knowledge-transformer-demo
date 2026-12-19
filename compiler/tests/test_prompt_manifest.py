@@ -34,6 +34,28 @@ from kernel.prompt import (  # noqa: E402
 META = ["stage", "role", "instance", "variant", "run_id", "attempt"]
 
 
+def _registered_domains() -> list:
+    """已登记域的域名列表（来自按域参数表；显式路径加载：不依赖 cwd / 包布局）。
+
+    ⚠️ 复用 `sys.modules` 里的**同名单例**（与门禁实现读的是同一张表）。
+    ⚠️ 单例键**必须带绝对路径**（与 `prompt_golive_gate._load_sibling` /
+    `test_domain_gate_registry._load` 同一形态）：裸名键会与路径键并存 ⇒ 进程里
+    出现**两个** registry 实例 ⇒ 「同一张表」失实 + 跨树污染。
+    """
+    import importlib.util
+
+    mod_path = (pathlib.Path(__file__).resolve().parent / "domain_gate_registry.py").resolve()
+    key = f"domain_gate_registry@{mod_path}"
+    mod = sys.modules.get(key)
+    if mod is None:
+        spec = importlib.util.spec_from_file_location(key, mod_path)
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[key] = mod
+        spec.loader.exec_module(mod)
+    return sorted(mod.DOMAIN_TABLE)
+
+
+
 def _lock_entries_of(lock: dict) -> dict:
     if isinstance(lock.get("entries"), dict):
         return dict(lock["entries"])
@@ -416,6 +438,19 @@ class DesignDomainPackageTest(unittest.TestCase):
     def test_domain_lock_history_additive_only(self):
         self.assertEqual([], lockfile_history_violations(
             ROOT, "compiler/domains/design/prompts/versions.lock.json"))
+
+    def test_all_registered_domain_lockfiles_have_history_baseline(self):
+        """全部**已登记**域的 lockfile 都受历史基线守卫约束（不只 design 一条）。
+
+        登记集合来自参数表（`domain_gate_registry`）⇒ 新增域自动纳入覆盖面。
+        """
+        registered = _registered_domains()
+        self.assertTrue(registered, "登记集合为空 ⇒ 断言平凡通过")
+        for domain in registered:
+            rel = f"compiler/domains/{domain}/prompts/versions.lock.json"
+            if not (ROOT / rel).is_file():
+                continue
+            self.assertEqual([], lockfile_history_violations(ROOT, rel), rel)
 
 
 class RuntimeBoundaryTest(unittest.TestCase):
