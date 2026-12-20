@@ -12,6 +12,10 @@ type: feature
 roadmap_ref:
   project_id: design-e2e
   phase: phase-1
+revision_count: 1
+last_feedback_id: feedback-20261220-001
+last_feedback_at: '2026-12-20T03:10:44+00:00'
+feedback_status: needs-revision
 ---
 
 # design-e2e-vertical-slice
@@ -79,9 +83,9 @@ design 编译器的真实模型垂直切片能力已在 `examples/design-e2e/`�
 
 - [ ] **V1（真实性 · A1）** 真实 LLM 凭据下只把 `raw_requirement` 注入**空运行目录**，不读任何人工答案图；`examples/design-e2e/runs/<run_id>/raw/<role>-a<n>.prompt.txt` / `.txt` 存在且非空；`run.json.phases[].attempts[]` 的 `prompt_hash` / `context_hash` / `prompt_file_sha256` 与 raw prompt 复算一致；`run.json.environment.provider` / `model` 非空、非 `fake`、非 `unknown`；缺 `E2E_LLM_*` ⇒ fail（exit 2），不得 skip 算绿。
 - [ ] **V2（阶段间校验接线 · D6）** 阶段间沿用 `validate_structure` + 阶段契约 `_phase_contract_items`；漏产节点（如 `O-002` / `C-001`）被判 `phase_contract_missing` 并作 K3 回喂（**字节级断言**：下一轮 `raw/<label>.prompt.txt` 内 K3 块含过滤后的条目集合）；**负向 mutation 反例**：离线临时副本移除阶段契约/终态全量校验接线 ⇒ 用例/断言 RED，留运行命令与输出到验收记录；不改 `workflow-transformer/design/validate.py`。
-- [ ] **V3（端到端产物）** 单次切片产出 **11 份 artifact**（= 固定 8 份 + `option-<instance>` 动态枚举；2 个 OPTION 实例时 = 11，0 个 OPTION 时按失败分类记录）+ **2 份用户台账**（`台账-需求.md` / `台账-决策.md`）+ `DesignHandoff`（`handoff.json`：`design_hash == canon_hash(graph)` 且 `elements` 非空）；产物与模型 patch 逐字段一致（至少：`spec.voices[0].text` == 原始需求、`spec.goal`、`spec.needs[0].statement`、`spec.reqs[0].statement`、`adr.adrs[0].decision`、`decision-matrix.recommendation.option`、`arch-doc.graph_hash` == `canon_hash(graph)`、`arch-doc.elements` 含 `E-001`、`work-breakdown.milestones` 含 `M-001`）；域校验 + `check_artifacts.py` 双绿（rc=0）。
+- [ ] **V3（端到端产物）** 单次切片产出 **8 + N 份 artifact**（固定 8 份：`spec` / `driver-set` / `intent-brief` / `decision-matrix` / `adr` / `design` / `arch-doc` / `work-breakdown`；加 `option-<instance>` 动态枚举 N = OPTION 实例数 —— sample 图 3 个 OPTION ⇒ 11，live 模型产 2 个 OPTION ⇒ 10；0 个 OPTION 时按失败分类记录）+ **2 份用户台账**（`台账-需求.md` / `台账-决策.md`）+ `DesignHandoff`（`handoff.json`：`design_hash == canon_hash(graph)` 且 `elements` 非空）；产物与模型 patch 逐字段一致（至少：`spec.voices[0].text` == 原始需求、`spec.goal`、`spec.needs[0].statement`、`spec.reqs[0].statement`、`adr.adrs[0].decision`、`decision-matrix.recommendation.option`、`arch-doc.graph_hash` == `canon_hash(graph)`、`arch-doc.elements` 含 `E-001`、`work-breakdown.milestones` 含 `M-001`）；域校验 + `check_artifacts.py` 双绿（rc=0）。
 - [ ] **V4（用例集 · D4）** `examples/design-e2e/cases/` ≥ **3 例**（现有 `notes-offline` / `budget-multi-option` / `conflicting-constraints`，每例含 requirement + expect + 失败分类）；正常例必须全绿收敛；多解例须证明「检出 + 反馈 + 重试」链路可机判（attempt 序列连续、K3 字节断言）；对抗例若 `outcome == "unconverged"` ⇒ 证据内必须有**非空 `failure_classification`**（取值对齐 examples README 8 值：`patch_invalid` / `phase_contract_missing` / `validation_failure` / `budget_exceeded` / `backend_error` / `verification_failed` / `config_error` / `internal_error`）；**不得**出现「未收敛但看起来成功」。
-- [ ] **V5（证据可审计 · D3）** 证据经**一次性 `git add -f`** 进入 git（固定目录 `examples/design-e2e/evidence/vertical-slice-<date>/`，验收记录写 commit 号）；`git ls-files <evidence>` 非空；含 `run.json`（8 字段环境指纹、`started_at`/`finished_at`、`phases[].attempts[]`）、`events.jsonl`、`graph.json`、`artifacts/`、`validation.json`、2 份台账、`handoff.json`、`raw_manifest.json`（`schema="raw-manifest-v1"`，条目 `{name,sha256,size}` 按 name 排序，sha256/size 与磁盘一致）；第三方只读该目录可复算 `graph_hash`、产物清单与 manifest 条目哈希；raw 本体**不入库**（只记 sha256）；**`api_key` 不出现在 `evidence/**`**；`run.json.run_dir` 不含本机绝对路径（脱敏/相对）；`--promote-evidence` 目标已存在 ⇒ `FileExistsError` → exit 2。
+- [ ] **V5（证据可审计 · D3）** 证据经**一次性 `git add -f`** 进入 git（固定目录 `examples/design-e2e/evidence/vertical-slice-<date>/`，验收记录写 commit 号）；`git ls-files <evidence>` 非空；含 `run.json`（8 字段环境指纹、`started_at`/`finished_at`、`phases[].attempts[]`）、`events.jsonl`、`graph.json`、`artifacts/`、`validation.json`、2 份台账、`handoff.json`、`raw_manifest.json`（`schema="raw-manifest-v1"`，条目 `{name,sha256,size}` 按 name 排序，sha256/size 与磁盘一致）；第三方只读该目录可复算 `graph_hash`、产物清单与 manifest 条目哈希；raw 本体**不入库**（只记 sha256）；**`api_key` 不出现在 `evidence/**`**；`run.json.run_dir` 不含本机绝对路径（脱敏/相对）；`--promote-evidence` 目标已存在 ⇒ harness 抛 `FileExistsError`、CLI 捕获取消该 case 通过 ⇒ **exit 1**（不覆盖旧证据）；exit 2 仅用于 run 目录已存在 / 参数非法。
 - [ ] **V6（成本上限 · A21）** 单 slice 的模型调用 **session 数 ≤ 上限**（默认 9 / `E2E_MAX_SESSIONS` 或 `--max-sessions`；超限 ⇒ `budget_exceeded` 并记录 `BUDGET_EXCEEDED/run/sessions`）；`prompt_hash` 相同的重复调用**复用 raw 缓存**（断言 `cache_reuses` 增、`sessions` 不增）；计数单位 = **session**（非 turn，重试计入，ADR-002 §4.1）。
 - [ ] **V7（落点边界 · A23）** **`compiler/live/` 不存在**（无第二套 E2E / 投影 / 不变量实现）；`compiler/domains/**` 下无任何 `.py`；可执行的 I0–I11 判定只在 `workflow-transformer/design/`（`compiler/tests/test_single_impl.py` AST 断言验证）；`compiler/kernel/**` 零 diff（`git diff --name-only <base>...HEAD -- compiler/kernel` 为空）。
 - [ ] **V8（回归不破）** `compiler/tests` **399** 项 OK（= 合并后实测基线，既有测试名不减、**skips == 0**）、`workflow-transformer/design/tests` **164** 项 OK、`plan/tests` **21** 项 OK、`exec/tests` **16** 项 OK、`knowledge/tests` **61** 项 OK、`sha256sum -c compiler/fixtures/SHA256SUMS` **7/7** OK；五份 `graph.json` 与 `graph.schema.json` 字节不变。
@@ -127,3 +131,18 @@ design 编译器的真实模型垂直切片能力已在 `examples/design-e2e/`�
 | `compiler/kernel/**` | **零 diff** |
 | `workflow-transformer/` | 不新增 E2E 运行时代码 / fixture 目录 / run 产物 |
 | ADR-002 AC-B2 / S4 | 本 change **不**闭合；BL-19 保持未闭合状态并注明归因 |
+
+## Feedback
+
+### feedback-20261220-001
+
+- **source**: rdd-builder
+- **kind**: needs-revision
+- **created_at**: 2026-12-20T03:10:44+00:00
+- **resolution**: resolved
+
+#### Body
+
+实施期发现 AC 与现行 examples/design-e2e 实现事实不符 2 处（需 planner 修订 proposal/improvement 的 V3、V5 后方可继续 P2）：(1) V3 写「11 份 artifact（= 固定 8 份 + option-<instance> 动态枚举；2 个 OPTION 实例时 = 11）」——实测固定集 8 份（spec/driver-set/intent-brief/decision-matrix/adr/design/arch-doc/work-breakdown）+ option-<instance> N 份 = 8+N；sample 图 3 个 OPTION 才是 11；本次 live run 模型产 2 个 OPTION ⇒ artifacts=10（run.json.artifacts 10 项，_assert_product 的 artifact_set 断言亦为 fixed + option-<instance> 动态）。建议改为「8 + N（N=OPTION 实例数；sample 3→11；live 2→10）」。(2) V5 写「--promote-evidence 目标已存在 ⇒ FileExistsError → exit 2」——实测 examples/design-e2e/run_live.py（及 knowledge）捕获 FileExistsError 后仅置 all_ok=False ⇒ exit 1；exit 2 只用于 run 目录已存在/参数非法。建议改措辞（或明确要 CLI 改 exit 2）。其余 V1/V2/V4/V6–V10 预期无需改。
+- **resolved_at**: 2026-12-20T09:48:21+00:00
+- **resolved_by**: human
