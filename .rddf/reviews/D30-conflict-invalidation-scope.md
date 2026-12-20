@@ -23,7 +23,7 @@ session `ses_d6bb84271ffeV1bH3vTypPAVkf` — 判定：`REJECT`。前 3 类已闭
 - 4b 漏登 ADR-001 偏离条目（违反 predicates §12.4「先登 D 条目再写本文」）
 - 4c P10 缺单源守卫、编号区间 P1–P9 未同步
 
-处置：按 oracle 建议逐项补齐（ADR-001 新增 D30 + `:82` P1–P10；predicates §10b P10 + §1 总表 + G-k 守卫 + P6 收窄；ADR-008 §1/§3/§5、ADR-009 决策三/AC4、ADR-010 I13/AC4、patch-protocol §4、stage-validation §2 同步；5 处头部 P1–P10）。oracle 预算已用尽（1 轮 + 1 复审），不再第三轮；剩余闭合项交 critic 复核（见下）。
+处置：按 oracle 建议逐项补齐（ADR-001 新增 D30 + `:82` P1–P10；predicates §10b P10 + §1 总表 + G-l 守卫 + P6 收窄；ADR-008 §1/§3/§5、ADR-009 决策三/AC4、ADR-010 I13/AC4、patch-protocol §4、stage-validation §2 同步；5 处头部 P1–P10）。oracle 预算已用尽（1 轮 + 1 复审），不再第三轮；剩余闭合项交 critic 复核（见下）。
 
 ## critic（arch 档，1 轮）
 
@@ -37,7 +37,7 @@ NITS：`E_disclose(c)` 投影记法 → 已在「②–⑤ 求值图」行显式
 ## 遗留（交 builder 实施，architect 写集之外）
 
 - `compiler/README.md:26`、`compiler/domains/design/role_write_allowlist.json:5` 的 `P1–P9` → `P1–P10`。
-- `compiler/tests/test_predicate_source.py` 的 `GUARDED_FORMS` 补 G-k（P10 定义式 + 五条件析取体禁写）及反向自检。
+- `compiler/tests/test_predicate_source.py` 的 `GUARDED_FORMS` 补 G-l（P10 定义式 + 五条件析取体禁写）及反向自检。
 
 ## 同步落点
 
@@ -45,6 +45,6 @@ NITS：`E_disclose(c)` 投影记法 → 已在「②–⑤ 求值图」行显式
 - `docs/adr/ADR-design-008-gate-disclosure.md`（§1 B2 一致性/重指、§3 I14 注、§5 两行、悬空引用修正）
 - `docs/adr/ADR-design-009-g2-gate.md`（决策三、AC4、头 P1–P10）
 - `docs/adr/ADR-design-010-selection-carrier.md`（I13、AC4、§6 信封注、头 P1–P10）
-- `docs/architecture/design-e2e-predicates.md`（§1 总表 P10、§10b P10、§11 G-k、P6）
+- `docs/architecture/design-e2e-predicates.md`（§1 总表 P10、§10b P10、§11 G-l、P6）
 - `docs/architecture/design-e2e-patch-protocol.md`（§4 gate_decision / 失效锚 / 信封注）
 - `docs/architecture/design-e2e-stage-validation.md`（头 P1–P10、§2 G2 行）

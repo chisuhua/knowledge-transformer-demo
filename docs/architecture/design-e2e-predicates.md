@@ -350,7 +350,7 @@ Invalidated(c) ⇔ c.status ≠ pending ∧ (
 | **G-j** | **取被选选项的写法只允许「按 `option_id` 匹配」**：禁 `options[c.chosen]`（本文旧式）与 `options[chosen]`（引用方旧记法）；白名单 = 本文 §2 的「取选项的方式」行 | 在 ADR-008 §4/AC5 或任何引用方写 `options[chosen]` ⇒ 红；把 `c.options[c.chosen]` 抄进实现 ⇒ 红。⚠️ **规格在本文（architect 写集）；实现归 builder**（`compiler/tests/test_predicate_source.py`，随 §11 的归属规则）⇒ **实现前须先清掉本文与 ADR-008 的旧记法**（本批已清） |
 | G-i | **I12 激活阶段的多处声明必须逐字同形**：四处落点（真源 P5.2、`ADR-010` §4、`ADR-009` 激活摘要、`design-e2e-stage-validation` 阶段矩阵 S4 行）都须携带**规范串 A**，其中前三处另须携带**规范串 B**（两串的**逐字**定义见本节表后的代码块；引用方须与它逐字一致） | 只改了引用方、漏改真源 ⇒ 该阶段的判据在真源口径下不可达 = **伪判据**（2026-12-14 第 5 批的 B6）；或把激活串改了一处 ⇒ 四处不同形 ⇒ 两种实现都合规而验收不同。⚠️ 本条与 G-a…G-h **不同类**：G-* 判「定义式只写一遍」，本条判「同一口径的多处声明须同形」⇒ 不得互相替代。⚠️ 机器实现见 `compiler/tests/test_predicate_source.py` 的 `I12_HEAD` / `I12_TAIL` / `I12_SITE_REQUIRE` |
 | G-h | 定义式 `V_cur(G) =` 只出现在本文 | 把 P2c 的定义式抄进 ADR-010 §4（I12⑤）或 stage-validation §3.5 ⇒ 红。⚠️ 引用方**可以**写「`V_cur(当前图)`」这类**带参数的调用**（不是定义式），但不得展开成 `∃d：violated ∧ constraint` 的集合构造 |
-| G-k | 定义式 `Invalidated(c) ⇔` **及其 ①–⑤ 五条件析取形状**只出现在本文 | 把 P10 的判据抄进 ADR-009 决策三 / ADR-008 §5 / patch-protocol §4 / stage-validation §2 ⇒ 红。⚠️ 引用方**可以**写「`Invalidated(c)`（P10）」这类调用与指针，不得展开成条件列表 |
+| G-l | 定义式 `Invalidated(c) ⇔` **及其 ①–⑤ 五条件析取形状**只出现在本文 | 把 P10 的判据抄进 ADR-009 决策三 / ADR-008 §5 / patch-protocol §4 / stage-validation §2 ⇒ 红。⚠️ 引用方**可以**写「`Invalidated(c)`（P10）」这类调用与指针，不得展开成条件列表 |
 
 ```
 规范串 A = S4 激活 ①② 与 ⑤ 的 `recommendation` 合取项、⑥⑦⑧
