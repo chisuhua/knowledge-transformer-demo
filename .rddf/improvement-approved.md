@@ -6,7 +6,6 @@
 
 | 提案 | 优先级 | 来源 | 日期 |
 |---|---|---|---|
-| [design-gate-machine](improvements/design-gate-machine.md) | P1 | roadmap + ADR-design-009 + design-e2e-flow C 阶段 | 2026-12-21 |
 
 > 2026-12-19 批准：`compiler-gate-domain-param` + `knowledge-qa-e2e` —— 用户在 architect 批次收口后明示「拆两个 change（metis 建议，推荐）」，并授权按 metis 的 4 组 P0 精化验收项；两份草稿均过 `pre_create_brainstorm_check.sh` HARD-GATE 校验，metis 独立复审结论已落盘在各自 improvement 的「metis 结论」段。
 > 2026-12-19 批准：`live-e2e-evidence-hardening` + `live-e2e-runtime-guards` —— 依据用户 2026-12-19 指令「切planner继续推进改进提案立项和推进」；两份草稿均过 `pre_create_brainstorm_check.sh` HARD-GATE 校验，经 metis 1 轮批量复审并把 P0/P1 结论折进各自「metis 结论」段（拆分边界与共享文件交叠顺序明确）；已 attach 到 `design-e2e/phase-1`；建议实施顺序 runtime-guards → evidence-hardening。
@@ -19,6 +18,7 @@
 
 | 提案 | 优先级 | 完成时间 |
 |---|---|---|
+| [design-gate-machine](improvements/design-gate-machine.md) | P1 | 2026-12-21 |
 | [compiler-prompt-retry-e2e](improvements/compiler-prompt-retry-e2e.md) | P1 | 2026-12-18 | 已实施 |
 | [compiler-prompt-domain-rollout](improvements/compiler-prompt-domain-rollout.md) | P1 | 2026-12-18 |
 | [compiler-prompt-layer](improvements/compiler-prompt-layer.md) | P1 | 2026-12-17 |
