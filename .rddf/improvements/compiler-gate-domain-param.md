@@ -4,7 +4,7 @@ priority: P1
 phase: phase-1
 category: core-impl
 type: feature
-状态: pending
+状态: "✅ **已完成并归档**（2026-12-19 归档） · 原记录：pending"
 主题: design-e2e
 依赖: ADR-compiler-002, ADR-design-011
 来源: ADR-compiler-002（go-live 门禁按域参数化，Status=Proposed）

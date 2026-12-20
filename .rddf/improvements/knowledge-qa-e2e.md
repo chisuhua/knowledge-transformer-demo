@@ -4,7 +4,7 @@ priority: P1
 phase: phase-1
 category: core-impl
 type: feature
-状态: pending
+状态: "✅ **已完成并归档**（2026-12-19 归档） · 原记录：pending"
 主题: design-e2e
 依赖: ADR-knowledge-001, ADR-compiler-002
 来源: ADR-knowledge-001（knowledge 域的形态与接地判定边界，Status=Proposed）

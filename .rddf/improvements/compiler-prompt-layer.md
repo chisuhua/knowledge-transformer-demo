@@ -4,7 +4,7 @@ priority: P1
 phase: phase-1
 category: core-impl
 type: feature
-状态: pending
+状态: "✅ **已完成并归档**（2026-12-17 归档） · 原记录：pending"
 主题: compiler-prompt-layer
 依赖: ADR-compiler-001, ADR-design-001, ADR-design-002, ADR-design-011
 来源: ADR-compiler-001（Prompt 统一制品层，Status=Proposed）

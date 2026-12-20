@@ -4,7 +4,7 @@ priority: P1
 phase: phase-1
 category: core-impl
 type: feature
-状态: pending
+状态: "✅ **已完成并归档**（2026-12-20 归档） · 原记录：pending"
 主题: design-e2e
 依赖: ADR-design-001, ADR-compiler-001, ADR-knowledge-001
 来源: 2026-12-19 真实 LLM 端到端运行记录复盘（examples/design-e2e + examples/knowledge-e2e）

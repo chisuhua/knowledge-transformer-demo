@@ -1,6 +1,11 @@
+---
+name: compiler-prompt-retry-e2e
+状态: "✅ **已完成并归档**（2026-12-18 归档） · 原记录：定稿待 P0"
+---
+
 # compiler-prompt-retry-e2e
 
-> **状态：定稿待 P0**（2026-12-18）—— metis 独立复审已完成（`ses_d78dd3850ffeVlqe8xVvIXv92x`，4 个 P0 裁决项 / 6 条判据硬伤 / 9 条边界，已逐条回填）；D1–D7 与「挡 2 状态载体」已由用户裁决。
+> **状态：已归档**（2026-12-18，原「定稿待 P0」）—— metis 独立复审已完成（`ses_d78dd3850ffeVlqe8xVvIXv92x`，4 个 P0 裁决项 / 6 条判据硬伤 / 9 条边界，已逐条回填）；D1–D7 与「挡 2 状态载体」已由用户裁决。
 > **代写说明**：本稿在 builder 角色下代写（用户已选择走 planner 路径，角色切换待执行）⇒ 内容属 planner 路径产物，待 planner 角色确认后进入 P0。
 > 前序：`compiler-prompt-layer`（已归档 2026-12-17）→ `compiler-prompt-domain-rollout`（已归档 2026-12-18）。
 

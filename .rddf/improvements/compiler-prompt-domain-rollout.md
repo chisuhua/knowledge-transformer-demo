@@ -4,7 +4,7 @@ priority: P1
 phase: phase-1
 category: core-impl
 type: feature
-状态: draft
+状态: "✅ **已完成并归档**（2026-12-18 归档） · 原记录：draft"
 主题: compiler-prompt-domain-rollout
 依赖: compiler-prompt-layer, ADR-compiler-001, ADR-design-001, ADR-design-002, ADR-design-003, ADR-design-011
 来源: ADR-compiler-001（AC2 后半 / AC5 剩余 / AC9）+ compiler-prompt-layer 归档结转
