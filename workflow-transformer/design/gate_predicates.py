@@ -638,11 +638,11 @@ def evaluate_g2(g: dict, events: list | None = None) -> EvalResult:
         if c.get("status") == "defaulted":
             ev = _resolve_valid_event(c, events) if events else None
             if ev is None:
-                r.items.append(EvalItem("I12", "skipped", "G2", "no_events_ledger",
+                r.items.append(EvalItem("I12", "skipped", "G2", "no_valid_event",
                                         "ARCH_DEFAULT_BASIS_SKIPPED"))
                 continue
-            basis = ((ev.get("confirmed_conflicts") or [{}]) or [{}])
-            bases = {x.get("basis") for x in (ev.get("confirmed_conflicts") or [])}
+            bases = {x.get("basis") for x in (ev.get("confirmed_conflicts") or [])
+                     if x.get("choice") == c.get("id")}
             if "self_approved" not in bases:
                 r.fail("G2", "G2_COND5_ARCH_DEFAULT_BASIS",
                        f"架构题 defaulted 要求 basis=self_approved（{c.get('id')}）", "G2")

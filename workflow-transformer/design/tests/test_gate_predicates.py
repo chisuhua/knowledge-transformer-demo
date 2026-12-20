@@ -447,3 +447,59 @@ class AcceptanceCoverageTest(unittest.TestCase):
         g2["edges"] += [{"from": "E-001", "to": "D-001", "type": "obligates"},
                         {"from": "R-001", "to": "D-001", "type": "derives"}]
         self.assertTrue(gp.invalidated(g2["nodes"][0], ev_old, g2))  # ext change
+
+
+class CriticClosureBranchesTest(unittest.TestCase):
+    def test_snapshot_not_found_when_events_without_g2(self):
+        g = _g2_graph()
+        rows = [{"event": "gate_decision", "gate": "G1", "snapshot_hash": "sha256:s1"}]
+        r = gp.evaluate_g2(g, events=rows)
+        self.assertTrue(any(i.code == "SNAPSHOT_NOT_FOUND" for i in r.items))
+
+    def test_unselectable_mismatch(self):
+        g, ev = _snapshot_fixture()
+        ev[-1]["unselectable"] = ["O-999"]
+        r = gp.evaluate_g2(g, events=ev)
+        self.assertTrue(any(i.code == "G2_COND4_UNSELECTABLE" or
+                            i.code == "G2_COND6_A" for i in r.items))
+
+    def test_i12_duplicate_selected_and_default_and_shape(self):
+        g = _g2_graph()
+        g["nodes"].append(_node("A-001", "ADR"))
+        g["nodes"].append(_node("A-002", "ADR"))
+        g["edges"] += [{"from": "O-001", "to": "A-001", "type": "selected_as"},
+                       {"from": "O-002", "to": "A-001", "type": "selected_as"}]
+        r = gp.evaluate_i12(g)
+        self.assertTrue(any(i.code == "I12_ARCH_DUPLICATE_SELECTED" for i in r.items))
+
+        g2 = _g2_graph()
+        for n in g2["nodes"]:
+            if n["type"] == "CHOICE":
+                n["default_if_silent"] = "O-002"
+        self.assertTrue(any(i.code == "I12_DEFAULT_NOT_RECOMMENDATION"
+                            for i in gp.evaluate_i12(g2).items))
+
+        g3 = _g2_graph()
+        for n in g3["nodes"]:
+            if n["type"] == "CHOICE":
+                n["question"] = ""
+        self.assertTrue(any(i.code == "I12_SHAPE" for i in gp.evaluate_i12(g3).items))
+
+    def test_g1_no_driver_blocks(self):
+        g = _g1_graph()
+        g["nodes"] = [n for n in g["nodes"] if n["type"] != "DRIVER"]
+        g["edges"] = [e for e in g["edges"] if e["type"] != "derives"]
+        r = gp.evaluate_g1(g)
+        self.assertTrue(any(i.code == "G1_NO_DRIVER" for i in r.items))
+
+    def test_arch_defaulted_basis_requires_self_approved_for_this_choice(self):
+        g = _g2_graph()
+        for n in g["nodes"]:
+            if n["type"] == "CHOICE":
+                n["status"] = "defaulted"
+        ev = [{"event": "gate_decision", "gate": "G2", "rev": 1, "snapshot_hash": "sha256:s1",
+               "covers": ["C-001"], "disclosed": [], "unselectable": [],
+               "expected_hash": "x", "confirmed_conflicts": [
+                   {"choice": "C-999", "basis": "self_approved"}]}]
+        r = gp.evaluate_g2(g, events=ev)
+        self.assertTrue(any(i.code == "G2_COND5_ARCH_DEFAULT_BASIS" for i in r.items))
