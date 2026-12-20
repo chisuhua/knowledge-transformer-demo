@@ -159,6 +159,8 @@
 | `validation_failure` | KG1–KG5 在重试环内用尽仍未收敛 |
 | `phase_contract_missing` | 阶段契约失败（S2 未恰好产出 1 个 `ANSWER` + 1 条 `answered_by` 边 / `citations[]` 键集不符） |
 | `patch_invalid` | 模型输出不是合法 JSON / ops 无法应用（通用协议 §2） |
+| `budget_exceeded` | session 预算耗尽（发起即计，达到上限即停止）；`failure_items` 固定 `BUDGET_EXCEEDED` / `run` / `sessions` |
+| `backend_error` | 真实后端 / 调用失败（异常 / 空文本 / 台账 provider-model 非法等；非模型输出格式问题）；立即终止整个 run；`failure_items` 固定 `BACKEND_ERROR` / `run` / `llm-api` |
 
 ⚠️ `KG0`（摄取保真）失败**不归入** `validation_failure`：它是确定性前置缺陷 ⇒ 归 `config_error` 或 `internal_error`，且**不消耗模型重试预算**（§2 表）。
 

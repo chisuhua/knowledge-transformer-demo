@@ -100,6 +100,15 @@ knowledge 域**沿用**该裁决，不引入第二套时间语义。⚠️ 未�
 
 与 design-e2e 示例同形（`harness.promote_evidence`）：显式动作，**默认不自动写入**；提升内容 = `run.json` / `events.jsonl` / `graph.json` / `artifacts/` / `台账-问答.md` / `qa-index.json` / `grounding-report.json`；原始 `raw/` 本体留在 run 目录，证据只记其 `sha256` 与大小。
 
+**证据字段口径（live；run + evidence 并读）**：
+
+- `run.json.environment`：live 运行写固定 8 字段指纹（`backend` / `backend_source` / `provider` / `model` / `endpoint` / `timeout_s` / `python` / `clock`），**不含 `api_key`**；`started_at` / `finished_at` 记录运行起止（UTC）。离线调用缺省 `environment` 仍只含 `clock`。
+- `events.jsonl` 的 `s2_attempt`（live）：带 `prompt_hash`、`raw_hash`（raw 缺席时为 `null`）、`llm_duration_ms`、`prompt_ref`（`scenario_id` / `version` / `content_hash`，与 `compiler/domains/knowledge/prompts/manifest.json` 一致）；成功、`patch_invalid`、`backend_error` 三条路径均保留已有字段，失败路径另带 `error`。
+- `raw/` 本体留在 run 目录：每次 live 调用先落盘 `raw/llm-<qid>-a<n>.prompt.txt`、再落盘 `raw/llm-<qid>-a<n>.txt`，然后才解析 JSON（`backend_error` 时 prompt 必已落盘、raw 缺席；`patch_invalid` 两者都有）；不覆盖 `<doc_id>.txt`，录像重放不受影响。
+- `evidence/<run_id>/raw_manifest.json`：统一 `schema="raw-manifest-v1"`，条目 `{name, sha256, size}` 按 `name` 排序；sha256/size 可与 run 目录 raw 文件复算对账（raw 本体不复制进 evidence）。旧 `knowledge-evidence-raw-manifest-v1` 证据保持可读（不迁移）。
+- 同源说明：design 示例的 `run.json.raw_files` 保留为 **deprecated** 兼容字段（与 `raw_manifest.json` 同源）；新消费者请读 `raw_manifest.json`。
+- **run + evidence 并读**：run 目录看 `raw/` 本体与 `events.jsonl`，evidence 目录看 `run.json` / `events.jsonl` / `raw_manifest.json` 与产物；两者并读才可复算 prompt/raw 哈希与证据清单。
+
 ⚠️ **本域证据的特殊要求**：接地性判定的可复算性依赖**输入文档字节**。⇒ 证据目录必须包含 `input_snapshot.json`（或其内容哈希 + 与 `qa-index.json` 的 `documents_digest` 对账入口），否则第三方拿到证据**无法复算 KG0–KG5**（切片偏移失配 ⇒ 全盘不可判）。
 
 ⚠️ **与 design 域的差异不在「有无快照」**：design 域**同样**有输入快照载体（`compiler/runs/<run_id>/input_snapshot.json`，见 `ADR-design-011` §3 与 AC3）。差异在于**粒度**：design 的输入是「一句话需求」（快照≈图），knowledge 的输入是**多份文档 + 多个问题**（快照与图是两份不同的东西：快照=原始字节，图=归一化后的切片结构）⇒ knowledge 的证据**必须**带快照，否则坐标空间不可重建。
