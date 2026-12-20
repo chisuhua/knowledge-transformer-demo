@@ -82,10 +82,12 @@ class RetryGateTests(unittest.TestCase):
             self.assertEqual(gate.retry_status(root, "design"), "N/A")
 
     def test_legacy_test_only_harness_is_declared(self):
-        """live_e2e_test._structure_failures 产 field="" / target="graph"
-        ⇒ 不满足域侧四键契约 ⇒ 显式登记为遗留 test-only（防误以为它合规）。"""
+        """2026-12-20（design-e2e-vertical-slice V9）：live_e2e_test._structure_failures
+        已改走域侧 failure_items 生产器，不再产 `field=""` 的 kernel 级形状 ⇒
+        旧「legacy test-only」登记已闭合（本测试断言闭合状态）。"""
         src = (ROOT / "compiler" / "tests" / "live_e2e_test.py").read_text(encoding="utf-8")
-        self.assertIn("legacy test-only", src)
+        self.assertNotIn('"field": ""', src)
+        self.assertIn("produce_failure_items", src)
 
 
 if __name__ == "__main__":

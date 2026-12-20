@@ -1,0 +1,36 @@
+{
+  "id": "WB-001",
+  "type": "WorkBreakdown",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "ARCH-001",
+      "hash": "sha256:9a2f6acf155f2eb5"
+    }
+  ],
+  "created_at": "1970-01-01T00:00:00Z",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:bd2246606d68b5cc"
+  },
+  "milestones": [
+    {
+      "id": "M-001",
+      "deliverable": "单文件离线笔记应用原型",
+      "depends_on": [],
+      "verifies_reqs": [
+        "R-001"
+      ],
+      "exit_criteria": "验证退出后会话密钥已销毁且重启可恢复加密历史快照，并完成离线协同操作合并测试。"
+    }
+  ],
+  "critical_path": [
+    "M-001"
+  ]
+}

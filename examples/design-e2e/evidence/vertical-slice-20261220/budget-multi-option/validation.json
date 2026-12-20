@@ -1,0 +1,80 @@
+{
+  "graph_hash": "sha256:77a645ba2ca26654",
+  "counts": {
+    "FAIL": 0,
+    "WARN": 0,
+    "OK": 14
+  },
+  "items": [
+    {
+      "level": "OK",
+      "section": "Schema",
+      "message": "图结构通过 graph.schema.json"
+    },
+    {
+      "level": "OK",
+      "section": "引用完整性",
+      "message": "15 条边引用全部有效且端点类型合法"
+    },
+    {
+      "level": "OK",
+      "section": "I0 出处",
+      "message": "自述/代述/推断三类出处均已区分且有据"
+    },
+    {
+      "level": "OK",
+      "section": "I1 覆盖性",
+      "message": "每个 NEED 都派生了 REQ，每个 REQ 都有 ELEM 承载"
+    },
+    {
+      "level": "OK",
+      "section": "I2 依据性",
+      "message": "每个 ELEM 可追到 DESIGN 再追到 ADR；负面后果全部有缓解；候选均已归属"
+    },
+    {
+      "level": "OK",
+      "section": "I3 闭合性",
+      "message": "接口双向配对，依赖与 supersedes 均无环"
+    },
+    {
+      "level": "OK",
+      "section": "I4 来源性",
+      "message": "每个 DRIVER 可上溯需求，每个 MS 都绑定验收判据"
+    },
+    {
+      "level": "OK",
+      "section": "I5 归属性",
+      "message": "所有关键选择均已归属，推断均带依据与置信度"
+    },
+    {
+      "level": "OK",
+      "section": "I6 意图承接",
+      "message": "每个真需求都有候选方案承接"
+    },
+    {
+      "level": "OK",
+      "section": "I7 约束一致性",
+      "message": "已做出的选择没有悄悄削弱任何硬需求"
+    },
+    {
+      "level": "OK",
+      "section": "I8 外部约束",
+      "message": "外部约束均有出处，且未被任何决策放宽"
+    },
+    {
+      "level": "OK",
+      "section": "I9 主体归属",
+      "message": "需求主体明确，代他人决策均已说明依据"
+    },
+    {
+      "level": "OK",
+      "section": "I10 可测性",
+      "message": "每个目标都有测量方式，不可测的已给代理指标"
+    },
+    {
+      "level": "OK",
+      "section": "I11 资产来源",
+      "message": "外部引入的资产均登记来源、授权与复核方式"
+    }
+  ]
+}

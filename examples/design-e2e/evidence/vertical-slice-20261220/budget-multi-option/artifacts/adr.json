@@ -1,0 +1,49 @@
+{
+  "id": "ADR-SET-001",
+  "type": "ADR",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DM-001",
+      "hash": "sha256:0414b2693d744df5"
+    }
+  ],
+  "created_at": "1970-01-01T00:00:00Z",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:77a645ba2ca26654"
+  },
+  "adrs": [
+    {
+      "id": "A-001",
+      "status": "accepted",
+      "context": "个人记账小工具需离线记账、按月出报表、单机使用且预算有限，希望零服务器运维成本。",
+      "relaxes": [],
+      "decision": "采用本地单机桌面应用方案（O-001），以图形化界面满足易用性，并保持离线与零服务器运维。",
+      "alternatives": [
+        {
+          "option_id": "O-002",
+          "rejected_reason": "本地便携式脚本工具不如图形化桌面应用符合易用性要求"
+        }
+      ],
+      "consequences": {
+        "positive": [
+          "图形化界面提升个人记账易用性",
+          "可满足离线记账、月度报表和单机使用要求",
+          "无需服务器运维，降低持续成本"
+        ],
+        "negative": [
+          "需单独开发并分发桌面应用，初期实现成本高于便携式脚本工具"
+        ],
+        "tensions_resolved": []
+      },
+      "approved_by": "human"
+    }
+  ]
+}

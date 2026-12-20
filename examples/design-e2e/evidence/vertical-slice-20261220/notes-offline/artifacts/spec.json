@@ -1,0 +1,59 @@
+{
+  "id": "SPEC-001",
+  "type": "Spec",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "specifier",
+    "instance": "specifier-1",
+    "model": "tier:strong",
+    "prompt_hash": "sha256:f439053f"
+  },
+  "inputs": [],
+  "created_at": "1970-01-01T00:00:00Z",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:2e148e3d6df09580"
+  },
+  "requirement_id": "REQ-SET-001",
+  "voices": [
+    {
+      "id": "V-001",
+      "text": "我需要一个离线个人笔记工具：打开就能记，不联网，单文件部署，手机也能只读查看。",
+      "span": [
+        0,
+        39
+      ],
+      "source": "user#turn1"
+    }
+  ],
+  "needs": [
+    {
+      "id": "N-001",
+      "statement": "需要一个打开即记、不联网、单文件部署且手机可只读查看的离线个人笔记工具。",
+      "inference_basis": "V-001原文直接陈述使用场景与约束。",
+      "confidence": "high",
+      "falsifier": "若用户不要求离线、单文件部署、手机只读查看或打开即记，则需求不成立。",
+      "refines": [
+        "R-001"
+      ]
+    }
+  ],
+  "reqs": [
+    {
+      "id": "R-001",
+      "statement": "提供离线个人笔记工具，支持打开即记、单文件部署、无网络使用及手机只读查看。",
+      "kind": "functional",
+      "strength": "hard",
+      "acceptance": [
+        "打开即可记录笔记，无需联网",
+        "可单文件部署运行",
+        "手机端可只读查看笔记"
+      ]
+    }
+  ],
+  "assumptions": [],
+  "goal": "我需要一个离线个人笔记工具：打开就能记，不联网，单文件部署，手机也能只读查看。",
+  "out_of_scope": [],
+  "conflicts": [],
+  "must_ask": []
+}

@@ -1,0 +1,48 @@
+{
+  "id": "DM-001",
+  "type": "DecisionMatrix",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "evaluator",
+    "instance": "evaluator-1",
+    "model": "tier:strong",
+    "prompt_hash": "sha256:27f6343f"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DS-001",
+      "hash": "sha256:cc78fe1847088d6b"
+    },
+    {
+      "artifact_id": "O-001",
+      "hash": "sha256:4a36da706858eb79"
+    },
+    {
+      "artifact_id": "O-002",
+      "hash": "sha256:2329258a060143c4"
+    }
+  ],
+  "created_at": "1970-01-01T00:00:00Z",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:bd2246606d68b5cc"
+  },
+  "matrix": {
+    "O-001": {
+      "D-001": "satisfied"
+    },
+    "O-002": {
+      "D-001": "neutral"
+    }
+  },
+  "self_perception_gap": [],
+  "deal_breakers": [],
+  "recommendation": {
+    "option": "O-001",
+    "reason": "方案A更能在退出清空的同时满足重启恢复历史与完全离线运行。",
+    "top3_regrets": [
+      "加密与恢复逻辑复杂度",
+      "协同冲突处理成本"
+    ]
+  }
+}

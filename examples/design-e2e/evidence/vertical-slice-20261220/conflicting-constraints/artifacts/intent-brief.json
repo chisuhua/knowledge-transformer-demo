@@ -1,0 +1,45 @@
+{
+  "id": "IB-001",
+  "type": "IntentBrief",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "kernel",
+    "instance": "kernel-1",
+    "model": "tier:medium",
+    "prompt_hash": "sha256:6923dd1b"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DS-001",
+      "hash": "sha256:cc78fe1847088d6b"
+    }
+  ],
+  "created_at": "1970-01-01T00:00:00Z",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:bd2246606d68b5cc"
+  },
+  "entries": [
+    {
+      "driver_id": "D-001",
+      "metric": "离线运行、退出清空、重启恢复、单文件部署与多人实时协同的综合满足度",
+      "target": "五项约束全部满足且无数据残留",
+      "weight": 0.9,
+      "strength": "hard",
+      "req": {
+        "id": "R-001",
+        "statement": "手机笔记应用必须完全离线运行，退出后清空所有数据，重启后自动恢复全部历史笔记，采用单文件部署，并支持多名用户实时协同编辑。"
+      },
+      "needs": [
+        {
+          "id": "N-001",
+          "statement": "用户需要一款手机笔记应用，满足完全离线、退出后清空数据、重启后恢复历史笔记、单文件部署及多人实时协同编辑。",
+          "confidence": "high",
+          "falsifier": "若任一核心约束（完全离线、退出清空、历史恢复、单文件部署、多人实时协同）不成立，则该需求被证伪。"
+        }
+      ]
+    }
+  ],
+  "assumptions": [],
+  "blind_spots": []
+}

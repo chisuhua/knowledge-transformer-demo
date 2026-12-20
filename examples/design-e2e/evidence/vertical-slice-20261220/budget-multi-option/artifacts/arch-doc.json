@@ -1,0 +1,58 @@
+{
+  "id": "ARCH-001",
+  "type": "ArchDoc",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DSN-001",
+      "hash": "sha256:e43fc2f06fd97d81"
+    }
+  ],
+  "created_at": "1970-01-01T00:00:00Z",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:77a645ba2ca26654"
+  },
+  "views": [
+    "context",
+    "container",
+    "component",
+    "deployment"
+  ],
+  "elements": [
+    {
+      "id": "E-001",
+      "name": "本地记账与报表组件",
+      "kind": "component",
+      "responsibility": "负责本地账目录入、存储、按月汇总与报表生成",
+      "source_reqs": [
+        "R-001"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    }
+  ],
+  "interfaces": [],
+  "scenarios": [
+    {
+      "id": "S-001",
+      "trigger": "用户在本机打开应用并开始记账或请求月度报表",
+      "steps": [
+        {
+          "from": "SH-001",
+          "to": "E-001",
+          "action": "提交记账或月度报表请求"
+        }
+      ],
+      "drivers_covered": []
+    }
+  ],
+  "graph_hash": "sha256:77a645ba2ca26654"
+}

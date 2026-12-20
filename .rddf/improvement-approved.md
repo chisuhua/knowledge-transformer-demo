@@ -18,6 +18,7 @@
 
 | 提案 | 优先级 | 完成时间 |
 |---|---|---|
+| [compiler-prompt-retry-e2e](improvements/compiler-prompt-retry-e2e.md) | P1 | 2026-12-18 | 已实施 |
 | [compiler-prompt-domain-rollout](improvements/compiler-prompt-domain-rollout.md) | P1 | 2026-12-18 |
 | [compiler-prompt-layer](improvements/compiler-prompt-layer.md) | P1 | 2026-12-17 |
 | [compiler-gate-domain-param](improvements/compiler-gate-domain-param.md) | P1 | 2026-12-19 |

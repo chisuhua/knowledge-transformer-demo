@@ -1,0 +1,299 @@
+{
+  "version": "1.0",
+  "project": "design-example-notes-offline",
+  "raw_requirement": "我需要一个离线个人笔记工具：打开就能记，不联网，单文件部署，手机也能只读查看。",
+  "goal": "我需要一个离线个人笔记工具：打开就能记，不联网，单文件部署，手机也能只读查看。",
+  "nodes": [
+    {
+      "id": "SH-001",
+      "type": "SH",
+      "role": "单一使用者",
+      "can_express": true,
+      "is_beneficiary": true
+    },
+    {
+      "id": "V-001",
+      "type": "VOICE",
+      "text": "我需要一个离线个人笔记工具：打开就能记，不联网，单文件部署，手机也能只读查看。",
+      "span": [
+        0,
+        39
+      ],
+      "source": "user#turn1",
+      "attributed_to": "SH-001"
+    },
+    {
+      "id": "N-001",
+      "type": "NEED",
+      "statement": "需要一个打开即记、不联网、单文件部署且手机可只读查看的离线个人笔记工具。",
+      "inference_basis": "V-001原文直接陈述使用场景与约束。",
+      "confidence": "high",
+      "falsifier": "若用户不要求离线、单文件部署、手机只读查看或打开即记，则需求不成立。",
+      "origin": "stated",
+      "subject": "SH-001"
+    },
+    {
+      "id": "R-001",
+      "type": "REQ",
+      "statement": "提供离线个人笔记工具，支持打开即记、单文件部署、无网络使用及手机只读查看。",
+      "kind": "functional",
+      "acceptance": [
+        "打开即可记录笔记，无需联网",
+        "可单文件部署运行",
+        "手机端可只读查看笔记"
+      ],
+      "strength": "hard"
+    },
+    {
+      "id": "D-001",
+      "type": "DRIVER",
+      "kind": "constraint",
+      "metric": "离线可用性与单文件部署合规度",
+      "target": "打开即记、无网络、单文件部署、手机只读查看均满足",
+      "weight": 0.9,
+      "source_ref": "R-001",
+      "measurement": {
+        "method": "需求验收检查与功能测试",
+        "verifiable": true
+      }
+    },
+    {
+      "id": "O-001",
+      "type": "OPTION",
+      "instance": "A",
+      "style": "本地单文件优先方案",
+      "decomposition": [
+        "单文件本地存储",
+        "离线编辑入口",
+        "手机只读导出视图"
+      ],
+      "mechanisms": [
+        "浏览器本地存储",
+        "单文件打包部署",
+        "无网络资源依赖"
+      ],
+      "costs": [
+        "实现手机只读视图适配成本",
+        "单文件数据同步需导出导入"
+      ],
+      "data_ownership": [
+        "笔记数据完全保存在本地文件",
+        "不依赖云端账户与远程服务"
+      ]
+    },
+    {
+      "id": "O-002",
+      "type": "OPTION",
+      "instance": "B",
+      "style": "本地缓存加单文件导出方案",
+      "decomposition": [
+        "本地缓存编辑",
+        "单文件导出归档",
+        "手机只读查看页"
+      ],
+      "mechanisms": [
+        "本地缓存读写",
+        "导出为单文件",
+        "离线只读渲染"
+      ],
+      "costs": [
+        "缓存与导出文件一致性维护成本",
+        "手机查看需额外导出步骤"
+      ],
+      "data_ownership": [
+        "笔记数据由用户本地缓存与导出文件持有",
+        "不要求联网账户但需管理缓存数据"
+      ]
+    },
+    {
+      "id": "C-001",
+      "type": "CHOICE",
+      "question": "在离线个人笔记工具中，选择本地单文件优先方案还是本地缓存加单文件导出方案？",
+      "options": [
+        {
+          "option_id": "O-001",
+          "label": "本地单文件优先方案",
+          "consequence": "可直接围绕单文件完成打开即记与手机只读查看，数据边界清晰。",
+          "difference": "以单文件作为主要数据载体，减少缓存与导出的分离管理。"
+        },
+        {
+          "option_id": "O-002",
+          "label": "本地缓存加单文件导出方案",
+          "consequence": "编辑体验可借助缓存，但需维护缓存与导出文件的一致性。",
+          "difference": "以本地缓存为编辑态、单文件为归档态，增加导出流程。"
+        }
+      ],
+      "deadline_stage": "GATE2",
+      "default_if_silent": "O-001",
+      "status": "user_chosen",
+      "chosen": "O-001",
+      "decider": "SH-001",
+      "beneficiary": "SH-001",
+      "recommendation": {
+        "option": "O-001",
+        "reason": "更直接满足单文件部署、无网络使用与手机只读查看的核心要求，数据所有权简单明确。",
+        "flip_condition": "若手机只读查看无法在单文件方案下可靠实现，或用户明确要求本地缓存编辑体验，则改选O-002。"
+      }
+    },
+    {
+      "id": "A-001",
+      "type": "ADR",
+      "status": "accepted",
+      "context": "需要实现离线个人笔记工具：打开就能记，不联网，单文件部署，手机也能只读查看。",
+      "decision": "采用 O-001 本地单文件优先方案，以本地单文件作为核心存储与部署形态。",
+      "consequences": {
+        "positive": [
+          "直接满足单文件部署与无网络使用要求",
+          "数据所有权简单明确，便于本地备份与迁移"
+        ],
+        "negative": [
+          "手机端以只读查看为主，移动端编辑能力受限"
+        ],
+        "tensions_resolved": []
+      },
+      "approved_by": "human"
+    },
+    {
+      "id": "DSN-001",
+      "type": "DESIGN",
+      "adr_ref": "A-001",
+      "approach": "以本地单文件笔记核心组件统一承载打开即记、离线运行、单文件部署与手机只读查看。",
+      "decomposition": [
+        {
+          "element_id": "E-001",
+          "name": "离线笔记单文件核心组件",
+          "kind": "component",
+          "responsibility": "负责加载和保存本地单文件笔记，并在无网络条件下提供记笔记与手机只读查看能力。",
+          "rationale": "集中承载核心读写与单文件边界，可显著降低部署和数据管理复杂度。"
+        }
+      ],
+      "design_invariants": [
+        "核心功能不依赖网络连接",
+        "笔记数据以本地单文件为唯一权威存储",
+        "手机只读查看不修改本地单文件内容"
+      ],
+      "mitigations": [
+        {
+          "consequence": "手机端以只读查看为主，移动端编辑能力受限",
+          "how": "明确移动端只读定位，并保留桌面端完整编辑能力与本地文件同步路径。"
+        }
+      ]
+    },
+    {
+      "id": "E-001",
+      "type": "ELEM",
+      "name": "离线笔记单文件核心组件",
+      "kind": "component",
+      "responsibility": "负责本地单文件笔记的打开、编辑、保存与只读展示。",
+      "source_reqs": [
+        "R-001"
+      ]
+    },
+    {
+      "id": "S-001",
+      "type": "SCENARIO",
+      "trigger": "用户打开离线个人笔记工具",
+      "steps": [
+        {
+          "from": "SH-001",
+          "to": "E-001",
+          "action": "加载本地单文件笔记并进入打开即记或手机只读查看视图"
+        }
+      ]
+    },
+    {
+      "id": "M-001",
+      "type": "MS",
+      "deliverable": "可离线运行并支持单文件部署的个人笔记工具",
+      "depends_on": [],
+      "verifies_reqs": [
+        "R-001"
+      ],
+      "exit_criteria": "在断网环境下可打开并记录笔记，数据保存于本地单文件，手机端可只读查看。"
+    }
+  ],
+  "edges": [
+    {
+      "from": "V-001",
+      "to": "N-001",
+      "type": "expresses"
+    },
+    {
+      "from": "N-001",
+      "to": "R-001",
+      "type": "refines"
+    },
+    {
+      "from": "R-001",
+      "to": "D-001",
+      "type": "derives"
+    },
+    {
+      "from": "O-001",
+      "to": "N-001",
+      "type": "serves",
+      "how": "满足离线笔记核心需求"
+    },
+    {
+      "from": "O-002",
+      "to": "N-001",
+      "type": "serves",
+      "how": "满足离线笔记核心需求"
+    },
+    {
+      "from": "O-001",
+      "to": "D-001",
+      "type": "claims",
+      "impact": "satisfied"
+    },
+    {
+      "from": "O-002",
+      "to": "D-001",
+      "type": "claims",
+      "impact": "neutral"
+    },
+    {
+      "from": "D-001",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-001",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "neutral"
+    },
+    {
+      "from": "O-001",
+      "to": "A-001",
+      "type": "selected_as"
+    },
+    {
+      "from": "O-002",
+      "to": "A-001",
+      "type": "rejected_in",
+      "note": "本地缓存加单文件导出方案增加缓存与导出链路，数据所有权和同步复杂度更高。"
+    },
+    {
+      "from": "A-001",
+      "to": "DSN-001",
+      "type": "specifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-001",
+      "type": "justifies"
+    },
+    {
+      "from": "E-001",
+      "to": "R-001",
+      "type": "realizes"
+    },
+    {
+      "from": "M-001",
+      "to": "R-001",
+      "type": "verifies"
+    }
+  ]
+}

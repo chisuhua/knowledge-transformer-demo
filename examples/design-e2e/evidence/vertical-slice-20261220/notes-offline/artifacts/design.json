@@ -1,0 +1,47 @@
+{
+  "id": "DSN-001",
+  "type": "Design",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "ADR-SET-001",
+      "hash": "sha256:fe8b58856a30dbcd"
+    }
+  ],
+  "created_at": "1970-01-01T00:00:00Z",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:2e148e3d6df09580"
+  },
+  "adr_ref": "A-001",
+  "approach": "以本地单文件笔记核心组件统一承载打开即记、离线运行、单文件部署与手机只读查看。",
+  "decomposition": [
+    {
+      "element_id": "E-001",
+      "name": "离线笔记单文件核心组件",
+      "kind": "component",
+      "responsibility": "负责加载和保存本地单文件笔记，并在无网络条件下提供记笔记与手机只读查看能力。",
+      "rationale": "集中承载核心读写与单文件边界，可显著降低部署和数据管理复杂度。"
+    }
+  ],
+  "interfaces": [],
+  "data_flow": [],
+  "design_invariants": [
+    "核心功能不依赖网络连接",
+    "笔记数据以本地单文件为唯一权威存储",
+    "手机只读查看不修改本地单文件内容"
+  ],
+  "mitigations": [
+    {
+      "consequence": "手机端以只读查看为主，移动端编辑能力受限",
+      "how": "明确移动端只读定位，并保留桌面端完整编辑能力与本地文件同步路径。"
+    }
+  ],
+  "rejected_structures": []
+}

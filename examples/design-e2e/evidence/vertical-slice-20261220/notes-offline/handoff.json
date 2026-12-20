@@ -1,0 +1,88 @@
+{
+  "contract_version": "1.0",
+  "design_id": "D-2e148e3d",
+  "design_hash": "sha256:2e148e3d6df09580",
+  "approved_by": "human",
+  "goal": "我需要一个离线个人笔记工具：打开就能记，不联网，单文件部署，手机也能只读查看。",
+  "out_of_scope": [],
+  "elements": [
+    {
+      "id": "E-001",
+      "name": "离线笔记单文件核心组件",
+      "kind": "component",
+      "responsibility": "负责本地单文件笔记的打开、编辑、保存与只读展示。",
+      "source_reqs": [
+        "R-001"
+      ],
+      "depends_on": [],
+      "design_invariants": [
+        "核心功能不依赖网络连接",
+        "笔记数据以本地单文件为唯一权威存储",
+        "手机只读查看不修改本地单文件内容"
+      ]
+    }
+  ],
+  "interfaces": [],
+  "acceptance": [
+    {
+      "req_id": "R-001",
+      "statement": "提供离线个人笔记工具，支持打开即记、单文件部署、无网络使用及手机只读查看。",
+      "strength": "hard",
+      "criteria": [
+        "打开即可记录笔记，无需联网",
+        "可单文件部署运行",
+        "手机端可只读查看笔记"
+      ]
+    }
+  ],
+  "milestones": [
+    {
+      "id": "M-001",
+      "deliverable": "可离线运行并支持单文件部署的个人笔记工具",
+      "verifies_reqs": [
+        "R-001"
+      ],
+      "exit_criteria": "在断网环境下可打开并记录笔记，数据保存于本地单文件，手机端可只读查看。"
+    }
+  ],
+  "measurements": [
+    {
+      "req_id": "R-001",
+      "driver_id": "D-001",
+      "method": "需求验收检查与功能测试",
+      "verifiable": true,
+      "proxy": ""
+    }
+  ],
+  "adrs": [
+    {
+      "id": "A-001",
+      "status": "accepted",
+      "decision": "采用 O-001 本地单文件优先方案，以本地单文件作为核心存储与部署形态。",
+      "negative_consequences": [
+        "手机端以只读查看为主，移动端编辑能力受限"
+      ]
+    }
+  ],
+  "excluded": {
+    "as_is": "not_provided",
+    "effort": "not_provided",
+    "schedule": "not_provided",
+    "resources": "not_provided"
+  },
+  "feedback": {
+    "channel": "PLAN_FEEDBACK",
+    "required_fields": [
+      "handoff_id",
+      "design_hash",
+      "element_id",
+      "kind",
+      "evidence"
+    ],
+    "kinds": [
+      "infeasible",
+      "design_conflict",
+      "estimate_blowup"
+    ]
+  }
+}

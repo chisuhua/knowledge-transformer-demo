@@ -6,8 +6,8 @@
 并在证据目录留下可审计记录。
 
 > 本目录是**独立示例**：不修改 `compiler/kernel/**`、`compiler/domains/**`、
-> `workflow-transformer/design/**`，也不影响未立项 change
-> `design-e2e-vertical-slice`（原计划落点 `compiler/live/`）。判定与投影全部复用既有实现。
+> `workflow-transformer/design/**`。change `design-e2e-vertical-slice` 的落点已定为
+> 本目录（原 `compiler/live/` 已撤回）。判定与投影全部复用既有实现。
 
 ## 链路
 

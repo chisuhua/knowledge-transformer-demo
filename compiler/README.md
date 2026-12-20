@@ -29,7 +29,7 @@
 
 骨架已建立，**运行时已部分落地**：change `design-e2e-runtime` 落下了 `kernel/` 的运行时（台账与重放 / 错误码 / 能力探测 / 隔离哨兵 / patch 鉴权 / run 编排 / 两个后端适配层）与 `domains/design/role_read_allowlist.json`（读集 allowlist 真源），`tests/` 也从**只有守卫**变成守卫 + 运行时判据。
 
-⚠️ **仍未落地**：G1/G2 状态机（`kernel/gate_machine.py`）归 change `design-gate-machine`；真实宿主会话的一次 E2E run 归 change `design-e2e-vertical-slice`；`kernel/prompt/` 与 `domains/<domain>/prompts/` 归 change `compiler-prompt-layer`。
+⚠️ **仍未落地**：G1/G2 状态机（`kernel/gate_machine.py`）归 change `design-gate-machine`；`backend == "host-session"` 真实宿主会话 E2E 取证归另立 change + architect 开放项（roadmap **BL-19**）；`kernel/prompt/` 与 `domains/<domain>/prompts/` 已随 `compiler-prompt-layer` / `compiler-prompt-domain-rollout` 落地。真实模型 `llm-api` 端到端示例见 `examples/design-e2e/`（落点已定为该目录，原 `compiler/live/` 撤回）。
 落地的第一个 change = `design-adr012-data-ownership`（schema 增量 + 全部图补字段 + 建立 `compiler/fixtures/SHA256SUMS` 基线）。
 
 ## 真 E2E 测试（live）

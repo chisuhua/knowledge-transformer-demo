@@ -1,0 +1,50 @@
+{
+  "id": "O-002",
+  "type": "Option",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "architect",
+    "instance": "architect-1",
+    "model": "tier:diverse",
+    "prompt_hash": "sha256:f2e40fc1"
+  },
+  "inputs": [
+    {
+      "artifact_id": "IB-001",
+      "hash": "sha256:c5869473f355be07"
+    }
+  ],
+  "created_at": "1970-01-01T00:00:00Z",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:77a645ba2ca26654"
+  },
+  "instance": "B",
+  "style": "本地便携式脚本工具",
+  "decomposition": [
+    "命令行记账模块",
+    "月度汇总脚本",
+    "本地文件存储模块"
+  ],
+  "mechanisms": [
+    "通过命令行录入账目",
+    "运行脚本生成月度报表",
+    "依赖本机运行环境无需服务器"
+  ],
+  "costs": [
+    "命令行使用学习成本",
+    "脚本维护与兼容性成本"
+  ],
+  "claims": [
+    {
+      "driver_id": "D-001",
+      "impact": "neutral"
+    }
+  ],
+  "serves": [
+    {
+      "need_id": "N-001",
+      "how": "提供轻量离线记账与报表能力"
+    }
+  ]
+}

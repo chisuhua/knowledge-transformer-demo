@@ -1,0 +1,49 @@
+{
+  "id": "ADR-SET-001",
+  "type": "ADR",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DM-001",
+      "hash": "sha256:c370a846601aa05e"
+    }
+  ],
+  "created_at": "1970-01-01T00:00:00Z",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:bd2246606d68b5cc"
+  },
+  "adrs": [
+    {
+      "id": "A-001",
+      "status": "accepted",
+      "context": "需求同时要求完全离线、退出后清空、重启恢复历史、单文件部署与多用户实时协同。",
+      "relaxes": [],
+      "decision": "采用本地加密快照加会话密钥隔离：会话数据仅在受控内存与加密快照间流转，退出时销毁会话密钥，重启后恢复加密历史；单文件部署，协同通过离线可合并操作日志实现。",
+      "alternatives": [
+        {
+          "option_id": "O-002",
+          "rejected_reason": "该方案与完全离线及重启恢复历史的要求冲突"
+        }
+      ],
+      "consequences": {
+        "positive": [
+          "退出时销毁会话密钥即可清空当前会话数据",
+          "重启后可通过本地加密快照恢复历史笔记",
+          "满足完全离线与单文件部署约束"
+        ],
+        "negative": [
+          "本地加密快照仍会占用设备存储空间"
+        ],
+        "tensions_resolved": []
+      },
+      "approved_by": "human"
+    }
+  ]
+}

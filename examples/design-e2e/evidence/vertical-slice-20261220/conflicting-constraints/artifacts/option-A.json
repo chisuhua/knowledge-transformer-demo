@@ -1,0 +1,53 @@
+{
+  "id": "O-001",
+  "type": "Option",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "architect",
+    "instance": "architect-1",
+    "model": "tier:diverse",
+    "prompt_hash": "sha256:f2e40fc1"
+  },
+  "inputs": [
+    {
+      "artifact_id": "IB-001",
+      "hash": "sha256:6b8ba8de240f76fb"
+    }
+  ],
+  "created_at": "1970-01-01T00:00:00Z",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:bd2246606d68b5cc"
+  },
+  "instance": "A",
+  "style": "本地加密快照加会话密钥隔离",
+  "decomposition": [
+    "退出时清空运行时数据与会话密钥",
+    "将历史笔记写入受保护本地快照",
+    "重启时校验并恢复快照",
+    "以单文件封装部署",
+    "通过协同通道同步编辑"
+  ],
+  "mechanisms": [
+    "退出清空机制",
+    "加密快照恢复机制",
+    "单文件打包机制",
+    "实时协同同步机制"
+  ],
+  "costs": [
+    "加密与恢复逻辑复杂度",
+    "协同冲突处理成本"
+  ],
+  "claims": [
+    {
+      "driver_id": "D-001",
+      "impact": "satisfied"
+    }
+  ],
+  "serves": [
+    {
+      "need_id": "N-001",
+      "how": "以加密快照保障离线恢复"
+    }
+  ]
+}

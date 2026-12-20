@@ -1,0 +1,87 @@
+{
+  "contract_version": "1.0",
+  "design_id": "D-77a645ba",
+  "design_hash": "sha256:77a645ba2ca26654",
+  "approved_by": "human",
+  "goal": "我需要一个个人记账小工具：能离线记账、按月出报表、单机使用即可，预算有限所以希望零服务器运维成本。",
+  "out_of_scope": [],
+  "elements": [
+    {
+      "id": "E-001",
+      "name": "本地记账与报表组件",
+      "kind": "component",
+      "responsibility": "负责本地账目录入、存储、按月汇总与报表生成",
+      "source_reqs": [
+        "R-001"
+      ],
+      "depends_on": [],
+      "design_invariants": [
+        "所有记账与报表数据均在本地处理与保存",
+        "月度报表可离线生成且不依赖网络服务"
+      ]
+    }
+  ],
+  "interfaces": [],
+  "acceptance": [
+    {
+      "req_id": "R-001",
+      "statement": "个人记账工具应支持离线记账并按月生成报表，且可在单机环境运行、无需服务器运维。",
+      "strength": "hard",
+      "criteria": [
+        "离线状态下可新增和保存记账记录",
+        "可按月生成并查看报表",
+        "工具可在单机环境运行且无需服务器运维"
+      ]
+    }
+  ],
+  "milestones": [
+    {
+      "id": "M-001",
+      "deliverable": "可离线运行的个人记账桌面应用首版，包含记账与月度报表功能",
+      "verifies_reqs": [
+        "R-001"
+      ],
+      "exit_criteria": "应用可在单机离线环境完成记账并按月生成报表，安装与运行不依赖服务器"
+    }
+  ],
+  "measurements": [
+    {
+      "req_id": "R-001",
+      "driver_id": "D-001",
+      "method": "功能验收测试与部署环境检查",
+      "verifiable": true,
+      "proxy": ""
+    }
+  ],
+  "adrs": [
+    {
+      "id": "A-001",
+      "status": "accepted",
+      "decision": "采用本地单机桌面应用方案（O-001），以图形化界面满足易用性，并保持离线与零服务器运维。",
+      "negative_consequences": [
+        "需单独开发并分发桌面应用，初期实现成本高于便携式脚本工具"
+      ]
+    }
+  ],
+  "excluded": {
+    "as_is": "not_provided",
+    "effort": "not_provided",
+    "schedule": "not_provided",
+    "resources": "not_provided"
+  },
+  "feedback": {
+    "channel": "PLAN_FEEDBACK",
+    "required_fields": [
+      "handoff_id",
+      "design_hash",
+      "element_id",
+      "kind",
+      "evidence"
+    ],
+    "kinds": [
+      "infeasible",
+      "design_conflict",
+      "estimate_blowup"
+    ]
+  }
+}

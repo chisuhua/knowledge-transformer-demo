@@ -1,0 +1,50 @@
+{
+  "id": "O-002",
+  "type": "Option",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "architect",
+    "instance": "architect-1",
+    "model": "tier:diverse",
+    "prompt_hash": "sha256:f2e40fc1"
+  },
+  "inputs": [
+    {
+      "artifact_id": "IB-001",
+      "hash": "sha256:f6d9c8bf3e038787"
+    }
+  ],
+  "created_at": "1970-01-01T00:00:00Z",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:2e148e3d6df09580"
+  },
+  "instance": "B",
+  "style": "本地缓存加单文件导出方案",
+  "decomposition": [
+    "本地缓存编辑",
+    "单文件导出归档",
+    "手机只读查看页"
+  ],
+  "mechanisms": [
+    "本地缓存读写",
+    "导出为单文件",
+    "离线只读渲染"
+  ],
+  "costs": [
+    "缓存与导出文件一致性维护成本",
+    "手机查看需额外导出步骤"
+  ],
+  "claims": [
+    {
+      "driver_id": "D-001",
+      "impact": "neutral"
+    }
+  ],
+  "serves": [
+    {
+      "need_id": "N-001",
+      "how": "满足离线笔记核心需求"
+    }
+  ]
+}

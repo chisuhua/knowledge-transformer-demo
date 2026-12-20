@@ -1,0 +1,299 @@
+{
+  "version": "1.0",
+  "project": "design-example-budget-multi-option",
+  "raw_requirement": "我需要一个个人记账小工具：能离线记账、按月出报表、单机使用即可，预算有限所以希望零服务器运维成本。",
+  "goal": "我需要一个个人记账小工具：能离线记账、按月出报表、单机使用即可，预算有限所以希望零服务器运维成本。",
+  "nodes": [
+    {
+      "id": "SH-001",
+      "type": "SH",
+      "role": "单一使用者",
+      "can_express": true,
+      "is_beneficiary": true
+    },
+    {
+      "id": "V-001",
+      "type": "VOICE",
+      "text": "我需要一个个人记账小工具：能离线记账、按月出报表、单机使用即可，预算有限所以希望零服务器运维成本。",
+      "span": [
+        0,
+        49
+      ],
+      "source": "user#turn1",
+      "attributed_to": "SH-001"
+    },
+    {
+      "id": "N-001",
+      "type": "NEED",
+      "statement": "需要一个可离线使用的个人记账工具，按月生成报表，单机运行且零服务器运维成本。",
+      "inference_basis": "源自需求原文片段V-001，明确离线、月度报表、单机和预算约束。",
+      "confidence": "high",
+      "falsifier": "若用户无需离线记账、月度报表或可接受服务器运维成本，则该需求不成立。",
+      "origin": "stated",
+      "subject": "SH-001"
+    },
+    {
+      "id": "R-001",
+      "type": "REQ",
+      "statement": "个人记账工具应支持离线记账并按月生成报表，且可在单机环境运行、无需服务器运维。",
+      "kind": "functional",
+      "acceptance": [
+        "离线状态下可新增和保存记账记录",
+        "可按月生成并查看报表",
+        "工具可在单机环境运行且无需服务器运维"
+      ],
+      "strength": "hard"
+    },
+    {
+      "id": "D-001",
+      "type": "DRIVER",
+      "kind": "constraint",
+      "metric": "离线可用性与月度报表生成能力",
+      "target": "离线记账并按月生成报表，单机运行且零服务器运维成本",
+      "weight": 0.9,
+      "source_ref": "R-001",
+      "measurement": {
+        "method": "功能验收测试与部署环境检查",
+        "verifiable": true
+      }
+    },
+    {
+      "id": "O-001",
+      "type": "OPTION",
+      "instance": "A",
+      "style": "本地单机桌面应用",
+      "decomposition": [
+        "本地账目录入模块",
+        "按月报表生成模块",
+        "本地数据持久化模块"
+      ],
+      "mechanisms": [
+        "录入交易并保存到本机文件",
+        "按月份汇总收支生成报表",
+        "无需联网与服务器部署"
+      ],
+      "costs": [
+        "初期开发与本地测试成本",
+        "用户自行备份数据成本"
+      ],
+      "data_ownership": [
+        "账目数据保存在用户本机",
+        "报表文件由用户本地生成并持有"
+      ]
+    },
+    {
+      "id": "O-002",
+      "type": "OPTION",
+      "instance": "B",
+      "style": "本地便携式脚本工具",
+      "decomposition": [
+        "命令行记账模块",
+        "月度汇总脚本",
+        "本地文件存储模块"
+      ],
+      "mechanisms": [
+        "通过命令行录入账目",
+        "运行脚本生成月度报表",
+        "依赖本机运行环境无需服务器"
+      ],
+      "costs": [
+        "命令行使用学习成本",
+        "脚本维护与兼容性成本"
+      ],
+      "data_ownership": [
+        "账目数据保存在用户本机目录",
+        "报表输出文件由用户本地保管"
+      ]
+    },
+    {
+      "id": "C-001",
+      "type": "CHOICE",
+      "question": "个人记账工具采用哪种本地实现方案？",
+      "options": [
+        {
+          "option_id": "O-001",
+          "label": "本地单机桌面应用",
+          "consequence": "提供图形化离线记账与月度报表，单机运行且无需服务器运维",
+          "difference": "交互更友好，开发与测试成本相对更高"
+        },
+        {
+          "option_id": "O-002",
+          "label": "本地便携式脚本工具",
+          "consequence": "以命令行方式离线记账并生成月度报表，部署轻量且无需服务器运维",
+          "difference": "实现更轻量，但用户需要适应命令行操作"
+        }
+      ],
+      "deadline_stage": "GATE2",
+      "default_if_silent": "O-001",
+      "status": "user_chosen",
+      "chosen": "O-001",
+      "decider": "SH-001",
+      "beneficiary": "SH-001",
+      "recommendation": {
+        "option": "O-001",
+        "reason": "图形化桌面应用更符合个人记账的易用性，同时可满足离线、月度报表和零服务器运维成本要求",
+        "flip_condition": "若用户明确偏好命令行轻量工具或图形界面开发成本不可接受，则改选 O-002"
+      }
+    },
+    {
+      "id": "A-001",
+      "type": "ADR",
+      "status": "accepted",
+      "context": "个人记账小工具需离线记账、按月出报表、单机使用且预算有限，希望零服务器运维成本。",
+      "decision": "采用本地单机桌面应用方案（O-001），以图形化界面满足易用性，并保持离线与零服务器运维。",
+      "consequences": {
+        "positive": [
+          "图形化界面提升个人记账易用性",
+          "可满足离线记账、月度报表和单机使用要求",
+          "无需服务器运维，降低持续成本"
+        ],
+        "negative": [
+          "需单独开发并分发桌面应用，初期实现成本高于便携式脚本工具"
+        ],
+        "tensions_resolved": []
+      },
+      "approved_by": "human"
+    },
+    {
+      "id": "DSN-001",
+      "type": "DESIGN",
+      "adr_ref": "A-001",
+      "approach": "以本地单机桌面应用为整体架构，数据与报表逻辑在本地完成，不依赖服务器。",
+      "decomposition": [
+        {
+          "element_id": "E-001",
+          "name": "本地记账与报表组件",
+          "kind": "component",
+          "responsibility": "负责本地账目录入、存储、按月汇总与报表生成",
+          "rationale": "图形化桌面组件便于个人用户直接操作，并可在单机离线环境完成记账与月度报表，避免引入服务器依赖"
+        }
+      ],
+      "design_invariants": [
+        "所有记账与报表数据均在本地处理与保存",
+        "月度报表可离线生成且不依赖网络服务"
+      ],
+      "mitigations": [
+        {
+          "consequence": "桌面应用开发与分发成本相对较高",
+          "how": "优先采用成熟桌面UI与本地存储组件，控制首版范围并简化安装包"
+        }
+      ]
+    },
+    {
+      "id": "E-001",
+      "type": "ELEM",
+      "name": "本地记账与报表组件",
+      "kind": "component",
+      "responsibility": "负责本地账目录入、存储、按月汇总与报表生成",
+      "source_reqs": [
+        "R-001"
+      ]
+    },
+    {
+      "id": "S-001",
+      "type": "SCENARIO",
+      "trigger": "用户在本机打开应用并开始记账或请求月度报表",
+      "steps": [
+        {
+          "from": "SH-001",
+          "to": "E-001",
+          "action": "提交记账或月度报表请求"
+        }
+      ]
+    },
+    {
+      "id": "M-001",
+      "type": "MS",
+      "deliverable": "可离线运行的个人记账桌面应用首版，包含记账与月度报表功能",
+      "depends_on": [],
+      "verifies_reqs": [
+        "R-001"
+      ],
+      "exit_criteria": "应用可在单机离线环境完成记账并按月生成报表，安装与运行不依赖服务器"
+    }
+  ],
+  "edges": [
+    {
+      "from": "V-001",
+      "to": "N-001",
+      "type": "expresses"
+    },
+    {
+      "from": "N-001",
+      "to": "R-001",
+      "type": "refines"
+    },
+    {
+      "from": "R-001",
+      "to": "D-001",
+      "type": "derives"
+    },
+    {
+      "from": "O-001",
+      "to": "N-001",
+      "type": "serves",
+      "how": "满足离线记账与月度报表需求"
+    },
+    {
+      "from": "O-002",
+      "to": "N-001",
+      "type": "serves",
+      "how": "提供轻量离线记账与报表能力"
+    },
+    {
+      "from": "O-001",
+      "to": "D-001",
+      "type": "claims",
+      "impact": "satisfied"
+    },
+    {
+      "from": "O-002",
+      "to": "D-001",
+      "type": "claims",
+      "impact": "neutral"
+    },
+    {
+      "from": "D-001",
+      "to": "O-001",
+      "type": "assesses",
+      "impact": "satisfied"
+    },
+    {
+      "from": "D-001",
+      "to": "O-002",
+      "type": "assesses",
+      "impact": "neutral"
+    },
+    {
+      "from": "O-001",
+      "to": "A-001",
+      "type": "selected_as"
+    },
+    {
+      "from": "O-002",
+      "to": "A-001",
+      "type": "rejected_in",
+      "note": "本地便携式脚本工具不如图形化桌面应用符合易用性要求"
+    },
+    {
+      "from": "A-001",
+      "to": "DSN-001",
+      "type": "specifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-001",
+      "type": "justifies"
+    },
+    {
+      "from": "E-001",
+      "to": "R-001",
+      "type": "realizes"
+    },
+    {
+      "from": "M-001",
+      "to": "R-001",
+      "type": "verifies"
+    }
+  ]
+}
