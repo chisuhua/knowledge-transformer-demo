@@ -2,7 +2,7 @@
   "_meta": {
     "purpose": "角色可写字段/节点类型的声明式清单（ADR-design-011 §1：domains/ 只放数据，判定逻辑一律在域实现）",
     "source": "docs/architecture/design-e2e-patch-protocol.md §3 鉴权矩阵 + ADR-design-009 决策一 + ADR-design-012 §2",
-    "note": "本文件不含任何谓词定义；谓词真源是 docs/architecture/design-e2e-predicates.md（P1–P9）；条件化写集见 conditional_grants（偏离 D25）"
+    "note": "本文件不含任何谓词定义；谓词真源是 docs/architecture/design-e2e-predicates.md（P1–P10）；条件化写集见 conditional_grants（偏离 D25）"
   },
   "roles": {
     "specifier": {

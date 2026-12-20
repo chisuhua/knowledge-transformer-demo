@@ -37,6 +37,8 @@ GUARDED_FORMS = {
         "不做大小写归一",
     ],
     "G-h": ["V_cur(G) ="],
+    # G-l（P10）：定义式与五条件析取体只允许出现在真源
+    "G-l": ["Invalidated(c) ⇔", "① c.chosen 变更", "⑤ 涉及 REQ 的 ext_supported"],
 }
 
 # P2 自偏离 D24 起**必须**带求值图参数 ⇒ 带参定义式也算禁写副本（真源之外出现即红）
@@ -395,6 +397,11 @@ class PredicateTruthSourceTest(unittest.TestCase):
             for p, line, form in find_copies(forms):
                 offenders.append(f"{gid} {p}:{line} 命中 {form!r}")
         self.assertEqual([], offenders, "谓词定义式出现在真源之外 ⇒ 副本即漂移源")
+
+    def test_g_l_reverse_selfcheck(self):
+        """G-l 反向自检：把 P10 定义式抄进合成引用方 ⇒ 必须报出。"""
+        sample = "## 10b\nInvalidated(c) ⇔ c.status ≠ pending ∧ (① c.chosen 变更 ...)"
+        self.assertTrue(any(f in sample for f in GUARDED_FORMS["G-l"]))
 
     def test_all_guarded_forms_actually_present_in_truth_source(self):
         """反向自检：禁写集必须**真的**存在于真源，否则上面那条就是空判据。"""

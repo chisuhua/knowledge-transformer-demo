@@ -595,17 +595,82 @@ def validate_structure(path):
     return rep
 
 
-def validate_stage(stage, path):
+def _load_events_arg(events):
+    if events is None:
+        return None
+    if isinstance(events, (str, os.PathLike)):
+        import pathlib
+        rows = []
+        text = pathlib.Path(events).read_text(encoding="utf-8")
+        for line in text.splitlines():
+            if line.strip():
+                rows.append(json.loads(line))
+        return rows
+    return list(events)
+
+
+def validate_stage(stage, path, events=None, g2_rev=None):
     """按阶段的**激活子集**跑不变量（真源 = `design-e2e-predicates.md` P5.1）。
 
-    ⚠️ 目前只实现 **`G2`**：整条关闭 I2 / I3 / I7 / I11，部分关闭 I1 / I4 / I8。
-    其余阶段（S1…S7 / G1）的激活表尚未落成 ⇒ **显式报错**，不静默退化成全量
-    （静默回退会让「只跑子集」的调用方拿到一个看似通过、实际更严的结果）。
+    支持 **`G1`** 与 **`G2`**；其余阶段显式报错，不静默退化成全量。
+    `events` / `g2_rev` 为新增可选参数：不传时 G2 行为与旧版逐字节一致。
     """
-    if stage != "G2":
-        raise ValueError(f"validate_stage: 阶段 {stage!r} 的激活表尚未实现（当前只有 'G2'）")
-    return _run(path, stage=stage)
+    if stage not in ("G1", "G2"):
+        raise ValueError(
+            f"validate_stage: 阶段 {stage!r} 不在本 change 支持范围（仅 'G1'/'G2'）")
+    rows = _load_events_arg(events)
+    if stage == "G1":
+        import gate_predicates
+        with open(path, encoding="utf-8") as f:
+            g = json.load(f)
+        result = gate_predicates.evaluate_g1(g, events=rows)
+        rep = Report()
+        for item in result.items:
+            if item.result == "fail":
+                rep.fail(item.invariant, f"{item.code}: {item.reason}",
+                         target=item.invariant, code=item.code)
+            elif item.result == "skipped":
+                rep.warn(item.invariant, f"{item.code}: {item.reason}",
+                         target=item.invariant, code=item.code)
+            else:
+                rep.ok(item.invariant, item.reason or "ok")
+        rep.activation_subset = [i.to_dict()
+                                 for i in gate_predicates.activation_subset("G1", g, rows)]
+        return rep
+    rep = _run(path, stage="G2")
+    if rows is not None:
+        import gate_predicates
+        with open(path, encoding="utf-8") as f:
+            g = json.load(f)
+        result = gate_predicates.evaluate_g2(g, events=rows)
+        for item in result.items:
+            if item.result == "fail":
+                rep.fail(item.invariant, f"{item.code}: {item.reason}",
+                         target=item.invariant, code=item.code)
+        rep.activation_subset = [i.to_dict()
+                                 for i in gate_predicates.activation_subset("G2", g, rows)]
+    return rep
 
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    stage = None
+    events = None
+    g2_rev = None
+    positional = []
+    it = iter(argv)
+    for arg in it:
+        if arg == "--stage":
+            stage = next(it)
+        elif arg == "--events":
+            events = next(it)
+        elif arg == "--g2-rev":
+            g2_rev = int(next(it))
+        else:
+            positional.append(arg)
+    target = positional[0] if positional else os.path.join(HERE, "sample", "graph.json")
+    rep = validate_stage(stage, target, events=events, g2_rev=g2_rev) if stage else validate(target)
+    return 1 if render(rep, target) else 0
 
 
 def render(rep, path):
@@ -620,5 +685,4 @@ def render(rep, path):
 
 
 if __name__ == "__main__":
-    target = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "sample", "graph.json")
-    sys.exit(1 if render(validate(target), target) else 0)
+    sys.exit(main())

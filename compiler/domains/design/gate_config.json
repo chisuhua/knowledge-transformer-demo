@@ -1,0 +1,21 @@
+{
+  "thresholds": {
+    "max_rejections_per_g1_cycle": 2,
+    "max_consecutive_unconfirmed": 2,
+    "max_reqs": 30,
+    "max_derivation_ratio": 3
+  },
+  "edge_direction": {
+    "expresses": "VOICE->NEED",
+    "refines": "NEED->REQ",
+    "derives": "REQ->DRIVER|ASSUME->DRIVER",
+    "conditions": "ASSUME->REQ|ASSUME->DRIVER",
+    "claims": "OPTION->DRIVER",
+    "serves": "OPTION->NEED",
+    "assesses": "DRIVER->OPTION",
+    "selected_as": "OPTION->ADR",
+    "rejected_in": "OPTION->ADR",
+    "relaxes": "ADR->REQ"
+  },
+  "upstream1_edges": ["expresses", "refines", "derives", "conditions", "claims", "serves", "assesses"]
+}

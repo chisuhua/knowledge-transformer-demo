@@ -23,7 +23,7 @@
 2. **`domains/**` 只放数据**：不得存在任何 `.py`。
 3. **数据驱动逃逸口封堵**：`compiler/` 读 `domains/**` 的数据**只允许用于配置注入**（allowlist、受保护字段、阈值透传给域实现的 CLI 参数）；**不得据其返回不变量/门禁判定结果**。允许「读 `domains/**` 并输出判定/抛违规」的模块**必须**逐路径列入白名单：**`compiler/kernel/patch_auth.py`** 与 **`compiler/kernel/gate_machine.py`**（新增须改 ADR-011）。**窄例外（`ADR-compiler-001`，2026-12-16 用户批准）**：`compiler/kernel/prompt/` 对 `domains/<domain>/prompts/manifest.json` 的装载期 schema / 哈希 / 路径完整性校验属配置注入的装载校验，不产出域不变量或门禁判定（校验失败为配置错误，fail-closed 拒载）。
 4. **判定实体在域实现**：I0–I14 / `validate_stage` 与 P1/P2/P3/P5 fail-closed 全部在 `workflow-transformer/design/`；`compiler/` 只调用。
-5. **不复制谓词**：`docs/architecture/design-e2e-predicates.md` 是**全部机判谓词的唯一真源**（P1–P9）。`compiler/**` 里的任何代码**不得**复制谓词定义；`domains/design/` 里也**不得**存谓词的第二份表达。
+5. **不复制谓词**：`docs/architecture/design-e2e-predicates.md` 是**全部机判谓词的唯一真源**（P1–P10）。`compiler/**` 里的任何代码**不得**复制谓词定义；`domains/design/` 里也**不得**存谓词的第二份表达。
 
 ## 本目录当前状态（2026-12-15）
 

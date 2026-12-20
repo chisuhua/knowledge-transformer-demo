@@ -22,6 +22,9 @@ EVENT_CAPABILITY_PROBE = "capability_probe"
 EVENT_ISOLATION_CANARY = "isolation_canary"
 EVENT_PATCH_APPLIED = "patch_applied"
 EVENT_CONTEXT_RENDERED = "context_rendered"
+EVENT_GATE_DECISION = "gate_decision"
+EVENT_STALE_CLEARED = "stale_cleared"
+EVENT_STATUS_SET = "status_set"
 
 #: 台账允许的事件名（形状归 patch 协议 §4）
 EVENT_NAMES = (
@@ -32,6 +35,9 @@ EVENT_NAMES = (
     EVENT_ISOLATION_CANARY,
     EVENT_PATCH_APPLIED,
     EVENT_CONTEXT_RENDERED,
+    EVENT_GATE_DECISION,
+    EVENT_STALE_CLEARED,
+    EVENT_STATUS_SET,
 )
 
 

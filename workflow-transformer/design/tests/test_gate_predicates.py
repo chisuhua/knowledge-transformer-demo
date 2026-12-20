@@ -1,0 +1,442 @@
+"""域侧闸门谓词与判定器（P1–P10 / G1 / G2 / I12 / I13 / I14 / skipped）。"""
+import copy
+import pathlib
+import sys
+import unittest
+
+DESIGN = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(DESIGN))
+
+import gate_predicates as gp  # noqa: E402
+import snapshot  # noqa: E402
+
+
+def _node(nid, ntype, **kw):
+    return {"id": nid, "type": ntype, **kw}
+
+
+def _g2_graph():
+    return {
+        "nodes": [
+            _node("O-001", "OPTION", decomposition=["a"], mechanisms=["m"], data_ownership=["d1"]),
+            _node("O-002", "OPTION", decomposition=["b"], mechanisms=["m"], data_ownership=["d1"]),
+            _node("D-001", "DRIVER", kind="quality"),
+            _node("C-001", "CHOICE", deadline_stage="GATE2", status="user_chosen",
+                  chosen="O-001", recommendation={"option": "O-001"},
+                  info_snapshot_hash="sha256:s1",
+                  options=[{"option_id": "O-001"}, {"option_id": "O-002"}]),
+        ],
+        "edges": [
+            {"from": "D-001", "to": "O-001", "type": "assesses", "impact": "satisfied", "note": "ok"},
+            {"from": "D-001", "to": "O-002", "type": "assesses", "impact": "satisfied", "note": "ok"},
+        ],
+    }
+
+
+def _g1_graph(req_count=1, need_count=1, low_confidence=False):
+    nodes = [_node("V-001", "VOICE", text="分钟", span=[0, 2], attributed_to="SH-001"),
+             _node("SH-001", "SH", role="user")]
+    for i in range(1, need_count + 1):
+        nodes.append(_node(f"N-{i:03d}", "NEED", statement="s", inference_basis="b",
+                           falsifier="f", confidence="low" if low_confidence else "high",
+                           origin="stated", subject="SH-001"))
+    for i in range(1, req_count + 1):
+        nodes.append(_node(f"R-{i:03d}", "REQ", statement="s", kind="functional",
+                           acceptance=["a"], strength="soft"))
+    nodes.append(_node("O-001", "OPTION", decomposition=["a"], mechanisms=["m"], data_ownership=["d"]))
+    nodes.append(_node("C-001", "CHOICE", deadline_stage="GATE1", status="user_chosen",
+                       chosen="a", options=[{"option_id": "a"}, {"option_id": "b"}]))
+    edges = [{"from": "V-001", "to": "N-001", "type": "expresses"}]
+    for i in range(1, req_count + 1):
+        edges.append({"from": "N-001", "to": f"R-{i:03d}", "type": "refines"})
+    return {"raw_requirement": "分钟", "nodes": nodes, "edges": edges}
+
+
+class PredicatePrimitivesTest(unittest.TestCase):
+    def test_p1_disclose(self):
+        g = {"nodes": [_node("C-001", "CHOICE", status="user_chosen", chosen="a", options=[
+            {"option_id": "a", "impact": [{"req_id": "R-001", "effect": "undermine"}]}])], "edges": []}
+        self.assertEqual(gp.E_disclose(g), {("C-001", "a", "R-001", "undermine")})
+
+    def test_p2_vs_p2c_after_rejected_in(self):
+        g = {"nodes": [_node("O-001", "OPTION"), _node("D-001", "DRIVER", kind="constraint")],
+             "edges": [{"from": "D-001", "to": "O-001", "type": "assesses", "impact": "violated"}]}
+        self.assertEqual(gp.E_unselect(g), {("O-001", "D-001")})
+        self.assertEqual(gp.V_cur(g), {"O-001"})
+        g2 = copy.deepcopy(g)
+        g2["nodes"].append(_node("A-001", "ADR"))
+        g2["edges"].append({"from": "O-001", "to": "A-001", "type": "rejected_in"})
+        self.assertEqual(gp.E_unselect(g2), set())
+        self.assertEqual(gp.V_cur(g2), {"O-001"})
+
+    def test_p4_basis_whitelist(self):
+        self.assertTrue(gp.basis_allowed("hard", "user_chosen", False))
+        self.assertFalse(gp.basis_allowed("hard", "self_approved", False))
+        self.assertTrue(gp.basis_allowed("soft", "self_approved", False))
+        self.assertFalse(gp.basis_allowed("soft", "silent_default", False))
+        self.assertFalse(gp.basis_allowed("soft", "user_chosen", True))
+
+    def test_p9_normalization_boundaries(self):
+        base = {"mechanisms": ["m"], "data_ownership": ["d"]}
+        self.assertFalse(gp.structural_difference(
+            dict(base, decomposition=["a", "b"]), dict(base, decomposition=["b", "a"])))
+        self.assertFalse(gp.structural_difference(
+            dict(base, decomposition=["a", "a"]), dict(base, decomposition=["a"])))
+        self.assertTrue(gp.structural_difference(
+            dict(base, decomposition=["A"]), dict(base, decomposition=["a"])))
+        self.assertTrue(gp.structural_difference(
+            dict(base, decomposition=["a "]), dict(base, decomposition=["a"])))
+
+    def test_p10_invalidated_conditions(self):
+        ev_old = {"disclosed": [{"choice": "C-001", "chosen_option_id": "a", "req": "R-001",
+                                 "effect": "undermine", "verdict": "hard_disclose",
+                                 "ext_supported": False, "req_strength": "hard",
+                                 "label": "L", "difference": "D", "consequence": "C"}],
+                  "kernel_writes": [{"node": "C-001", "field": "chosen", "value": "a"}]}
+        c = {"id": "C-001", "type": "CHOICE", "status": "user_chosen", "chosen": "a",
+             "options": [{"option_id": "a", "label": "L", "difference": "D", "consequence": "C",
+                          "impact": [{"req_id": "R-001", "effect": "undermine"}]}]}
+        g = {"nodes": [c, _node("R-001", "REQ", strength="hard")], "edges": []}
+        self.assertFalse(gp.invalidated(c, ev_old, g))
+        self.assertTrue(gp.invalidated(dict(c, chosen="b"), ev_old, g))
+        self.assertTrue(gp.invalidated(dict(c, status="pending"), ev_old, g))
+        g_soft = copy.deepcopy(g)
+        g_soft["nodes"][1]["strength"] = "soft"
+        self.assertTrue(gp.invalidated(c, ev_old, g_soft))
+
+
+class G1Test(unittest.TestCase):
+    def test_g1_pass(self):
+        self.assertTrue(gp.evaluate_g1(_g1_graph()).ok)
+
+    def test_g1_req_boundary_30_pass_31_fail(self):
+        self.assertTrue(gp.evaluate_g1(_g1_graph(req_count=30, need_count=10)).ok)
+        r = gp.evaluate_g1(_g1_graph(req_count=31, need_count=10))
+        self.assertFalse(r.ok)
+        self.assertTrue(any(i.code == "G1_REQ_LIMIT" for i in r.items))
+
+    def test_g1_derivation_ratio(self):
+        r = gp.evaluate_g1(_g1_graph(req_count=4, need_count=1))
+        self.assertFalse(r.ok)
+        self.assertTrue(any(i.code == "G1_DERIVATION_RATIO" for i in r.items))
+
+    def test_g1_must_ask_gap(self):
+        r = gp.evaluate_g1(_g1_graph(low_confidence=True), spec_must_ask=[])
+        self.assertFalse(r.ok)
+        self.assertTrue(any(i.code == "G1_LOW_CONFIDENCE_MUST_ASK" for i in r.items))
+
+    def test_g1_empty_truth_blocks(self):
+        r = gp.evaluate_g1({"nodes": [], "edges": []})
+        self.assertFalse(r.ok)
+        self.assertTrue(any(i.code == "G1_EMPTY_TRUTH" for i in r.items))
+
+    def test_g1_voice_span_fabricated(self):
+        g = _g1_graph()
+        g["raw_requirement"] = "xx分钟"
+        r = gp.evaluate_g1(g)
+        self.assertTrue(any(i.code == "G1_VOICE_SPAN" for i in r.items))
+
+    def test_g1_stale_blocks(self):
+        g = _g1_graph()
+        evs = [{"event": "patch_applied", "payload": {"ops": [
+            {"op": "set_field", "node": "N-001", "field": "statement", "value": "s2"}]}}]
+        r = gp.evaluate_g1(g, events=evs)
+        self.assertTrue(any(i.code == "G1_STALE" for i in r.items))
+
+
+class G2Test(unittest.TestCase):
+    def test_g2_minimal_positive_passes(self):
+        self.assertTrue(gp.evaluate_g2(_g2_graph()).ok)
+
+    def test_g2_no_driver(self):
+        g = _g2_graph()
+        g["nodes"] = [n for n in g["nodes"] if n["type"] != "DRIVER"]
+        g["edges"] = []
+        r = gp.evaluate_g2(g)
+        self.assertTrue(any(i.code == "G2_COND2_NO_DRIVER" for i in r.items))
+
+    def test_g2_structural_difference_fail(self):
+        g = _g2_graph()
+        g["nodes"][1] = dict(g["nodes"][0], id="O-002")
+        r = gp.evaluate_g2(g)
+        self.assertTrue(any(i.code == "G2_COND1_STRUCTURAL_DIFF" for i in r.items))
+
+    def test_g2_tension_disposition_empty(self):
+        g = _g2_graph()
+        g["nodes"].append(_node("T-001", "TENSION", disposition=" "))
+        r = gp.evaluate_g2(g)
+        self.assertTrue(any(i.code == "G2_COND3_TENSION_DISPOSITION" for i in r.items))
+
+    def test_g2_chosen_not_hit_option(self):
+        g = _g2_graph()
+        g["nodes"][3]["chosen"] = "a"
+        r = gp.evaluate_g2(g)
+        self.assertTrue(any(i.code == "G2_COND5_CHOSEN" for i in r.items))
+
+    def test_g2_condition4_priority_even_with_confirmation(self):
+        g = _g2_graph()
+        g["nodes"][2]["kind"] = "constraint"
+        g["nodes"][3]["chosen"] = "O-002"
+        g["edges"][1]["impact"] = "violated"
+        r = gp.evaluate_g2(g)
+        self.assertTrue(any(i.code == "G2_COND4_VIOLATED" for i in r.items))
+
+    def test_activation_subset_not_wired_marker(self):
+        act = gp.activation_subset("G1", _g2_graph())
+        s7 = [i for i in act if i.invariant in ("I13", "I14") and i.stage == "S7"]
+        self.assertTrue(s7)
+        self.assertTrue(all(i.result == "not_wired" for i in s7))
+
+
+class I12Test(unittest.TestCase):
+    def test_i12_pass(self):
+        self.assertTrue(gp.evaluate_i12(_g2_graph()).ok)
+
+    def test_i12_chosen_violated_after_rejected_in(self):
+        g = _g2_graph()
+        g["nodes"][2]["kind"] = "constraint"
+        g["nodes"][3]["chosen"] = "O-002"
+        g["edges"][1]["impact"] = "violated"
+        r = gp.evaluate_i12(g)
+        self.assertTrue(any(i.code == "I12_CHOSEN_VIOLATED" for i in r.items))
+        g2 = copy.deepcopy(g)
+        g2["nodes"].append(_node("A-001", "ADR"))
+        g2["edges"].append({"from": "O-002", "to": "A-001", "type": "rejected_in"})
+        r2 = gp.evaluate_i12(g2)
+        self.assertTrue(any(i.code == "I12_CHOSEN_VIOLATED" for i in r2.items))
+
+
+def _i13_setup(basis="self_approved", status="defaulted", ext=False, snap="sha256:s1"):
+    c = _node("C-001", "CHOICE", status=status, chosen="a", info_snapshot_hash=snap,
+              options=[{"option_id": "a", "impact": [{"req_id": "R-001", "effect": "undermine"}]}])
+    g = {"nodes": [c, _node("R-001", "REQ", strength="soft"), _node("A-001", "ADR")],
+         "edges": [{"from": "A-001", "to": "R-001", "type": "relaxes"}]}
+    ev = {"event": "gate_decision", "gate": "G2", "rev": 1, "snapshot_hash": snap,
+          "disclosed": [{"choice": "C-001", "chosen_option_id": "a", "req": "R-001", "effect": "undermine"}],
+          "confirmed_conflicts": [{"choice": "C-001", "chosen_option_id": "a", "req": "R-001",
+                                   "effect": "undermine", "basis": basis, "ext_supported": ext}]}
+    return g, [ev]
+
+
+class I13Test(unittest.TestCase):
+    def test_i13_soft_req_self_approved_passes(self):
+        g, ev = _i13_setup()
+        self.assertTrue(gp.evaluate_i13(g, ev).ok)
+
+    def test_i13_no_events_skipped(self):
+        g, _ = _i13_setup()
+        r = gp.evaluate_i13(g, None)
+        self.assertEqual(r.status, "skipped")
+        self.assertEqual(r.reason_code, "no_events_ledger")
+
+    def test_i13_relax_confirmation_missing(self):
+        g, _ = _i13_setup()
+        r = gp.evaluate_i13(g, [])
+        self.assertFalse(r.ok)
+        self.assertTrue(any(i.code == "RELAX_CONFIRMATION_MISSING" for i in r.items))
+
+    def test_i13_fingerprint_mismatch(self):
+        g, ev = _i13_setup()
+        ev[0]["confirmed_conflicts"][0]["req"] = "R-999"
+        r = gp.evaluate_i13(g, ev)
+        self.assertTrue(any(i.code == "RELAX_CONFIRMATION_MISSING" for i in r.items))
+
+    def test_i13_basis_status_conflict(self):
+        g, ev = _i13_setup(status="user_chosen")
+        r = gp.evaluate_i13(g, ev)
+        self.assertTrue(any(i.code == "I13_BASIS_STATUS_CONFLICT" for i in r.items))
+
+    def test_i13_ext_mismatch(self):
+        g, ev = _i13_setup()
+        ev[0]["confirmed_conflicts"][0]["ext_supported"] = True
+        r = gp.evaluate_i13(g, ev)
+        self.assertTrue(any(i.code == "I13_EXT_MISMATCH" for i in r.items))
+
+    def test_i13_invalid_event(self):
+        g, ev = _i13_setup()
+        g["nodes"][0]["info_snapshot_hash"] = "sha256:other"
+        r = gp.evaluate_i13(g, ev)
+        self.assertTrue(any(i.code == "I13_NO_VALID_EVENT" for i in r.items))
+
+
+def _snapshot_fixture(extra_event_kwargs=None, drop_disclosed=False, wrong_covers=False):
+    g = {"nodes": [
+        _node("C-001", "CHOICE", status="user_chosen", chosen="a",
+              info_snapshot_hash="sha256:s1",
+              options=[{"option_id": "a", "impact": [{"req_id": "R-001", "effect": "undermine"}],
+                        "label": "L", "difference": "D", "consequence": "C"}]),
+        _node("R-001", "REQ", strength="hard"),
+    ], "edges": []}
+    ops = [{"op": "add_node", "node": n} for n in g["nodes"]]
+    rows = [{"event": "patch_applied", "payload": {"ops": ops}}]
+    state = snapshot.reconstruct_at(rows, seq=1)
+    g_snap = {"nodes": list(state["nodes"].values()), "edges": state["edges"]}
+    disclosed = [] if drop_disclosed else [{"choice": "C-001", "chosen_option_id": "a",
+                                            "req": "R-001", "effect": "undermine"}]
+    covers = ["C-999"] if wrong_covers else ["C-001"]
+    ev = {"event": "gate_decision", "gate": "G2", "rev": 1,
+          "snapshot_hash": "sha256:s1", "graph_hash": snapshot.graph_hash(g_snap),
+          "covers": covers, "disclosed": disclosed,
+          "confirmed_conflicts": [], "unselectable": [],
+          "expected_hash": gp.expected_hash(g_snap)}
+    if extra_event_kwargs:
+        ev.update(extra_event_kwargs)
+    return g, rows + [ev]
+
+
+class I14Test(unittest.TestCase):
+    def test_i14_pass(self):
+        g, ev = _snapshot_fixture()
+        self.assertTrue(gp.evaluate_i14(g, ev).ok)
+
+    def test_i14_bidirectional_mismatch_fails(self):
+        g, ev = _snapshot_fixture(drop_disclosed=True)
+        r = gp.evaluate_i14(g, ev)
+        self.assertTrue(any(i.code == "I14_DISCLOSURE_MISMATCH" for i in r.items))
+
+    def test_i14_covers_binding_mismatch_fails(self):
+        g, ev = _snapshot_fixture(wrong_covers=True)
+        r = gp.evaluate_i14(g, ev)
+        self.assertTrue(any(i.code == "I14_COVERS_MISMATCH" for i in r.items))
+
+    def test_i14_empty_events_skipped(self):
+        g, _ = _snapshot_fixture()
+        r = gp.evaluate_i14(g, None)
+        self.assertEqual(r.status, "skipped")
+        self.assertEqual(r.reason_code, "no_events_ledger")
+
+
+class SkippedAndReadinessTest(unittest.TestCase):
+    def test_release_readiness_blocks_on_skipped(self):
+        d = gp.release_readiness([gp.EvalItem("I13", "skipped", "S7", "no_events_ledger")])
+        self.assertFalse(d["releasable"])
+        self.assertEqual(d["consumer"], "design-s7-release-gate")
+
+    def test_not_wired_is_not_releasable(self):
+        d = gp.release_readiness([gp.EvalItem("I14", "not_wired", "S7", "s7_not_wired")])
+        self.assertFalse(d["releasable"])
+
+    def test_pass_is_releasable(self):
+        d = gp.release_readiness([gp.EvalItem("G2", "pass", "G2", "ok")])
+        self.assertTrue(d["releasable"])
+
+    def test_skipped_payload_shape(self):
+        p = gp.skipped_payload("no_events_ledger", "G2")
+        self.assertEqual(p, {"result": "skipped", "reason_code": "no_events_ledger", "scope": "G2"})
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class AcceptanceCoverageTest(unittest.TestCase):
+    def test_a11_need_fields_and_req_acceptance_and_assume(self):
+        g = _g1_graph()
+        for n in g["nodes"]:
+            if n["type"] == "NEED":
+                n["falsifier"] = " "
+        r = gp.evaluate_g1(g)
+        self.assertTrue(any(i.code == "G1_NEED_FIELDS" for i in r.items))
+
+        g = _g1_graph()
+        for n in g["nodes"]:
+            if n["type"] == "REQ":
+                n["acceptance"] = [" "]
+        r = gp.evaluate_g1(g)
+        self.assertTrue(any(i.code == "G1_REQ_ACCEPTANCE" for i in r.items))
+
+        g = _g1_graph()
+        g["nodes"].append(_node("A-001", "ASSUME", basis="", risk=""))
+        r = gp.evaluate_g1(g)
+        self.assertTrue(any(i.code == "G1_ASSUME_BASIS" for i in r.items))
+
+    def test_a11_gate1_choice_pending(self):
+        g = _g1_graph()
+        for n in g["nodes"]:
+            if n["type"] == "CHOICE":
+                n["status"] = "pending"
+        r = gp.evaluate_g1(g)
+        self.assertTrue(any(i.code == "G1_CHOICE_PENDING" for i in r.items))
+
+    def test_a12_missing_deadline_stage_blocks(self):
+        g = _g1_graph()
+        for n in g["nodes"]:
+            if n["type"] == "CHOICE":
+                n.pop("deadline_stage", None)
+        r = gp.evaluate_g1(g)
+        self.assertTrue(any(i.code == "G1_CHOICE_NO_DEADLINE" for i in r.items))
+
+    def _cond6_graph(self, *, ext=False, info_hash="sha256:s1"):
+        c = _node("C-001", "CHOICE", deadline_stage="GATE2", status="user_chosen", chosen="O-001",
+                  recommendation={"option": "O-001"}, info_snapshot_hash=info_hash,
+                  options=[{"option_id": "O-001", "impact": [{"req_id": "R-001", "effect": "undermine"}]},
+                           {"option_id": "O-002"}])
+        nodes = [c,
+                 _node("O-001", "OPTION", decomposition=["a"], mechanisms=["m"], data_ownership=["d"]),
+                 _node("O-002", "OPTION", decomposition=["b"], mechanisms=["m"], data_ownership=["d"]),
+                 _node("D-001", "DRIVER", kind="quality"),
+                 _node("R-001", "REQ", strength="hard")]
+        edges = [{"from": "D-001", "to": "O-001", "type": "assesses", "impact": "satisfied", "note": "ok"},
+                 {"from": "D-001", "to": "O-002", "type": "assesses", "impact": "satisfied", "note": "ok"}]
+        if ext:
+            nodes += [_node("E-001", "EXT", citation="law")]
+            edges += [{"from": "E-001", "to": "D-001", "type": "obligates"},
+                      {"from": "R-001", "to": "D-001", "type": "derives"}]
+        return {"nodes": nodes, "edges": edges}
+
+    def _ev(self, conflicts):
+        return [{"event": "gate_decision", "gate": "G2", "rev": 1, "snapshot_hash": "sha256:s1",
+                 "covers": ["C-001"], "disclosed": [], "unselectable": [], "expected_hash": "x",
+                 "confirmed_conflicts": conflicts}]
+
+    def test_a4_condition6_missing_record(self):
+        g = self._cond6_graph()
+        r = gp.evaluate_g2(g, events=self._ev([]))
+        self.assertTrue(any(i.code == "G2_COND6_C" for i in r.items))
+
+    def test_a4_condition6_silent_default_and_self_approved_hard(self):
+        g = self._cond6_graph()
+        for basis in ("silent_default", "self_approved"):
+            ev = self._ev([{"choice": "C-001", "chosen_option_id": "O-001", "req": "R-001",
+                            "effect": "undermine", "basis": basis}])
+            r = gp.evaluate_g2(g, events=ev)
+            self.assertTrue(any(i.code == "G2_COND6_C" for i in r.items))
+
+    def test_a4_condition6_ext_supported(self):
+        g = self._cond6_graph(ext=True)
+        ev = self._ev([{"choice": "C-001", "chosen_option_id": "O-001", "req": "R-001",
+                        "effect": "undermine", "basis": "user_chosen"}])
+        r = gp.evaluate_g2(g, events=ev)
+        self.assertTrue(any(i.code == "G2_COND6_D" for i in r.items))
+
+    def test_a4_condition6_no_disclosure_list_degrade(self):
+        g = self._cond6_graph(info_hash="")
+        r = gp.evaluate_g2(g, events=self._ev([]))
+        self.assertTrue(any(i.code == "G2_COND6_B" for i in r.items))
+
+    def test_ac7_basis_table(self):
+        self.assertTrue(gp.basis_allowed("hard", "user_chosen", False))
+        self.assertFalse(gp.basis_allowed("hard", "self_approved", False))
+        self.assertTrue(gp.basis_allowed("soft", "user_chosen", False))
+        self.assertTrue(gp.basis_allowed("soft", "self_approved", False))
+        self.assertFalse(gp.basis_allowed("soft", "user_chosen", True))
+        self.assertFalse(gp.basis_allowed("hard", "silent_default", False))
+
+    def test_a19_p10_text_and_ext_change(self):
+        ev_old = {"disclosed": [{"choice": "C-001", "chosen_option_id": "a", "req": "R-001",
+                                 "effect": "undermine", "verdict": "hard_disclose",
+                                 "ext_supported": False, "req_strength": "hard",
+                                 "label": "L", "difference": "D", "consequence": "C"}],
+                  "kernel_writes": [{"node": "C-001", "field": "chosen", "value": "a"}]}
+        c = {"id": "C-001", "type": "CHOICE", "status": "user_chosen", "chosen": "a",
+             "options": [{"option_id": "a", "label": "L", "difference": "D2", "consequence": "C",
+                          "impact": [{"req_id": "R-001", "effect": "undermine"}]}]}
+        g = {"nodes": [c, {"id": "R-001", "type": "REQ", "strength": "hard"}], "edges": []}
+        self.assertTrue(gp.invalidated(c, ev_old, g))  # text change
+        g2 = copy.deepcopy(g)
+        g2["nodes"][0]["options"][0]["difference"] = "D"
+        g2["nodes"] += [{"id": "E-001", "type": "EXT", "citation": "x"},
+                        {"id": "D-001", "type": "DRIVER"}]
+        g2["edges"] += [{"from": "E-001", "to": "D-001", "type": "obligates"},
+                        {"from": "R-001", "to": "D-001", "type": "derives"}]
+        self.assertTrue(gp.invalidated(g2["nodes"][0], ev_old, g2))  # ext change
