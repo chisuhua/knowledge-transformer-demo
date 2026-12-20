@@ -1,0 +1,48 @@
+{
+  "id": "DM-001",
+  "type": "DecisionMatrix",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "evaluator",
+    "instance": "evaluator-1",
+    "model": "tier:strong",
+    "prompt_hash": "sha256:27f6343f"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DS-001",
+      "hash": "sha256:840925468e545e4c"
+    },
+    {
+      "artifact_id": "O-001",
+      "hash": "sha256:7f63965deacad36d"
+    },
+    {
+      "artifact_id": "O-002",
+      "hash": "sha256:c3e90e9444422844"
+    }
+  ],
+  "created_at": "1970-01-01T00:00:00Z",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:2e148e3d6df09580"
+  },
+  "matrix": {
+    "O-001": {
+      "D-001": "satisfied"
+    },
+    "O-002": {
+      "D-001": "neutral"
+    }
+  },
+  "self_perception_gap": [],
+  "deal_breakers": [],
+  "recommendation": {
+    "option": "O-001",
+    "reason": "更直接满足单文件部署、无网络使用与手机只读查看的核心要求，数据所有权简单明确。",
+    "top3_regrets": [
+      "实现手机只读视图适配成本",
+      "单文件数据同步需导出导入"
+    ]
+  }
+}

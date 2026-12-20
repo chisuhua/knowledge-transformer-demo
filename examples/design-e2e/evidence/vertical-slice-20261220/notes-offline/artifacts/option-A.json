@@ -1,0 +1,50 @@
+{
+  "id": "O-001",
+  "type": "Option",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "architect",
+    "instance": "architect-1",
+    "model": "tier:diverse",
+    "prompt_hash": "sha256:f2e40fc1"
+  },
+  "inputs": [
+    {
+      "artifact_id": "IB-001",
+      "hash": "sha256:f6d9c8bf3e038787"
+    }
+  ],
+  "created_at": "1970-01-01T00:00:00Z",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:2e148e3d6df09580"
+  },
+  "instance": "A",
+  "style": "本地单文件优先方案",
+  "decomposition": [
+    "单文件本地存储",
+    "离线编辑入口",
+    "手机只读导出视图"
+  ],
+  "mechanisms": [
+    "浏览器本地存储",
+    "单文件打包部署",
+    "无网络资源依赖"
+  ],
+  "costs": [
+    "实现手机只读视图适配成本",
+    "单文件数据同步需导出导入"
+  ],
+  "claims": [
+    {
+      "driver_id": "D-001",
+      "impact": "satisfied"
+    }
+  ],
+  "serves": [
+    {
+      "need_id": "N-001",
+      "how": "满足离线笔记核心需求"
+    }
+  ]
+}

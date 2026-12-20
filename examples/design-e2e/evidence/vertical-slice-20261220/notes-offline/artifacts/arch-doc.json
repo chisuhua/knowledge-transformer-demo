@@ -1,0 +1,58 @@
+{
+  "id": "ARCH-001",
+  "type": "ArchDoc",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DSN-001",
+      "hash": "sha256:5de13347a98e8d0b"
+    }
+  ],
+  "created_at": "1970-01-01T00:00:00Z",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:2e148e3d6df09580"
+  },
+  "views": [
+    "context",
+    "container",
+    "component",
+    "deployment"
+  ],
+  "elements": [
+    {
+      "id": "E-001",
+      "name": "离线笔记单文件核心组件",
+      "kind": "component",
+      "responsibility": "负责本地单文件笔记的打开、编辑、保存与只读展示。",
+      "source_reqs": [
+        "R-001"
+      ],
+      "justified_by": [
+        "DSN-001"
+      ]
+    }
+  ],
+  "interfaces": [],
+  "scenarios": [
+    {
+      "id": "S-001",
+      "trigger": "用户打开离线个人笔记工具",
+      "steps": [
+        {
+          "from": "SH-001",
+          "to": "E-001",
+          "action": "加载本地单文件笔记并进入打开即记或手机只读查看视图"
+        }
+      ],
+      "drivers_covered": []
+    }
+  ],
+  "graph_hash": "sha256:2e148e3d6df09580"
+}

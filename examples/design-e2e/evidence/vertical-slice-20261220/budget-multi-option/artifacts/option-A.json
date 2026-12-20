@@ -1,0 +1,50 @@
+{
+  "id": "O-001",
+  "type": "Option",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "architect",
+    "instance": "architect-1",
+    "model": "tier:diverse",
+    "prompt_hash": "sha256:f2e40fc1"
+  },
+  "inputs": [
+    {
+      "artifact_id": "IB-001",
+      "hash": "sha256:c5869473f355be07"
+    }
+  ],
+  "created_at": "1970-01-01T00:00:00Z",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:77a645ba2ca26654"
+  },
+  "instance": "A",
+  "style": "本地单机桌面应用",
+  "decomposition": [
+    "本地账目录入模块",
+    "按月报表生成模块",
+    "本地数据持久化模块"
+  ],
+  "mechanisms": [
+    "录入交易并保存到本机文件",
+    "按月份汇总收支生成报表",
+    "无需联网与服务器部署"
+  ],
+  "costs": [
+    "初期开发与本地测试成本",
+    "用户自行备份数据成本"
+  ],
+  "claims": [
+    {
+      "driver_id": "D-001",
+      "impact": "satisfied"
+    }
+  ],
+  "serves": [
+    {
+      "need_id": "N-001",
+      "how": "满足离线记账与月度报表需求"
+    }
+  ]
+}

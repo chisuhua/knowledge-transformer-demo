@@ -1,0 +1,90 @@
+{
+  "contract_version": "1.0",
+  "design_id": "D-bd224660",
+  "design_hash": "sha256:bd2246606d68b5cc",
+  "approved_by": "human",
+  "goal": "我需要一个手机笔记应用：完全离线且不保存任何数据（退出后必须清空），同时要求重启应用后所有历史笔记自动恢复；必须单文件部署，并支持多名用户实时协同编辑。",
+  "out_of_scope": [],
+  "elements": [
+    {
+      "id": "E-001",
+      "name": "加密快照与会话密钥隔离组件",
+      "kind": "component",
+      "responsibility": "管理本地加密快照、会话密钥销毁与重启恢复历史笔记，并提供离线协同操作日志合并能力。",
+      "source_reqs": [
+        "R-001"
+      ],
+      "depends_on": [],
+      "design_invariants": [
+        "退出时必须销毁会话密钥并清空内存明文",
+        "历史笔记只以加密快照形式持久化",
+        "协同编辑操作必须可在完全离线环境合并"
+      ]
+    }
+  ],
+  "interfaces": [],
+  "acceptance": [
+    {
+      "req_id": "R-001",
+      "statement": "手机笔记应用必须完全离线运行，退出后清空所有数据，重启后自动恢复全部历史笔记，采用单文件部署，并支持多名用户实时协同编辑。",
+      "strength": "hard",
+      "criteria": [
+        "完全离线运行且不依赖网络",
+        "退出应用后所有本地数据被清空",
+        "重启应用后所有历史笔记自动恢复",
+        "应用以单文件形式部署",
+        "支持多名用户实时协同编辑"
+      ]
+    }
+  ],
+  "milestones": [
+    {
+      "id": "M-001",
+      "deliverable": "单文件离线笔记应用原型",
+      "verifies_reqs": [
+        "R-001"
+      ],
+      "exit_criteria": "验证退出后会话密钥已销毁且重启可恢复加密历史快照，并完成离线协同操作合并测试。"
+    }
+  ],
+  "measurements": [
+    {
+      "req_id": "R-001",
+      "driver_id": "D-001",
+      "method": "按验收用例验证离线运行、退出清空、重启恢复历史、单文件部署和多人实时协同",
+      "verifiable": true,
+      "proxy": ""
+    }
+  ],
+  "adrs": [
+    {
+      "id": "A-001",
+      "status": "accepted",
+      "decision": "采用本地加密快照加会话密钥隔离：会话数据仅在受控内存与加密快照间流转，退出时销毁会话密钥，重启后恢复加密历史；单文件部署，协同通过离线可合并操作日志实现。",
+      "negative_consequences": [
+        "本地加密快照仍会占用设备存储空间"
+      ]
+    }
+  ],
+  "excluded": {
+    "as_is": "not_provided",
+    "effort": "not_provided",
+    "schedule": "not_provided",
+    "resources": "not_provided"
+  },
+  "feedback": {
+    "channel": "PLAN_FEEDBACK",
+    "required_fields": [
+      "handoff_id",
+      "design_hash",
+      "element_id",
+      "kind",
+      "evidence"
+    ],
+    "kinds": [
+      "infeasible",
+      "design_conflict",
+      "estimate_blowup"
+    ]
+  }
+}

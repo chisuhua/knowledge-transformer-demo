@@ -1,0 +1,46 @@
+{
+  "id": "DSN-001",
+  "type": "Design",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "ADR-SET-001",
+      "hash": "sha256:c51f7fa7e4f16534"
+    }
+  ],
+  "created_at": "1970-01-01T00:00:00Z",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:77a645ba2ca26654"
+  },
+  "adr_ref": "A-001",
+  "approach": "以本地单机桌面应用为整体架构，数据与报表逻辑在本地完成，不依赖服务器。",
+  "decomposition": [
+    {
+      "element_id": "E-001",
+      "name": "本地记账与报表组件",
+      "kind": "component",
+      "responsibility": "负责本地账目录入、存储、按月汇总与报表生成",
+      "rationale": "图形化桌面组件便于个人用户直接操作，并可在单机离线环境完成记账与月度报表，避免引入服务器依赖"
+    }
+  ],
+  "interfaces": [],
+  "data_flow": [],
+  "design_invariants": [
+    "所有记账与报表数据均在本地处理与保存",
+    "月度报表可离线生成且不依赖网络服务"
+  ],
+  "mitigations": [
+    {
+      "consequence": "桌面应用开发与分发成本相对较高",
+      "how": "优先采用成熟桌面UI与本地存储组件，控制首版范围并简化安装包"
+    }
+  ],
+  "rejected_structures": []
+}

@@ -1,0 +1,35 @@
+{
+  "schema": "raw-manifest-v1",
+  "files": [
+    {
+      "name": "author-a1.prompt.txt",
+      "sha256": "sha256:0f4fb01b19c48f2d4d410bd0bad7cf5dc38aa8d08e4b0fe983038a8a84bab7c9",
+      "size": 3119
+    },
+    {
+      "name": "author-a1.txt",
+      "sha256": "sha256:8c315849afbd04a79bcc663595dfd6109e6a1613fde5064bb90d106bb3dd6848",
+      "size": 4112
+    },
+    {
+      "name": "evaluator-a1.prompt.txt",
+      "sha256": "sha256:ebe182aa11260d79349de2913befab8c89e249eb69e4ae1b224a531f41f7c990",
+      "size": 3381
+    },
+    {
+      "name": "evaluator-a1.txt",
+      "sha256": "sha256:491cd33980382f3a2fd836ca5cfb2ba5d631eb260aae442550a969415bd6dec7",
+      "size": 3122
+    },
+    {
+      "name": "specifier-a1.prompt.txt",
+      "sha256": "sha256:7e771a3254e5a8f88bcf9785e8ba8278ec896f411746f874e642a9d1d2402ae3",
+      "size": 1791
+    },
+    {
+      "name": "specifier-a1.txt",
+      "sha256": "sha256:8c95ee80b6163d5c5c10c6a1bf9a8d711b501b118eca6ca4c0076c25914db06c",
+      "size": 908
+    }
+  ]
+}

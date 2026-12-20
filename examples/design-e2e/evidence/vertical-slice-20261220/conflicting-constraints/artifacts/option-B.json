@@ -1,0 +1,53 @@
+{
+  "id": "O-002",
+  "type": "Option",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "architect",
+    "instance": "architect-1",
+    "model": "tier:diverse",
+    "prompt_hash": "sha256:f2e40fc1"
+  },
+  "inputs": [
+    {
+      "artifact_id": "IB-001",
+      "hash": "sha256:6b8ba8de240f76fb"
+    }
+  ],
+  "created_at": "1970-01-01T00:00:00Z",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:bd2246606d68b5cc"
+  },
+  "instance": "B",
+  "style": "无本地持久化加协同副本重建",
+  "decomposition": [
+    "退出时清空全部本地数据",
+    "不在设备保存历史快照",
+    "重启后从协同副本拉取历史笔记",
+    "以单文件封装部署",
+    "通过协同通道同步编辑"
+  ],
+  "mechanisms": [
+    "退出即清空机制",
+    "协同副本重建机制",
+    "单文件打包机制",
+    "实时协同同步机制"
+  ],
+  "costs": [
+    "重启恢复依赖协同副本可用性",
+    "离线恢复能力受限"
+  ],
+  "claims": [
+    {
+      "driver_id": "D-001",
+      "impact": "neutral"
+    }
+  ],
+  "serves": [
+    {
+      "need_id": "N-001",
+      "how": "以协同副本重建历史"
+    }
+  ]
+}

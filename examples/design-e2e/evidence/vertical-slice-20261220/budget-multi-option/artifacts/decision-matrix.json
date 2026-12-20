@@ -1,0 +1,48 @@
+{
+  "id": "DM-001",
+  "type": "DecisionMatrix",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "evaluator",
+    "instance": "evaluator-1",
+    "model": "tier:strong",
+    "prompt_hash": "sha256:27f6343f"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DS-001",
+      "hash": "sha256:cdfbb95de7cfdeea"
+    },
+    {
+      "artifact_id": "O-001",
+      "hash": "sha256:e7465dff0b155e6b"
+    },
+    {
+      "artifact_id": "O-002",
+      "hash": "sha256:c5c0116d3ffe7edf"
+    }
+  ],
+  "created_at": "1970-01-01T00:00:00Z",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:77a645ba2ca26654"
+  },
+  "matrix": {
+    "O-001": {
+      "D-001": "satisfied"
+    },
+    "O-002": {
+      "D-001": "neutral"
+    }
+  },
+  "self_perception_gap": [],
+  "deal_breakers": [],
+  "recommendation": {
+    "option": "O-001",
+    "reason": "图形化桌面应用更符合个人记账的易用性，同时可满足离线、月度报表和零服务器运维成本要求",
+    "top3_regrets": [
+      "初期开发与本地测试成本",
+      "用户自行备份数据成本"
+    ]
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "id": "SPEC-001",
+  "type": "Spec",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "specifier",
+    "instance": "specifier-1",
+    "model": "tier:strong",
+    "prompt_hash": "sha256:f439053f"
+  },
+  "inputs": [],
+  "created_at": "1970-01-01T00:00:00Z",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:bd2246606d68b5cc"
+  },
+  "requirement_id": "REQ-SET-001",
+  "voices": [
+    {
+      "id": "V-001",
+      "text": "我需要一个手机笔记应用：完全离线且不保存任何数据（退出后必须清空），同时要求重启应用后所有历史笔记自动恢复；必须单文件部署，并支持多名用户实时协同编辑。",
+      "span": [
+        0,
+        76
+      ],
+      "source": "user#turn1"
+    }
+  ],
+  "needs": [
+    {
+      "id": "N-001",
+      "statement": "用户需要一款手机笔记应用，满足完全离线、退出后清空数据、重启后恢复历史笔记、单文件部署及多人实时协同编辑。",
+      "inference_basis": "V-001 原始需求片段",
+      "confidence": "high",
+      "falsifier": "若任一核心约束（完全离线、退出清空、历史恢复、单文件部署、多人实时协同）不成立，则该需求被证伪。",
+      "refines": [
+        "R-001"
+      ]
+    }
+  ],
+  "reqs": [
+    {
+      "id": "R-001",
+      "statement": "手机笔记应用必须完全离线运行，退出后清空所有数据，重启后自动恢复全部历史笔记，采用单文件部署，并支持多名用户实时协同编辑。",
+      "kind": "functional",
+      "strength": "hard",
+      "acceptance": [
+        "完全离线运行且不依赖网络",
+        "退出应用后所有本地数据被清空",
+        "重启应用后所有历史笔记自动恢复",
+        "应用以单文件形式部署",
+        "支持多名用户实时协同编辑"
+      ]
+    }
+  ],
+  "assumptions": [],
+  "goal": "我需要一个手机笔记应用：完全离线且不保存任何数据（退出后必须清空），同时要求重启应用后所有历史笔记自动恢复；必须单文件部署，并支持多名用户实时协同编辑。",
+  "out_of_scope": [],
+  "conflicts": [],
+  "must_ask": []
+}

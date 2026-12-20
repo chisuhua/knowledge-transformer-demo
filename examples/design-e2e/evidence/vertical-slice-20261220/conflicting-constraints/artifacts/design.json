@@ -1,0 +1,47 @@
+{
+  "id": "DSN-001",
+  "type": "Design",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "ADR-SET-001",
+      "hash": "sha256:a8665199656f19a6"
+    }
+  ],
+  "created_at": "1970-01-01T00:00:00Z",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:bd2246606d68b5cc"
+  },
+  "adr_ref": "A-001",
+  "approach": "以单文件组件封装加密快照、会话密钥生命周期与离线协同操作日志，退出清空会话密钥，启动时解密恢复历史快照。",
+  "decomposition": [
+    {
+      "element_id": "E-001",
+      "name": "加密快照与会话密钥隔离组件",
+      "kind": "component",
+      "responsibility": "管理本地加密快照、会话密钥销毁与重启恢复历史笔记，并提供离线协同操作日志合并能力。",
+      "rationale": "以单一组件承载加密快照与会话密钥隔离，降低单文件部署复杂度。"
+    }
+  ],
+  "interfaces": [],
+  "data_flow": [],
+  "design_invariants": [
+    "退出时必须销毁会话密钥并清空内存明文",
+    "历史笔记只以加密快照形式持久化",
+    "协同编辑操作必须可在完全离线环境合并"
+  ],
+  "mitigations": [
+    {
+      "consequence": "本地加密快照仍会占用设备存储空间",
+      "how": "采用增量快照与配额清理策略"
+    }
+  ],
+  "rejected_structures": []
+}

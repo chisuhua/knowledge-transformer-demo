@@ -1,0 +1,45 @@
+{
+  "id": "IB-001",
+  "type": "IntentBrief",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "kernel",
+    "instance": "kernel-1",
+    "model": "tier:medium",
+    "prompt_hash": "sha256:6923dd1b"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DS-001",
+      "hash": "sha256:cdfbb95de7cfdeea"
+    }
+  ],
+  "created_at": "1970-01-01T00:00:00Z",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:77a645ba2ca26654"
+  },
+  "entries": [
+    {
+      "driver_id": "D-001",
+      "metric": "离线可用性与月度报表生成能力",
+      "target": "离线记账并按月生成报表，单机运行且零服务器运维成本",
+      "weight": 0.9,
+      "strength": "hard",
+      "req": {
+        "id": "R-001",
+        "statement": "个人记账工具应支持离线记账并按月生成报表，且可在单机环境运行、无需服务器运维。"
+      },
+      "needs": [
+        {
+          "id": "N-001",
+          "statement": "需要一个可离线使用的个人记账工具，按月生成报表，单机运行且零服务器运维成本。",
+          "confidence": "high",
+          "falsifier": "若用户无需离线记账、月度报表或可接受服务器运维成本，则该需求不成立。"
+        }
+      ]
+    }
+  ],
+  "assumptions": [],
+  "blind_spots": []
+}

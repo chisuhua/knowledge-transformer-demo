@@ -1,0 +1,48 @@
+{
+  "id": "ADR-SET-001",
+  "type": "ADR",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DM-001",
+      "hash": "sha256:354b01dabfe660d1"
+    }
+  ],
+  "created_at": "1970-01-01T00:00:00Z",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:2e148e3d6df09580"
+  },
+  "adrs": [
+    {
+      "id": "A-001",
+      "status": "accepted",
+      "context": "需要实现离线个人笔记工具：打开就能记，不联网，单文件部署，手机也能只读查看。",
+      "relaxes": [],
+      "decision": "采用 O-001 本地单文件优先方案，以本地单文件作为核心存储与部署形态。",
+      "alternatives": [
+        {
+          "option_id": "O-002",
+          "rejected_reason": "本地缓存加单文件导出方案增加缓存与导出链路，数据所有权和同步复杂度更高。"
+        }
+      ],
+      "consequences": {
+        "positive": [
+          "直接满足单文件部署与无网络使用要求",
+          "数据所有权简单明确，便于本地备份与迁移"
+        ],
+        "negative": [
+          "手机端以只读查看为主，移动端编辑能力受限"
+        ],
+        "tensions_resolved": []
+      },
+      "approved_by": "human"
+    }
+  ]
+}

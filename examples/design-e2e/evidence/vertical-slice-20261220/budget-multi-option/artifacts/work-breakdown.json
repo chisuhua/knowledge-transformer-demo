@@ -1,0 +1,36 @@
+{
+  "id": "WB-001",
+  "type": "WorkBreakdown",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "author",
+    "instance": "author-1",
+    "model": "tier:long-ctx",
+    "prompt_hash": "sha256:63648586"
+  },
+  "inputs": [
+    {
+      "artifact_id": "ARCH-001",
+      "hash": "sha256:ea159f805b8abfd6"
+    }
+  ],
+  "created_at": "1970-01-01T00:00:00Z",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:77a645ba2ca26654"
+  },
+  "milestones": [
+    {
+      "id": "M-001",
+      "deliverable": "可离线运行的个人记账桌面应用首版，包含记账与月度报表功能",
+      "depends_on": [],
+      "verifies_reqs": [
+        "R-001"
+      ],
+      "exit_criteria": "应用可在单机离线环境完成记账并按月生成报表，安装与运行不依赖服务器"
+    }
+  ],
+  "critical_path": [
+    "M-001"
+  ]
+}

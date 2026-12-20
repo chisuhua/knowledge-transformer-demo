@@ -1,0 +1,275 @@
+{
+  "schema": "design-example-run-v1",
+  "case_id": "budget-multi-option",
+  "title": "多解路径：个人记账工具（零运维约束）",
+  "requirement": "我需要一个个人记账小工具：能离线记账、按月出报表、单机使用即可，预算有限所以希望零服务器运维成本。",
+  "run_id": "vertical-slice-20261220-budget-multi-option",
+  "started_at": "2026-12-20T03:04:16Z",
+  "finished_at": "2026-12-20T03:04:51Z",
+  "environment": {
+    "backend": "llm-api",
+    "backend_source": "explicit",
+    "provider": "commandcode",
+    "model": "deepseek/deepseek-v4.1-flash",
+    "endpoint": "http://127.0.0.1:41161/chat/completions",
+    "timeout_s": 120.0,
+    "python": "3.12.3",
+    "clock": "1970-01-01T00:00:00Z"
+  },
+  "outcome": "converged",
+  "failure_classification": null,
+  "failure_items": [],
+  "phases": [
+    {
+      "name": "specifier",
+      "role": "specifier",
+      "scenario_id": "example-s1-specifier",
+      "stage": "S1_SPEC_DRAFT",
+      "converged": true,
+      "attempts": [
+        {
+          "attempt": 1,
+          "phase": "specifier",
+          "role": "specifier",
+          "scenario_id": "example-s1-specifier",
+          "stage": "S1_SPEC_DRAFT",
+          "prompt_hash": "sha256:b6e6e12a7901a9a24a3e602d3b1cb52e0de2b04f6487fcc6a299827df9487ec4",
+          "context_hash": "sha256:abd7f927db55c7fd0a05cb1b94579f3f0bab197ca7d0ee016d16e05118340000",
+          "prompt_ref": {
+            "scenario_id": "example-s1-specifier",
+            "version": 1,
+            "content_hash": "sha256:de1e8700065f79c8fd52a08861f8a0bf6e4d1aa2ebad0bf3188999a6cd5232b6",
+            "protocol_version": 1,
+            "protocol_hash": "sha256:02be51b60066a9ee64b4fa1eb46aabc68fe1daca262ba1d8d7c6b3f688ccf21d",
+            "renderer_version": 1,
+            "renderer_hash": "sha256:8d4aafdcd05106d4d52ab922e2736a8c4bf24b80476d8ef6432b328497af6663"
+          },
+          "k3_sent": [],
+          "cached": false,
+          "run_id": "vertical-slice-20261220-budget-multi-option:specifier:a1",
+          "prompt_file": "raw/specifier-a1.prompt.txt",
+          "prompt_file_sha256": "sha256:b6e6e12a7901a9a24a3e602d3b1cb52e0de2b04f6487fcc6a299827df9487ec4",
+          "raw_file": "raw/specifier-a1.txt",
+          "raw_sha256": "sha256:e78448c1f328a9e66eeeb6a6cc5958d8d0ab062e0dc87cae42878aaa53aa059b",
+          "session_id": "api-20208",
+          "provider": "commandcode",
+          "model": "deepseek/deepseek-v4.1-flash",
+          "llm_duration_ms": 4969,
+          "result": "accepted",
+          "failure_items": [],
+          "graph_hash_before": "sha256:63f7f3a458045797",
+          "graph_hash_after": "sha256:21c005a132aa1031",
+          "ops_count": 4,
+          "duration_ms": 5258
+        }
+      ]
+    },
+    {
+      "name": "architect",
+      "role": "evaluator",
+      "scenario_id": "example-s2-evaluator",
+      "stage": "S4_EVALUATE",
+      "converged": true,
+      "attempts": [
+        {
+          "attempt": 1,
+          "phase": "architect",
+          "role": "evaluator",
+          "scenario_id": "example-s2-evaluator",
+          "stage": "S4_EVALUATE",
+          "prompt_hash": "sha256:2ce979aa992916e27cdf86f295781d35f16b1192a1fd33cd7d1f7db3cdf9cdd7",
+          "context_hash": "sha256:5c6f0e4b57e2f4d06e8587ee67f650f514b26c0ddab60462c0f3a4c7071cc5ce",
+          "prompt_ref": {
+            "scenario_id": "example-s2-evaluator",
+            "version": 1,
+            "content_hash": "sha256:e17c844b8bc88ee655837c88fb2824fdcacf0171b5357fdd88adfaabe1a09898",
+            "protocol_version": 1,
+            "protocol_hash": "sha256:02be51b60066a9ee64b4fa1eb46aabc68fe1daca262ba1d8d7c6b3f688ccf21d",
+            "renderer_version": 1,
+            "renderer_hash": "sha256:8d4aafdcd05106d4d52ab922e2736a8c4bf24b80476d8ef6432b328497af6663"
+          },
+          "k3_sent": [],
+          "cached": false,
+          "run_id": "vertical-slice-20261220-budget-multi-option:evaluator:a1",
+          "prompt_file": "raw/evaluator-a1.prompt.txt",
+          "prompt_file_sha256": "sha256:2ce979aa992916e27cdf86f295781d35f16b1192a1fd33cd7d1f7db3cdf9cdd7",
+          "raw_file": "raw/evaluator-a1.txt",
+          "raw_sha256": "sha256:e62354fd9c03cc2bf8af9ccbd3d6eb5218030c7d835718b73f815561d9796497",
+          "session_id": "api-18960",
+          "provider": "commandcode",
+          "model": "deepseek/deepseek-v4.1-flash",
+          "llm_duration_ms": 10686,
+          "result": "accepted",
+          "failure_items": [],
+          "graph_hash_before": "sha256:21c005a132aa1031",
+          "graph_hash_after": "sha256:8e607a7442ee8b65",
+          "ops_count": 11,
+          "duration_ms": 10773
+        }
+      ]
+    },
+    {
+      "name": "author",
+      "role": "author",
+      "scenario_id": "example-s3-author",
+      "stage": "S5_AUTHOR",
+      "converged": true,
+      "attempts": [
+        {
+          "attempt": 1,
+          "phase": "author",
+          "role": "author",
+          "scenario_id": "example-s3-author",
+          "stage": "S5_AUTHOR",
+          "prompt_hash": "sha256:10699d306f56cc5674de7522a9642317aa6bad39bbc7acb44843575958c5a22d",
+          "context_hash": "sha256:6542d56eb8f5661fbaf97345a300a166747e84cee1d4bd32d668cca9974ee45a",
+          "prompt_ref": {
+            "scenario_id": "example-s3-author",
+            "version": 1,
+            "content_hash": "sha256:bfd977dd61df6962c238279c297f393dcfa81b4deb1809bb8e3ac4e3aa5af68c",
+            "protocol_version": 1,
+            "protocol_hash": "sha256:02be51b60066a9ee64b4fa1eb46aabc68fe1daca262ba1d8d7c6b3f688ccf21d",
+            "renderer_version": 1,
+            "renderer_hash": "sha256:8d4aafdcd05106d4d52ab922e2736a8c4bf24b80476d8ef6432b328497af6663"
+          },
+          "k3_sent": [],
+          "cached": false,
+          "run_id": "vertical-slice-20261220-budget-multi-option:author:a1",
+          "prompt_file": "raw/author-a1.prompt.txt",
+          "prompt_file_sha256": "sha256:10699d306f56cc5674de7522a9642317aa6bad39bbc7acb44843575958c5a22d",
+          "raw_file": "raw/author-a1.txt",
+          "raw_sha256": "sha256:c8400f558d1722db1357fc80f95491e51c6f5376dc5b58e4d70c18621cd1bad2",
+          "session_id": "api-20112",
+          "provider": "commandcode",
+          "model": "deepseek/deepseek-v4.1-flash",
+          "llm_duration_ms": 16771,
+          "result": "accepted",
+          "failure_items": [],
+          "graph_hash_before": "sha256:8e607a7442ee8b65",
+          "graph_hash_after": "sha256:77a645ba2ca26654",
+          "ops_count": 11,
+          "duration_ms": 16983
+        }
+      ]
+    }
+  ],
+  "model_calls": {
+    "sessions": 3,
+    "cache_reuses": 0,
+    "max_sessions": 9
+  },
+  "graph_hash": "sha256:77a645ba2ca26654",
+  "checks": [
+    {
+      "name": "artifact_set",
+      "passed": true,
+      "detail": "expected=['adr', 'arch-doc', 'decision-matrix', 'design', 'driver-set', 'intent-brief', 'option-A', 'option-B', 'spec', 'work-breakdown'] found=['adr', 'arch-doc', 'decision-matrix', 'design', 'driver-set', 'intent-brief', 'option-A', 'option-B', 'spec', 'work-breakdown']"
+    },
+    {
+      "name": "spec.voices[0].text == requirement",
+      "passed": true,
+      "detail": "我需要一个个人记账小工具：能离线记账、按月出报表、单机使用即可，预算有限所以希望零服务器运维成本。"
+    },
+    {
+      "name": "spec.goal == requirement",
+      "passed": true,
+      "detail": "我需要一个个人记账小工具：能离线记账、按月出报表、单机使用即可，预算有限所以希望零服务器运维成本。"
+    },
+    {
+      "name": "spec.needs[0].statement == NEED.statement",
+      "passed": true,
+      "detail": "需要一个可离线使用的个人记账工具，按月生成报表，单机运行且零服务器运维成本。"
+    },
+    {
+      "name": "spec.reqs[0].statement == REQ.statement",
+      "passed": true,
+      "detail": "个人记账工具应支持离线记账并按月生成报表，且可在单机环境运行、无需服务器运维。"
+    },
+    {
+      "name": "adr.adrs[0].decision == ADR.decision",
+      "passed": true,
+      "detail": "采用本地单机桌面应用方案（O-001），以图形化界面满足易用性，并保持离线与零服务器运维。"
+    },
+    {
+      "name": "decision-matrix.recommendation.option == CHOICE.recommendation.option",
+      "passed": true,
+      "detail": "'O-001' vs 'O-001'"
+    },
+    {
+      "name": "arch-doc.graph_hash == canon_hash(graph)",
+      "passed": true,
+      "detail": "'sha256:77a645ba2ca26654' vs 'sha256:77a645ba2ca26654'"
+    },
+    {
+      "name": "arch-doc.elements contains E-001",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "work-breakdown.milestones contains M-001",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "handoff.json design_hash == canon_hash(graph) 且 elements 非空",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "2 份用户台账存在",
+      "passed": true,
+      "detail": "台账-需求.md,台账-决策.md"
+    }
+  ],
+  "run_dir": "examples/design-e2e/runs/vertical-slice-20261220-budget-multi-option",
+  "artifacts": [
+    "adr.json",
+    "arch-doc.json",
+    "decision-matrix.json",
+    "design.json",
+    "driver-set.json",
+    "intent-brief.json",
+    "option-A.json",
+    "option-B.json",
+    "spec.json",
+    "work-breakdown.json"
+  ],
+  "ledgers": [
+    "台账-需求.md",
+    "台账-决策.md"
+  ],
+  "handoff": "handoff.json",
+  "validation": "validation.json",
+  "raw_files": [
+    {
+      "path": "raw/author-a1.prompt.txt",
+      "sha256": "sha256:10699d306f56cc5674de7522a9642317aa6bad39bbc7acb44843575958c5a22d",
+      "size": 3146
+    },
+    {
+      "path": "raw/author-a1.txt",
+      "sha256": "sha256:c8400f558d1722db1357fc80f95491e51c6f5376dc5b58e4d70c18621cd1bad2",
+      "size": 2800
+    },
+    {
+      "path": "raw/evaluator-a1.prompt.txt",
+      "sha256": "sha256:2ce979aa992916e27cdf86f295781d35f16b1192a1fd33cd7d1f7db3cdf9cdd7",
+      "size": 3423
+    },
+    {
+      "path": "raw/evaluator-a1.txt",
+      "sha256": "sha256:e62354fd9c03cc2bf8af9ccbd3d6eb5218030c7d835718b73f815561d9796497",
+      "size": 3048
+    },
+    {
+      "path": "raw/specifier-a1.prompt.txt",
+      "sha256": "sha256:b6e6e12a7901a9a24a3e602d3b1cb52e0de2b04f6487fcc6a299827df9487ec4",
+      "size": 1821
+    },
+    {
+      "path": "raw/specifier-a1.txt",
+      "sha256": "sha256:e78448c1f328a9e66eeeb6a6cc5958d8d0ab062e0dc87cae42878aaa53aa059b",
+      "size": 995
+    }
+  ]
+}

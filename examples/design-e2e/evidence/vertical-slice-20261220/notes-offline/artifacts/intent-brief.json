@@ -1,0 +1,45 @@
+{
+  "id": "IB-001",
+  "type": "IntentBrief",
+  "schema_version": "1.0",
+  "producer": {
+    "role": "kernel",
+    "instance": "kernel-1",
+    "model": "tier:medium",
+    "prompt_hash": "sha256:6923dd1b"
+  },
+  "inputs": [
+    {
+      "artifact_id": "DS-001",
+      "hash": "sha256:840925468e545e4c"
+    }
+  ],
+  "created_at": "1970-01-01T00:00:00Z",
+  "validation": {
+    "passed": true,
+    "graph_hash": "sha256:2e148e3d6df09580"
+  },
+  "entries": [
+    {
+      "driver_id": "D-001",
+      "metric": "离线可用性与单文件部署合规度",
+      "target": "打开即记、无网络、单文件部署、手机只读查看均满足",
+      "weight": 0.9,
+      "strength": "hard",
+      "req": {
+        "id": "R-001",
+        "statement": "提供离线个人笔记工具，支持打开即记、单文件部署、无网络使用及手机只读查看。"
+      },
+      "needs": [
+        {
+          "id": "N-001",
+          "statement": "需要一个打开即记、不联网、单文件部署且手机可只读查看的离线个人笔记工具。",
+          "confidence": "high",
+          "falsifier": "若用户不要求离线、单文件部署、手机只读查看或打开即记，则需求不成立。"
+        }
+      ]
+    }
+  ],
+  "assumptions": [],
+  "blind_spots": []
+}
