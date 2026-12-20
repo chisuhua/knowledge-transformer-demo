@@ -25,9 +25,9 @@
 | `live-e2e-runtime-guards` | examples live E2E 运行时守卫：`backend_error` 分类、`SessionBudget` / `E2E_MAX_SESSIONS` 预算、`run_id` 防覆盖与唯一命名、knowledge `--timeout` / `--max-sessions` CLI 对齐（`examples/live_common.py` + 两示例 harness/测试） | **已归档**（2026-12-20，归档包 `openspec/changes/archive/2026-12-20-live-e2e-runtime-guards/`；已批准改进提案 `live-e2e-runtime-guards`） | 无 ADR 决策变更；已 attach `design-e2e/phase-1`；metis 复审已折进；⚠️ 建议先于 `live-e2e-evidence-hardening`；开工前先提交未提交基线（`examples/live_common.py` 等） |
 | `live-e2e-evidence-hardening` | examples live E2E 证据留存与可审计：环境指纹、prompt/raw 落盘与哈希、`prompt_hash`/`raw_hash`/`llm_duration_ms`/`prompt_ref` 事件字段、统一 `raw_manifest.json`（`examples/live_common.py` + 两示例 harness/测试） | **已归档**（2026-12-20，归档包 `openspec/changes/archive/2026-12-20-live-e2e-evidence-hardening/`；已批准改进提案 `live-e2e-evidence-hardening`） | 无 ADR 决策变更；已 attach `design-e2e/phase-1`；metis 复审已折进；⚠️ 建议后于 `live-e2e-runtime-guards`（共享文件交叠）；开工前先提交未提交基线（`examples/live_common.py` 等） |
 
-## 待归档（已实施、验收通过）
+## 已归档（2026-12-21 补归档）
 
-> 2026-12-20 planner 对账：以下 3 个 change 的 `tasks.md` 全部勾选、验收报告均为 pass，实现提交已合入 master，但 `openspec/changes/<name>/` 仍在树上、无 builder 状态文件、未归档 ⇒ 待 builder 执行 P3 归档（`phase3_archive.sh <name>`）。
+> 2026-12-21 builder：3 个 change 已用 `openspec archive <name> --yes` 归档到 `openspec/changes/archive/2026-12-21-<name>/`（`phase3_archive.sh` 不适用：这 3 个 change 实施于主仓、无 worktree/分支/builder 状态文件，脚本以 exit 3 退出；无 `openspec/specs` delta ⇒ 归档后无 spec 变更）。
 
 | change | 范围 | 验收 | 实现提交 | 备注 |
 |---|---|---|---|---|
