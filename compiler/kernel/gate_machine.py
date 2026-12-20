@@ -13,7 +13,7 @@ EVENT_GATE_DECISION = "gate_decision"
 EVENT_STALE_CLEARED = "stale_cleared"
 EVENT_STATUS_SET = "status_set"
 
-_BLOCKED = "blocked"
+_BLOCKED = "BLOCKED"
 
 
 def _load_thresholds(policy=None) -> dict:
@@ -56,11 +56,14 @@ class GateMachine:
             self._revs[gate] = max(self._revs.get(gate, 0), rev)
             self._seen.add((gate, rev))
             outcome = body.get("outcome")
-            if outcome == "reject":
+            if outcome == "cycle_reset":
+                self._rejections = 0
+                self._unconfirmed = 0
+            elif outcome == "reject" and gate == "G2":
                 self._rejections += 1
-            elif outcome == "unconfirmed":
+            elif outcome == "unconfirmed" and gate == "G2":
                 self._unconfirmed += 1
-            elif outcome == "accept":
+            elif outcome == "accept" and gate == "G2":
                 self._unconfirmed = 0
             if body.get("status") == _BLOCKED:
                 self._blocked = True
@@ -75,8 +78,14 @@ class GateMachine:
         return self._revs.get(gate, 0) + 1
 
     def reset_for_g1(self) -> None:
+        """回 G1 冻结周期：经台账事件重置计数（重放可复现）。"""
         self._rejections = 0
         self._unconfirmed = 0
+        rev = self.next_rev("G1")
+        self._revs["G1"] = rev
+        self._seen.add(("G1", rev))
+        self.ledger.append(EVENT_GATE_DECISION,
+                           payload={"gate": "G1", "rev": rev, "outcome": "cycle_reset"})
 
     def decide(self, gate: str, rev: int | None = None, outcome: str | None = None,
                payload: dict | None = None) -> dict:
@@ -94,11 +103,14 @@ class GateMachine:
         data["rev"] = rev
         if outcome is not None:
             data["outcome"] = outcome
-        if outcome == "reject":
+        if outcome == "cycle_reset":
+            self._rejections = 0
+            self._unconfirmed = 0
+        elif outcome == "reject" and gate == "G2":
             self._rejections += 1
-        elif outcome == "unconfirmed":
+        elif outcome == "unconfirmed" and gate == "G2":
             self._unconfirmed += 1
-        elif outcome == "accept":
+        elif outcome == "accept" and gate == "G2":
             self._unconfirmed = 0
         if (outcome == "all_violated"
                 or self._rejections >= self._max_rej

@@ -269,22 +269,37 @@ def activation_subset(stage: str, graph: dict, events: list | None = None) -> li
     """机器可读「激活子集」：每条含 {invariant, result, stage, reason}。
 
     D2-5：I13 / I14 的 S7 行在本 change **只登记不执行** ⇒ 结果 = `not_wired`
-    （不得静默 skipped / 不得判通过）。
+    （不得静默 skipped / 不得判通过）。I12 / I14 的 G1/G2 行给出**真实评估结果**。
     """
     table = _ACTIVATION.get(stage) or {}
     rows = []
+
+    def _res(ev_res: EvalResult, stage_name: str) -> str:
+        if ev_res.status == "skipped":
+            return "skipped"
+        if not ev_res.ok:
+            return "fail"
+        return "pass"
+
+    i12_res = evaluate_i12(graph)
+    i14_res = evaluate_i14(graph, events)
     for inv, act_stage in table.items():
         if inv in ("I13", "I14") and act_stage == "S7":
-            rows.append(EvalItem(inv, "not_wired", "S7", "s7_not_wired",
-                                 "S7_NOT_WIRED"))
+            rows.append(EvalItem(inv, "not_wired", "S7", "s7_not_wired", "S7_NOT_WIRED"))
             continue
-        rows.append(EvalItem(inv, "pass", act_stage, "active", ""))
-    # 无论哪个阶段都把 S7 未接线行显式列出（AC6）
+        if inv == "I12":
+            rows.append(EvalItem(inv, _res(i12_res, act_stage), act_stage,
+                                 i12_res.reason_code or "evaluated", ""))
+            continue
+        if inv == "I14":
+            rows.append(EvalItem(inv, _res(i14_res, act_stage), act_stage,
+                                 i14_res.reason_code or "evaluated", ""))
+            continue
+        rows.append(EvalItem(inv, "pass", act_stage, "validate_stage", ""))
     if stage in ("G1", "G2"):
         for inv in ("I13", "I14"):
             if not any(r.invariant == inv and r.stage == "S7" for r in rows):
-                rows.append(EvalItem(inv, "not_wired", "S7", "s7_not_wired",
-                                     "S7_NOT_WIRED"))
+                rows.append(EvalItem(inv, "not_wired", "S7", "s7_not_wired", "S7_NOT_WIRED"))
     return rows
 
 
@@ -305,6 +320,11 @@ def evaluate_g1(g: dict, events: list | None = None,
     if (not g.get("raw_requirement", "").strip() and not voices) or not needs or not options:
         r.fail("G1", "G1_EMPTY_TRUTH", "空真守卫：空输入不得全绿")
         return r
+    if not drivers:
+        r.fail("G1", "G1_NO_DRIVER", "空真守卫：0 DRIVER")
+    for c in choices:
+        if c.get("deadline_stage") not in (None, "GATE1", "GATE2"):
+            r.fail("G1", "G1_CHOICE_NO_DEADLINE", f"CHOICE {c.get('id')} deadline_stage 非法")
     # 1 VOICE span 精确
     for v in voices:
         text = v.get("text", "")
@@ -372,14 +392,66 @@ def evaluate_i12(g: dict) -> EvalResult:
         chosen = c.get("chosen")
         if rec not in opt_ids:
             r.fail("I12", "I12_RECOMMENDATION_NOT_OPTION", "recommendation.option 非 OPTION id", "S4")
+        # ⑥ default_if_silent == recommendation.option（等式）
+        if c.get("default_if_silent") != rec:
+            r.fail("I12", "I12_DEFAULT_NOT_RECOMMENDATION",
+                   "default_if_silent != recommendation.option", "S4")
+        # ⑦ 主体准入
+        sh_ids = {n["id"] for n in _by_type(g, "SH")}
+        decider, beneficiary = c.get("decider"), c.get("beneficiary")
+        if decider not in sh_ids or beneficiary not in sh_ids:
+            r.fail("I12", "I12_SUBJECT", "decider/beneficiary 非 SH id", "S4")
+        dec = nodes.get(decider) or {}
+        if dec and not dec.get("can_express", False):
+            r.fail("I12", "I12_SUBJECT", f"decider {decider} can_express=false", "S4")
+        if decider != beneficiary:
+            note = str(c.get("proxy_note") or "").strip()
+            if not note:
+                r.fail("I12", "I12_SUBJECT", "proxy_note 为空", "S4")
+            refs = [t for t in note.replace("，", " ").replace(",", " ").split()
+                    if t.startswith(("V-", "N-"))]
+            if not refs:
+                r.fail("I12", "I12_SUBJECT", "proxy_note 未引用受益人 id", "S4")
+            for ref in refs:
+                node = nodes.get(ref)
+                if node is None:
+                    r.fail("I12", "I12_SUBJECT", f"proxy_note 引用不存在 id {ref}", "S4")
+                else:
+                    subj = node.get("subject") if node.get("type") == "NEED" else node.get("attributed_to")
+                    if subj != beneficiary:
+                        r.fail("I12", "I12_SUBJECT", f"proxy_note 引用非受益人 {ref}", "S4")
+        # ⑧ C 类形态
+        for field_name in ("question",):
+            if not str(c.get(field_name, "")).strip():
+                r.fail("I12", "I12_SHAPE", f"{field_name} 为空", "S4")
+        for field_name in ("reason", "flip_condition"):
+            if not str((c.get("recommendation") or {}).get(field_name, "")).strip():
+                r.fail("I12", "I12_SHAPE", f"recommendation.{field_name} 为空", "S4")
+        import re as _re
+        blob = str(c.get("question", "")) + str(c.get("recommendation"))
+        if "待派生" in blob:
+            r.fail("I12", "I12_SHAPE", "存在未解析占位符", "S4")
+        for pat, pool in (("O-", opt_ids), ("N-", {n["id"] for n in _by_type(g, "NEED")}),
+                          ("V-", {n["id"] for n in _by_type(g, "VOICE")}),
+                          ("SH-", sh_ids)):
+            for ref in _re.findall(pat + r"\d{3}", blob):
+                if ref not in pool:
+                    r.fail("I12", "I12_SHAPE", f"引用不存在 id {ref}", "S4")
         if c.get("status") != "pending":
             option_ids = {o.get("option_id") for o in c.get("options") or []}
             if chosen not in opt_ids or chosen not in option_ids:
                 r.fail("I12", "I12_CHOSEN_NOT_IN_OPTIONS", "chosen 未命中 option_id", "G2")
             if not c.get("info_snapshot_hash"):
                 r.fail("I12", "I12_NO_INFO_SNAPSHOT_HASH", "架构题缺 info_snapshot_hash", "G2")
-        for sel_opt in {e["from"] for e in g.get("edges", []) if e.get("type") == "selected_as"}:
-            pass
+        # ④ chosen --selected_as--> ADR_x 且无另一 OPTION 也 selected_as 到 ADR_x
+        if chosen in opt_ids:
+            selected_targets = {e["to"] for e in g.get("edges", [])
+                                if e.get("type") == "selected_as" and e.get("from") == chosen}
+            for e in g.get("edges", []):
+                if (e.get("type") == "selected_as" and e.get("from") != chosen
+                        and e.get("to") in selected_targets):
+                    r.fail("I12", "I12_ARCH_DUPLICATE_SELECTED",
+                           f"同一 ADR 被两个 OPTION selected_as ({e.get('from')} / {chosen})", "G2")
         vcur = V_cur(g)
         if rec in vcur:
             r.fail("I12", "I12_RECOMMENDATION_VIOLATED", "recommendation 命中 V_cur", "S4")
@@ -406,7 +478,7 @@ def _resolve_valid_event(choice: dict, events: list):
 
 def evaluate_i13(g: dict, events: list | None = None) -> EvalResult:
     r = EvalResult()
-    if events is None:
+    if not events:
         r.skipped("I13", "no_events_ledger", "S7")
         return r
     nodes, out, inc = _index(g)
@@ -444,10 +516,10 @@ def evaluate_i13(g: dict, events: list | None = None) -> EvalResult:
                 r.fail("I13", "I13_EXT_MISMATCH", "ext_supported 与重算不符", "S7")
             status = c.get("status")
             basis = conf.get("basis")
-            if basis == "user_chosen" and status not in ("user_chosen", "chosen", "defaulted"):
-                r.fail("I13", "I13_BASIS_STATUS_CONFLICT", "basis 与 status 冲突", "S7")
-            if basis == "self_approved" and status not in ("defaulted",):
-                r.fail("I13", "I13_BASIS_STATUS_CONFLICT", "self_approved 与 status 冲突", "S7")
+            if basis == "user_chosen" and status != "user_chosen":
+                r.fail("I13", "I13_BASIS_STATUS_CONFLICT", "user_chosen 要求 status=user_chosen", "S7")
+            if basis == "self_approved" and status != "defaulted":
+                r.fail("I13", "I13_BASIS_STATUS_CONFLICT", "self_approved 要求 status=defaulted", "S7")
     if not any(i.result == "fail" for i in r.items):
         r.status = "pass"
         r.items.append(EvalItem("I13", "pass", "S7", "ok", ""))
@@ -457,7 +529,7 @@ def evaluate_i13(g: dict, events: list | None = None) -> EvalResult:
 # ---------------------------------------------------------------- I14 (008 §3)
 def evaluate_i14(g: dict, events: list | None = None) -> EvalResult:
     r = EvalResult()
-    if events is None:
+    if not events:
         r.skipped("I14", "no_events_ledger", "G2")
         return r
     import snapshot as snap_mod
@@ -522,20 +594,31 @@ def evaluate_g2(g: dict, events: list | None = None) -> EvalResult:
     for t in tensions:
         if not str(t.get("disposition", "")).strip():
             r.fail("G2", "G2_COND3_TENSION_DISPOSITION", f"TENSION {t.get('id')} disposition 为空", "G2")
-    # 条件 4 快照图求值
+    # 条件 4 快照图求值（D2-3：events 存在时不得回落当前图）
     eval_graph = g
-    if events:
-        try:
-            import snapshot as snap_mod
-            ev_snap = None
-            for ev in events:
-                body = ev.get("payload") if isinstance(ev.get("payload"), dict) else ev
-                if body.get("event") == "gate_decision" and body.get("gate") == "G2":
-                    ev_snap = body
-            if ev_snap is not None:
+    ev_snap = None
+    if events is not None:
+        import snapshot as snap_mod
+        for ev in events:
+            body = ev.get("payload") if isinstance(ev.get("payload"), dict) else ev
+            if body.get("event") == "gate_decision" and body.get("gate") == "G2":
+                ev_snap = body
+        if ev_snap is None or not ev_snap.get("snapshot_hash"):
+            r.fail("G2", "SNAPSHOT_NOT_FOUND", "条件 4：无 G2 gate_decision 快照 ⇒ 不得回落当前图", "G2")
+            eval_graph = {"nodes": [], "edges": []}
+        else:
+            try:
                 eval_graph = snap_mod.graph_for_snapshot(events, ev_snap.get("snapshot_hash"))
-        except Exception as exc:
-            r.fail("G2", getattr(exc, "code", "SNAPSHOT_FAILED"), f"快照重建失败：{exc}", "G2")
+            except Exception as exc:
+                r.fail("G2", getattr(exc, "code", "SNAPSHOT_FAILED"), f"快照重建失败：{exc}", "G2")
+                eval_graph = {"nodes": [], "edges": []}
+        # 条件 4 合取项：unselectable[] 与 π_o(E_unselect(快照图)) 相等
+        if ev_snap is not None:
+            expected_uns = {o for (o, _d) in E_unselect(eval_graph)}
+            got_uns = set(ev_snap.get("unselectable") or [])
+            if got_uns != expected_uns:
+                r.fail("G2", "G2_COND4_UNSELECTABLE",
+                       "unselectable[] 与快照图 E_unselect 投影不相等", "G2")
     for (o_id, d_id) in E_unselect(eval_graph):
         note = None
         for e in eval_graph.get("edges", []):
@@ -543,7 +626,7 @@ def evaluate_g2(g: dict, events: list | None = None) -> EvalResult:
                 note = e.get("note")
         if note is None or not str(note).strip():
             r.fail("G2", "G2_COND4_NOTE_EMPTY", f"assesses({d_id}→{o_id}).note 为空", "G2")
-    # 条件 5 GATE2 已决 + chosen 唯一命中
+    # 条件 5 GATE2 已决 + chosen 唯一命中 + 架构题 defaulted 的 basis 口径
     for c in choices:
         if c.get("deadline_stage") == "GATE2":
             if c.get("status") == "pending":
@@ -551,6 +634,18 @@ def evaluate_g2(g: dict, events: list | None = None) -> EvalResult:
             ids = [o.get("option_id") for o in c.get("options") or []]
             if ids.count(c.get("chosen")) != 1:
                 r.fail("G2", "G2_COND5_CHOSEN", f"chosen 未唯一命中 option_id ({c.get('id')})", "G2")
+    for c in project.find_arch_choice(g):
+        if c.get("status") == "defaulted":
+            ev = _resolve_valid_event(c, events) if events else None
+            if ev is None:
+                r.items.append(EvalItem("I12", "skipped", "G2", "no_events_ledger",
+                                        "ARCH_DEFAULT_BASIS_SKIPPED"))
+                continue
+            basis = ((ev.get("confirmed_conflicts") or [{}]) or [{}])
+            bases = {x.get("basis") for x in (ev.get("confirmed_conflicts") or [])}
+            if "self_approved" not in bases:
+                r.fail("G2", "G2_COND5_ARCH_DEFAULT_BASIS",
+                       f"架构题 defaulted 要求 basis=self_approved（{c.get('id')}）", "G2")
     # 条件 6 四联
     for c in choices:
         if c.get("status") == "pending":
@@ -603,6 +698,19 @@ def evaluate_g2(g: dict, events: list | None = None) -> EvalResult:
             r.fail("G2", "G2_COND4_VIOLATED", f"{c.get('id')} recommendation 命中 violated", "G2")
         if c.get("chosen") in vcur:
             r.fail("G2", "G2_COND4_VIOLATED", f"{c.get('id')} chosen 命中 violated", "G2")
+    # B1 接线：I12 ①–⑨ 与 I14 在 G2 激活
+    i12 = evaluate_i12(g)
+    for it in i12.items:
+        if it.result == "fail":
+            r.fail("I12", it.code, it.reason, "G2")
+    i14 = evaluate_i14(g, events)
+    if i14.status == "skipped":
+        r.items.append(EvalItem("I14", "skipped", "G2", i14.reason_code or "no_events_ledger",
+                                i14.reason_code or "no_events_ledger"))
+    else:
+        for it in i14.items:
+            if it.result == "fail":
+                r.fail("I14", it.code, it.reason, "G2")
     if not any(i.result == "fail" for i in r.items):
         r.status = "pass"
         r.items.append(EvalItem("G2", "pass", "G2", "ok", ""))

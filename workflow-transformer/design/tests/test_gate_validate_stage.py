@@ -25,6 +25,7 @@ def _g1_graph_path():
              "falsifier": "f", "confidence": "high", "origin": "stated", "subject": "SH-001"},
             {"id": "R-001", "type": "REQ", "statement": "s", "kind": "functional",
              "acceptance": ["a"], "strength": "soft"},
+            {"id": "D-001", "type": "DRIVER", "kind": "quality"},
             {"id": "O-001", "type": "OPTION", "decomposition": ["a"], "mechanisms": ["m"],
              "data_ownership": ["d"]},
             {"id": "C-001", "type": "CHOICE", "deadline_stage": "GATE1", "status": "user_chosen",
@@ -33,6 +34,7 @@ def _g1_graph_path():
         "edges": [
             {"from": "V-001", "to": "N-001", "type": "expresses"},
             {"from": "N-001", "to": "R-001", "type": "refines"},
+            {"from": "R-001", "to": "D-001", "type": "derives"},
         ],
     }
     tmp = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8")

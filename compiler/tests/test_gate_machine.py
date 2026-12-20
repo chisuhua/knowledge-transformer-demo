@@ -44,22 +44,24 @@ class GateMachineTest(unittest.TestCase):
     def test_two_rejections_block(self):
         self.m.decide("G2", outcome="reject", payload={})
         row = self.m.decide("G2", outcome="reject", payload={})
-        self.assertEqual(row["payload"]["status"], "blocked")
+        self.assertEqual(row["payload"]["status"], "BLOCKED")
         self.assertTrue(self.m.is_blocked())
 
     def test_two_unconfirmed_block(self):
         self.m.decide("G2", outcome="unconfirmed", payload={})
         row = self.m.decide("G2", outcome="unconfirmed", payload={})
-        self.assertEqual(row["payload"]["status"], "blocked")
+        self.assertEqual(row["payload"]["status"], "BLOCKED")
 
     def test_all_violated_blocks(self):
         row = self.m.decide("G2", outcome="all_violated", payload={})
-        self.assertEqual(row["payload"]["status"], "blocked")
+        self.assertEqual(row["payload"]["status"], "BLOCKED")
 
     def test_reset_for_g1(self):
         self.m.decide("G2", outcome="reject", payload={})
         self.m.reset_for_g1()
         self.assertEqual(self.m.counts(), {"rejections": 0, "unconfirmed": 0})
+        m2 = GateMachine(Ledger(self.path, "run-1"))
+        self.assertEqual(m2.counts(), {"rejections": 0, "unconfirmed": 0})
 
     def test_blocked_is_idempotent(self):
         self.m.decide("G2", outcome="reject", payload={})

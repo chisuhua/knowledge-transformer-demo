@@ -23,6 +23,9 @@ SECTION_CODES = {
     "端点类型": "ENDPOINT_TYPE",
     "原话保真": "VERBATIM",
     "GATE2": "GATE2",
+    "I12": "I12_ARCH",
+    "I13": "I13_RELAX",
+    "I14": "I14_DISCLOSURE",
 }
 
 

@@ -599,12 +599,8 @@ def _load_events_arg(events):
     if events is None:
         return None
     if isinstance(events, (str, os.PathLike)):
-        import pathlib
-        rows = []
-        text = pathlib.Path(events).read_text(encoding="utf-8")
-        for line in text.splitlines():
-            if line.strip():
-                rows.append(json.loads(line))
+        import snapshot as _snap
+        rows, _warnings = _snap.parse_events_truncated(events)
         return rows
     return list(events)
 
@@ -634,6 +630,14 @@ def validate_stage(stage, path, events=None, g2_rev=None):
                          target=item.invariant, code=item.code)
             else:
                 rep.ok(item.invariant, item.reason or "ok")
+        i14 = gate_predicates.evaluate_i14(g, rows)
+        if i14.status == "skipped":
+            rep.warn("I14", f"{i14.reason_code}: skipped")
+        else:
+            for item in i14.items:
+                if item.result == "fail":
+                    rep.fail("I14", f"{item.code}: {item.reason}",
+                             target="I14", code=item.code)
         rep.activation_subset = [i.to_dict()
                                  for i in gate_predicates.activation_subset("G1", g, rows)]
         return rep

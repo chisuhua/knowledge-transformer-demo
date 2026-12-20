@@ -21,8 +21,12 @@ def _g2_graph():
             _node("O-001", "OPTION", decomposition=["a"], mechanisms=["m"], data_ownership=["d1"]),
             _node("O-002", "OPTION", decomposition=["b"], mechanisms=["m"], data_ownership=["d1"]),
             _node("D-001", "DRIVER", kind="quality"),
+            _node("SH-001", "SH", role="user", can_express=True),
             _node("C-001", "CHOICE", deadline_stage="GATE2", status="user_chosen",
-                  chosen="O-001", recommendation={"option": "O-001"},
+                  chosen="O-001", default_if_silent="O-001",
+                  decider="SH-001", beneficiary="SH-001", proxy_note="",
+                  question="Q",
+                  recommendation={"option": "O-001", "reason": "r", "flip_condition": "f"},
                   info_snapshot_hash="sha256:s1",
                   options=[{"option_id": "O-001"}, {"option_id": "O-002"}]),
         ],
@@ -46,7 +50,9 @@ def _g1_graph(req_count=1, need_count=1, low_confidence=False):
     nodes.append(_node("O-001", "OPTION", decomposition=["a"], mechanisms=["m"], data_ownership=["d"]))
     nodes.append(_node("C-001", "CHOICE", deadline_stage="GATE1", status="user_chosen",
                        chosen="a", options=[{"option_id": "a"}, {"option_id": "b"}]))
-    edges = [{"from": "V-001", "to": "N-001", "type": "expresses"}]
+    nodes.append(_node("D-001", "DRIVER", kind="quality"))
+    edges = [{"from": "V-001", "to": "N-001", "type": "expresses"},
+             {"from": "R-001", "to": "D-001", "type": "derives"}]
     for i in range(1, req_count + 1):
         edges.append({"from": "N-001", "to": f"R-{i:03d}", "type": "refines"})
     return {"raw_requirement": "分钟", "nodes": nodes, "edges": edges}
@@ -169,14 +175,14 @@ class G2Test(unittest.TestCase):
 
     def test_g2_chosen_not_hit_option(self):
         g = _g2_graph()
-        g["nodes"][3]["chosen"] = "a"
+        g["nodes"][4]["chosen"] = "a"
         r = gp.evaluate_g2(g)
         self.assertTrue(any(i.code == "G2_COND5_CHOSEN" for i in r.items))
 
     def test_g2_condition4_priority_even_with_confirmation(self):
         g = _g2_graph()
         g["nodes"][2]["kind"] = "constraint"
-        g["nodes"][3]["chosen"] = "O-002"
+        g["nodes"][4]["chosen"] = "O-002"
         g["edges"][1]["impact"] = "violated"
         r = gp.evaluate_g2(g)
         self.assertTrue(any(i.code == "G2_COND4_VIOLATED" for i in r.items))
@@ -195,7 +201,7 @@ class I12Test(unittest.TestCase):
     def test_i12_chosen_violated_after_rejected_in(self):
         g = _g2_graph()
         g["nodes"][2]["kind"] = "constraint"
-        g["nodes"][3]["chosen"] = "O-002"
+        g["nodes"][4]["chosen"] = "O-002"
         g["edges"][1]["impact"] = "violated"
         r = gp.evaluate_i12(g)
         self.assertTrue(any(i.code == "I12_CHOSEN_VIOLATED" for i in r.items))
@@ -230,8 +236,9 @@ class I13Test(unittest.TestCase):
         self.assertEqual(r.reason_code, "no_events_ledger")
 
     def test_i13_relax_confirmation_missing(self):
-        g, _ = _i13_setup()
-        r = gp.evaluate_i13(g, [])
+        g, ev = _i13_setup()
+        ev[0]["confirmed_conflicts"] = []
+        r = gp.evaluate_i13(g, ev)
         self.assertFalse(r.ok)
         self.assertTrue(any(i.code == "RELAX_CONFIRMATION_MISSING" for i in r.items))
 
