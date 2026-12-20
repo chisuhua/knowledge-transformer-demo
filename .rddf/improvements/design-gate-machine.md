@@ -47,6 +47,20 @@ type: feature
 - **BL-18**（patch 协议 ① 的空串占位清单含内核无权写的三字段）：登记项，归 patch 协议侧。
 - **ADR-009 / 001 / 003 / 008 的 Status 转换**：判定权在各自 ADR（architect），本 change 不代判。
 
+## metis 结论
+
+> metis 独立复审（2026-12-20，1 轮，session `ses_d6bef5b8affeO0HRhVHUORMHBc`）。P0 项待用户裁决后写入「固定输入（D 决策）」表；以下为 6 节摘要。
+
+- **隐藏意图**：要的是「能红的机判闸门」而非状态机模块——每条新判据须自证能红、空输入不得平凡全绿；上游把 **I12/I13/I14 执行、历史快照图重建（ADR-008 §125）、`skipped` 发布门通道（ADR-010 §142）** 记在 `design-gate-machine` 名下，须明说归属；须遵守既有守卫（kernel 无 design 词汇 / P7 单实现 / 落地顺序 / 夹具与 schema 冻结）；接口契约须在立项时定死而非留给 design.md 即兴。
+- **歧义**：① **A19 与 ADR-009 决策三 / patch-protocol §4 冲突**（受影响 CHOICE 集合 vs 全部作废），「受影响」计算口径未定；② 接线对象未定（`kernel/runner.py` 无阶段循环，实际编排在 `examples/design-e2e/harness.py` 且无 G1/G2 阶段）；③ 接口面未定义（`validate_stage` 新签名 / `--events` / 激活子集字段形状与消费方 / `skipped` 三态）；④ 事件形状与事件名（`EVENT_NAMES` 无 `gate_decision` / `stale_cleared` / `status_set`；payload 包装 vs 平铺；`gate_decision` 字段漏 `covers[]` / `unselectable[]` / `expected_hash` / `rev` / `kernel_issued` 等；`rev` vs `g2_rev`；状态落点与 `BLOCKED` 载体）；⑤ 历史快照重建未入 Scope（`reconstruct.py` 只重建 CHOICE 节点）；⑥ G1 八条非可机判谓词（`must_ask` 无 graph 字段、`acceptance` 可验证性、派生比公式、三字段齐均缺定义）；⑦ 条件 4 在 008 Draft 期间降级边界与 BL-13/17 临时口径；⑧ P6 `upstream1` 边类型单值表载体与归属；⑨ 阈值/受保护字段清单与既有 `protected_root_fields.json` 重复真源。
+- **AI slop 风险**：单一域下做通用 DSL 过度设计（撞 `check_kernel_vocabulary` / `check_semantic_judge`）；新造第二份受保护字段清单；倾向一份 change 打包 6 个子系统且把模块边界推给 design.md；把 ADR 的 AC 复制成同名测试（缺变异反例 / 自证能红）；激活子集若无人消费即成摆设；复述真源定义式撞 G-a…G-e 守卫。
+- **缺失的验收标准**：I12/I13/I14 上游 AC 归属表；历史快照重建 AC（含 D24 反例：当前图补 `rejected_in` 后判定不变）；`gate_decision` 必填字段与绑定 AC；台账/重放 AC（含 A15 半截行截断 + 告警）；接口契约 AC；激活子集形状与消费方 AC；守卫兼容性 AC（含 `test_landing_order.py` 扫描 `validate.py` 新增行禁 `data_ownership` 陷阱 ⇒ condition 1 判定勿写进 `validate.py`）；P9 规范化边界三例；G1 边界值（REQ=30/31、派生比=3）；计数器/`BLOCKED`/幂等 AC；stale 细节 AC；回归含 `knowledge/tests` 与实测基线数；反例自检 AC。
+- **边界情况**：空/缺/半截/重复/乱序台账；`snapshot_hash` 不存在；BL-13/17 图在条件 6/I14 的行为；空集与退化图（0 OPTION / 0 assesses / ≥2 P7 CHOICE）；空白字符串与 strip 口径；阈值边界（驳回 1 vs 2、连续无确认 1 vs 2、G1 重置、REQ 30 vs 31、派生比取整）；多 CHOICE 混合 GATE 的 A19 冲突面；stale 从未写过/双向边/自环/`status_set` 无事件名；全候选 violated 不得死循环；schema 先拦 vs 闸门拦（须断言具体 section/code）；同 rev 重复调用与 BLOCKED 后行为；payload 包装 vs 平铺与行序重放；reopen 轨迹在临时目录合成构造不碰五份夹具。
+- **建议修改**：
+  - **P0（立项前必须解决）**：① 加「固定输入（D 决策）」表锁死 D1 确认作废口径（A19 vs ADR-009 冲突交 architect 登记/改 ADR）/ D2 I12–I14 与快照重建归属表 / D3 接线对象 / D4 接口契约（签名 / 事件形状 / 字段 / `skipped` 三态 / `BLOCKED` 载体 / 激活子集形状）；② 条件 4 快照图求值入 What Changes（或 D 决策降级为调用方传入快照图并写清 A3 正例构造）；③ G1 八条改可机判表（`must_ask` 来源 / acceptance 口径 / 三字段 / ASSUME 依据 / 派生比公式 / 低置信仅 G1 FAIL 不改既有 WARN）；④ 补事件契约（行形状 + `EVENT_NAMES` 扩展 + `gate_decision` 全字段 + `rev` 定义）；⑤ 写死断言对象 = 闸门输出（具体 section/code）+ 正/反例 + 自检能红。
+  - **P1**：⑥ 守卫兼容性条目（kernel 无 design 词汇、复用 `find_arch_choice`、condition 1 判定放新模块避开 `test_landing_order.py` 陷阱、复用 `protected_root_fields.json`）；⑦ P6 stale 细节（边类型单值表载体与维护方、`status_set` 口径、`seq` 取行序、`stale_cleared` 粒度）；⑧ 008 Draft 降级口径与 BL-13/17 临时口径；⑨ 计数器/`BLOCKED`/幂等判定口径；⑩ 派生与回归基线（含 `knowledge/tests`、实测数、A22 基线 hash 落点与验收项）；⑪ A19/A20/AC6 的判别力细节与消费方断言。
+  - **P2**：⑫ 考虑拆分或给分阶段交付与阶段验收子集；⑬ 收紧数据驱动配置、阈值单真源、复用既有清单；⑭ 不复述定义式、字段表只引用真源；⑮ A22 可追溯并避免「G2 十二条不变量通过」式肯定性措辞。
+
 ## Why
 
 `validate.py` 目前只有两条 GATE 前 `warn`（`_check_gate_prechecks`，`validate.py:505-513`），**没有任何 G1 / G2 门禁**：G2 的七条条件、逐子句激活表、stale 定义、有界回退全部**只有文档没有载体** ⇒ ADR-009 的 AC1–AC8 无一可执行，`design-e2e-flow` 的 C 阶段验收（A3 / A4 / A11 / A12 / A14 / A19 / A20）全部无落点。
