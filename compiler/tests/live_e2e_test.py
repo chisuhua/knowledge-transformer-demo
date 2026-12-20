@@ -190,25 +190,36 @@ def _node(graph: dict, node_id: str) -> dict:
     raise AssertionError("图内缺少节点 %s" % node_id)
 
 
-def _structure_failures(errors) -> tuple:
-    """把既有错误行的文本转成 K3 用的结构化失败项（四键对象）。
+_FAILURE_ITEMS_MODULE = None
 
-    ⚠️ legacy test-only：这里产出的是 **kernel 级** 形状（`field` 可空、`target="graph"`
-    不在任何角色的可见范围），**不满足**域侧 `normalize_failure_items` 的非空 / 可见性
-    契约（域侧生产器见 `workflow-transformer/design/failure_items.py`，失败项须经
-    `filter_visible_failures` + `filter_failure_items` 才进 K3）。
+
+def _design_failure_items():
+    """懒加载域侧失败项生产器（`failure_items.py`；importlib 直载，不经 sys.path）。"""
+    global _FAILURE_ITEMS_MODULE
+    if _FAILURE_ITEMS_MODULE is None:
+        path = DESIGN_DIR / "failure_items.py"
+        spec = importlib.util.spec_from_file_location("_design_failure_items", path)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules.setdefault("_design_failure_items", module)
+        spec.loader.exec_module(module)
+        _FAILURE_ITEMS_MODULE = module
+    return _FAILURE_ITEMS_MODULE
+
+
+def _structure_failures(errors) -> tuple:
+    """把既有错误行转成 K3 用的结构化失败项（四键对象）。
+
+    2026-12-20（design-e2e-vertical-slice V9）：改走域侧 `failure_items.py` 的
+    `produce_failure_items` 生产器 —— `{code,target,field,reason}` 四键、值均非空；
+    不再产 `field=""` 的 kernel 级形状（原 legacy test-only 已闭合）。
     """
-    items = []
-    for line in list(errors or [])[-8:]:
-        text = str(line)
-        if ": " in text:
-            code, reason = text.split(": ", 1)
-        elif "：" in text:
-            code, reason = text.split("：", 1)
-        else:
-            code, reason = "FAIL", text
-        items.append({"code": code, "target": "graph", "field": "", "reason": reason})
-    return tuple(items)
+    lines = [str(line) for line in list(errors or [])[-8:]]
+    report = {
+        "items": [("FAIL", "Schema", line) for line in lines],
+        "details": {i: {"target": "graph", "field": "structure"}
+                    for i in range(len(lines))},
+    }
+    return _design_failure_items().produce_failure_items(report)
 
 
 _FIXTURE_MANIFEST = ROOT / "compiler" / "tests" / "fixtures" / "prompts" / "manifest.json"
