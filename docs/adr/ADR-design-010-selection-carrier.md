@@ -11,7 +11,7 @@
 | 关联 change | `design-adr010-carrier`（**已解除 `blocked`**：本文已 `Accepted`、判据面齐备 ⇒ 可开工；其 AC 与本文改写后的口径一致） |
 | AC 映射 | 本文 Verification 章 AC1(a)(b)(c)、AC2–AC11；签批判据 S1–S4 单列（与 AC 不同类） |
 | 审稿报告 | `.rddf/reviews/ADR-design-010-selection-carrier.md` |
-| 谓词真源 | `docs/architecture/design-e2e-predicates.md` — 本文涉及的判定式（定义 D / `E_disclose` / `E_unselect` / `basis` 白名单 / 阶段激活表）一律只引用编号 **P1–P9**（含 **P2c**），**不重述定义式** |
+| 谓词真源 | `docs/architecture/design-e2e-predicates.md` — 本文涉及的判定式（定义 D / `E_disclose` / `E_unselect` / `basis` 白名单 / 阶段激活表）一律只引用编号 **P1–P10**（含 **P2c**），**不重述定义式** |
 
 ## 背景与问题
 
@@ -113,7 +113,7 @@ I12①、投影器取载体、`apply_patch` 的**架构题写权判定**（内�
 | 编号 | 判定 | 激活阶段 |
 |---|---|---|
 | **I12** | ① 满足定义 D 的 CHOICE 恰有一个（0 ⇒ 见 §6；>1 ⇒ FAIL→BLOCKED）；② `recommendation.option ∈ OPTION.id`；③ `status≠pending` 时 `chosen ∈ OPTION.id` 且属于该题 `options[].option_id`；④ **`chosen` 经 `selected_as` 指向的那个 ADR，其架构决策归属由该 ADR 反查确定**——可机判口径：`chosen --selected_as--> ADR_x`，且**不存在**另一个 OPTION `≠ chosen` 也 `selected_as` 到 `ADR_x`；即「同一 ADR 不得同时选中两个架构候选」；⑤ **`recommendation.option ∉ V_cur(当前图)` 且 `chosen ∉ V_cur(当前图)`**（`V_cur` 的真源见 `docs/architecture/design-e2e-predicates.md` **P2c**；**按当前图求值** ⇒ `rejected_in` 生成后义务**不消失**，reopen 后换选到被违反的候选同样拦下）= ADR-009「I8 > 条件4 > 条件6」优先级在图上的表达。**注意 ⑤ 与披露侧的分工**：本文不再判「题内含被违反候选」——那在 D24 之后是**被强制的配置**；「谁必须进不可选清单」由 **P2**（快照图口径）承担，归 009 条件 4 与 ADR-008 I14；**⑥** `default_if_silent == recommendation.option`（**等式**，非「∉ V_cur」——后者是 ⑤ 的推论；夹具写 `recommendation=O-001` + `default=O-002`（两者都合法）当前**全绿**，等式才咬得住）；**⑦** 主体准入：`decider`/`beneficiary` ∈ `SH.id` 且 `decider` 的 SH `can_express == true`，且 `decider != beneficiary` ⇒ `proxy_note.strip() != ""` **且 `proxy_note` 引用的每个 `V-*`/`N-*` id 必须存在、其主体字段（`N` 的 `subject` / `V` 的 `attributed_to`）== `beneficiary`、且至少引用一个受益人的 id**；**⑧** C 类形态：`question`/`recommendation.reason`/`recommendation.flip_condition` 非空、无未解析占位符、引用的 `O-\d{3}`/`SH-\d{3}`/`V-\d{3}`/`N-\d{3}` 存在；**⑨** 架构题（非 pending）必须有 `info_snapshot_hash`（否则 **I14** 对该题不可判 ⇒ 静默 skipped）。**⑥⑦⑧ 的作用域限满足 P7 的 CHOICE**（值层题维持现状） | S4 激活 ①② 与 ⑤ 的 `recommendation` 合取项、⑥⑦⑧；`chosen` 合取项与 ③④⑨ 在 G2 之后激活全部（物化即知推荐是否命中被违反候选） |
-| **I13** | `∀ ADR --relaxes--> REQ`：**先从图侧独立导出期望集** = **P1** `E_disclose` 在该 REQ 上的投影（`E_disclose` 的**唯一权威定义见 `docs/architecture/design-e2e-predicates.md` P1**；其推导**不按 `strength` 过滤**——硬/软都产出期望；字段名映射 `c.id`↔`choice`、`im.req_id`↔`req` 见 P1），得 `{choice, chosen_option_id, req, effect}`；再要求台账当前有效 `g2_rev` 的 `confirmed_conflicts[]` 中存在**逐字段相等**的指纹；`basis` 是否被接受**由 P4 白名单按 REQ 强度裁决**；`REQ.strength` 与 EXT 支撑链**按图重算**，禁止采信台账自报值 | 仅 **S7 终态**（激活阶段见 P5.2） |
+| **I13** | `∀ ADR --relaxes--> REQ`：**先从图侧独立导出期望集** = **P1** `E_disclose` 在该 REQ 上的投影（`E_disclose` 的**唯一权威定义见 `docs/architecture/design-e2e-predicates.md` P1**；其推导**不按 `strength` 过滤**——硬/软都产出期望；字段名映射 `c.id`↔`choice`、`im.req_id`↔`req` 见 P1），得 `{choice, chosen_option_id, req, effect}`；再要求台账中**按 `c.info_snapshot_hash` 定位的当前有效 `gate_decision` 事件（G1 或 G2；且未因后续 reopen 对该 CHOICE 作废，见真源 **P10** / 偏离 **D30**）**的 `confirmed_conflicts[]` 中存在**逐字段相等**的指纹；`basis` 是否被接受**由 P4 白名单按 REQ 强度裁决**；`REQ.strength` 与 EXT 支撑链**按图重算**，禁止采信台账自报值 | 仅 **S7 终态**（激活阶段见 P5.2） |
 
 **CB5 的修法（v3 → v4）**：v3 在期望集推导里加了 `strength=hard` 过滤，导致「软 REQ 的合法放宽」要么被判 FAIL（字面读）、要么完全无人核验（宽读），两者都与 **P4** 的白名单不一致。v4 **去掉该过滤**，强度差异只在 `basis` 准入这一步体现；软 REQ 缺确认使用独立错误码 **`RELAX_CONFIRMATION_MISSING`**（区别于 `MISSING_ARCH_SELECTION`）。
 
@@ -146,7 +146,7 @@ python3 design/validate.py <graph.json> [--stage <S0..S7|G1|G2>] [--events <path
 | S7 存在 `relaxes` 但缺对应确认 | FAIL `RELAX_CONFIRMATION_MISSING` |
 | **发布链（S7）上 I13 = skipped** | **判为不可发布**；`skipped` 仅允许出现在夹具回归/离线校验，且必须显式标注 |
 
-v3 曾写「S5 的 `relaxes` 写入须引用 G2 事件序号，由 `apply_patch` 校验」——**不可实施**（`relaxes` 只允许 `note`）。v4 改为协议级：`patch-protocol §2` 增「提交批内含 `relaxes` ⇒ 信封必须携带 `g2_rev` 引用」。
+v3 曾写「S5 的 `relaxes` 写入须引用 G2 事件序号，由 `apply_patch` 校验」——**不可实施**（`relaxes` 只允许 `note`）。v4 改为协议级：`patch-protocol §2` 增「提交批内含 `relaxes` ⇒ 信封必须携带 `g2_rev` 引用」。⚠️ 信封 `g2_rev` 仅指 S5 提交批的 G2 代次；确认事件定位走 **P10**（按 `c.info_snapshot_hash` 定位 G1 或 G2 的有效事件）。
 
 ### 7. 权限
 
@@ -188,7 +188,7 @@ v3 曾写「S5 的 `relaxes` 写入须引用 G2 事件序号，由 `apply_patch`
 - [ ] **AC1(c)** `SHA256SUMS` 是**重算**而非**重新生成**：条目**数**与条目**路径集**均不变，仅确实变更的文件其哈希被更新。断言对象 = 清单 diff（未变更条目的哈希被无理由改写 ⇒ 红）。
 - [ ] **AC2** I12 反例**六条**：两个满足 D 的 CHOICE、`recommendation.option` 非 OPTION id、`chosen` 不在该题 options 内、**同一 ADR 被两个 OPTION `selected_as`**、**`recommendation.option ∈ V_cur(当前图)`**、**`chosen ∈ V_cur(当前图)`** ⇒ 均 FAIL。⚠️ 后两条必须**在同一张图上补出 `rejected_in` 之后再跑一次仍红**——这是 P2（快照口径）会真空、只有 **P2c**（当前图口径）拦得住的形态；只测「题内含 violated 候选 ⇒ FAIL」是**已被 D24 反转的旧反例**，不得保留。
 - [ ] **AC3** 改选场景：推荐 `O-001`、用户选 `O-002`、`selected_as(O-002→ADR)` ⇒ PASS 且 `recommendation` 不被重写。
-- [ ] **AC4** I13 反例六条：无台账、指纹不匹配、`basis` 与图内 `status` 冲突、`ext_supported` 与重算不符、非当前 `g2_rev`、**软 REQ 缺确认报 `RELAX_CONFIRMATION_MISSING`**；**正例：软 REQ + `basis=self_approved` 且满足白名单 ⇒ PASS**（CB5 的双向验证）。
+- [ ] **AC4** I13 反例六条：无台账、指纹不匹配、`basis` 与图内 `status` 冲突、`ext_supported` 与重算不符、确认事件非 `c.info_snapshot_hash` 定位的有效事件（或已因 reopen 对该 CHOICE 作废，见 P10）、**软 REQ 缺确认报 `RELAX_CONFIRMATION_MISSING`**；**正例：软 REQ + `basis=self_approved` 且满足白名单 ⇒ PASS**（CB5 的双向验证）。
 - [ ] **AC5 派生确定性**：对同一组图，以**不同数组声明顺序**的 `decomposition`/`mechanisms` 输入按 §2 规范化后 ⇒ 输出字节相同；推荐项自身输出 `"基准项(推荐)"`；夹具手写值必须等于规则输出。**A 类字段**（`id` / `options[]` 四字段 / `deadline_stage` / `default_if_silent`）在夹具中必须**逐字节等于规则输出**：`id` 从 `C-001` 起取该图未占用的最小号（**不得 `C-000`**）、`deadline_stage` = `GATE2`、`default_if_silent` == `recommendation.option`（**等式**，偏离 D26）。**黄金样例** = 五份主夹具的 45 个派生值（15 × `difference` / `label` / `consequence`，逐字节）；✅ **其可执行载体已落地**（2026-12-15，change `design-e2e-runtime` 归档）：`derive.py` / `materialize.py` + `test_derive.py` / `test_materialize.py`（45 值逐字节、A 类字段与夹具一致）。原「change 0 阶段只有人工核对 / 实现落地前不得声称已机器验证」的阶段限定结束。⚠️ **占位期**（§1 ① 之后、③ 之前）`difference` 仍是占位串 ⇒ **本条的 difference 半边记 `skipped`**。
 - [ ] **AC6** 识别函数唯一（I12①、投影、鉴权共用一处定义，定义体见 **P7**），且在 `case2`/`case4` 上取到架构题而非需求题。
 - [ ] **AC7** 不传新参数时 34 项回归逐字节不变且全绿。

@@ -11,7 +11,7 @@
 | 关联 change | 无独立 change；被 `design-gate-machine`（C）消费 |
 | AC 映射 | 本文 Verification 章 AC1–AC11（其中 3 条标注「待夹具」） |
 | 审稿报告 | `.rddf/reviews/ADR-design-008-gate-disclosure.md` |
-| 谓词真源 | `docs/architecture/design-e2e-predicates.md` — 本文涉及的判定式（`E_disclose` / `E_unselect` / `verdict`）**一律只引用编号 P1–P8，不重述定义式** |
+| 谓词真源 | `docs/architecture/design-e2e-predicates.md` — 本文涉及的判定式（`E_disclose` / `E_unselect` / `verdict`）**一律只引用编号 P1–P10，不重述定义式** |
 
 ## 背景与问题
 
@@ -57,9 +57,9 @@
 
 三条配套判据：
 
-- **B2-一致性**：`covers[] == { c | c.info_snapshot_hash == 本事件 snapshot_hash 且 c.status ≠ pending }`，双向相等 ⇒ 事件宣称覆盖了没覆盖的 CHOICE、或 CHOICE 指向了不覆盖它的事件，都能被发现（v2 的 `covers[]` 不被任何判据消费，是摆设）；
+- **B2-一致性**：`covers[] == { c | c.info_snapshot_hash == 本事件 snapshot_hash 且 c.status ≠ pending }`，双向相等 ⇒ 事件宣称覆盖了没覆盖的 CHOICE、或 CHOICE 指向了不覆盖它的事件，都能被发现（v2 的 `covers[]` 不被任何判据消费，是摆设）；**求值时点 = 事件签发时 / 该 `seq` 历史图态**（台账 append-only，不用终态图反查旧事件 `covers`；`covers` 的绑定集构成见真源 **P10**，偏离 **D30**）；
 - **B2-同构澄清**：`disclosed[]` 与 `confirmed_conflicts[]** **共享键 `{choice, chosen_option_id, req, effect}`**，但**不是同构**——`basis`/`ext_supported(用于准入)` 只属于确认记录，`verdict`/披露文本只属于披露记录。v2 写「字段同构」是错的；
-- **B2-重指**：`rev` 递增（`expected_hash` 变化）时，内核**必须**把 `covers[]` 内所有 CHOICE 的 `info_snapshot_hash` 改写为新事件的 `snapshot_hash`；因此 `info_snapshot_hash` 需登记为**内核可写**字段（进 §8 同步 ADR-001 约束 3 与 patch-protocol §3）。
+- **B2-重指**：`rev` 递增（`expected_hash` 变化）时，内核**必须**把本事件绑定的 CHOICE（= 本事件 `kernel_writes` 写 `chosen/status` 者 ∪ `Invalidated(c)` 者，见真源 **P10**）的 `info_snapshot_hash` 改写为新事件的 `snapshot_hash`（未受影响者保留旧指针与旧确认）；因此 `info_snapshot_hash` 需登记为**内核可写**字段（进 §8 同步 ADR-001 约束 3 与 patch-protocol §3）。
 - **集合口径**：I14 两侧均按四元组**去重后取集合**比较（非多重集），重复行不产生额外义务。
 
 ### 2. 披露集合与 `verdict`（first-match，互斥）
@@ -81,7 +81,7 @@ I14 通过 ⇔ 对每个 status ≠ pending 的 CHOICE c：
    则 set(ev.disclosed 的 {choice, option_id, req, effect})
      == E_disclose(c)                        # 双向：漏则隐瞒，多则虚构
 ∧ set(ev.unselectable 投影) == π_o(E_unselect(G)) # 候选域 = G 内的 OPTION 节点集合
-∧ ev.covers 满足 §1 的一致性判据
+∧ ev.covers 满足 §1 的一致性判据   # 按事件签发时 / 该 seq 历史图态校验（P10）
 ```
 
 （`E_disclose` = **P1**；`E_unselect` = **P2**。两者定义与**求值图 `G` 的指派**均见 `docs/architecture/design-e2e-predicates.md`，本文不保留副本。）
@@ -113,8 +113,8 @@ expected_hash = h( set(E_disclose) ∪ set(E_unselect(G = 本事件的快照图)
 | 变化 | 后果 |
 |---|---|
 | `graph_hash` 变、`expected_hash` 不变 | 仅重渲染 + 台账追加 `snapshot_reanchored`；**不重确认** |
-| `expected_hash` 变 | `rev` 递增 + 按 §1 重指 `info_snapshot_hash` + 旧 `confirmed_conflicts` 作废 + 重确认 |
-| reopen 走 010 §6 路径 (ii)（移除 `assesses` 边 + 补 `rejected_in`） | **新快照**里被取代候选已有 `rejected_in` ⇒ `E_unselect(新快照)` 相对**旧事件**的取值收缩 ⇒ `expected_hash` 变 ⇒ **只重确认受影响的 CHOICE**（按新 `covers[]`），G1 已决且语义未变者不重问。⚠️ 收缩来自「新旧快照不同」，**不是**「同一事件在两个时点求值得到两个答案」——后者会让 `expected_hash` 随时间漂移、AC7 无法成立 |
+| `expected_hash` 变 | `rev` 递增 + 按 §1 重指 `info_snapshot_hash` + **仅 `Invalidated(c)`（真源 **P10**，偏离 **D30**）的 CHOICE 确认作废并重确认**（未受影响者保留旧确认） |
+| reopen 走真源 P6 路径 (ii)（移除 `assesses` 边 + 补 `rejected_in`） | **新快照**里被取代候选已有 `rejected_in` ⇒ `E_unselect(新快照)` 相对**旧事件**的取值收缩 ⇒ `expected_hash` 变 ⇒ **只重确认受影响的 CHOICE**（按 `Invalidated(c)`，见 **P10**），G1 已决且语义未变者不重问。⚠️ 收缩来自「新旧快照不同」，**不是**「同一事件在两个时点求值得到两个答案」——后者会让 `expected_hash` 随时间漂移、AC7 无法成立 |
 
 ### 6. `E_unselect` 的时效与权威
 

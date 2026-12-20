@@ -25,6 +25,7 @@ ADR-010 走了 4 轮、ADR-008 走了 3 版，**每一轮都发现「上一轮�
 | **P7** | 定义 D `is_arch_choice` | 架构选型题识别 | ADR-010 §3；偏离 **D19** | §8 | I12①（010 §4）、ADR-003 §2、投影器取载体、`apply_patch` 内核写权判定 |
 | **P8** | 关系与约定 | 横切 | 见 §9 | §9 | 全部 |
 | **P9** | `structural_difference` | G2 条件 1 的判据形状（三维析取） | ADR-009 决策二条件 1；载体裁决见 ADR-012（偏离 **D23**） | §10 | 009 决策二条件 1、stage-validation §4 条件 1 |
+| **P10** | `Invalidated(c)` | 确认失效（决策冲突 reopen 的逐 CHOICE 作废范围） | 偏离 **D30**（收窄 ADR-009 决策三「全部作废」）；与 ADR-008 §5 第 3 行 / AC7 同向 | §10b | 009 决策三/AC4、008 §1/§3/§5、010 §4/AC4、patch-protocol §4、stage-validation §2 |
 
 **引用规约**：引用方写「见 `design-e2e-predicates.md` **P2**」，**不得**把定义式抄过去。若某处确实需要展开解释，解释写在本文，引用方只留指针。
 
@@ -218,7 +219,7 @@ n 为 stale ⇔ ∃ m ∈ upstream1(n)：last_write(m) > last_write(n)
 3. **双向边不参与传播**：`tensions`、`conflicts_with`、`supersedes` 这类同对节点双向语义的边**不计入** `upstream1`，否则「改 TENSION 的 disposition」与「改 DRIVER」会互标 stale 且永不清零。这三项的一致性由条件 3（`disposition` 非空）与 I3（无环）保证。
 4. **清零有显式载体**：重算若产生 patch，`last_write` 前移即自愈；若重算结果与现值相同（**no-op，不产生 op**），必须写事件 `{"event":"stale_cleared","node":n}` 显式清除。**不宣称「不存在无法自愈的 stale」**，只宣称「重算并提交 patch、或写 `stale_cleared` 后解除」。
 
-**CHOICE 不参与 stale 计算**：图内**没有任何边以 CHOICE 为 `to` 端点**（`validate.py:40-68` 的 ETYPE 与 graph schema 边枚举均可核对）⇒ `upstream1(CHOICE) = ∅` ⇒ CHOICE 永远不会被公式判为 stale。因此 reopen 时**不得**把 CHOICE 列入 stale 集；CHOICE 侧失效由「旧 `confirmed_conflicts` 全部作废」驱动，与 stale 机制**并列、互不替代**。
+**CHOICE 不参与 stale 计算**：图内**没有任何边以 CHOICE 为 `to` 端点**（`validate.py:40-68` 的 ETYPE 与 graph schema 边枚举均可核对）⇒ `upstream1(CHOICE) = ∅` ⇒ CHOICE 永远不会被公式判为 stale。因此 reopen 时**不得**把 CHOICE 列入 stale 集；CHOICE 侧失效由「**`Invalidated(c)`（P10）的 CHOICE 确认作废**」驱动，与 stale 机制**并列、互不替代**。
 
 **reopen 的重算范围必须覆盖 stale 全集**：stale 集由公式算出，**不等于**「本次决策涉及的候选」。被取代但未删除的旧 OPTION（ops 无节点删除）会在 S4 重写 `assesses(D→O_new)` 后变 stale。只重算新候选 ⇒ 旧 OPTION 永久 stale ⇒ 条件 7 恒红。必须实现其一：
 
@@ -306,6 +307,33 @@ structural_difference(o₁, o₂) ⇔
 
 ---
 
+## 10b. P10 · `Invalidated(c)`（确认失效判据）
+
+```
+Invalidated(c) ⇔ c.status ≠ pending ∧ (
+     ① c.chosen 变更（相对 ev_old.kernel_writes 的 chosen 值）或 c 重新处于 pending
+  ∨  ② set(E_disclose(c)) ≠ set({ (choice, option_id, req, effect) ∈ ev_old.disclosed | choice == c })
+  ∨  ③ 被选 option 的 label / difference / consequence 与 ev_old.disclosed 该 c 记录不逐字相等
+  ∨  ④ 涉及 REQ 的 strength 任一变更，或 P3 verdict 重算值 ≠ ev_old.disclosed 该行 verdict
+  ∨  ⑤ 涉及 REQ 的 ext_supported 重算值 ≠ ev_old.disclosed 该行 ext_supported
+)
+```
+
+其中 `ev_old` = `c.info_snapshot_hash` 绑定的历史 `gate_decision` 事件。
+
+| 项 | 规定 |
+|---|---|
+| 基线 | 取 `c.info_snapshot_hash` 绑定的历史 `gate_decision` 事件 `ev_old` 的 `disclosed[]` / `confirmed_conflicts[]` / `kernel_writes`；**不对比 `G_old`/`G_new`**，**不给 P1 加求值图参数** |
+| ②–⑤ 求值图 | `E_disclose(c)` / 被选 option 文本（`label`/`difference`/`consequence`）/ `REQ.strength` / `P3 verdict` / `ext_supported` 的重算值**一律按当前图（reopen 签发新事件时的图态）求值**；**不得按 `ev_old` 快照图求值**（否则 ②③ 恒等 ⇒ 死条件 = 假绿）。`E_disclose(c)` 记法 = `P1` 按 `choice == c` 投影 `{{choice, option_id, req, effect}}` |
+| 生效范围 | `Invalidated(c)=true` ⇒ 该 CHOICE 的旧确认作废并须重确认；`false` ⇒ 旧闸已决（典型 G1）CHOICE 保留旧 `info_snapshot_hash` 与旧确认（ADR-008 AC6/AC7 同向） |
+| 本闸绑定集 | 新事件 `ev_new.covers` = **(本事件 `kernel_writes` 写 `chosen/status` 的 CHOICE（含全部新决 GATE2 题）∪ `Invalidated(c)` 的旧闸 CHOICE) ∩ `c.status ≠ pending`**（与 B2-一致性的 `status ≠ pending` 右侧对齐）；内核仅把该集合的 `CHOICE.info_snapshot_hash` 重指为 `ev_new.snapshot_hash`。⚠️ `gate_decision` 事件的 `kernel_writes` **不含 `status→pending` 写**；① 的「重新处于 pending」指该类写回使当前图 `status == pending`（此时不入 `covers`，由 `Invalidated=true` 驱动重决） |
+| B2-一致性时点 | 按「事件签发时 / 该 `seq` 历史图态」校验，不用终态图反查旧事件 `covers` |
+| `chosen` 新命中 `V_cur` | 由 I12⑤ 与条件 4 优先级硬阻断换选（P2c），不属「确认沿用」问题 |
+| 不触发重确认 | `graph_hash` 变而 `expected_hash` 不变 ⇒ 仅 `snapshot_reanchored`（ADR-008 §5 第 1 行） |
+| 出处 | 偏离 **D30**；引用方 = ADR-009 决策三/AC4、ADR-008 §1/§3/§5、ADR-010 §4/AC4、patch-protocol §4、stage-validation §2 |
+
+---
+
 ## 11. 机械守卫（可机判，必须能红）
 
 **断言对象 = 文件内容**；断言内容 = 「同一谓词是否只写一遍」。
@@ -322,6 +350,7 @@ structural_difference(o₁, o₂) ⇔
 | **G-j** | **取被选选项的写法只允许「按 `option_id` 匹配」**：禁 `options[c.chosen]`（本文旧式）与 `options[chosen]`（引用方旧记法）；白名单 = 本文 §2 的「取选项的方式」行 | 在 ADR-008 §4/AC5 或任何引用方写 `options[chosen]` ⇒ 红；把 `c.options[c.chosen]` 抄进实现 ⇒ 红。⚠️ **规格在本文（architect 写集）；实现归 builder**（`compiler/tests/test_predicate_source.py`，随 §11 的归属规则）⇒ **实现前须先清掉本文与 ADR-008 的旧记法**（本批已清） |
 | G-i | **I12 激活阶段的多处声明必须逐字同形**：四处落点（真源 P5.2、`ADR-010` §4、`ADR-009` 激活摘要、`design-e2e-stage-validation` 阶段矩阵 S4 行）都须携带**规范串 A**，其中前三处另须携带**规范串 B**（两串的**逐字**定义见本节表后的代码块；引用方须与它逐字一致） | 只改了引用方、漏改真源 ⇒ 该阶段的判据在真源口径下不可达 = **伪判据**（2026-12-14 第 5 批的 B6）；或把激活串改了一处 ⇒ 四处不同形 ⇒ 两种实现都合规而验收不同。⚠️ 本条与 G-a…G-h **不同类**：G-* 判「定义式只写一遍」，本条判「同一口径的多处声明须同形」⇒ 不得互相替代。⚠️ 机器实现见 `compiler/tests/test_predicate_source.py` 的 `I12_HEAD` / `I12_TAIL` / `I12_SITE_REQUIRE` |
 | G-h | 定义式 `V_cur(G) =` 只出现在本文 | 把 P2c 的定义式抄进 ADR-010 §4（I12⑤）或 stage-validation §3.5 ⇒ 红。⚠️ 引用方**可以**写「`V_cur(当前图)`」这类**带参数的调用**（不是定义式），但不得展开成 `∃d：violated ∧ constraint` 的集合构造 |
+| G-k | 定义式 `Invalidated(c) ⇔` **及其 ①–⑤ 五条件析取形状**只出现在本文 | 把 P10 的判据抄进 ADR-009 决策三 / ADR-008 §5 / patch-protocol §4 / stage-validation §2 ⇒ 红。⚠️ 引用方**可以**写「`Invalidated(c)`（P10）」这类调用与指针，不得展开成条件列表 |
 
 ```
 规范串 A = S4 激活 ①② 与 ⑤ 的 `recommendation` 合取项、⑥⑦⑧

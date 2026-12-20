@@ -10,7 +10,7 @@
 | Parent | `ADR-design-001`（偏离登记 D2/D8/D9/D10/D23 指向本文；**D11 由 ADR-design-012 闭合**） |
 | 关联 change | backlog: design-e2e-flow |
 | 硬前置 | `ADR-design-010` — 仅阻塞 **S5 侧 `relaxes`→确认记录的引用闭环**（闭环判据在 **S7** 执行，见 P5.2）。G2 侧条件 6 的 **(a) 记录载体**已在 `gate_decision.confirmed_conflicts[]` 落地、不被 010 阻塞；**(b) 冲突披露列表的内容契约**由 `ADR-design-008`（`docs/adr/ADR-design-008-gate-disclosure.md`，**已起草，Status `Draft`**）定义 ⇒ (b) 半边不再缺落点；**008 未转 `Accepted` 前，(b) 半边按降级口径只验 `CHOICE.info_snapshot_hash` 非空且等于记录中的 `snapshot_hash`** |
-| 谓词真源 | `docs/architecture/design-e2e-predicates.md` — 本文涉及的判定式（`E_disclose` / `E_unselect` / `verdict` / `basis` 白名单 / 阶段激活表 / `stale` / 定义 D / 条件 1 判据形状）**一律只引用编号 P1–P9，不重述定义式** |
+| 谓词真源 | `docs/architecture/design-e2e-predicates.md` — 本文涉及的判定式（`E_disclose` / `E_unselect` / `verdict` / `basis` 白名单 / 阶段激活表 / `stale` / 定义 D / 条件 1 判据形状）**一律只引用编号 P1–P10，不重述定义式** |
 | AC 映射 | 本文 Verification 章 AC1–AC8 |
 | 审稿报告 | `.rddf/reviews/ADR-design-009-g2-gate.md` |
 
@@ -61,7 +61,7 @@
 |---|---|---|---|
 | Author 本地缺陷 | S5（缺 mitigation、漏 `specifies`、字段格式） | 留在 S5 重试 ≤2 轮 | 不 reopen G2，不消耗用户额度 |
 | **G2 条件 6 失败** | **G2**（存在 undermine hard 的已选选项，但无知情确认记录） | **停在 G2**，展示面重呈现并再次请求确认；用户拒认 → 回 S1/G1 改需求或改选 | 不计入「驳回两次」额度（它是缺确认，不是否决方案）；连续 2 次无确认 → `BLOCKED` |
-| 决策冲突 | S5（violated 候选被 `selected_as`；`relaxes` 无确认引用；`relaxes` 指向 EXT 支撑的 REQ） | **reopen 序列固定为 `S3 DIVERGE → S4 EVALUATE → G2`**；快照 `G2.rev+1`；旧 `confirmed_conflicts` 全部作废；按 stale 定义标记**并重算 stale 集全体**（OPTION/DRIVER/REQ/NEED 等有入边依赖的节点；**CHOICE 不参与 stale**，其失效由「旧确认作废」驱动） | 计入源方案 §7.5 的「G2 最多两次驳回」；第二次仍冲突 → 回 G1 谈范围。**回 G1 后 G2 额度重置为 0**（源方案 §7.5 令 G1 驳回不限次，故本 ADR 明确：额度按「G1 冻结周期」计数，一个周期内最多两次） |
+| 决策冲突 | S5（violated 候选被 `selected_as`；`relaxes` 无确认引用；`relaxes` 指向 EXT 支撑的 REQ） | **reopen 序列固定为 `S3 DIVERGE → S4 EVALUATE → G2`**；快照 `G2.rev+1`；**仅 `Invalidated(c)`（真源 **P10**，偏离 **D30**）的 CHOICE 确认作废并重确认**（未受影响者保留旧确认 —— 与 ADR-008 §5 第 3 行/AC7 同向）；按 stale 定义标记**并重算 stale 集全体**（OPTION/DRIVER/REQ/NEED 等有入边依赖的节点；**CHOICE 不参与 stale**，其失效由「`Invalidated(c)` 确认作废」驱动） | 计入源方案 §7.5 的「G2 最多两次驳回」；第二次仍冲突 → 回 G1 谈范围。**回 G1 后 G2 额度重置为 0**（源方案 §7.5 令 G1 驳回不限次，故本 ADR 明确：额度按「G1 冻结周期」计数，一个周期内最多两次） |
 | 架构选型题的代决口径 | G2（`basis` 取 `silent_default` / `self_approved`） | **架构选型题（满足 P7）的代决仅限 `self_approved`**；**`silent_default` 档不适用**——静默默认不得是被违反候选（默认 := `recommendation.option`，偏离 **D26**；推荐命中违反集 ⇒ 物化期 FAIL `ARCH_RECOMMENDATION_VIOLATED`）。「禁止代决」曾被评估并否决：它会**同时废掉** `silent_default` 与 `self_approved` 两条通道 ⇒ delegated 档在架构题上不可表示 ⇒ 属对本文决策三的实质收窄，须另议 | **ADR-design-010** |
 | 需求级冲突 | S5（**全部**候选均违反硬约束） | 回 G1 谈范围；`Proposed` **不是**出口（I2 对所有状态的 ADR 都要求归属，降级不解除互斥） | 无解时终态 `BLOCKED`，交人工裁决 |
 
@@ -117,7 +117,7 @@
 - [ ] **AC1** 最小完整合法 G2 图（含 VOICE/SH/NEED/REQ/ASSUME/CHOICE 及 DRIVER 的来源边，仅缺 ADR/DESIGN/ELEM）通过 G2；且按 **P6** 的 stale 定义计算，OPTION 集合**不**为 stale（防恒红判定实验）。
 - [ ] **AC2** 「无 DRIVER」图被条件 2 阻断；缺 `assesses`、重复冲突边、空白 `note`、空白 `disposition`、`chosen` 未命中 option_id 各有一个反例。
 - [ ] **AC3** 条件 6 的正反例：**只有确认记录 (a) 而无冲突披露列表 (b)** ⇒ 阻断；(a)+(b) 齐备 ⇒ 通过。
-- [ ] **AC4** Author 本地缺陷不 reopen G2；决策冲突按 `S3→S4→G2` 序列重入且旧确认作废、受影响节点标 stale 并可在重算后清零。
+- [ ] **AC4** Author 本地缺陷不 reopen G2；决策冲突按 `S3→S4→G2` 序列重入且**仅 `Invalidated(c)`（P10）的 CHOICE 确认作废并重确认**、受影响节点标 stale 并可在重算后清零。
 - [ ] **AC5** reopen 计数按「G1 冻结周期」计，回 G1 后额度重置；两次用尽 → `BLOCKED` 或回 G1，不死循环。
 - [ ] **AC6** 校验器输出含机器可读的「激活子集」字段，**且该字段须含 I12 / I13 / I14 的激活结果与激活阶段**（P5.2）；任何肯定性宣称不得出现「G2 十二条不变量通过」。断言对象是校验器输出字段，**不对 ADR 文本做朴素 grep**。
 - [ ] **AC7** `relaxes` 引用白名单可判定：判定对象是 **P4** 的查表，断言对象是校验器输出字段（不得对 ADR / 机制文档做文本 grep）；hard 只认 `user_chosen`；soft 认 `user_chosen|self_approved`；EXT 支撑一律拒绝；`silent_default` 一律拒绝。
