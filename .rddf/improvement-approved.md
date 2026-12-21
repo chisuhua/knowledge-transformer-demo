@@ -6,7 +6,9 @@
 
 | 提案 | 优先级 | 来源 | 日期 |
 |---|---|---|---|
+| [design-doc-projection](improvements/design-doc-projection.md) | P1 | roadmap `design-doc-projection` + ADR-design-007 + design-e2e-flow D（A9/A17） | 2026-12-21 |
 
+> 2026-12-21 批准：`design-doc-projection` —— 依据用户 2026-12-21 指令「切 planner」并「批准」设计确认与立项。设计草稿（7 段 + 固定输入 D1–D7）经用户确认并过 `pre_create_brainstorm_check.sh` HARD-GATE；metis 1 轮复审（`.rddf/improvements/design-doc-projection.md`「metis 结论」「复审处置」段：P0 7 项 + P1/P2 已折进草稿）。依赖 `ADR-design-007`（2026-12-21 裁决，`Proposed`）与 `ADR-design-001`/`011`。
 > 2026-12-21 批准：`design-s7-release-gate` —— 依据用户 2026-12-21 指令「启动实施 backlog design-s7-release-gate」「确认」「切 architect 角色对该冲突作裁决」「切回 planner」「确认」。设计草稿（7 段 + 固定输入 D1–D5）经用户确认并过 `pre_create_brainstorm_check.sh` HARD-GATE；metis 1 轮复审（`.rddf/improvements/design-s7-release-gate.md`「metis 结论」「复审处置」段）；D2（信封 `g2_rev`）由 architect 裁决 D31 闭合（`5d064c9`，oracle 首轮 REJECT → 复审 APPROVE；critic arch 档 APPROVE_WITH_CONDITIONS、无 BLOCKER；审稿报告 `.rddf/reviews/D31-envelope-g2-rev.md`），D1/D3/D4/D5 定案；`docs/adr/**` 与 `docs/architecture/*.md` 零 diff 限定为 builder 实施窗口内。
 > 2026-12-19 批准：`compiler-gate-domain-param` + `knowledge-qa-e2e` —— 用户在 architect 批次收口后明示「拆两个 change（metis 建议，推荐）」，并授权按 metis 的 4 组 P0 精化验收项；两份草稿均过 `pre_create_brainstorm_check.sh` HARD-GATE 校验，metis 独立复审结论已落盘在各自 improvement 的「metis 结论」段。
 > 2026-12-19 批准：`live-e2e-evidence-hardening` + `live-e2e-runtime-guards` —— 依据用户 2026-12-19 指令「切planner继续推进改进提案立项和推进」；两份草稿均过 `pre_create_brainstorm_check.sh` HARD-GATE 校验，经 metis 1 轮批量复审并把 P0/P1 结论折进各自「metis 结论」段（拆分边界与共享文件交叠顺序明确）；已 attach 到 `design-e2e/phase-1`；建议实施顺序 runtime-guards → evidence-hardening。
