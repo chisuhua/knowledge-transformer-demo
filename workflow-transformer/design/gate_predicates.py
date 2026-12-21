@@ -482,7 +482,6 @@ def evaluate_i13(g: dict, events: list | None = None) -> EvalResult:
         r.skipped("I13", "no_events_ledger", "S7")
         return r
     nodes, out, inc = _index(g)
-    adrs = _by_type(g, "ADR")
     relaxes = [(e["from"], e["to"]) for e in g.get("edges", []) if e.get("type") == "relaxes"]
     if not relaxes:
         r.items.append(EvalItem("I13", "pass", "S7", "no_relaxes", ""))
