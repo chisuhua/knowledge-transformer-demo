@@ -1,0 +1,10 @@
+## Tasks
+
+- [x] ### Task 1: 落点解析与禁写路径预检
+- [x] ### Task 2: 投影前校验（fail-closed）
+- [x] ### Task 3: 交付集过滤（过 G2）
+- [x] ### Task 4: 文档渲染（frontmatter + 正文最小段 + 确定性）
+- [x] ### Task 5: 漂移检测（`--check-drift`，只读）
+- [x] ### Task 6: 写模式（`--write`，staging + 原子移入 + 冲突）
+- [x] ### Task 7: CLI 与错误契约（退出码 + stderr 信封）
+- [x] ### Task 8: 守卫 / 全量回归 / 遗留清扫
