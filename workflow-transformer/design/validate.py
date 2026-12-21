@@ -606,6 +606,18 @@ def _load_events_arg(events):
     return list(events), []
 
 
+def _s7_ledger_error_report(code, msg):
+    """S7 台账读取错误的结构化 Report（FAIL 条目 + 不可发布，不抛 traceback）。"""
+    rep = Report()
+    rep.fail("S7", f"{code}: {msg}", target="S7", code=code)
+    blocker = {"invariant": "S7", "result": "fail", "stage": "S7",
+               "reason": "ledger_error", "code": code}
+    rep.activation_subset = [blocker]
+    rep.release_gate = {"releasable": False, "blockers": [blocker],
+                        "consumer": "design-s7-release-gate"}
+    return rep
+
+
 def validate_stage(stage, path, events=None, g2_rev=None):
     """按阶段的**激活子集**跑不变量（真源 = `design-e2e-predicates.md` P5.1）。
 
@@ -615,7 +627,18 @@ def validate_stage(stage, path, events=None, g2_rev=None):
     if stage not in ("G1", "G2", "S7"):
         raise ValueError(
             f"validate_stage: 阶段 {stage!r} 不在本 change 支持范围（仅 'G1'/'G2'/'S7'）")
-    rows, warnings = _load_events_arg(events)
+    if stage == "S7":
+        import snapshot as _snapshot
+        try:
+            rows, warnings = _load_events_arg(events)
+        except FileNotFoundError as exc:
+            return _s7_ledger_error_report("EVENTS_FILE_MISSING", str(exc))
+        except json.JSONDecodeError as exc:
+            return _s7_ledger_error_report("EVENTS_CORRUPT", str(exc))
+        except _snapshot.SnapshotError as exc:
+            return _s7_ledger_error_report(getattr(exc, "code", "EVENTS_CORRUPT"), str(exc))
+    else:
+        rows, warnings = _load_events_arg(events)
     if stage == "S7":
         import gate_predicates
         import release_gate

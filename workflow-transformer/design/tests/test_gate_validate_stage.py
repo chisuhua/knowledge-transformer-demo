@@ -79,14 +79,19 @@ class ValidateStageTest(unittest.TestCase):
         rc = validate.main([str(G2_FIXTURE), "--stage", "S7"])
         self.assertEqual(1, rc)
 
-    def test_s7_events_corrupt_raises_snapshot_error(self):
-        import snapshot as snap
+    def test_s7_events_corrupt_reports_structured_failure(self):
         with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8") as f:
             f.write('{"event":"patch_applied"}\nnot-json\n{"event":"x"}\n')
             p = f.name
-        with self.assertRaises(snap.SnapshotError) as cm:
-            validate.validate_stage("S7", str(G2_FIXTURE), events=p)
-        self.assertEqual("EVENTS_CORRUPT", cm.exception.code)
+        rep = validate.validate_stage("S7", str(G2_FIXTURE), events=p)
+        codes = {rep.details.get(i, {}).get("code") for i in range(len(rep.items))}
+        self.assertIn("EVENTS_CORRUPT", codes)
+        self.assertFalse(rep.release_gate["releasable"])
+
+    def test_s7_missing_events_file_reports_structured_failure(self):
+        rep = validate.validate_stage("S7", str(G2_FIXTURE), events="/no/such/events.jsonl")
+        self.assertFalse(rep.release_gate["releasable"])
+        self.assertEqual("EVENTS_FILE_MISSING", rep.release_gate["blockers"][0]["code"])
 
     def test_s7_truncation_warning_surfaces_in_report(self):
         with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8") as f:

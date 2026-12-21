@@ -62,7 +62,7 @@ def main(argv=None):
     for b in gate["blockers"]:
         print(f"  [BLOCK] {b.get('invariant')} result={b.get('result')} "
               f"code={b.get('code', '')}")
-    snapshot_codes = {"GRAPH_HASH_MISMATCH"}
+    snapshot_codes = {"GRAPH_HASH_MISMATCH", "EVENTS_FILE_MISSING", "EVENTS_CORRUPT"}
     snapshot_err = any(str(b.get("code", "")).startswith("SNAPSHOT_")
                        or str(b.get("code", "")) in snapshot_codes
                        for b in gate["blockers"])
