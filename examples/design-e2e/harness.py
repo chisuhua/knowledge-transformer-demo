@@ -58,6 +58,7 @@ from kernel.prompt import (  # noqa: E402
 )
 from kernel.prompt.renderer import K3_CLOSE, K3_LIMIT, K3_OPEN, K3_SORT_KEY  # noqa: E402
 
+import envelope_guard  # noqa: E402
 import failure_items as design_failure_items  # noqa: E402
 import prompt_projection  # noqa: E402
 import validate as design_validate  # noqa: E402
@@ -84,6 +85,14 @@ from live_common import (  # noqa: E402
 )
 
 
+class EnvelopeAdmissionError(RuntimeError):
+    """D31 信封校验的准入/状态失败：不回喂 K3 模型重试。"""
+
+    def __init__(self, payload):
+        super().__init__(payload.get("reason", "envelope admission failed"))
+        self.payload = payload
+
+
 class VerificationError(Exception):
     """收敛后产物/断言校验失败。"""
 
@@ -108,6 +117,9 @@ def canon_hash(graph: dict) -> str:
 
 def parse_ops(text: str) -> list:
     obj = extract_json(text)
+    if isinstance(obj, dict) and "g2_rev" in obj:
+        # D31：模型原始 JSON 自报的 g2_rev 在解析处剥离、不采信（不构成违反）
+        obj = {k: v for k, v in obj.items() if k != "g2_rev"}
     ops = obj.get("ops") if isinstance(obj, dict) else None
     if not isinstance(ops, list) or not ops:
         raise ValueError("patch 缺少非空 ops 数组")
@@ -152,6 +164,38 @@ def apply_ops(graph: dict, ops: list) -> dict:
                 raise ValueError("op[%d] 边端点不存在：%s" % (idx, missing))
             g.setdefault("edges", []).append(edge)
     return g
+
+
+def _assemble_envelope(ctx, phase, graph, rendered, call, ops, attempt) -> dict:
+    """D31：runner 组装的最终信封（基础 12 项；`g2_rev` 由 `_enforce_envelope` 回填）。"""
+    return {
+        "run_id": ctx.run_id,
+        "stage": phase.stage,
+        "role": phase.role,
+        "instance": "%s-%d" % (phase.role, attempt),
+        "base_graph_hash": canon_hash(graph),
+        "context_hash": getattr(rendered, "context_hash", ""),
+        "provider": call.get("provider"),
+        "model": call.get("model"),
+        "prompt_hash": getattr(rendered, "prompt_hash", call.get("prompt_hash")),
+        "ops": ops,
+        "finish_reason": call.get("finish_reason", "stop"),
+        "raw_output_hash": call.get("raw_output_hash") or call.get("raw_sha256"),
+    }
+
+
+def _enforce_envelope(ctx, phase, graph, rendered, call, ops, attempt):
+    """D31 发布侧强制：含 relaxes 的批须带 runner 回填的当前有效 G2 代次 `rev`。"""
+    events_path = getattr(ctx, "events_path", None)
+    cur_rev = envelope_guard.current_g2_rev(events_path) if events_path else None
+    envelope = _assemble_envelope(ctx, phase, graph, rendered, call, ops, attempt)
+    if envelope_guard.has_relaxes_ops(ops) and cur_rev is not None:
+        envelope["g2_rev"] = cur_rev
+    try:
+        envelope_guard.validate_envelope(envelope, ops, cur_rev)
+    except envelope_guard.EnvelopeViolation as exc:
+        # 准入/状态失败：不回喂 K3 模型重试（不产 K3 失败项）
+        raise EnvelopeAdmissionError(exc.to_dict())
 
 
 def _dedupe_items(items) -> list:
@@ -584,10 +628,13 @@ def _run_phase(ctx: RunContext, phase: Phase, graph: dict):
         if call.get("reused_from"):
             rec["reused_from"] = call["reused_from"]
 
-        # 1) 解析 + 原子应用
+        # 1) 解析 + D31 信封强制 + 原子应用
         try:
             ops = parse_ops(call["raw_text"])
+            _enforce_envelope(ctx, phase, graph, rendered, call, ops, attempt)
             candidate = apply_ops(graph, ops)
+        except EnvelopeAdmissionError:
+            raise
         except Exception as exc:
             items = [_synthetic("PATCH_INVALID", "patch", "ops",
                                 "patch 输出非法或无法应用：%s" % exc)]

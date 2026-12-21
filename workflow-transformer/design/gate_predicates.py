@@ -265,41 +265,92 @@ _ACTIVATION = {
 }
 
 
-def activation_subset(stage: str, graph: dict, events: list | None = None) -> list:
-    """机器可读「激活子集」：每条含 {invariant, result, stage, reason}。
+def _report_inv_failed(report, inv: str) -> bool:
+    """从 validate.Report 的 items 推导单个不变量结果：有 FAIL ⇒ True，否则 False。"""
+    for lvl, section, _msg in getattr(report, "items", []):
+        tok = section.split()[0] if section else ""
+        if lvl == "FAIL" and tok == inv:
+            return True
+    return False
 
-    D2-5：I13 / I14 的 S7 行在本 change **只登记不执行** ⇒ 结果 = `not_wired`
-    （不得静默 skipped / 不得判通过）。I12 / I14 的 G1/G2 行给出**真实评估结果**。
+
+def _report_structural_failed(report) -> bool:
+    structural = {"Schema", "引用完整性", "端点类型", "原话保真"}
+    return any(lvl == "FAIL" and section in structural
+               for lvl, section, _msg in getattr(report, "items", []))
+
+
+def _eval_result_of(ev_res: EvalResult):
+    """EvalResult → (result, reason, code)。skipped 优先；fail 次之；否则 pass。"""
+    if ev_res.status == "skipped":
+        rc = ev_res.reason_code or "skipped"
+        return "skipped", rc, rc
+    if not ev_res.ok:
+        fail_item = next((i for i in ev_res.items if i.result == "fail"), None)
+        if fail_item:
+            return "fail", fail_item.reason or fail_item.code, fail_item.code
+        return "fail", "fail", ""
+    return "pass", ev_res.reason_code or "evaluated", ""
+
+
+def activation_subset(stage: str, graph: dict, events: list | None = None,
+                      report=None) -> list:
+    """机器可读「激活子集」：每条含 {invariant, result, stage, reason, code}。
+
+    - S7：`report`（`validate.Report`）必传 —— I0–I11 行取全量 Report 的真实结果
+      （本模块不复制不变量实现）；I12/I13/I14 取判定器真实结果；不再有 `not_wired`。
+    - G1/G2：`rep.items` 不变；表内 / 补录的 S7 行（I13/I14）同样真实评估
+      （无 events ⇒ `skipped(no_events_ledger)`）。
     """
     table = _ACTIVATION.get(stage) or {}
+    if stage == "S7" and report is None:
+        raise ValueError("activation_subset('S7'): 需要 validate.Report（不得无条件 pass）")
+    if stage == "S7" and _report_structural_failed(report):
+        return [EvalItem("S7", "fail", "S7", "structural_fail", "S7_STRUCTURAL_FAIL")]
     rows = []
-
-    def _res(ev_res: EvalResult, stage_name: str) -> str:
-        if ev_res.status == "skipped":
-            return "skipped"
-        if not ev_res.ok:
-            return "fail"
-        return "pass"
-
     i12_res = evaluate_i12(graph)
+    i13_res = evaluate_i13(graph, events)
     i14_res = evaluate_i14(graph, events)
+
+    def real_row(inv: str, act_stage: str) -> EvalItem:
+        if inv == "I12":
+            res, reason, code = _eval_result_of(i12_res)
+            return EvalItem(inv, res, act_stage, reason, code)
+        if inv == "I13":
+            res, reason, code = _eval_result_of(i13_res)
+            return EvalItem(inv, res, "S7", reason, code)
+        if inv == "I14":
+            res, reason, code = _eval_result_of(i14_res)
+            return EvalItem(inv, res, "S7" if act_stage == "S7" else act_stage,
+                            reason, code)
+        raise KeyError(inv)
+
+    if stage == "S7":
+        for inv, act_stage in table.items():
+            if inv in ("I12", "I13", "I14"):
+                rows.append(real_row(inv, act_stage))
+                continue
+            if inv.startswith("I") and inv[1:].isdigit() and 0 <= int(inv[1:]) <= 11:
+                failed = _report_inv_failed(report, inv)
+                rows.append(EvalItem(inv, "fail" if failed else "pass", act_stage,
+                                     "validate_report", ""))
+                continue
+            rows.append(EvalItem(inv, "pass", act_stage, "validate_stage", ""))
+        return rows
+
     for inv, act_stage in table.items():
-        if inv in ("I13", "I14") and act_stage == "S7":
-            rows.append(EvalItem(inv, "not_wired", "S7", "s7_not_wired", "S7_NOT_WIRED"))
+        if inv in ("I13", "I14"):
+            rows.append(real_row(inv, act_stage if inv == "I14" and act_stage != "S7"
+                                 else "S7"))
             continue
         if inv == "I12":
-            rows.append(EvalItem(inv, _res(i12_res, act_stage), act_stage,
-                                 i12_res.reason_code or "evaluated", ""))
-            continue
-        if inv == "I14":
-            rows.append(EvalItem(inv, _res(i14_res, act_stage), act_stage,
-                                 i14_res.reason_code or "evaluated", ""))
+            rows.append(real_row(inv, act_stage))
             continue
         rows.append(EvalItem(inv, "pass", act_stage, "validate_stage", ""))
     if stage in ("G1", "G2"):
         for inv in ("I13", "I14"):
             if not any(r.invariant == inv and r.stage == "S7" for r in rows):
-                rows.append(EvalItem(inv, "not_wired", "S7", "s7_not_wired", "S7_NOT_WIRED"))
+                rows.append(real_row(inv, "S7"))
     return rows
 
 
@@ -457,6 +508,9 @@ def evaluate_i12(g: dict) -> EvalResult:
             r.fail("I12", "I12_RECOMMENDATION_VIOLATED", "recommendation 命中 V_cur", "S4")
         if chosen in vcur:
             r.fail("I12", "I12_CHOSEN_VIOLATED", "chosen 命中 V_cur", "G2")
+    if r.status == "skipped":
+        # 无架构选型题 ⇒ 保持 skipped（不得被后面的 pass 覆盖；skipped ≠ 通过）
+        return r
     if not any(i.result == "fail" for i in r.items):
         r.status = "pass"
         r.items.append(EvalItem("I12", "pass", "G2", "ok", ""))

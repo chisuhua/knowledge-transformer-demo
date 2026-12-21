@@ -26,6 +26,7 @@ SECTION_CODES = {
     "I12": "I12_ARCH",
     "I13": "I13_RELAX",
     "I14": "I14_DISCLOSURE",
+    "S7": "S7_RELEASE_GATE",
 }
 
 

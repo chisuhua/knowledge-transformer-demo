@@ -76,6 +76,42 @@ class DesignRuntimeGuardTests(unittest.TestCase):
                                 run_root=pathlib.Path(d), run_id="")
             self.assertEqual([], list(pathlib.Path(d).iterdir()))
 
+    # ---- D31：信封 g2_rev 强制（harness 接线） ----
+    def _envelope_inputs(self):
+        ctx = self._ctx(1)
+        phase = self.h._phases()[0]
+        rendered = type("R", (), {"context_hash": "sha256:c", "prompt_hash": "sha256:p"})()
+        call = {"provider": "p", "model": "m", "raw_sha256": "sha256:r"}
+        return ctx, phase, rendered, call
+
+    def test_parse_ops_strips_model_g2_rev(self):
+        h = self.h
+        ops = h.parse_ops(
+            '{"ops": [{"op": "add_node", "node": {"id": "N-001", "type": "NEED"}}], "g2_rev": 7}')
+        self.assertEqual(1, len(ops))
+
+    def test_enforce_envelope_rejects_relaxes_without_g2_event(self):
+        ctx, phase, rendered, call = self._envelope_inputs()
+        ops = self.h.parse_ops(
+            '{"ops": [{"op": "add_edge", "edge": {"from": "A-001", "to": "R-001", '
+            '"type": "relaxes"}}], "g2_rev": 7}')
+        with self.assertRaises(self.h.EnvelopeAdmissionError) as cm:
+            self.h._enforce_envelope(ctx, phase, {"nodes": [], "edges": []},
+                                     rendered, call, ops, 1)
+        self.assertEqual("ENVELOPE_G2_REV_NO_VALID_G2_EVENT", cm.exception.payload["code"])
+
+    def test_enforce_envelope_passes_with_g2_event_and_no_relaxes(self):
+        ctx, phase, rendered, call = self._envelope_inputs()
+        ctx.events_path.write_text(
+            '{"event":"gate_decision","payload":{"gate":"G2","rev":2}}\n', encoding="utf-8")
+        relax_ops = [{"op": "add_edge", "edge": {"from": "A-001", "to": "R-001",
+                                                 "type": "relaxes"}}]
+        self.assertIsNone(self.h._enforce_envelope(
+            ctx, phase, {"nodes": [], "edges": []}, rendered, call, relax_ops, 1))
+        plain_ops = [{"op": "add_node", "node": {"id": "N-001", "type": "NEED"}}]
+        self.assertIsNone(self.h._enforce_envelope(
+            ctx, phase, {"nodes": [], "edges": []}, rendered, call, plain_ops, 1))
+
 
 class DesignCliValidationTests(unittest.TestCase):
     def setUp(self):

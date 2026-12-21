@@ -596,25 +596,53 @@ def validate_structure(path):
 
 
 def _load_events_arg(events):
+    """返回 (rows, warnings)；A15 半截行告警不丢弃（由 S7 报告 WARN 透传）。"""
     if events is None:
-        return None
+        return None, []
     if isinstance(events, (str, os.PathLike)):
         import snapshot as _snap
-        rows, _warnings = _snap.parse_events_truncated(events)
-        return rows
-    return list(events)
+        rows, warnings = _snap.parse_events_truncated(events)
+        return rows, warnings
+    return list(events), []
 
 
 def validate_stage(stage, path, events=None, g2_rev=None):
     """按阶段的**激活子集**跑不变量（真源 = `design-e2e-predicates.md` P5.1）。
 
-    支持 **`G1`** 与 **`G2`**；其余阶段显式报错，不静默退化成全量。
-    `events` / `g2_rev` 为新增可选参数：不传时 G2 行为与旧版逐字节一致。
+    支持 **`G1`** / **`G2`** / **`S7`**；其余阶段显式报错，不静默退化成全量。
+    `events` / `g2_rev` 为新增可选参数：不传时 G1/G2 的 `rep.items` 与旧版一致。
     """
-    if stage not in ("G1", "G2"):
+    if stage not in ("G1", "G2", "S7"):
         raise ValueError(
-            f"validate_stage: 阶段 {stage!r} 不在本 change 支持范围（仅 'G1'/'G2'）")
-    rows = _load_events_arg(events)
+            f"validate_stage: 阶段 {stage!r} 不在本 change 支持范围（仅 'G1'/'G2'/'S7'）")
+    rows, warnings = _load_events_arg(events)
+    if stage == "S7":
+        import gate_predicates
+        import release_gate
+        rep = _run(path, stage=None)  # 全量 I0–I11（绝不套 G2_CLOSED / G2_PARTIAL）
+        with open(path, encoding="utf-8") as f:
+            g = json.load(f)
+        for w in warnings:
+            rep.warn("S7", w)
+        schema_failed = any(lvl == "FAIL" and sec == "Schema" for lvl, sec, _ in rep.items)
+        if not schema_failed:
+            for inv, res in (("I12", gate_predicates.evaluate_i12(g)),
+                             ("I13", gate_predicates.evaluate_i13(g, rows)),
+                             ("I14", gate_predicates.evaluate_i14(g, rows))):
+                if res.status == "skipped":
+                    rep.fail(inv, f"{res.reason_code}: skipped",
+                             target=inv, code=res.reason_code)
+                else:
+                    for item in res.items:
+                        if item.result == "fail":
+                            rep.fail(inv, f"{item.code}: {item.reason}",
+                                     target=inv, code=item.code)
+                    if res.ok:
+                        rep.ok(inv, res.reason_code or "ok")
+        gate = release_gate.release_gate(g, rows, report=rep)
+        rep.activation_subset = gate["activation_subset"]
+        rep.release_gate = {k: gate[k] for k in ("releasable", "blockers", "consumer")}
+        return rep
     if stage == "G1":
         import gate_predicates
         with open(path, encoding="utf-8") as f:
@@ -674,7 +702,10 @@ def main(argv=None):
             positional.append(arg)
     target = positional[0] if positional else os.path.join(HERE, "sample", "graph.json")
     rep = validate_stage(stage, target, events=events, g2_rev=g2_rev) if stage else validate(target)
-    return 1 if render(rep, target) else 0
+    rc = render(rep, target)
+    if stage == "S7" and not getattr(rep, "release_gate", {}).get("releasable", False):
+        return 1
+    return 1 if rc else 0
 
 
 def render(rep, path):

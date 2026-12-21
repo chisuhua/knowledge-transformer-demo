@@ -65,6 +65,36 @@ class ValidateStageTest(unittest.TestCase):
         rc = validate.main([str(G2_FIXTURE), "--stage", "G2", "--events", ev])
         self.assertIn(rc, (0, 1))
 
+    def test_s7_runs_full_invariants_and_skips_on_missing_events(self):
+        rep = validate.validate_stage("S7", str(G2_FIXTURE))
+        secs = {sec for _lvl, sec, _msg in rep.items}
+        # S7 不得误套 G2_CLOSED / G2_PARTIAL：I2/I7/I8 必须先进入报告
+        self.assertIn("I2 依据性", secs)
+        self.assertTrue(any(i["invariant"] == "I13" and i["result"] == "skipped"
+                            for i in rep.activation_subset))
+        self.assertFalse(rep.release_gate["releasable"])
+        self.assertGreater(rep.count("FAIL"), 0)
+
+    def test_s7_cli_without_events_exits_nonzero(self):
+        rc = validate.main([str(G2_FIXTURE), "--stage", "S7"])
+        self.assertEqual(1, rc)
+
+    def test_s7_events_corrupt_raises_snapshot_error(self):
+        import snapshot as snap
+        with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8") as f:
+            f.write('{"event":"patch_applied"}\nnot-json\n{"event":"x"}\n')
+            p = f.name
+        with self.assertRaises(snap.SnapshotError) as cm:
+            validate.validate_stage("S7", str(G2_FIXTURE), events=p)
+        self.assertEqual("EVENTS_CORRUPT", cm.exception.code)
+
+    def test_s7_truncation_warning_surfaces_in_report(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8") as f:
+            f.write('{"event":"patch_applied","payload":{"ops":[]}}\n{"event":"half')
+            p = f.name
+        rep = validate.validate_stage("S7", str(G2_FIXTURE), events=p)
+        self.assertTrue(any(lvl == "WARN" and sec == "S7" for lvl, sec, _ in rep.items))
+
 
 if __name__ == "__main__":
     unittest.main()

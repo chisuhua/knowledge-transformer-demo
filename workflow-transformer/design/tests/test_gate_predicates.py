@@ -187,11 +187,12 @@ class G2Test(unittest.TestCase):
         r = gp.evaluate_g2(g)
         self.assertTrue(any(i.code == "G2_COND4_VIOLATED" for i in r.items))
 
-    def test_activation_subset_not_wired_marker(self):
+    def test_activation_subset_s7_rows_real(self):
         act = gp.activation_subset("G1", _g2_graph())
         s7 = [i for i in act if i.invariant in ("I13", "I14") and i.stage == "S7"]
         self.assertTrue(s7)
-        self.assertTrue(all(i.result == "not_wired" for i in s7))
+        self.assertTrue(all(i.result == "skipped" for i in s7))
+        self.assertTrue(all(i.reason == "no_events_ledger" for i in s7))
 
 
 class I12Test(unittest.TestCase):

@@ -17,11 +17,11 @@
     "attempt2": "b8aa19acede46eddf9ae4a3036abef15f02ccee6793443e977f504989a2ad732"
   },
   "source_sha256": {
-    "workflow-transformer/design/failure_codes.py": "2fa18435d51351f356c836a6055ddd88250eb5dac143d845469459981f6e90d2",
+    "workflow-transformer/design/failure_codes.py": "2ef88eb3c3bfd8f0f0e95acb25b5409b93f0d3ba2e57dc1e44c76e8660b13e0b",
     "workflow-transformer/design/failure_items.py": "17878485cb2947dc72de68af0f97da2279b52814f2c4969a5d5eb276d0c92bc9",
     "workflow-transformer/design/prompt_projection.py": "8676ea115ad2c22bd79db58b6a856f3c8d2bcb82b350b368f9390f798fb6d974",
     "workflow-transformer/design/prompt_retry.py": "c33569ba0d1dd78b097672c247ba793d4153e932335c12411764d260632b1bb1",
-    "workflow-transformer/design/validate.py": "82d69c021caa3062b8a186a02c170dc6ef759392b9df8a108ae798f1bfb2c103",
+    "workflow-transformer/design/validate.py": "0be9b98ff71d2aa26cbb5fe0804ab6cff12d007c59d8a8e3733784675985c3d7",
     "compiler/domains/design/role_read_allowlist.json": "dbf846cd395f9793edbc4e31178060134c5929461446c6caeb08f805843e43d1",
     "compiler/domains/design/prompts/manifest.json": "1b8da4bf5d7512f22ff9739bb92677993d3a1a5e719f7fec9ddb88fb4bf91249",
     "compiler/domains/design/prompts/templates/specifier.role.md": "0cff46ab2d3abe2b740e7ac676d93f467860d803006f13fb40c928ea2f11967a",
