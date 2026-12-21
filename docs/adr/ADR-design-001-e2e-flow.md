@@ -18,7 +18,7 @@
 
 要解决的问题：**design 维度的 E2E 应由谁执行状态跳转、模型如何交出语义、内核如何在中间态把关。**
 
-范围边界：只覆盖 design；plan / exec 不在本文决策范围。终点是 S7 通过后的架构文档 + ADR + 双台账；`handoff.json` 是否 S7 必过由 ADR-design-005 另决。
+范围边界：只覆盖 design；plan / exec 不在本文决策范围。终点是 S7 通过后的架构文档 + ADR + 双台账；`handoff.json` 的 J1–J7 **不并入 S7**（`ADR-design-005`）。
 
 ## 决策边界（一文件一决策）
 
@@ -27,8 +27,8 @@
 **本文不决定**（另立单决策 ADR，都是影响方向的选择）：
 - ADR-design-002：默认执行后端（OpenCode 会话 vs runner 直调 LLM API）—— **已起草**（`docs/adr/ADR-design-002-execution-backend.md`，2026-12-14；裁决：默认 = **宿主 OpenCode 会话**，B 保留为非默认实现）
 - ADR-design-003：投影器处置（修内核 vs 另建独立 E2E 投影链）。**前提已由本文定死**：投影器不得用默认值替代缺失字段（fail-closed 语义）；ADR-design-003 只裁决「改哪里」，不裁决「要不要 fail-closed」。
-- ADR-design-004：`created_at` 与派生 `inputs.hash` 的规范化重放规则
-- ADR-design-005：`handoff.json` / J1–J7 是否 S7 必过
+- ADR-design-004：`created_at` 与派生 `inputs.hash` 的规范化重放规则（**已裁决**：UTC 秒精度 + `created_at` 移出哈希域）
+- ADR-design-005：`handoff.json` / J1–J7 **不并入 S7**（已裁决）
 - ADR-design-006：异构可判定规则（**Architect 内部 + Evaluator 与 Architect 跨角色**，源方案 §6.3 要求 Evaluator 与 Architect 不同厂商）
 - ADR-design-007：产物命名空间与落盘布局（生成物落在 `docs/architecture` / `docs/adr` 会与治理序列重叠，多项目只剩 slug 区分）
 - ADR-design-008：G1 展示面是否含推荐（源方案 §7.2/§9.3 要求含推荐，但推荐由 S4 生成）
@@ -46,7 +46,7 @@
 | D1 | §7.2 G1 展示面含推荐；§9.3 台账模板「待你决定（含推荐）」 | G1 **不展示推荐** | 推荐由 S4 Evaluator 生成，S4 在 G2 前；G1 展示推荐需把 S4 前移，违反「先冻结需求再发散方案」 | **已由 ADR-design-008 §7 裁决**（D9 仍归 009） |
 | D2 | §7.3 G2 条件 6「十二条不变量通过」 | G2 的检查范围改为**逐子句激活表**（见 `ADR-design-009` 决策一）：I0 / I1-refines / I4-DRIVER / I5 / I6 / I8 / I9 / I10 激活；I2、I7 整条关闭；I3、I11 为空集；I1-realizes 延 S6 | I2/I7 需 ADR/DESIGN（S5 才有）、`realizes`/I3/I11 需 ELEM（S6 才有）。**禁止再用「I0–I6」区间写法**，该写法会把已关闭的 I2 包含进去 | **ADR-design-009** |
 | D3 | §2 拓扑 G1 位于 S1 与 S2 之间；§4.5 S2 补 consequence | 新增 **S1.5 CONSEQUENCE** 子阶段（G1 前） | 三处原文无法同时成立：G1 在 S2 前、consequence 由 S2 产、schema 要求 consequence 必填 | 本文约束 2（已登记） |
-| D4 | §5.5 落盘 `design/<req-id>/doc|adr` | 产物落 `docs/architecture/`、`docs/adr/` | 与既有投影器布局解耦 | **ADR-design-007**（因与治理序列重叠，需独立裁决） |
+| D4 | §5.5 落盘 `design/<req-id>/doc|adr` | **生成文档**落 `<output_root>/<project_key>/<category>/{architecture.md, adr/ADR-<category>-<nnn>.md}`（默认 `docs/generated/`；**不落** `docs/adr` / `docs/architecture` 治理目录） | 与既有投影器布局解耦、不与治理序列重叠 | **ADR-design-007**（已裁决） |
 | D5 | 投影器现状（缺评补 neutral、推荐取首个存活、`serves.how` 读成 note） | 投影器**不得**用默认值替代缺失字段 | 默认值兜底会让「缺评」「丢字段」静默通过 | 本文约束 5 的前提；修法归 **ADR-design-003** |
 | D6 | §7.5 三条回环（澄清环 S1→G1、范围环 S4→S1、修正环 S7→S6/S5） | **保留**，并在阶段矩阵的「失败回退到」列逐项登记 | 线性阶段表会让 S5/S6 失败无出路 | 本文约束 6（见 `design-e2e-stage-validation.md` 阶段表及其后的说明段） |
 | D7 | §6.1 权限矩阵未列 `options[].impact[]` 的写者 | 归 **Specifier**（与 §4.4「question/options 归 Specifier」一致） | I7 只读 impact[]；无归属则 I7 恒不触发或被迫由 Author 越权代写 | 本文约束 7 |
@@ -84,9 +84,9 @@
 - `docs/architecture/design-e2e-predicates.md` — **共享谓词真源**（`E_disclose` / `E_unselect` / `verdict` / `basis` 白名单 / 阶段激活表 / `stale` 谓词 / 定义 D；编号 P1–P10（含 **P2c**））。**各 ADR 与机制文档只引用编号、不重述定义式**——谓词重复是 ADR-008 / ADR-010 多轮返工的共性根因，同一谓词多份定义必然漂移。
 
 **实施与发布的前置依赖**（不满足则 E2E 项目不得宣布完成，也不得声称产出可信 ADR）：
-1. `ADR-design-004`（`created_at` 规范化）与 `ADR-design-005`（handoff 是否 S7 必过）是**参数化开关**，不改变本文决策形状，可并行裁决；在它们裁决前 AC6 / S7 终态只能按条件验收。
+1. `ADR-design-004`（`created_at` 规范化）与 `ADR-design-005`（`handoff` / J1–J7 是否 S7 必过）**均已裁决**（004：UTC 秒精度 + `created_at` 移出哈希域；005：J1–J7 不并入 S7）；此前「在它们裁决前 AC6 / S7 终态只能按条件验收」的口径随之解除。
 2. `ADR-design-003` **已裁决**（选定选项 A：最小修正 + 共用纯 builder + 阶段能力矩阵）⇒ 本文约束 5 落地路径确定：投影器**可修正**，代价是 `check_artifacts.py` 同步改造、34 项回归重算、P3 在 ADR-010 落地前受阻（`Positive.test_all_cases_pipeline` 的 DecisionMatrix 步骤为**预期阻塞红**，非回归失败）。原「若不能修正则另建投影链」的假设不再成立，本文不再按 B 方案预留成本。
-3. `ADR-design-007`（落盘命名空间）决定 AC4 的最终路径；未裁决前 AC4 按本文临时落点验收。
+3. `ADR-design-007`（落盘命名空间）**已裁决**：生成文档落 `<output_root>/<project_key>/<category>/{architecture.md, adr/ADR-<category>-<nnn>.md}`（默认 `docs/generated/`，不落治理目录）；AC4 的最终路径按 `ADR-design-007`。
 4. `ADR-design-008`（G1 展示面）与 `ADR-design-009`（G2 闸门强度）决定 AC3 的具体判据；未裁决前按本文偏离登记 D1/D2 执行，实施方不得回退到源方案原文。
 
 ## 决策
@@ -96,7 +96,7 @@
 ```
 raw_requirement → [内核] VOICE/SH → [RoleExecutor] 语义 patch
   → [runner] 阶段鉴权 + 子集校验 → [GATE] 内核判定 + 用户确认
-  → …… → [投影] docs/architecture/<slug>.md + docs/adr/ADR-<category>-<nnn>-<slug>.md
+  → …… → [投影] <output_root>/<project_key>/<category>/{architecture.md, adr/ADR-<category>-<nnn>.md}（默认 output_root=docs/generated/；ADR-design-007）
   → [check_e2e] 阶段反例 + 语义哨兵 + 决策一致性 → 发布
 ```
 
@@ -109,7 +109,7 @@ raw_requirement → [内核] VOICE/SH → [RoleExecutor] 语义 patch
 5. **投影 fail-closed（本文前提，不是 ADR-003 的待决项）**：投影器**不得**用默认值替代缺失字段（`neutral`、`首个存活候选`、`note` 兜底 `how`）；缺失即投影失败，交回角色补齐。ADR-design-003 只裁决「改内核还是另建 E2E 投影链」，不裁决这条语义。
 6. **延后校验必须有回流动线**：每个延后项（I2 / I7 / `realizes` / I6 盲区）在阶段矩阵里都要有「阻断什么 → 回哪个阶段 → 谁复算 → 用户是否需重新确认」。**没有回退去向的阻断等于死锁**；S5/S6 的失败必须有合法出路，或明确声明「不回流＝整条重跑」并计入代价。
 7. **`options[].impact[]` 归 Specifier 写**：I7 只读该字段；若无人负责，I7 在 E2E 路径恒不触发，或被迫由 Author 越权代写（违反源方案 §6.4「Author 写文档时倒推需求」）。
-8. **文档与产物落盘约定**：架构文档 → `docs/architecture/<slug>.md`；决策文档 → `docs/adr/ADR-<category>-<nnn>-<slug>.md`；ADR 唯一编号、禁止覆盖；生成物不得落回旧 `design/<req-id>/doc|adr` 布局。**E2E 运行产物一律落 `compiler/runs/<run_id>/`**（图快照、artifact、handoff、双台账、`raw/`、`events.jsonl`、`diagnostics/`），该目录 gitignore；`compiler/fixtures/` 只存只读输入图。三类投影落点：终态 artifact（run 目录内）、阶段视图（带 `stage_view`，检出即拒绝发布）、诊断输出（`compiler/runs/<run_id>/diagnostics/`，不是 artifact，见 D16/D17）。**渲染缓存（`render_ref` / `render_hash`）落 `compiler/runs/<run_id>/diagnostics/renders/`** —— 复用**已登记**的第三类落点的子路径，**不新增顶层落点类别**（见 `ADR-design-008` §8）。**治理文档目录与生成物的最终命名空间以 ADR-design-007 为准**（见偏离登记 D4）。
+8. **文档与产物落盘约定**：**生成文档**落 `<output_root>/<project_key>/<category>/architecture.md` 与 `<output_root>/<project_key>/<category>/adr/ADR-<category>-<nnn>.md`（默认 `output_root=docs/generated/`；**不得**落 `docs/adr` / `docs/architecture` 治理目录 —— `ADR-design-007`）；治理（手写）文档约定不变：架构文档 → `docs/architecture/<slug>.md`；决策文档 → `docs/adr/ADR-<category>-<nnn>-<slug>.md`；ADR 唯一编号、禁止覆盖；生成物不得落回旧 `design/<req-id>/doc|adr` 布局。**E2E 运行产物一律落 `compiler/runs/<run_id>/`**（图快照、artifact、handoff、双台账、`raw/`、`events.jsonl`、`diagnostics/`），该目录 gitignore；`compiler/fixtures/` 只存只读输入图。三类投影落点：终态 artifact（run 目录内）、阶段视图（带 `stage_view`，检出即拒绝发布）、诊断输出（`compiler/runs/<run_id>/diagnostics/`，不是 artifact，见 D16/D17）。**渲染缓存（`render_ref` / `render_hash`）落 `compiler/runs/<run_id>/diagnostics/renders/`** —— 复用**已登记**的第三类落点的子路径，**不新增顶层落点类别**（见 `ADR-design-008` §8）。**治理文档目录与生成物的最终命名空间以 ADR-design-007 为准**（见偏离登记 D4）。
 
 **内核契约不变的范围**：I0–I11 的**语义**不变、34 项回归必须保持绿（**唯一例外**：`ADR-design-003` 登记的「`Positive.test_all_cases_pipeline` 中 DecisionMatrix 因缺同空间推荐载体而阻塞失败」属预期阻塞红，不计为回归失败）；但 `validate.py` 允许按不变量拆分为可独立调用的单元以支持子集调用（现为单函数顺序执行），这属于实现重构成本，已计入「后果 / 代价」。投影器处置已由 `ADR-design-003` 选定选项 A，本文**不承诺「零改动」**。
 
@@ -136,7 +136,7 @@ raw_requirement → [内核] VOICE/SH → [RoleExecutor] 语义 patch
 - **D31** 给 `RolePatchEnvelope` 增加一个条件键 `g2_rev`（封闭并集 13 键封顶）；`patch_applied` 不追加该值 ⇒ 重放台账不保留 `g2_rev` 审计值（已知缺口）；`examples/design-e2e` 现状无 G1/G2 阶段 ⇒ 该规则在真实通路退化为「无有效 G2 ⇒ 恒拒」，正例仅合成台账单测可达。
 
 **风险**：
-- `created_at` 会通过上游 artifact 哈希污染下游 `inputs.hash`，仅排除时间戳不足以保证逐字节重放（ADR-design-004）。**实证**：工作区已有 22 个 artifact 仅因 `created_at` 变化被重写（`git diff` 可见，成因 `project.py:47`）。
+- ~~`created_at` 会通过上游 artifact 哈希污染下游 `inputs.hash`~~ —— **已由 `ADR-design-004` 闭合**：`created_at` 移出内容哈希域（`h(obj)` 剔顶层 `created_at`）；规范时钟 `YYYY-MM-DDTHH:MM:SSZ` + `resolve_clock` 归一 + `is_canonical_clock` 严格校验。**实证**：工作区曾有 22 个 artifact 仅因 `created_at` 变化被重写（`git diff` 可见，成因 `project.py:47`）。
 - 缺评补 `neutral`、推荐取首个存活候选、`serves.how` 被套话替换等投影缺陷会让「结构绿灯」不代表决策正确（ADR-design-003）。
 - `falsifier` 目前不进双台账，设计内消费者虽已在接缝矩阵定义，但实现未做。
 - 若 G2 未补「已 chosen 选项削弱硬需求须用户确认」的前置条件，用户会在不知情下削弱自己说过的硬需求，而补救权落在 Author 手里（模型替用户放宽约束）。
@@ -147,9 +147,9 @@ raw_requirement → [内核] VOICE/SH → [RoleExecutor] 语义 patch
 - [ ] **AC1** 只把 `raw_requirement` 字符串注入空运行目录，runner 在无人工填图下产出 NEED/REQ/CHOICE/ASSUME；模型不得读取人工答案图；至少用一个 fixture/prompt 之外的新需求。
 - [ ] **AC2** 每个角色输出含完整 `RolePatchEnvelope` 且符合图 schema；写前权限违规（Specifier 写 DRIVER、Author 写 NEED）被拒。
 - [ ] **AC3** GATE 1 的 8 条与 GATE 2 的 7 条逐条判定；未满足时状态不前进，且展示面列 Top-3 猜测风险。
-- [ ] **AC4** 架构文档落在 `docs/architecture/<slug>.md`、ADR 落在 `docs/adr/ADR-<category>-<nnn>-<slug>.md`，两者带源图哈希、无手改漂移；不落回旧布局。
+- [ ] **AC4** 生成架构文档落 `<output_root>/<project_key>/<category>/architecture.md`、生成 ADR 落 `<output_root>/<project_key>/<category>/adr/ADR-<category>-<nnn>.md`（默认 `output_root=docs/generated/`；**不落** `docs/adr` / `docs/architecture` —— `ADR-design-007`），两者带源图哈希、无手改漂移；不落回旧布局。
 - [ ] **AC5** 注入反例（删 `serves`、硬需求削弱无 `relaxes`、VOICE span 篡改）必须报出指定 FAIL 文案。
-- [ ] **AC6** 三种重放分层验收：同图重投影（规范化后逐字节）、基于 `events.jsonl` 的无 LLM 重放（逐字节）、live 调用（不承诺逐字节）。`created_at` 规范化规则由 ADR-design-004 裁决；**ADR-design-004 未决前，AC6 只按「规范化后的近似重放」验收，不得声称已逐字节一致**。
+- [ ] **AC6** 三种重放分层验收：同图重投影（**同一规范时钟串**下逐字节）、基于 `events.jsonl` 的无 LLM 重放（逐字节）、live 调用（不承诺逐字节）。`created_at` 规范化规则见 `ADR-design-004`（已裁决：UTC 秒精度 + `created_at` 移出哈希域）。
 - [ ] **AC7** 角色隔离按实际执行边界验收：canary 放入 recommendation、其他 Architect 输出、原始图，断言请求/工具事件/最终输出均未越权；记录真实 provider/model。
 - [ ] **AC8** 语义接缝：给 `falsifier`、`serves.how`、claim/assessment 依据放唯一哨兵，逐跳断言到达声明的消费者，而非只做字段名 grep。
 - [ ] **AC9** 决策一致性分两条断言（**不要求四项同为一家**）：
@@ -167,9 +167,9 @@ raw_requirement → [内核] VOICE/SH → [RoleExecutor] 语义 patch
 | AC1 | runner + 真实模型切片（fixture 外新需求） | **否** —— 未实现 runner |
 | AC2 | runner + `apply_patch` | **否** |
 | AC3 | 阶段校验器 + ADR-design-008/009 裁决 | **否**（判据待 008/009） |
-| AC4 | 文档投影器 + ADR-design-007 裁决 | **否**（路径待 007） |
+| AC4 | 文档投影器 + ADR-design-007 裁决 | **否**（007 已裁决，待落地） |
 | AC5 | `validate_stage` 反例 | **否** |
-| AC6 | ADR-design-004 | **仅近似** |
+| AC6 | ADR-design-004 | **已裁决**（004；待落地） |
 | AC7 | fresh session + canary 基建 | **否** |
 | AC8 | 投影器语义（ADR-design-003） | **否** |
 | AC9 | 推荐一致 → **ADR-design-010** 的同空间载体；选择一致 → **ADR-design-010** 的候选绑定（003 明确**禁止**投影器读 `CHOICE.recommendation.option` 冒充架构推荐） | **否** |
@@ -187,4 +187,4 @@ raw_requirement → [内核] VOICE/SH → [RoleExecutor] 语义 patch
 
 - 无真实模型执行记录；状态保持 Draft。真实模型垂直切片是**阻塞转 Accepted 的硬前置**，不是「Accepted 后的首关」。
 - AC1–AC10 中除 AC6 可按近似验收外，其余当前均不可验收（见上表）。
-- 未决项：ADR-design-003 ～ ADR-design-007（`created_at` 规范化 / handoff 是否 S7 必过 / 落盘命名空间等）—— ⚠️ **ADR-design-002（执行后端）已起草**（`docs/adr/ADR-design-002-execution-backend.md`，2026-12-14；裁决：默认 = **宿主 OpenCode 会话**），故不在本列表内。**ADR-design-003**（投影器）、**ADR-design-008**（闸门披露）、**ADR-design-010**（选择载体）、**ADR-design-012**（数据归属载体）**均已起草**；其中 008 与 010 分别是条件 6 的 (b) 半边与 S5 侧引用闭环的前置，012 已补齐数据归属维度（D11 闭合 / D23 登记）。
+- 原未决项 ADR-design-003 ～ ADR-design-007 **均已起草/裁决**：**004**（`created_at` 规范化）/ **005**（`handoff` / J1–J7 不并入 S7）/ **007**（落盘命名空间）已于 2026-12-21 裁决；**ADR-design-002（执行后端）已起草**（`docs/adr/ADR-design-002-execution-backend.md`，2026-12-14；裁决：默认 = **宿主 OpenCode 会话**）；**ADR-design-003**（投影器）、**ADR-design-008**（闸门披露）、**ADR-design-010**（选择载体）、**ADR-design-012**（数据归属载体）**均已起草**；其中 008 与 010 分别是条件 6 的 (b) 半边与 S5 侧引用闭环的前置，012 已补齐数据归属维度（D11 闭合 / D23 登记）。

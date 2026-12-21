@@ -9,15 +9,15 @@
 
 | 产物 | 去向 | 说明 |
 |---|---|---|
-| 架构文档 | `docs/architecture/<slug>.md` | 视图化投影（context/container/component/deployment），带 `graph_hash`；治理落点最终待 ADR-007 |
-| 决策文档 | `docs/adr/ADR-<category>-<NNN>-<slug>.md` | 每条 ADR 一文件；唯一编号、禁止覆盖；治理落点最终待 ADR-007 |
+| 架构文档（生成） | `<output_root>/<project_key>/<category>/architecture.md` | 默认 `output_root=docs/generated/`；视图化投影，带 `graph_hash`；**不落治理目录**（`docs/adr` / `docs/architecture`）；见 `ADR-design-007` |
+| 决策文档（生成） | `<output_root>/<project_key>/<category>/adr/ADR-<category>-<nnn>.md` | 图内每条 ADR 一文件；编号 = 图内 `ADR.id` 三位数字；交付集 = `status != proposed` 且过 G2（A9）；见 `ADR-design-007` |
 | 需求台账 | `compiler/runs/<run_id>/台账-需求.md` | `ledger.py` 投影（支持 `dest` 参数）；**E2E 产物不得写入 `workflow-transformer/`**（ADR-011 D17） |
 | 决策台账 | `compiler/runs/<run_id>/台账-决策.md` | 同上 |
 | artifact 信封 | `compiler/runs/<run_id>/artifacts/*.json` | `project.py` 投影（输出目录由输入图路径推导，故把图放进 run 目录即可隔离）；终态产物**不得**带 `stage_view` |
 | 阶段视图 | `compiler/runs/<run_id>/artifacts/`（带 `stage_view`） | `project_stage()` 中间态投影，**永不进入发布链**；发布检查判据是「检出 `stage_view` 即拒绝」 |
 | 诊断输出 | `compiler/runs/<run_id>/diagnostics/<stage>/` | `project_diagnose()` 只读诊断，**不是 artifact**：不被 `check_artifacts.py` 枚举、必须通不过 artifact schema、不参与任何 AC 验收 |
 | 运行台账 | `compiler/runs/<run_id>/{events.jsonl,raw/,input_snapshot.json}` | 重放唯一输入源；目录整体 gitignore（ADR-011 §3） |
-| handoff | `compiler/runs/<run_id>/handoff.json` | 是否 S7 必过见 ADR-design-005 |
+| handoff | `compiler/runs/<run_id>/handoff.json` | **非 S7 必过**（`ADR-design-005`）；由 handoff 消费方独立校验（`check_handoff.py`） |
 | 只读输入图 | `compiler/fixtures/<case>/graph.json` | 入 git，受完整 SHA-256 字节守卫（ADR-011 §5） |
 | **权威 schema 原件** | `workflow-transformer/design/schema/graph.schema.json` | 入 git，受**同一份** SHA-256 字节守卫覆盖（ADR-011 §5 三类来源之二）。**不得复制副本进 `compiler/fixtures/`**——副本会让守卫只覆盖副本、权威文件改了不红 |
 
@@ -42,21 +42,21 @@ graph_hash → artifact.inputs[].hash → …
 
 **已裁决部分**（`ADR-design-003` §4）：采用**固定时钟 + 强制注入**——投影入口只消费一次解析好的标量时钟（注入名 `PROJECT_CLOCK`，run 级载体为 `events.jsonl` 的 `run_clock` 事件）；代码路径**不得回退** `datetime.now()`；既无注入又无 `run_clock` 记录 ⇒ 直接失败。
 
-**仍未裁决**（归 `ADR-design-004`）：时间戳的**格式 / 时区 / 精度规范化**，以及 `created_at` 是否移出哈希域（下表 C 方案）。三案对比保留为历史记录：
+**已裁决**（`ADR-design-004`，2026-12-21）：规范形式 = `YYYY-MM-DDTHH:MM:SSZ`（RFC 3339 UTC 秒精度、大写 Z）；`resolve_clock()` 是注入值唯一归一化入口（受限 RFC 3339 子集 → UTC 秒精度；非法/缺时区 ⇒ `INVALID_CLOCK`），`is_canonical_clock()` 为共享严格校验器（`run_clock` 写入/恢复/产物检查使用，恢复路径不归一）；**`created_at` 移出内容哈希域**（`h(obj)` 非变异剔除顶层 `created_at`；字段仍在 artifact，不改 schema）。三案对比保留为历史记录：
 
 | 方案 | 状态 |
 |---|---|
 | A. 固定时钟（强制注入，不回退挂钟） | **已采纳**（ADR-003 §4） |
-| B. 信封规范化白名单 | 待 004 裁决（派生哈希仍不稳定，不足以支撑逐字节） |
-| C. 时间戳移出哈希域（`.meta.json`） | 待 004 裁决（需改 schema 与投影器） |
+| B. 信封规范化白名单（留在哈希域） | 否决（ADR-004：不同时钟仍污染全链哈希） |
+| C. 时间戳移出哈希域（`.meta.json`） | 部分采纳：**移出哈希域**（`h` 剔除字段）；**不搬家**（不改 schema、不新增落点） |
 
-**未裁决前的口径**：E2E 只能做「同注入串 ⇒ 同字节」的验证，**不得声称「同图重放逐字节一致」**。
+**裁决后的口径**：同图 + **同一规范时钟串** ⇒ artifact 逐字节一致（录像重放从 `run_clock` 恢复同串）；不同规范时钟串 ⇒ 仅 `created_at` 字段字节不同、其余字节与全部哈希一致。`inputs[].hash` 不再证明 `created_at` 未被篡改（完整性由 `check_artifacts` 的规范串/同值/对 `run_clock`/全量 `inputs[]` 校验承担）。旧 run 重放边界见 `ADR-design-004`。
 
 ## 4. 三种重放，分别验收
 
 | 重放类型 | 依赖 | 可承诺 |
 |---|---|---|
-| 投影重放 | 同一 `graph.json` | **ADR-design-004 未决前仅做规范化后的近似重放，不承诺逐字节**；裁决后按其规范化规则（含派生 `inputs.hash`）验收逐字节一致 |
+| 投影重放 | 同一 `graph.json` | 按 `ADR-design-004`：同图 + 同一规范时钟串 ⇒ 逐字节一致（不同规范时钟仅 `created_at` 字段差异；`inputs[].hash` 不随 `created_at` 变） |
 | 录像重放 | `compiler/runs/<run_id>/raw/*` + `events.jsonl`（含完整 ops 与 `kernel_writes`） | 无 LLM，确定性重放 patch 与门决策；结果逐字节一致（不含 `created_at` 派生字段） |
 | live 重跑 | 重新调用模型 | **不承诺**逐字节；仅比对不变量与结构 |
 
@@ -80,7 +80,7 @@ graph_hash → artifact.inputs[].hash → …
 | `serves.how` | ADR 的「意图承接」段、IntentBrief 对照 | `option-<instance>.json` serves[].how（**不得读成 note**） | 哨兵断言原值透传 |
 | `assesses.note` | DecisionMatrix 的死因说明 | `decision-matrix.json` | 非空 |
 | `CHOICE.recommendation` | 决策台账「我推荐」、G2 展示面 | `decision-matrix.json` recommendation | 必须来自 Evaluator，不得由投影回退为「首个存活候选」 |
-| `DRIVER.measurement` | handoff（若 ADR-design-005 判必过） | `handoff.json` measurements | 逐字段透传 |
+| `DRIVER.measurement` | handoff（**必须到达**，供 plan 消费；与是否进入 S7 无关 —— `ADR-design-005`） | `handoff.json` measurements | 逐字段透传 |
 
 **硬规则**：投影器**不得**用默认值替代缺失字段（如 `neutral`、`首个存活候选`、`note` 兜底 `how`）；缺失即投影失败，交回角色补齐。这是 fail-closed 在投影侧的落点。
 

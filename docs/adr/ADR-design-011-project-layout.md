@@ -76,7 +76,7 @@ compiler/
                                 （diagnostics/ 内含 renders/ 渲染缓存子路径——复用已登记的第三类落点，
                                 **不新增顶层落点类别**，见 ADR-design-008 §8）
   tests/                       e2e 编排测试、check_e2e、六类对抗场景
-docs/adr/ docs/architecture/ openspec/ .rddf/    治理与规划层（落点命名空间待 ADR-007）
+docs/adr/ docs/architecture/ openspec/ .rddf/    治理与规划层（生成文档落 docs/generated/，见 ADR-design-007）
 ```
 
 维度无关性落点与**内容边界裁决**（消除上一版三处清单互斥）：`kernel/` 只留**通用协议的解释与执行**（读 allowlist、执行 patch 鉴权、写台账、跑状态机、错误码信封）；`domains/design/` **只承载声明式数据**；一切可执行判定留在域实现。本文**不再使用 `gates/` 目录名**。
@@ -133,7 +133,7 @@ docs/adr/ docs/architecture/ openspec/ .rddf/    治理与规划层（落点命�
 | `docs/adr/ADR-design-001-e2e-flow.md` | 约束 8 落点补 `compiler/runs/`；新增偏离登记（E2E 运行时与域实现分目录）（**已完成**）。本批另按 `ADR-design-008` §9 补：渲染缓存子路径、`info_snapshot_hash` 内核可写、D1 归属改写、未决项过期表述（**本批已完成**） | architect |
 | `docs/architecture/design-e2e-projections.md` | §1 产物去向表改指 `compiler/runs/<run_id>/`、`:59` 已统一（**已完成**）；剩余：§1 补一行 schema 字节守卫（与 §5 的三类来源一致，避免只记夹具）（**本批已完成**） | architect |
 | `docs/architecture/design-e2e-stage-validation.md` | `:42`「draft 校验**只在 runner 内生效**」易被读成实现位置。改为：「draft 校验只在 runner 流程内**被调用**，其实现仍在 `workflow-transformer/design/validate.py`（见本文 §1 边界表）」；S4/G2 行补内核物化 CHOICE 与派生；§3.5/§3.6/§4 的判定式改为引用共享谓词真源（**本批已完成**） | architect |
-| `docs/architecture/design-e2e-patch-protocol.md` | 全部 `runs/<run_id>/…` 路径统一加 `compiler/` 前缀（`:56` 的 `events.jsonl`、`:80` 的 `raw/*`；行号因本轮新增 `.pyc` 抑制条目而后移）；`run_clock` 适用范围写明「所有加载域实现的进程」（**本批已完成**）。本批另按 `ADR-design-008` §9 / `ADR-design-010` §8 补：`gate_decision` 事件结构、`snapshot_reanchored`、`kernel_writes` 的 `add_node` 形态、「含 `relaxes` 的提交批必须带 `g2_rev`」（**本批已完成**） | architect |
+| `docs/architecture/design-e2e-patch-protocol.md` | 全部 `runs/<run_id>/…` 路径统一加 `compiler/` 前缀（`:56` 的 `events.jsonl`、`:80` 的 `raw/*`；行号因本轮新增 `.pyc` 抑制条目而后移）；`run_clock` 适用范围写明「所有加载域实现的进程」（**本批已完成**）。本批另按 `ADR-design-008` §9 / `ADR-design-010` §8 补：`gate_decision` 事件结构、`snapshot_reanchored`、`kernel_writes` 的 `add_node` 形态、「含 `relaxes` 的提交批必须带 `g2_rev`」（**本批已完成**；D31 修订：`gate_decision` 事件只写 `rev`、无独立 `g2_rev` 事件字段；信封 `g2_rev` 为条件键，见 `ADR-design-001` **D31**） | architect |
 | `docs/architecture/design-e2e-predicates.md` | **本批新增**：共享谓词真源（编号 P1–P8）。本表登记它以避免两种误读：① 它是**文档**、不是运行时代码 ⇒ **不违反** AC2(iii)（`compiler/domains/**` 不得有任何 `.py`）与 AC6（无 `gates/` 或等价可执行判定物）；② 谓词**定义**不得被复制进 `compiler/**` 的任何可执行判定物——判定逻辑仍在域实现（**本批已完成**） | architect |
 | `.gitignore`（仓库根，**已存在** — 2026-12-13 commit `5fd5b3a`） | 新增 `__pycache__/`、`*.pyc`、`compiler/runs/`。**注意**：该文件一旦落地，`--untracked-files=all` 就看不到 `.pyc`，因此 AC1 的差分必须带 `--ignored=traditional`；该文件创建属 builder 动作 | builder |
 | `.rddf/improvements/design-e2e-flow.md` | Change A 范围、A2/A13/A16/A22、Capabilities、Impact 的落点表述；**全文裸 `runs/<…>` 统一加 `compiler/` 前缀（含 A1 的 `runs/<id>/raw/*.txt`）**；**A22 的实施基线集合由「三份 ADR」更新为四份（含 ADR-design-011，且仅在其 `Accepted` 后计入）**，并补登本批 ADR-001/003 修订的「实现影响评估」条目；`:97` 的 capability 归类需与 §1 边界表一致（投影能力矩阵属 design 声明数据，不得归入维度无关 seam） | planner |

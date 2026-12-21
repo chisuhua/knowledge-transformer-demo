@@ -69,7 +69,7 @@ P3 有两个正交问题：
 - 投影入口只消费**一次解析好的标量时钟**，同次投影所有 artifact 共用该值。
 - **代码路径不得回退 `datetime.now()`**：既无显式注入、又无 run 级时钟记录时 ⇒ 直接失败（「标注为不可复现」不等于消除不确定性）。
 - 重放模式必须从 run 的**时钟记录**恢复同一值（载体见 `design-e2e-patch-protocol.md` §4 的 `run_clock` 事件）。
-- 格式 / 时区 / 精度规范化仍归 ADR-design-004。
+- 格式 / 时区 / 精度规范化由 `ADR-design-004` 裁决：规范形式 `YYYY-MM-DDTHH:MM:SSZ`；`resolve_clock()` 归一、`is_canonical_clock()` 严格校验；`created_at` 移出内容哈希域（见 ADR-design-004）。
 
 ### 5. 阶段能力矩阵（防「中间态偷偷放宽」）
 
@@ -128,7 +128,7 @@ S5 之后**从更新后的图重新投影**，不得手工覆盖 S4 的 JSON。
 - [ ] **AC1** 删任一 `assesses` 边 ⇒ 投影失败并指名 `(DRIVER, OPTION)`；同一对出现两条冲突 `assesses` ⇒ 失败。
 - [ ] **AC2** `serves` 投影结果与图字段 `how` 逐字相同；改动前若把 `how` 改成 `note` 会静默变成套话——AC2 断言的是「读 `how`、无 note 兜底」。
 - [ ] **AC3** 推荐源缺失 ⇒ `MISSING_ARCH_RECOMMENDATION`（整次中止、无 artifact 写出）；多个候选源 / 推荐值不属于 `OPTION.id` 集合 ⇒ 失败。**本 AC 只判投影侧行为**；失败后的回退路由一律以 `ADR-design-009` 决策三 + 阶段矩阵 G2/S4 行为准（本文不设第二套额度与出口）。
-- [ ] **AC4** 时钟：**注入值原样写入时**，同注入串 ⇒ 同字节；未注入且无 `run_clock` 记录 ⇒ 失败；重放从 `run_clock` 恢复；同次进程内不同 artifact 不得出现两个时间值。**不得据此推导「同图重放逐字节一致」**——格式/时区/精度与派生哈希的规范化由 ADR-design-004 裁决，004 未决前该结论不成立。
+- [ ] **AC4** 时钟：**注入值经 `resolve_clock` 归一为规范串（`YYYY-MM-DDTHH:MM:SSZ`）后写入**；规范化后同串 ⇒ 同字节；未注入且无 `run_clock` 记录 ⇒ 失败；重放从 `run_clock` 恢复（`is_canonical_clock` 严格校验，非规范 ⇒ `INVALID_CLOCK`）；同次进程内不同 artifact 不得出现两个时间值。逐字节重放与 `created_at` 哈希域口径见 `ADR-design-004`。
 - [ ] **AC5** `top3_regrets` 逐字等于被推荐 OPTION 的 `costs` 前 3 项（不足 3 条取全部）；`costs` 为空 ⇒ 失败；产物中不存在「长期规模增长后需要重新评估」类套话。
 - [ ] **AC6** 阶段能力矩阵生效：S4 无 ADR 可成功，但缺 `serves.how` / 缺 `assesses` / 无推荐载体仍失败；任何带 `stage_view` 的产物进入发布检查 ⇒ 拒绝。
 - [ ] **AC7（当前可验收）** `graph.schema.json` 不变；I0–I11 语义不变；**32 项非 `Positive` 用例全绿**；`Positive.test_all_cases_pipeline` 的**唯一**失败原因是 DecisionMatrix 投影返回 `MISSING_ARCH_RECOMMENDATION`（须断言结构化错误码，不能只看 returncode），且失败时 `artifacts/` 目录无任何新增/改写；**本文未修改任何 `graph.json` 夹具**。
@@ -139,7 +139,7 @@ S5 之后**从更新后的图重新投影**，不得手工覆盖 S4 的 JSON。
 ## 已知限制
 
 - **被 ADR-010 阻塞**：AC7′ 与「合法推荐值能否产出」。本文不提供任何绕过路径（诊断通道不在此列，它不产出 artifact、不参与任何 AC）。
-- 时钟格式与派生哈希的规范化在 ADR-design-004。
+- 时钟格式与派生哈希的规范化由 `ADR-design-004` 裁决。
 - 本文不裁决 G2 闸门强度（ADR-design-009）。
 
 ## 各 AC 的前置依赖与当前可验收性

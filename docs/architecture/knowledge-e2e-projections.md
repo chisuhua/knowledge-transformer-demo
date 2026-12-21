@@ -39,9 +39,7 @@ graph_hash → answers.json.inputs[].hash → grounding-report.json.inputs[].has
 
 通用裁决见 `design-e2e-projections.md` §3 与 `ADR-design-003` §4：**固定时钟 + 强制注入**（注入名 `PROJECT_CLOCK`，run 级载体为 `events.jsonl` 的 `run_clock` 事件）；代码路径**不得回退**挂钟；既无注入又无 `run_clock` 记录 ⇒ 直接失败。
 
-knowledge 域**沿用**该裁决，不引入第二套时间语义。⚠️ 未决项（沿用 design 域的 `ADR-design-004` 归属）：时间戳的格式 / 时区 / 精度规范化，以及 `created_at` 是否移出哈希域——**本文不裁决**，knowledge 域在 `ADR-design-004` 裁决前**不得**声称「同图重放逐字节一致」。
-
-⚠️ **`ADR-design-004` 尚未落盘**（`docs/adr/` 下无该文件）：它目前只是 `design-e2e-projections.md` §3 引用的悬空占位 ⇒ knowledge 域引用它时按「**未裁决**」处理，不得当作已有裁决引用。
+knowledge 域**沿用** `ADR-design-004` 的裁决（2026-12-21）：规范形式 `YYYY-MM-DDTHH:MM:SSZ`；`resolve_clock()` 归一（注入值）/ `is_canonical_clock()` 严格校验（`run_clock` 写入/恢复/产物检查）；`created_at` 移出内容哈希域（`h` 剔顶层 `created_at`，字段仍在 artifact）；knowledge 域纳入同一规范化/哈希规则。其 `run_clock` 载体偏离（§3.1）保持另案，不影响本域时钟规范化口径。knowledge 域同规范时钟下可声称「同图重放逐字节一致」（旧 run 边界同 `ADR-design-004`）。
 
 ### 3.1 偏离登记：`run_clock` 台账事件在本轮**不可用**（登记偏离）
 
@@ -60,7 +58,7 @@ knowledge 域**沿用**该裁决，不引入第二套时间语义。⚠️ 未�
 
 | 重放类型 | 依赖 | 可承诺 |
 |---|---|---|
-| 投影重放 | 同一 `graph.json` | 规范化后的近似重放；**`ADR-design-004` 未决前不承诺逐字节**（通用裁决，指针同 §3） |
+| 投影重放 | 同一 `graph.json` | 同图 + 同一规范时钟串 ⇒ 逐字节一致；不同规范时钟仅 `created_at` 字段不同（`ADR-design-004`） |
 | 录像重放 | `events.jsonl`（含完整 ops）+ `raw/` | 无 LLM，确定性重放 patch；结果逐字节一致（不含 `created_at` 派生字段） |
 | live 重跑 | 重新调用模型 | **不承诺**逐字节；仅比对**谓词全量判定结果**与结构 |
 
