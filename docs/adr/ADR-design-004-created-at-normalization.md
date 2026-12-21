@@ -4,7 +4,7 @@
 
 | 项 | 值 |
 |---|---|
-| Status | **`Proposed`**（2026-12-21 起草；oracle 首轮 REJECT → 复审 APPROVE；critic 第 1 轮 REJECT → 第 2 轮 APPROVE，无 BLOCKER；审稿报告 `.rddf/reviews/ADR-design-004-created-at-normalization.md`。⚠️ 决策 7 对 `ADR-design-011` AC8 第 2/6 条的修订须随本 ADR 提请用户批准；**批准前以 ADR-011 原文为准**） |
+| Status | **`Proposed`**（2026-12-21 起草；oracle 首轮 REJECT → 复审 APPROVE；critic 第 1 轮 REJECT → 第 2 轮 APPROVE，无 BLOCKER；审稿报告 `.rddf/reviews/ADR-design-004-created-at-normalization.md`。✅ 决策 7 对 `ADR-design-011` AC8 第 2/6 条的修订**已获用户批准**（2026-12-22），并已落盘至 `ADR-design-011`（见该文档「用户裁决」2026-12-22 条与 AC8 第 2/6 条）） |
 | Date | 2026-12-21 |
 | Author | architect session（本仓库） |
 | Parent | `ADR-design-001`（AC6 / 风险条「`created_at` 污染下游 `inputs.hash`」）、`ADR-design-003`（§4 时钟强制、AC4） |
@@ -55,7 +55,7 @@
 7. **落地责任（同一 change，按 ADR-011 分提交）**：
    - 代码提交：`workflow-transformer/design/project.py`（`resolve_clock` 归一 + `h` 剔 created_at）、`check_artifacts.py`（`h` + §5 检查）、`compiler/kernel/ledger.py`（`EVENT_NAMES` 增 `run_clock`）、runner 写/恢复路径、`workflow-transformer/knowledge/project.py`（同规范化/同 `h` 规则）与 `examples/knowledge-e2e/harness.py`（`DEFAULT_CLOCK` 静默回退改为 fail-closed/测试固定值显式注入）、测试（`test_injected_value_is_written_verbatim` 改为规范归一断言）；
    - **交付包刷新提交（独立、不得混入代码提交）**：重投影已提交 artifacts（11×5 等）；**`handoff.json` 与五个 `graph_hash` 字节不变**（不为制造 `M` 状态伪改 handoff）；
-   - **显式修订 `ADR-design-011` AC8 第 2 / 6 条**（关闭提交路径集判据；**非静默偏离**）：① 第 2 条的路径集判据改为「**字节实际发生变化的交付包文件全集、状态全 M**」（不再是 `artifacts ∪ handoff` 全集）；② 第 6 条补「**`handoff.json` 字节变化时并入同一次关闭提交；字节不变时不得为凑 `M` 伪改（可不入该提交）**」。推导：`handoff.py` 的 `h(g)` 只作用于图、图无 `created_at` ⇒ 本域变更对 `handoff.json` 为 no-op（刷新提交只含 55 份 artifacts，全 M）。按 `ADR-design-011:153` 的先例（AC8 修订须用户批准开轮），**本修订作为 ADR-design-004 的连带修订随其提请用户批准；批准前以 ADR-011 原文为准**。
+   - **显式修订 `ADR-design-011` AC8 第 2 / 6 条**（关闭提交路径集判据；**非静默偏离**）：① 第 2 条的路径集判据改为「**字节实际发生变化的交付包文件全集、状态全 M**」（不再是 `artifacts ∪ handoff` 全集）；② 第 6 条补「**`handoff.json` 字节变化时并入同一次关闭提交；字节不变时不得为凑 `M` 伪改（可不入该提交）**」（⚠️ 按已落盘的 `ADR-design-011` AC8 第 6 条，**「可不入」实为「不得入」** —— 关闭提交路径集恰为机判变化集 `E`，不属于 `E` 的文件既不得内容伪改、也不得以仅改文件模式制造 `M`）。推导：`handoff.py` 的 `h(g)` 只作用于图、图无 `created_at` ⇒ 本域变更对 `handoff.json` 为 no-op（刷新提交只含 55 份 artifacts，全 M）。按 `ADR-design-011:154` 的先例（AC8 修订须用户批准开轮），**本修订作为 ADR-design-004 的连带修订，已获用户批准（2026-12-22），并已落盘至 `ADR-design-011` AC8 第 2 / 6 条**（该文档「用户裁决」2026-12-22 条）。
    - knowledge 域：**纳入本 ADR 的规范化与哈希域规则**；其 `run_clock` 载体偏离（`knowledge-e2e-projections.md` §3.1）**保持另案**，不在本 ADR 落地范围（修复需改 kernel，与 `ADR-knowledge-001` AC1 冲突 ⇒ 另立 change）。
 8. **修订 `ADR-design-003` AC4**：其「注入值原样写入」子句改为「注入值经 `resolve_clock` 归一为规范串后写入；规范化后同串 ⇒ 同字节」（003 为 Draft 且 §4 已委任本 ADR）；同步其 verbatim 测试。
 
@@ -93,5 +93,5 @@
 ## 已知限制 / 同步项
 
 - 不裁决时间来源（由 `ADR-design-003` §4 强制注入）；不承诺「不同规范时钟下文件逐字节一致」（仅 `created_at` 字段不同）。
-- 收口时同批同步：`ADR-design-003` AC4 措辞；`docs/architecture/design-e2e-projections.md` §3/§4；`docs/architecture/knowledge-e2e-projections.md`（§3 未决注 / §4 投影重放行 / §3.1 注）；`ADR-design-001` 风险条（`created_at` 污染 → 已由 004 闭合）与 AC6 的未决口径；`ADR-design-011` AC8 第 2/6 条（修订随本 ADR 提请用户批准，批准前以原文为准）。
+- 收口时同批同步：`ADR-design-003` AC4 措辞；`docs/architecture/design-e2e-projections.md` §3/§4；`docs/architecture/knowledge-e2e-projections.md`（§3 未决注 / §4 投影重放行 / §3.1 注）；`ADR-design-001` 风险条（`created_at` 污染 → 已由 004 闭合）与 AC6 的未决口径；`ADR-design-011` AC8 第 2/6 条（修订**已获用户批准**并已落盘，2026-12-22）。
 - 同步文档里的「已裁决」口径**随本 ADR Status 转 Proposed 生效**（Draft 期间为待签批）。
