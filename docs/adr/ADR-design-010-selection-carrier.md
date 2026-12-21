@@ -146,7 +146,7 @@ python3 design/validate.py <graph.json> [--stage <S0..S7|G1|G2>] [--events <path
 | S7 存在 `relaxes` 但缺对应确认 | FAIL `RELAX_CONFIRMATION_MISSING` |
 | **发布链（S7）上 I13 = skipped** | **判为不可发布**；`skipped` 仅允许出现在夹具回归/离线校验，且必须显式标注 |
 
-v3 曾写「S5 的 `relaxes` 写入须引用 G2 事件序号，由 `apply_patch` 校验」——**不可实施**（`relaxes` 只允许 `note`）。v4 改为协议级：`patch-protocol §2` 增「提交批内含 `relaxes` ⇒ 信封必须携带 `g2_rev` 引用」。⚠️ 信封 `g2_rev` 仅指 S5 提交批的 G2 代次；确认事件定位走 **P10**（按 `c.info_snapshot_hash` 定位 G1 或 G2 的有效事件）。
+v3 曾写「S5 的 `relaxes` 写入须引用 G2 事件序号，由 `apply_patch` 校验」——**不可实施**（`relaxes` 只允许 `note`）。v4 改为协议级：`patch-protocol §1/§2` 增「提交批内含 `relaxes` ⇒ 信封必须携带 `g2_rev` 引用」（键集封闭并集与写入者/错误分流见 `ADR-design-001` **D31**）。⚠️ 信封 `g2_rev` 仅指 S5 提交批的 G2 代次；确认事件定位走 **P10**（按 `c.info_snapshot_hash` 定位 G1 或 G2 的有效事件）。
 
 ### 7. 权限
 

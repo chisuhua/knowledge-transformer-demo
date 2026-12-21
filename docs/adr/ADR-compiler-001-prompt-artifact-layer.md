@@ -25,7 +25,7 @@
 要解决的问题：**在不破坏既有约束的前提下，把 prompt 做成跨 design / plan / exec 三域可复用、可扩展新场景、可长期维护的制品**。既有约束必须原样保留：
 
 - 状态跳转、重试判定、权限校验归 runner；模型只产出结构化语义 patch（`ADR-design-001`）。
-- 每次角色调用 fresh session、只收 allowlist 上下文；台账 `model_called` 记 `prompt_hash` / `raw_output_hash`；信封字段集已冻结（`ADR-design-001` 约束 3、patch 协议 §1）。
+- 每次角色调用 fresh session、只收 allowlist 上下文；台账 `model_called` 记 `prompt_hash` / `raw_output_hash`；信封字段集已冻结（`ADR-design-001` 约束 3、patch 协议 §1；口径 = `ADR-design-001` **D31** 的**封闭并集**：基础 12 项 + 条件键 `g2_rev`，本层不新增字段、不含 `prompt_ref`）。
 - `compiler/kernel/` 不得出现域**语义词汇**；`compiler/domains/<domain>/` 只放声明式数据、不留判定逻辑（`ADR-design-011`；模板形态、白名单与词表口径的窄修订见 §6/§7）。
 
 ## 决策
@@ -37,7 +37,7 @@
 关键决策边界（摘要，完整定义见机制真源）：
 
 - 五层固定顺序 K1 → D1 → D2 → K2 → K3；域只拥有 D1（角色契约）与 D2（场景任务）；K1 协议块、K2 上下文块、K3 重试反馈块由内核固定/生成，模板不可改写或省略。
-- 模型语义输出与 runner 回填的分工按既有 patch 协议 §1 执行，信封字段不增删；三域共用协议级 op 动词集，新 op ⇒ 升 `protocol_version` 属内核改动，不计入「新增域零改动」。
+- 模型语义输出与 runner 回填的分工按既有 patch 协议 §1 执行，信封字段不增删（不超 §1 封闭并集，不含 `prompt_ref`；条件键 `g2_rev` 见 `ADR-design-001` **D31**）；三域共用协议级 op 动词集，新 op ⇒ 升 `protocol_version` 属内核改动，不计入「新增域零改动」。
 - 图/上下文内容只经 K2 进入（不截断，`context_hash` 覆盖完整投影）；D1/D2 只允许内核标量元数据闭集；K3 只接受内核规范化的结构化失败项并按与 K2 同一可见范围过滤（被隔离结构不得经失败反馈泄露）。
 - 版本不可变：域模板与内核固定块分别由 `content_hash` / `protocol_hash` / `renderer_hash` 与提交历史基线锁列出守卫；生命周期 `draft | active | deprecated | retired` 保留精确版本只读查询与回滚路径；台账 `prompt_ref` 锚定版本与内核块哈希。
 - prompt 不是安全边界：权限、状态跳转、重试次数、工具阻断、信封规则仍归 runner / kernel。
@@ -100,7 +100,7 @@
 - [ ] **AC3（确定性 + fail-closed 渲染）** 对固定输入元组 `(manifest_entry, protocol 版本/哈希, renderer 版本/哈希, call_meta, K2 投影, K3 结构化条目)`，两个独立进程渲染输出与固定黄金哈希逐字节相等；未知变量、缺失变量、引用图投影值、模板中出现 include / 循环 / 表达式语法均渲染失败，不产出空串 prompt。
 - [ ] **AC4（固定组装顺序与内核块不可覆盖）** 渲染结果按 K1 → D1 → D2 → K2 的固定分隔符与顺序出现，K3 只在重试输入下于尾部存在；manifest 无法配置或替换任一内核块（越界键被拒），模板无法关闭协议块 / 重试块；K1 的 op 动词恰为协议级三动词且不含域语义词汇；K2 无截断且 `context_hash` 覆盖完整投影。
 - [ ] **AC5（变量边界、K2 权威与 K3 可见性）** 模板引用未在 `meta_vars` 或不在闭集内的变量 ⇒ 渲染失败；成功渲染的 K2 只含该域上下文投影器按 allowlist 读集投影出的内容，读集声明无旁路；K3 只含本角色 K2 可见范围/本轮写入范围内的结构化条目——构造隐藏 `OPTION`/`recommendation` 的失败项后，最终 prompt 字节与 K3 均不出现该被隐藏标识符（该失败不进入 K3）；K3 字节计入 `prompt_hash`、不计入 `context_hash`。
-- [ ] **AC6（台账锚定、信封真源一致、字节域明确）** 新 run 的 `model_called` payload 含 `prompt_ref`（场景版本/哈希 + 内核块版本/哈希）与 `prompt_source` 且与渲染所用版本一致；`prompt_hash` 等于 runner 交付后端的单一 fragment 字节哈希、等于 `raw/<role>-<n>.prompt.txt` 字节哈希、等于 `session.request_body()` 中该单一 fragment 的字节哈希；宿主注入字节不入 `prompt_hash` 且按 P-4 另记；`RolePatchEnvelope` 字段集与 `design-e2e-patch-protocol.md` §1 完全一致（不增删字段、不含 `prompt_ref`），现有信封测试不改判据即可通过。
+- [ ] **AC6（台账锚定、信封真源一致、字节域明确）** 新 run 的 `model_called` payload 含 `prompt_ref`（场景版本/哈希 + 内核块版本/哈希）与 `prompt_source` 且与渲染所用版本一致；`prompt_hash` 等于 runner 交付后端的单一 fragment 字节哈希、等于 `raw/<role>-<n>.prompt.txt` 字节哈希、等于 `session.request_body()` 中该单一 fragment 的字节哈希；宿主注入字节不入 `prompt_hash` 且按 P-4 另记；`RolePatchEnvelope` 字段集与 `design-e2e-patch-protocol.md` §1 完全一致（不增删字段、不含 `prompt_ref`；「不增删」= 不超 §1 封闭并集，条件键 `g2_rev` 见 `ADR-design-001` **D31**），现有信封测试不改判据即可通过。
 - [ ] **AC7（域/内核基线守卫与生命周期）** 模板改一字节而未升 `version`（即使同批改 manifest 与 lockfile 的 hash）⇒ 等式链 / lockfile 历史基线 guard 红；共享 D1 模板被改动牵动未升版引用方 ⇒ 红；内核块同 `protocol_version`/`renderer_version` 改字节 ⇒ 红；`draft → active → deprecated → retired` 迁移后该 `(scenario_id, version)` 的 `content_hash` 与历史 `prompt_ref` 保持一致；默认解析拒绝 `draft`/`deprecated`/`retired`，显式钉选仅解析非 `retired` 且台账记 `prompt_source=explicit_pin`；`retired` 版本仍可 `resolve(scenario_id, version)` 只读查询且模板字节未删。
 - [ ] **AC8（夹具分离非平凡）** `compiler/tests/live_e2e_test.py` 中不再有内联运行时 prompt f-string；夹具模板在 `compiler/tests/fixtures/prompts/`；**运行时解析入口显式接收 fixture manifest 路径/目录时必须报「不在运行时 manifest 根」**；夹具复用同一 renderer 处理自身 fixture manifest；运行时解析根集合的断言证明 fixture 路径不在其中。
 - [ ] **AC9（前置依赖闭环）** 任一域（含首个新 scenario）go-live 检查包含机制真源 §5：K2 上下文投影器产出、`context_rendered` 可写台账、`runner.py` 写 `prompt_hash`、结构化失败项接口（启用 prompt 重试时）、该域 read allowlist 与源方案读隔离矩阵**对齐（含补齐与收窄，特别是 design `architect` 的读集收窄）**；缺任一项该 scenario 不得标记 `active`。

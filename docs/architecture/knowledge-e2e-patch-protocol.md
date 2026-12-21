@@ -10,7 +10,7 @@
 
 | 通用内容 | 唯一真源 | 本文处理 |
 |---|---|---|
-| `RolePatchEnvelope` 字段集（12 项）、`ops` 与模型语义/信封回填的分工 | `docs/architecture/design-e2e-patch-protocol.md` §1 | **指针**，不复制 |
+| `RolePatchEnvelope` 字段集（基础 12 项 + 条件键 `g2_rev` 的封闭并集，见 `ADR-design-001` **D31**）、`ops` 与模型语义/信封回填的分工 | `docs/architecture/design-e2e-patch-protocol.md` §1 | **指针**，不复制 |
 | 原子提交 / 幂等 / 基线校验 / 禁止根替换 / 写前鉴权 / 阶段子集校验 | 同上 §2 | **指针**；本文只写 knowledge 的**具体清单**（§4、§5） |
 | 事件台账的事件名与字段 | 同上 §4 | **指针**；本文不新增事件名（§1 零改动声明） |
 | 失败分流 L1–L5 | 同上 §6 | **指针**；本文只给 domain 特有的 code 表（§6） |
@@ -24,7 +24,7 @@
 | 项 | 结论 |
 |---|---|
 | 协议级 op 动词集 | **不变**：`add_node` / `add_edge` / `set_field`（`prompt-artifact-layer.md` §1） |
-| `RolePatchEnvelope` 字段集 | **不变**（12 项，通用协议 §1） |
+| `RolePatchEnvelope` 字段集 | **不变**（基础 12 项，通用协议 §1 的封闭并集；knowledge 域无 `relaxes` 触发边 ⇒ 信封恒为基础 12 项，条件键 `g2_rev` 不出现；见 `ADR-design-001` **D31**） |
 | prompt 五层组装 / K2 定界 / K3 排序与上限 | **不变**（机制真源 §1、§3） |
 | 内核事件名 | **不新增** |
 | `compiler/kernel/**` | **零改动**。knowledge 域的投影器、失败项生产器、判定实现一律落在 `workflow-transformer/knowledge/`（单实现纪律，见 `ADR-design-011` §1） |

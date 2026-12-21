@@ -41,7 +41,7 @@
 | `workflow-transformer/` 下**无** runner / RoleExecutor / OpenCode 会话调用 / LLM API 调用（`exec` 域的 `executor` 是 WP 状态机角色，与本文的 RoleExecutor **同名不同概念**） | `workflow-transformer/exec/exec_kernel.py:140-150` |
 | **patch 协议已把「谁负责什么」写死**：模型只产语义；状态跳转 / 重试判定 / 权限校验一律归 runner；patch 走**独立 stdout 通道** | `docs/architecture/design-e2e-patch-protocol.md:8`、`:31-42`、`:116-122` |
 | **隔离契约（承继，六项）**：fresh session、只收 allowlist 上下文、不挂共享工作区 / 文件与会话搜索工具、patch 独立 stdout 通道、**用 canary 断言实际请求与工具轨迹未越权**、记录真实 provider/model 后才允许声称异构 | `ADR-design-001-e2e-flow.md:104`（patch 协议 §5 承继） |
-| **信封字段集已冻结**（`run_id` … `raw_output_hash` 共 12 项）⇒ 协议形态不可随手加字段 | `ADR-design-001-e2e-flow.md:103` |
+| **信封字段集已冻结**（`run_id` … `raw_output_hash` 共 12 项；合法顶层键 = 该 12 项 ∪ {`g2_rev`} 的**封闭并集**——`g2_rev` 为条件键，见 `ADR-design-001` **D31**）⇒ 协议形态不可随手加字段 | `ADR-design-001-e2e-flow.md:103` |
 | **G-1（协议层宿主无关）已在源方案定死**：runner 只依赖 CLI/stdio 与统一 JSON 进出，OpenCode 只作为语义节点执行器 | `workflow-transformer/设计编译器架构方案.md:696` |
 | 事件台账已能承载 run 级事实（`run_clock` / `ops` / `kernel_writes` / `raw_ref`）⇒ **重放凭据已有载体** | `docs/architecture/design-e2e-patch-protocol.md:68-110` |
 | **异构要求来自源方案 §6.3**（Evaluator 与 Architect 不同厂商），**ADR-design-006 尚未起草** ⇒ 本篇只引用源方案要求，不引用未起草文档 | `ADR-design-001-e2e-flow.md:32` |

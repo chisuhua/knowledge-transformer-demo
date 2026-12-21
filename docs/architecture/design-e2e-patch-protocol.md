@@ -31,8 +31,8 @@
 **模型语义输出与 runner 回填的分工**（`ADR-compiler-001` 同步）：
 
 - `ops` 是**模型语义输出**（协议级 op 动词仅 `add_node` / `add_edge` / `set_field`，见 `ADR-compiler-001` 的 K1 协议块）；模型不计算哈希。
-- 其余信封字段（`run_id` / `stage` / `role` / `instance` / `base_graph_hash` / `context_hash` / `provider` / `model` / `prompt_hash` / `finish_reason` / `raw_output_hash`）由 runner 回填或按协议校验（`provider` / `model` / `finish_reason` 来自后端观测）。
-- 信封字段集不变：本节示例共 **12 项**（旧称「11 项」为计数笔误；以本节示例为唯一口径，不增删字段）。
+- 其余信封字段（`run_id` / `stage` / `role` / `instance` / `base_graph_hash` / `context_hash` / `provider` / `model` / `prompt_hash` / `finish_reason` / `raw_output_hash`）由 runner 回填或按协议校验（`provider` / `model` / `finish_reason` 来自后端观测）。**条件键 `g2_rev`**（仅含 `relaxes` 边的提交批）同样由 runner 从台账有效 `gate_decision(gate=G2)` 事件的 **`rev`**（G2 闸门代次计数）回填，且须等于当前有效 G2 代次；模型自报不采信（解析处剥离后按台账重填）。
+- 信封键集 = **封闭并集**：基础 **12 项**（旧称「11 项」为计数笔误；以本节示例为唯一基础口径，不增删基础字段）∪ {`g2_rev`}，**13 键封顶**。`g2_rev` 为**条件键**：仅当提交批 `ops` 含 `add_edge` 且 `edge.type == "relaxes"` 时必填（`type(v) is int` 正整数；`bool` / `0` / 负数 / 字符串 / 浮点 / `None` 拒；值须等于当前有效 G2 代次 = `gate_decision(gate=G2).rev`），**最终信封**无 `relaxes` 时禁止携带（带即拒；**模型原始 JSON 的自报值由 runner 在解析处剥离，不构成违反**）；其余未知顶层键一律拒绝；`backend` / `prompt_ref` 不得进信封；未来新增任何字段仍须 ADR + D 条目 + 升 `protocol_version`。**被校验对象 = runner 组装的最终信封**；域侧纯函数入参 `(envelope, ops, current_g2_rev|None)`、输出结构化错误 `{code, stage, role, offending_op, reason}`。口径见 `ADR-design-001` **D31**。
 
 ## 2. 提交规则（原子、幂等、防越界）
 
@@ -44,6 +44,7 @@
 | **ID 命名空间** | 每个角色/实例分配独立 ID 前缀区间，禁止跨实例复用 | 两个 Architect 都写 `O-003` |
 | **禁止根替换** | 不允许删除/替换 `raw_requirement`、`VOICE`、`SH`、已冻结快照 | 模型"重写"用户原话 |
 | **写前鉴权** | 按 `role × stage × 字段` 校验（见 §3） | Specifier 写 DRIVER；Author 写 NEED |
+| **`relaxes` 批的 G2 代次引用** | 提交批 `ops` 含 `add_edge` 且 `edge.type == "relaxes"` ⇒ 信封必填 `g2_rev`（正整数，由 runner 取自台账有效 `gate_decision(gate=G2)` 事件的 `rev`，且须等于当前有效 G2 代次；无有效 G2 事件 ⇒ 拒批、**禁填默认值**）；**最终信封**无 `relaxes` 时**禁止携带** `g2_rev`（模型原始 JSON 自报值由 runner 解析处剥离）；违反 ⇒ 域侧校验拒收（结构化错误） | 缺 `g2_rev` / `g2_rev=true` / `g2_rev` 非当前代次 / 无 `relaxes` 夹带 `g2_rev` / 无 G2 事件 |
 | **阶段子集校验** | 提交后立即跑 `validate_stage(stage)`，不是全量 | 中间态跑 I2 必红 |
 
 ## 3. 鉴权矩阵的落点
@@ -88,7 +89,7 @@
 {"ts":"…","event":"patch_applied","run_id":"…","graph_hash_before":"…","graph_hash_after":"…","ops":[...完整 ops 数组，与信封一致...]}
 {"ts":"…","event":"patch_rejected","run_id":"…","graph_hash_before":"…","ops":[...],"error":{"code":"AUTH","offending_op":3,"reason":"…"}}
 {"ts":"…","event":"stage_validated","stage":"…","result":"pass|fail","fails":[]}
-{"ts":"…","event":"gate_decision","gate":"G2","decision":"approve","by":"user","kernel_issued":true,"rev":1,"g2_rev":2,
+{"ts":"…","event":"gate_decision","gate":"G2","decision":"approve","by":"user","kernel_issued":true,"rev":1,
  "snapshot_hash":"sha256:s1","graph_hash":"sha256:g7","expected_hash":"sha256:e3",
  "covers":["C-001","C-002","C-003"],
  "disclosed":[{"choice":"C-002","chosen_option_id":"b","req":"R-002","effect":"undermine","req_strength":"hard","ext_supported":false,"verdict":"hard_disclose","label":"账单自动归类","difference":"全自动 vs 手动确认","consequence":"误归类需逐条回退"}],
@@ -104,7 +105,7 @@
 **关键约束**（回应复审 B2）：
 
 - **run 级时钟载体 = `run_clock` 事件**：每个 run 至多一条，`clock` 即本次所有 artifact `created_at` 的唯一取值来源；`source=injected` 表示由调用方传入（当前约定注入名为 `PROJECT_CLOCK`，**变量名由实现选定，载体语义不变**），`source=restored` 表示重放时从台账恢复。**缺 `run_clock` 且无显式注入 ⇒ 投影失败**（`ADR-design-003` §4）。artifact 时钟不得从 `ts` 推导（`ts` 是事件时间，非投影时间）。**适用范围**：注入 / 恢复必须覆盖**所有加载域实现的进程**（含 `compiler/` 经 CLI 调用域实现时派生的子进程），不只沙箱回归。
-- **执行后端事实只落台账**（`ADR-design-002` §5）：`run_started.backend`（`host-session|llm-api`）与 `run_started.backend_source`（`default|explicit`）**每个 run 各一条**；`backend` 为 **run 级不可变**（同一 run 出现两个取值 ⇒ FAIL）。⚠️ **`backend` 不得进信封**（信封字段集已冻结）⇒ **信封层不可区分后端，跨后端比较必须经台账**。`model_called` 追加 `backend` 与 `session_id`；`capability_probe` / `isolation_canary` 两类事件承载准入探测与隔离断言（形状与判据见 `ADR-design-002` AC-B1 / AC-B6 / AC-B7）。
+- **执行后端事实只落台账**（`ADR-design-002` §5）：`run_started.backend`（`host-session|llm-api`）与 `run_started.backend_source`（`default|explicit`）**每个 run 各一条**；`backend` 为 **run 级不可变**（同一 run 出现两个取值 ⇒ FAIL）。⚠️ **`backend` 不得进信封**（信封键集 = §1 封闭并集，见 `ADR-design-001` **D31**）⇒ **信封层不可区分后端，跨后端比较必须经台账**。`model_called` 追加 `backend` 与 `session_id`；`capability_probe` / `isolation_canary` 两类事件承载准入探测与隔离断言（形状与判据见 `ADR-design-002` AC-B1 / AC-B6 / AC-B7）。
 - **`.pyc` 抑制范围**：`PYTHONDONTWRITEBYTECODE=1` 必须施加于**每一个会加载 `workflow-transformer/**/*.py` 的进程**，包括 `compiler/` 经 CLI 调用域实现时派生的子进程；只给沙箱回归设置不足以让参考树保持零写入（`project.py:19-21` 自身 import 即会生成 `design/__pycache__/validate.*.pyc`）。参见 `ADR-design-011` §4 与 AC1。
 - **内核/用户的写也必须记完整值**。GATE 决策的 `kernel_writes` 必须列出 `chosen/status` 的目标节点、字段与值（`chosen` 取 `options[].option_id`；D19 之后架构选型题的 `option_id` **就是** `OPTION.id`，故「不是 `OPTION` 节点 id」的旧说法已作废 —— 见 **D19**）；`ADR.status` 的变更同样记入（`event=status_set`）。不能只记 `approve/reject` 这个词 —— 否则模型 raw 输出无法补回这些非模型决策，录像重放不成立。
 - **`kernel_writes` 的两种形态**：字段写 = `{"node":…,"field":…,"value":…}`；**内核建节点必须以 `add_node` 形态记录** = `{"op":"add_node","node":{…}}`（`ADR-design-010` §7）。内核物化的架构选型 CHOICE 只以 `add_node` 形态出现 ⇒ 仅凭 `events.jsonl` + `raw/` 可重建该节点（`ADR-design-010` AC9）。
@@ -112,13 +113,13 @@
 - **失效锚与重锚事件**：`expected_hash = h(set(E_disclose) ∪ set(E_unselect))`（`E_disclose`/`E_unselect` 定义见 `docs/architecture/design-e2e-predicates.md` **P1**/**P2**）。`graph_hash` 变而 `expected_hash` 不变 ⇒ **仅重渲染 + 追加 `snapshot_reanchored` 事件，不重确认**；`expected_hash` 变 ⇒ `rev` 递增 + 重指 `info_snapshot_hash` + **仅 `Invalidated(c)`（真源 **P10**，偏离 **D30**）的 CHOICE 确认作废并重确认**（未受影响者保留旧确认）。
 - **`confirmed_conflicts[]` 必填且字段完整**：每条必须含 `{choice, chosen_option_id, req, effect, ext_supported, basis, graph_hash, snapshot_hash}`，事件级另带 `kernel_issued: true`。`basis ∈ {user_chosen, silent_default, self_approved}`（语义与判定见 `docs/architecture/design-e2e-predicates.md` **P4**）。缺 `chosen_option_id` 则无法把确认绑定到用户实际选的那个选项；缺 `ext_supported` 则无法在 G2 挡住「确认放宽法规约束的 REQ」；缺 `basis` 则「系统代决」会伪装成「用户确认」。
 - **`relaxes` 的引用白名单（唯一口径）**：见 `docs/architecture/design-e2e-predicates.md` **P4**（本文不保留副本）。
-- **信封规则（含 `relaxes` 的提交批必须带 `g2_rev`）**：提交批内出现 `relaxes` 边 ⇒ 该批的 `RolePatchEnvelope` 必须携带 `g2_rev` 引用（`ADR-design-010` §6）。`relaxes` 边在 graph schema 中只能携带 `note`、**没有引用字段**，故这条只能作**协议级**校验，不能由图内字段机判。⚠️ 信封 `g2_rev` 仅指 S5 提交批的 G2 代次；确认事件定位走 **P10**（按 `c.info_snapshot_hash` 定位 G1 或 G2 的有效事件）。
+- **信封规则（含 `relaxes` 的提交批必须带 `g2_rev`）**：提交批内出现 `relaxes` 边 ⇒ 该批的 `RolePatchEnvelope` 必须携带 `g2_rev` 引用（`ADR-design-010` §6；键集口径 = §1 封闭并集，见 `ADR-design-001` **D31**）。`g2_rev` 由 runner 从台账有效 `gate_decision(gate=G2)` 事件的 **`rev`** 回填（`type(v) is int` 正整数，且须等于当前有效 G2 代次；无有效 G2 事件 ⇒ fail-closed 拒批、禁填默认值）；**最终信封**无 `relaxes` 时禁止携带 `g2_rev`（模型原始 JSON 自报值由 runner 解析处剥离）；`relaxes` 边在 graph schema 中只能携带 `note`、**没有引用字段**，故这条只能作**协议级**校验，不能由图内字段机判。缺 G2 代次 / 回填失败属准入/状态失败，**不回喂 K3 模型重试**（仅 `ops` 结构错误走 L1）；**回退去向** = 按 `ADR-design-009` 决策三 reopen 序列回 G2 取得有效 `gate_decision` 后再提交（不消耗 K3 额度）。⚠️ 信封 `g2_rev` 仅指 S5 提交批的 G2 代次；确认事件定位走 **P10**（按 `c.info_snapshot_hash` 定位 G1 或 G2 的有效事件）。`patch_applied` 不追加 `g2_rev`（不动 `ledger.py`）⇒ **已知缺口**：重放台账不保留 `g2_rev` 审计值。**声称口径（条件式，当前不声称已强制）**：待 `design-s7-release-gate` 实施完成后、且仅在存在有效 G2 事件的 run 上可声称「提交批入口已接线强制」；不声称完整生产状态机闭环 / 不声称已防造假；另：`examples/design-e2e` 现状无 G1/G2 阶段（无 `gate_decision`）⇒ 接线后该规则在真实通路退化为「无有效 G2 ⇒ 恒拒」，正例仅合成台账单测可达。
 - **`self_approved` 必须附证据子对象**：`gate_decision.self_approval{must_ask_zero:true, assumptions_le_5:true, all_high_confidence:true, snapshot_ref:"<run_dir>/snapshots/G1.json"}`。`must_ask` 不在 graph schema 中（只在 `spec.schema.json`），因此该证据**从 G1 冻结快照取并以 `snapshot_ref` 引用**，不得凭空填写。**⚠ 载体落点未定**：`snapshot_ref` 必须指向**同一 run 目录内、机器可读**的 G1 冻结快照载体，**不得**指向 Markdown 渲染缓存（缓存被手改不影响判定，见 `ADR-design-008` §8）；其具体目录随 `compiler/` 骨架落地时确定，属实现细节，不影响本文的事件结构。
 - **`decision` 取值**：`approve | modify | reject`；G1/G2 同构，示例仅示 G2。
 - **⚠ 已知缺口**：`relaxes` 边目前只能携带 `note`（`graph.schema.json` 的 relaxes 分支），**没有可机判的确认事件引用字段**。因此「S5 的 relaxes 必须引用 G2 确认」只能靠**协议级**规则落实（提交批含 `relaxes` ⇒ 信封必须携带 `g2_rev`，见上），在该规则被实现前**无法闭环验证**，只能做存在性检查；不得声称已防造假。
 - **每条 patch 记录 `graph_hash_before/after`**，与 `ops` 一起构成可重放的最小编码；重放时校验前后哈希。
 - **raw 输出另存** `compiler/runs/<run_id>/raw/<role>-<n>.txt`，事件里存 `raw_ref` 与 `raw_output_hash`。
-- **Prompt 制品与快照（`ADR-compiler-001` 同步）**：`model_called` 追加 `prompt_ref = {scenario_id, version, content_hash, protocol_version, protocol_hash, renderer_version, renderer_hash}` 与 `prompt_source`（`active_default | explicit_pin`）；`prompt_hash` 的字节域 = runner 交付后端的**单一 fragment** 字节（含全部层与分隔符），该字节原样落盘 `compiler/runs/<run_id>/raw/<role>-<n>.prompt.txt`；宿主注入字节（P-4）不入 `prompt_hash`，另按 P-4 记；`raw_ref` 与 `raw_output_hash` 语义不变；信封字段集不变（`prompt_ref` 不进信封）。
+- **Prompt 制品与快照（`ADR-compiler-001` 同步）**：`model_called` 追加 `prompt_ref = {scenario_id, version, content_hash, protocol_version, protocol_hash, renderer_version, renderer_hash}` 与 `prompt_source`（`active_default | explicit_pin`）；`prompt_hash` 的字节域 = runner 交付后端的**单一 fragment** 字节（含全部层与分隔符），该字节原样落盘 `compiler/runs/<run_id>/raw/<role>-<n>.prompt.txt`；宿主注入字节（P-4）不入 `prompt_hash`，另按 P-4 记；`raw_ref` 与 `raw_output_hash` 语义不变；信封键集口径见 §1 封闭并集（`prompt_ref` 不进信封；条件键 `g2_rev` 见 `ADR-design-001` **D31**）。
 
 这样：live 重跑不承诺逐字节，但**基于 `events.jsonl`（含完整 ops 与 kernel_writes）+ raw 的无 LLM 重放**可以确定性地重建最终图与门决策。
 
