@@ -11,19 +11,19 @@
   "inputs": [
     {
       "artifact_id": "DS-001",
-      "hash": "sha256:415d169e1038e66d"
+      "hash": "sha256:fcde8c868093f4d6"
     },
     {
       "artifact_id": "O-001",
-      "hash": "sha256:7ae1dbea5c3168b6"
+      "hash": "sha256:b39121332796404f"
     },
     {
       "artifact_id": "O-002",
-      "hash": "sha256:3389e1649e449e13"
+      "hash": "sha256:906a6994ef7de88b"
     },
     {
       "artifact_id": "O-003",
-      "hash": "sha256:918e5a682c91da6b"
+      "hash": "sha256:b1635672b02afede"
     }
   ],
   "created_at": "1970-01-01T00:00:00Z",
