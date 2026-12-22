@@ -231,5 +231,29 @@ class ProjectTests(unittest.TestCase):
         self.assertTrue(project.reconcile_input_snapshot(snapshot, g2))
 
 
+class KnowledgeClockTest(unittest.TestCase):
+    def test_normalizes_like_design_and_rejects_invalid(self):
+        self.assertEqual("2030-01-02T03:04:05Z",
+                         project.resolve_clock("2030-01-02T03:04:05.999+00:00"))
+        with self.assertRaises(project.ProjectionError) as cm:
+            project.resolve_clock("not-a-clock")
+        self.assertEqual("INVALID_CLOCK", cm.exception.code)
+
+    def test_missing_clock_fails_closed(self):
+        import os
+        old = os.environ.pop("PROJECT_CLOCK", None)
+        try:
+            with self.assertRaises(project.ProjectionError):
+                project.resolve_clock()
+        finally:
+            if old is not None:
+                os.environ["PROJECT_CLOCK"] = old
+
+    def test_h_golden_vector_drops_top_level_created_at(self):
+        obj = {"id": "X-1", "created_at": "2030-01-02T03:04:05Z",
+               "v": 1, "nested": {"created_at": "other"}}
+        self.assertEqual("sha256:d3b0af9fbb6653b8", project.h(obj))
+
+
 if __name__ == "__main__":
     unittest.main()

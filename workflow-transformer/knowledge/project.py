@@ -6,9 +6,11 @@ Fail-closed: 缺字段/非法形态 => ProjectionError。
 from __future__ import annotations
 
 import copy
+import datetime as _dt
 import hashlib
 import json
 import os
+import re
 from typing import Any
 
 try:
@@ -34,16 +36,78 @@ def canon(obj: Any) -> str:
 
 
 def h(obj: Any) -> str:
+    """ADR-design-004：`created_at` 移出内容哈希域（非变异剔顶层键；当前 knowledge 产物无该字段，防御性 no-op）。"""
+    if isinstance(obj, dict) and "created_at" in obj:
+        obj = {k: v for k, v in obj.items() if k != "created_at"}
     return "sha256:" + hashlib.sha256(canon(obj).encode("utf-8")).hexdigest()[:16]
 
 
-def resolve_clock(clock: str | None = None) -> str:
-    if clock:
-        return clock
-    env = os.environ.get("PROJECT_CLOCK")
-    if env:
-        return env
-    raise ProjectionError("MISSING_CLOCK", "PROJECT_CLOCK required")
+_CLOCK_RE = re.compile(
+    r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})"
+    r"(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$")
+_CANON_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+
+
+def is_canonical_clock(s: Any) -> bool:
+    if not isinstance(s, str) or not _CANON_RE.fullmatch(s):
+        return False
+    try:
+        _dt.datetime(int(s[0:4]), int(s[5:7]), int(s[8:10]),
+                     int(s[11:13]), int(s[14:16]), int(s[17:19]))
+    except ValueError:
+        return False
+    return True
+
+
+def _normalize_clock(s: Any) -> str:
+    if not isinstance(s, str) or not s:
+        raise ProjectionError("INVALID_CLOCK", "invalid clock", affected=[s])
+    m = _CLOCK_RE.fullmatch(s)
+    if not m:
+        raise ProjectionError("INVALID_CLOCK", "invalid clock", affected=[s])
+    y, mo, d, H, M, S = (int(x) for x in m.groups()[:6])
+    tz = m.group(8)
+    if tz == "Z":
+        off = 0
+    else:
+        hh, mm = int(tz[1:3]), int(tz[4:6])
+        if tz == "-00:00" or hh > 23 or mm > 59:
+            raise ProjectionError("INVALID_CLOCK", "invalid clock", affected=[s])
+        off = (1 if tz[0] == "+" else -1) * (hh * 60 + mm)
+    try:
+        dt = _dt.datetime(y, mo, d, H, M, S) - _dt.timedelta(minutes=off)
+    except (ValueError, OverflowError):
+        raise ProjectionError("INVALID_CLOCK", "invalid clock", affected=[s])
+    return (f"{dt.year:04d}-{dt.month:02d}-{dt.day:02d}"
+            f"T{dt.hour:02d}:{dt.minute:02d}:{dt.second:02d}Z")
+
+
+def resolve_clock(clock: str | None = None, *, restored: str | None = None) -> str:
+    """同 design/project.py::resolve_clock 的规范时钟口径（ADR-design-004 决策 1/2/3）。"""
+    if restored is not None:
+        if not is_canonical_clock(restored):
+            raise ProjectionError("INVALID_CLOCK", "invalid restored clock", affected=[restored])
+        if clock is not None:
+            if not isinstance(clock, str) or not clock:
+                raise ProjectionError("INVALID_CLOCK", "invalid clock", affected=[clock])
+            if _normalize_clock(clock) != restored:
+                raise ProjectionError("INVALID_CLOCK", "clock conflict", affected=[clock, restored])
+            return restored
+        if "PROJECT_CLOCK" in os.environ:
+            env = os.environ["PROJECT_CLOCK"]
+            if not env or _normalize_clock(env) != restored:
+                raise ProjectionError("INVALID_CLOCK", "clock conflict", affected=[env, restored])
+        return restored
+    if clock is not None:
+        if not isinstance(clock, str) or not clock:
+            raise ProjectionError("INVALID_CLOCK", "invalid clock", affected=[clock])
+        return _normalize_clock(clock)
+    if "PROJECT_CLOCK" not in os.environ:
+        raise ProjectionError("MISSING_CLOCK", "PROJECT_CLOCK required")
+    env = os.environ["PROJECT_CLOCK"]
+    if not env:
+        raise ProjectionError("INVALID_CLOCK", "invalid clock", affected=[env])
+    return _normalize_clock(env)
 
 
 def _nodes(graph: dict) -> dict[str, dict]:

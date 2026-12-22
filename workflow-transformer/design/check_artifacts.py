@@ -9,9 +9,11 @@
 用法:
     python3 design/check_artifacts.py [graph.json]
 """
+import datetime
 import hashlib
 import json
 import os
+import re
 import sys
 
 from jsonschema import Draft202012Validator, FormatChecker
@@ -33,7 +35,95 @@ def canon(o):
 
 
 def h(o):
+    """ADR-design-004：`created_at` 移出内容哈希域（非变异剔顶层键）。"""
+    if isinstance(o, dict) and "created_at" in o:
+        o = {k: v for k, v in o.items() if k != "created_at"}
     return "sha256:" + hashlib.sha256(canon(o).encode()).hexdigest()[:16]
+
+
+_CANON_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+KNOWN_TYPES = {"Spec", "DriverSet", "Option", "DecisionMatrix", "ADR", "Design",
+               "IntentBrief", "ArchDoc", "WorkBreakdown"}
+
+
+def is_canonical_clock(s):
+    if not isinstance(s, str) or not _CANON_RE.fullmatch(s):
+        return False
+    try:
+        datetime.datetime(int(s[0:4]), int(s[5:7]), int(s[8:10]),
+                          int(s[11:13]), int(s[14:16]), int(s[17:19]))
+    except ValueError:
+        return False
+    return True
+
+
+def check_completeness(arts, gp, check):
+    """ADR-design-004 决策 5 的完整性补偿（规范串 / 同值 / 对 run_clock / 全量 inputs）。"""
+    stamps = {}
+    for key, obj in arts.items():
+        if obj.get("type") not in KNOWN_TYPES or "stage_view" in obj or obj.get("diagnostic") is True:
+            check(False, f"非终态 artifact：{key}.json")
+            continue
+        stamps[key] = obj.get("created_at")
+    for key, v in stamps.items():
+        check(is_canonical_clock(v), f"created_at 非规范串：{key}.json={v!r}")
+    vals = set(stamps.values())
+    check(len(vals) == 1, f"created_at 跨 artifact 不一致：{sorted(map(str, vals))[:3]}")
+
+    ids = {k: v.get("id") for k, v in arts.items() if isinstance(v, dict)}
+    base_of = {"driver-set": "spec", "intent-brief": "driver-set",
+               "adr": "decision-matrix", "design": "adr",
+               "arch-doc": "design" if "design" in arts else "adr",
+               "work-breakdown": "arch-doc"}
+    expected = {}
+    if "spec" in arts:
+        expected["spec"] = set()
+    for key, up in base_of.items():
+        if key in arts and up in ids and ids.get(up):
+            expected[key] = {ids[up]}
+    if "decision-matrix" in arts and ids.get("driver-set"):
+        expected["decision-matrix"] = {ids["driver-set"]} | {
+            ids[k] for k in ids if k.startswith("option-")}
+    opt_keys = [k for k in arts if k.startswith("option-")]
+    if opt_keys and ids.get("intent-brief"):
+        for k in opt_keys:
+            expected[k] = {ids["intent-brief"]}
+
+    by_id = {v.get("id"): v for v in arts.values() if isinstance(v, dict)}
+    for key, want in expected.items():
+        obj = arts[key]
+        got = [x.get("artifact_id") for x in obj.get("inputs", [])]
+        check(set(got) == want,
+              f"inputs 边集合不一致：{key}.json got={sorted(map(str, got))} want={sorted(want)}")
+        for x in obj.get("inputs", []):
+            up = by_id.get(x.get("artifact_id"))
+            if up is None or x.get("hash") != h(up):
+                check(False, f"inputs hash 不一致：{key}.json->{x.get('artifact_id')}")
+
+    ev_path = os.path.join(os.path.dirname(os.path.abspath(gp)), "events.jsonl")
+    if os.path.isfile(ev_path):
+        rows, bad = [], False
+        for line in open(ev_path, encoding="utf-8"):
+            if not line.strip():
+                continue
+            try:
+                rows.append(json.loads(line))
+            except json.JSONDecodeError:
+                bad = True
+        check(not bad, "台账 JSON 损坏")
+        clocks, seen = [], set()
+        for r in rows:
+            if r.get("event") != "run_clock":
+                continue
+            c = (r.get("payload") or {}).get("clock", r.get("clock"))
+            rid = r.get("run_id")
+            if rid in seen:
+                check(False, f"run_clock 重复：run_id={rid}")
+            seen.add(rid)
+            clocks.append(c)
+            check(is_canonical_clock(c), f"run_clock 非规范：{c!r}")
+        for c in clocks:
+            check(c in vals, f"created_at 与 run_clock 不一致：{c!r}")
 
 
 def registry():
@@ -57,10 +147,19 @@ def main():
 
     # ---- A. schema ----
     arts = {}
+    if not os.path.isdir(d):
+        check(False, "artifacts 缺 spec（目录不存在）")
+        print(f"\n=== artifact 一致性校验 ({os.path.basename(gp)}) ===")
+        for m in fails:
+            print("  [FAIL]", m)
+        return 1
     for fn in sorted(os.listdir(d)):
         if not fn.endswith(".json"):
             continue
         obj = json.load(open(os.path.join(d, fn), encoding="utf-8"))
+        if obj.get("type") not in KNOWN_TYPES:
+            check(False, f"非终态 artifact：{fn}")
+            continue
         key = {"Spec": "spec", "DriverSet": "driver-set", "Option": "option",
                "DecisionMatrix": "decision-matrix", "ADR": "adr", "Design": "design",
                "IntentBrief": "intent-brief",
@@ -71,6 +170,17 @@ def main():
                                          format_checker=FormatChecker()).iter_errors(obj))
         check(not errs, f"schema:{fn} " + ("通过" if not errs else str(errs[0].message)))
         arts[fn.replace(".json", "")] = obj
+
+    # ---- A.5 完整性补偿（§5）----
+    check_completeness(arts, gp, check)
+
+    required = ("spec", "driver-set", "decision-matrix", "adr", "arch-doc", "work-breakdown")
+    if not all(k in arts for k in required):
+        check(False, "artifacts 缺 spec（或缺少必需终态 artifact）")
+        print(f"\n=== artifact 一致性校验 ({os.path.basename(gp)}) ===")
+        for m in fails:
+            print("  [FAIL]", m)
+        return 1
 
     # ---- B. 往返一致性 ----
     spec = arts["spec"]
@@ -112,11 +222,14 @@ def main():
     # graph_hash 与图一致
     check(arch["graph_hash"] == h(g), "ArchDoc.graph_hash 与源图哈希一致")
     # 内容寻址链
-    check(ds["inputs"][0]["hash"] == h(spec), "DriverSet.inputs 指向的 Spec 哈希一致")
-    check(adr["inputs"][0]["hash"] == h(dm), "ADR.inputs 指向的 DecisionMatrix 哈希一致")
+    check(bool(ds["inputs"]) and ds["inputs"][0]["hash"] == h(spec),
+          "DriverSet.inputs 指向的 Spec 哈希一致")
+    check(bool(adr["inputs"]) and adr["inputs"][0]["hash"] == h(dm),
+          "ADR.inputs 指向的 DecisionMatrix 哈希一致")
     if "design" in arts:
         dsn = arts["design"]
-        check(arch["inputs"][0]["hash"] == h(dsn), "ArchDoc.inputs 指向的 Design 哈希一致")
+        check(bool(arch["inputs"]) and arch["inputs"][0]["hash"] == h(dsn),
+              "ArchDoc.inputs 指向的 Design 哈希一致")
         check(dsn["adr_ref"] in {a["id"] for a in adr["adrs"]}, "Design.adr_ref 指向真实 ADR")
         check({d["element_id"] for d in dsn["decomposition"]} == g_elem,
               "Design.decomposition 与图 ELEM 一致")
@@ -129,13 +242,14 @@ def main():
         covered = ({x["id"] for e in ib["entries"] for x in e.get("needs", [])}
                    | {b["need_id"] for b in ib["blind_spots"]})
         check(covered >= g_need, "IntentBrief 覆盖全部 NEED（含盲区标注）")
-        check(all(o["inputs"][0]["hash"] == h(ib) for o in opts.values()),
+        check(all(o.get("inputs") and o["inputs"][0]["hash"] == h(ib) for o in opts.values()),
               "每个 Option 的 inputs 指向 IntentBrief")
         served = {sv["need_id"] for o in opts.values() for sv in o.get("serves", [])}
         check(served >= g_need, "每个 NEED 都有候选方案承接")
         hard = [e for e in ib["entries"] if e["strength"] == "hard"]
         check(len(hard) >= 1, "IntentBrief 标注了硬需求（{} 条）".format(len(hard)))
-    check(wb["inputs"][0]["hash"] == h(arch), "WorkBreakdown.inputs 指向的 ArchDoc 哈希一致")
+    check(bool(wb["inputs"]) and wb["inputs"][0]["hash"] == h(arch),
+          "WorkBreakdown.inputs 指向的 ArchDoc 哈希一致")
 
     print(f"\n=== artifact 一致性校验 ({os.path.basename(gp)}) ===")
     for m in oks:

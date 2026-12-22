@@ -53,9 +53,15 @@ class HarnessTestBase(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self._old_runs = harness.RUNS_ROOT
         harness.RUNS_ROOT = pathlib.Path(self._tmp.name)
+        self._old_clock = os.environ.get("PROJECT_CLOCK")
+        os.environ["PROJECT_CLOCK"] = "1970-01-01T00:00:00Z"
 
     def tearDown(self):
         harness.RUNS_ROOT = self._old_runs
+        if self._old_clock is None:
+            os.environ.pop("PROJECT_CLOCK", None)
+        else:
+            os.environ["PROJECT_CLOCK"] = self._old_clock
         self._tmp.cleanup()
 
     def case(self, name):
@@ -118,6 +124,12 @@ class LivePromptTests(unittest.TestCase):
         self.assertIn("answered_by", prompt)
         self.assertTrue(prompt.endswith("question_id: q1\n"))
 
+    def test_harness_resolve_clock_fails_closed_without_env(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("PROJECT_CLOCK", None)
+            with self.assertRaises(harness.kg_project.ProjectionError):
+                harness.resolve_clock()
+
     def test_extract_json_object_tolerates_fence_and_prose(self):
         obj = {"ops": [{"op": "add_node"}]}
         for text in (
@@ -171,8 +183,9 @@ class KnowledgeCliTests(unittest.TestCase):
         cfg = {"endpoint": "e", "api_key": "SECRET-CLI-KEY", "provider": "p",
                "model": "m", "timeout": 33.0}
         captured = {}
-        with mock.patch.dict(os.environ, {k: "1" for k in (
-                "E2E_LLM_ENDPOINT", "E2E_LLM_API_KEY", "E2E_LLM_PROVIDER", "E2E_LLM_MODEL")}):
+        with mock.patch.dict(os.environ, dict({k: "1" for k in (
+                "E2E_LLM_ENDPOINT", "E2E_LLM_API_KEY", "E2E_LLM_PROVIDER", "E2E_LLM_MODEL")},
+                PROJECT_CLOCK="1970-01-01T00:00:00Z")):
             with mock.patch.object(mod.harness, "load_llm_config",
                                    lambda timeout=None: (captured.setdefault("timeout", timeout), cfg)[1]):
                 def fake_run_case(case_path, *, answerer, run_id, max_attempts,

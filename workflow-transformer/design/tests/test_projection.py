@@ -142,14 +142,14 @@ class ClockContractTest(unittest.TestCase):
             self.assertEqual({CLOCK}, stamps,
                              f"同次投影的所有 artifact 必须共用同一时间值，实际 {stamps}")
 
-    def test_injected_value_is_written_verbatim(self):
-        """注入值原样写入：不解析、不改格式、不换时区。"""
+    def test_injected_value_is_normalized_to_canonical(self):
+        """ADR-design-004：注入值经 resolve_clock 归一为规范串后写入。"""
         odd = "2030-01-02T03:04:05+00:00"
         with tempfile.TemporaryDirectory() as t:
             g = write_graph(carrier_graph(), t)
             project(g, clock=odd)
             stamps = {o["created_at"] for o in artifact_objs(g)}
-            self.assertEqual({odd}, stamps)
+            self.assertEqual({"2030-01-02T03:04:05Z"}, stamps)
 
     def test_missing_clock_fails_with_structured_error(self):
         with without_clock_env():
@@ -178,9 +178,13 @@ class ClockContractTest(unittest.TestCase):
             os.environ.pop("PROJECT_CLOCK", None)
             with self.assertRaises(ProjectionError):
                 resolve_clock()
+        import ast
         src = pathlib.Path(project_module.__file__).read_text(encoding="utf-8")
-        self.assertNotIn("datetime", src,
-                         "project.py 不得再有任何挂钟调用点")
+        hits = [n.func.attr for n in ast.walk(ast.parse(src))
+                if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                and n.func.attr in {"now", "utcnow", "today"}]
+        self.assertEqual([], hits,
+                         "project.py 不得有挂钟调用点（datetime.now/utcnow/today）")
 
 
 # ---------------------------------------------------------------- Task 2：P3 fail-closed
@@ -655,6 +659,173 @@ class StageViewTest(unittest.TestCase):
         for stage, may in c.MAY_OMIT.items():
             unknown = set(may) - set(c.ALL_NODE_TYPES)
             self.assertEqual(set(), unknown, f"{stage} 的 may_omit 含未知类型 {unknown}")
+
+
+# ---------------------------------------------------------------- design-created-at-normalization
+GOLDEN_HASH_OBJ = {"id": "X-1", "created_at": "2030-01-02T03:04:05Z",
+                   "v": 1, "nested": {"created_at": "other"}}
+
+
+class ClockNormalizationTest(unittest.TestCase):
+    def test_normalizes_rfc3339_subset_to_canonical_utc(self):
+        from project import is_canonical_clock
+        cases = [
+            ("2030-01-02T03:04:05+00:00", "2030-01-02T03:04:05Z"),
+            ("2030-01-02T03:04:05.999Z", "2030-01-02T03:04:05Z"),
+            ("2024-02-29T23:59:59-01:00", "2024-03-01T00:59:59Z"),
+            ("2030-01-02T03:04:05.123456789Z", "2030-01-02T03:04:05Z"),
+        ]
+        for raw, want in cases:
+            self.assertEqual(want, resolve_clock(raw))
+        self.assertTrue(is_canonical_clock("2030-01-02T03:04:05Z"))
+        self.assertFalse(is_canonical_clock("2030-01-02T03:04:05+00:00"))
+        self.assertFalse(is_canonical_clock("2030-01-02T03:04:05.1Z"))
+
+    def test_invalid_clock_inputs_are_rejected(self):
+        bad = ["", "2030-01-02T03:04:05", "2030-01-02t03:04:05Z",
+               "2030-01-02T03:04:05z", "2024-02-30T00:00:00Z",
+               "2030-01-02T03:04:60Z", "2030-01-02T03:04:05-00:00",
+               "0001-01-01T00:00:00+01:00", "2030-01-02T03:04:05+24:00", 24]
+        for raw in bad:
+            with self.assertRaises(ProjectionError) as cm:
+                resolve_clock(raw)
+            self.assertEqual("INVALID_CLOCK", cm.exception.code, raw)
+
+    def test_env_empty_string_and_illegal_explicit_do_not_fallback(self):
+        with unittest.mock.patch.dict(os.environ, {"PROJECT_CLOCK": "2030-01-02T03:04:05Z"}):
+            with self.assertRaises(ProjectionError) as cm:
+                resolve_clock("not-a-clock")
+            self.assertEqual("INVALID_CLOCK", cm.exception.code)
+        with unittest.mock.patch.dict(os.environ, {"PROJECT_CLOCK": ""}):
+            with self.assertRaises(ProjectionError) as cm:
+                resolve_clock()
+            self.assertEqual("INVALID_CLOCK", cm.exception.code)
+
+
+class ClockRestoreTest(unittest.TestCase):
+    def test_restored_alone_is_accepted(self):
+        self.assertEqual("2030-01-02T03:04:05Z",
+                         resolve_clock(restored="2030-01-02T03:04:05Z"))
+
+    def test_restored_is_strictly_canonical(self):
+        with self.assertRaises(ProjectionError) as cm:
+            resolve_clock(restored="2030-01-02T03:04:05+00:00")
+        self.assertEqual("INVALID_CLOCK", cm.exception.code)
+
+    def test_explicit_is_normalized_before_comparison(self):
+        self.assertEqual("2030-01-02T03:04:05Z",
+                         resolve_clock("2030-01-02T03:04:05+00:00",
+                                       restored="2030-01-02T03:04:05Z"))
+        with self.assertRaises(ProjectionError) as cm:
+            resolve_clock("2030-01-02T03:04:05Z", restored="2031-01-02T03:04:05Z")
+        self.assertEqual("INVALID_CLOCK", cm.exception.code)
+
+    def test_restored_conflicts_with_env(self):
+        with unittest.mock.patch.dict(os.environ, {"PROJECT_CLOCK": "2031-01-02T03:04:05Z"}):
+            with self.assertRaises(ProjectionError) as cm:
+                resolve_clock(restored="2030-01-02T03:04:05Z")
+            self.assertEqual("INVALID_CLOCK", cm.exception.code)
+        with unittest.mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("PROJECT_CLOCK", None)
+            self.assertEqual("2030-01-02T03:04:05Z",
+                             resolve_clock(restored="2030-01-02T03:04:05Z"))
+
+    def test_project_passes_restored_through(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = write_graph(carrier_graph(), t)
+            project(p, restored="2030-01-02T03:04:05Z")
+            self.assertEqual({"2030-01-02T03:04:05Z"},
+                             {o["created_at"] for o in artifact_objs(p)})
+
+
+class HashDomainTest(unittest.TestCase):
+    def test_golden_vector_drops_top_level_created_at_only(self):
+        h = project_module.h
+        self.assertEqual("sha256:d3b0af9fbb6653b8", h(GOLDEN_HASH_OBJ))
+        self.assertEqual(h(GOLDEN_HASH_OBJ),
+                         h(dict(GOLDEN_HASH_OBJ, created_at="2031-12-31T23:59:59Z")))
+        # 嵌套 created_at 仍参与哈希：改嵌套字段必须改变摘要
+        nested = dict(GOLDEN_HASH_OBJ, nested={"created_at": "changed"})
+        self.assertNotEqual(h(GOLDEN_HASH_OBJ), h(nested))
+
+    def test_h_does_not_mutate_input(self):
+        obj = dict(GOLDEN_HASH_OBJ)
+        before = json.dumps(obj, sort_keys=True)
+        project_module.h(obj)
+        self.assertEqual(before, json.dumps(obj, sort_keys=True))
+
+
+class CheckArtifactsFreshnessTest(unittest.TestCase):
+    def _proj(self, t):
+        p = write_graph(carrier_graph(), t)
+        project(p, clock=CLOCK)
+        return p, pathlib.Path(p).parent / "artifacts"
+
+    def test_clean_projection_passes(self):
+        with tempfile.TemporaryDirectory() as t:
+            p, _ = self._proj(t)
+            rc, out = run_check_artifacts(p)
+        self.assertEqual(0, rc, out[-800:])
+
+    def test_non_canonical_created_at_fails(self):
+        with tempfile.TemporaryDirectory() as t:
+            p, d = self._proj(t)
+            f = d / "spec.json"
+            obj = json.loads(f.read_text(encoding="utf-8"))
+            obj["created_at"] = "2030-01-02T03:04:05+00:00"
+            f.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+            rc, out = run_check_artifacts(p)
+        self.assertNotEqual(0, rc)
+        self.assertIn("created_at 非规范串", out)
+
+    def test_cross_artifact_created_at_mismatch_fails(self):
+        with tempfile.TemporaryDirectory() as t:
+            p, d = self._proj(t)
+            f = d / "spec.json"
+            obj = json.loads(f.read_text(encoding="utf-8"))
+            obj["created_at"] = "2031-01-02T03:04:05Z"
+            f.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+            rc, out = run_check_artifacts(p)
+        self.assertNotEqual(0, rc)
+        self.assertIn("created_at 跨 artifact 不一致", out)
+
+    def test_ledger_run_clock_mismatch_and_duplicate(self):
+        with tempfile.TemporaryDirectory() as t:
+            p, _ = self._proj(t)
+            ev = pathlib.Path(p).parent / "events.jsonl"
+            ev.write_text(json.dumps({"run_id": "r1", "event": "run_clock",
+                                      "payload": {"clock": "2000-01-01T00:00:00Z"}}) + "\n",
+                          encoding="utf-8")
+            rc, out = run_check_artifacts(p)
+            self.assertNotEqual(0, rc)
+            self.assertIn("created_at 与 run_clock 不一致", out)
+            ev.write_text(json.dumps({"run_id": "r1", "event": "run_clock",
+                                      "payload": {"clock": CLOCK}}) + "\n" +
+                          json.dumps({"run_id": "r1", "event": "run_clock",
+                                      "payload": {"clock": CLOCK}}) + "\n",
+                          encoding="utf-8")
+            rc, out = run_check_artifacts(p)
+            self.assertNotEqual(0, rc)
+            self.assertIn("run_clock 重复", out)
+
+    def test_inputs_tamper_and_empty_inputs_fail(self):
+        with tempfile.TemporaryDirectory() as t:
+            p, d = self._proj(t)
+            f = d / "driver-set.json"
+            obj = json.loads(f.read_text(encoding="utf-8"))
+            obj["inputs"] = []
+            f.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+            rc, out = run_check_artifacts(p)
+        self.assertNotEqual(0, rc)
+        self.assertIn("inputs 边集合不一致", out)
+
+    def test_empty_artifacts_dir_fails_without_crash(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = write_graph(carrier_graph(), t)
+            pathlib.Path(p).parent.joinpath("artifacts").mkdir()
+            rc, out = run_check_artifacts(p)
+        self.assertNotEqual(0, rc)
+        self.assertNotIn("Traceback", out)
 
 
 if __name__ == "__main__":

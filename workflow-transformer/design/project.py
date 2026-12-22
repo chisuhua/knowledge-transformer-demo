@@ -10,9 +10,11 @@
 输出:
     design/sample/artifacts/*.json
 """
+import datetime as _dt
 import hashlib
 import json
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -27,6 +29,9 @@ def canon(obj):
 
 
 def h(obj):
+    """ADR-design-004：`created_at` 移出内容哈希域（非变异剔顶层键；嵌套仍参与）。"""
+    if isinstance(obj, dict) and "created_at" in obj:
+        obj = {k: v for k, v in obj.items() if k != "created_at"}
     return "sha256:" + hashlib.sha256(canon(obj).encode()).hexdigest()[:16]
 
 
@@ -45,20 +50,82 @@ class ProjectionError(Exception):
         return {"code": self.code, "affected": self.affected}
 
 
-def resolve_clock(clock=None):
-    """解析投影时钟：显式参数 > 环境变量 `PROJECT_CLOCK` > 失败。
+_CLOCK_RE = re.compile(
+    r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})"
+    r"(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$")
+_CANON_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 
-    ADR-design-003 AC4：注入值**原样写入**（不解析、不规范化、不改时区）；
-    未注入且无 `run_clock` 记录 ⇒ 失败。**禁止**回退到挂钟 —— 那正是 P4 的缺陷。
-    一次投影只调用一次，结果透传给全部 artifact（同次投影共用同一时间值）。
+
+def is_canonical_clock(s):
+    """严格规范串校验器（ADR-design-004 决策 2）：只判是否恰好为规范串，不归一。"""
+    if not isinstance(s, str) or not _CANON_RE.fullmatch(s):
+        return False
+    try:
+        _dt.datetime(int(s[0:4]), int(s[5:7]), int(s[8:10]),
+                     int(s[11:13]), int(s[14:16]), int(s[17:19]))
+    except ValueError:
+        return False
+    return True
+
+
+def _normalize_clock(s):
+    """受限 RFC 3339 子集 → UTC 秒精度规范串（ADR-design-004 决策 1）。"""
+    if not isinstance(s, str) or not s:
+        raise ProjectionError("INVALID_CLOCK", [{"clock": s}])
+    m = _CLOCK_RE.fullmatch(s)
+    if not m:
+        raise ProjectionError("INVALID_CLOCK", [{"clock": s}])
+    y, mo, d, H, M, S = (int(x) for x in m.groups()[:6])
+    tz = m.group(8)
+    if tz == "Z":
+        off = 0
+    else:
+        hh, mm = int(tz[1:3]), int(tz[4:6])
+        if tz == "-00:00" or hh > 23 or mm > 59:
+            raise ProjectionError("INVALID_CLOCK", [{"clock": s}])
+        off = (1 if tz[0] == "+" else -1) * (hh * 60 + mm)
+    try:
+        dt = _dt.datetime(y, mo, d, H, M, S) - _dt.timedelta(minutes=off)
+    except (ValueError, OverflowError):
+        raise ProjectionError("INVALID_CLOCK", [{"clock": s}])
+    return (f"{dt.year:04d}-{dt.month:02d}-{dt.day:02d}"
+            f"T{dt.hour:02d}:{dt.minute:02d}:{dt.second:02d}Z")
+
+
+def resolve_clock(clock=None, *, restored=None):
+    """解析投影时钟（ADR-design-004 决策 2/3；归一口 + 恢复冲突 fail-closed）。
+
+    非重放：显式 `clock` > `PROJECT_CLOCK` > `MISSING_CLOCK`；空串 / 显式非法不
+    回退 env。重放：`restored` 必须严格规范（不归一）；显式注入先归一后比较；
+    重放模式下已设置的 `PROJECT_CLOCK` 也须与恢复值一致。**禁止**回退挂钟。
     """
-    if clock:
-        return clock
-    injected = os.environ.get("PROJECT_CLOCK")
-    if injected:
-        return injected
-    raise ProjectionError("MISSING_CLOCK",
-                          [{"hint": "注入 PROJECT_CLOCK 或显式传 clock="}])
+    if restored is not None:
+        if not is_canonical_clock(restored):
+            raise ProjectionError("INVALID_CLOCK", [{"clock": restored}])
+        if clock is not None:
+            if not isinstance(clock, str) or not clock:
+                raise ProjectionError("INVALID_CLOCK", [{"clock": clock}])
+            if _normalize_clock(clock) != restored:
+                raise ProjectionError("INVALID_CLOCK",
+                                      [{"clock": clock, "restored": restored}])
+            return restored
+        if "PROJECT_CLOCK" in os.environ:
+            env = os.environ["PROJECT_CLOCK"]
+            if not env or _normalize_clock(env) != restored:
+                raise ProjectionError("INVALID_CLOCK",
+                                      [{"clock": env, "restored": restored}])
+        return restored
+    if clock is not None:
+        if not isinstance(clock, str) or not clock:
+            raise ProjectionError("INVALID_CLOCK", [{"clock": clock}])
+        return _normalize_clock(clock)
+    if "PROJECT_CLOCK" not in os.environ:
+        raise ProjectionError("MISSING_CLOCK",
+                              [{"hint": "注入 PROJECT_CLOCK 或显式传 clock="}])
+    env = os.environ["PROJECT_CLOCK"]
+    if not env:
+        raise ProjectionError("INVALID_CLOCK", [{"clock": env}])
+    return _normalize_clock(env)
 
 
 def _env(aid, atype, role, inputs, graph_hash, clock):
@@ -399,13 +466,13 @@ def _build(g, clock, require_carrier=True):
     return gh, out
 
 
-def project(graph_path, clock=None):
+def project(graph_path, clock=None, *, restored=None):
     """终态投影（发布路径）：校验通过 + 有载体 ⇒ 写出 11 份 artifact。
 
     时钟只解析一次（ADR-003 AC4）；用闭包注入到 `_build`，使 `env(…)` 调用点
     无需逐个改签名。
     """
-    clock = resolve_clock(clock)
+    clock = resolve_clock(clock, restored=restored)
     g = json.load(open(graph_path, encoding="utf-8"))
     rep = graph_validate(graph_path)
     bad = [i for i in rep.items if i[0] == "FAIL"]
@@ -435,13 +502,13 @@ def is_publishable(obj):
     return not (isinstance(obj, dict) and ("stage_view" in obj or obj.get("diagnostic") is True))
 
 
-def project_stage(stage, graph_path, clock=None):
+def project_stage(stage, graph_path, clock=None, *, restored=None):
     """阶段视图：**不跑阶段闸门、永不发布**，但字段要求同对应阶段（ADR-003 §3 表）。
 
     ⚠️ 只做**结构**校验（schema + 引用完整性）；不变量按阶段激活子集的判定
     由 `validate_stage`（当前只有 `G2`）承担，其余阶段随 change `design-gate-machine`。
     """
-    clock = resolve_clock(clock)
+    clock = resolve_clock(clock, restored=restored)
     g = json.load(open(graph_path, encoding="utf-8"))
     validate_mod.validate_structure(graph_path)
     gh, out = _build(g, clock, require_carrier=False)
@@ -457,14 +524,14 @@ def project_stage(stage, graph_path, clock=None):
     }
 
 
-def project_diagnose(stage, graph_path, clock=None):
+def project_diagnose(stage, graph_path, clock=None, *, restored=None):
     """诊断通道：**不跑阶段闸门、永不发布**，`recommendation` 允许为 `null`。
 
     与 `project_stage` 的分工：诊断通道**不带** `stage_view`，且**通不过**
     `decision-matrix.schema.json`；它不落在 `artifacts/` 下（本函数**不写盘**）。
     缺时钟时与终态一样失败（AC-A6）。
     """
-    clock = resolve_clock(clock)
+    clock = resolve_clock(clock, restored=restored)
     g = json.load(open(graph_path, encoding="utf-8"))
     validate_mod.validate_structure(graph_path)
     _gh, out = _build(g, clock, require_carrier=False)

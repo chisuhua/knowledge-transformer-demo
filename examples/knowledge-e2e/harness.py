@@ -54,7 +54,7 @@ CASES_ROOT = HERE / "cases"
 DOMAIN_PROMPTS_DIR = ROOT / "compiler" / "domains" / "knowledge" / "prompts"
 
 _PROMPT_ARTIFACT_CACHE = None
-DEFAULT_CLOCK = "1970-01-01T00:00:00Z"
+
 
 _PREDICATE_BY_CODE = {
     "KG0_INGEST": "KG0",
@@ -184,7 +184,8 @@ def promote_evidence(run_dir: pathlib.Path, run_id: str,
 
 
 def resolve_clock() -> str:
-    return os.environ.get("PROJECT_CLOCK") or DEFAULT_CLOCK
+    """ADR-design-004：委托域实现（单一规范时钟口径），不再静默回退默认值。"""
+    return kg_project.resolve_clock()
 
 
 def load_case(case_path: pathlib.Path) -> dict:
