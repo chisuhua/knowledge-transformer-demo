@@ -33,9 +33,9 @@ name: design-e2e-flow
 | ADR | 决策内容 | 阻塞 change | 阻塞 AC | 未裁决时的降级口径 | 归属 |
 |---|---|---|---|---|---|
 | 002 执行后端 | OpenCode 会话 vs 直调 API；凭据注入、provider/model 记录、有无工具面 | B、E | A6 | B 用 `FakeExecutor` 跑协议与重放；A6 推迟到 E | **外部（architect）** |
-| 004 created_at 规范化 | 格式/时区/精度、是否移出哈希域 | E | A5b | A5b 只比 `graph_hash` 与 `gate_decision` 事件；004 未落地前不比字节 | **已裁决**（`ADR-design-004`，`Proposed`，2026-12-21：UTC 秒精度 + `created_at` 移出哈希域；审稿报告 `.rddf/reviews/ADR-design-004-created-at-normalization.md`） |
-| 005 handoff 是否 S7 必过 | J1–J7 是否并入 S7 | C、E | A3、A9 | **不并入 S7**（S7 只跑 I0–I11 全量 + P5.2 激活的 I12/I13/I14），J1–J7 保持独立 `check_handoff.py` | **已裁决**（`ADR-design-005`，`Proposed`，2026-12-21；审稿报告 `.rddf/reviews/ADR-design-005-handoff-s7-gate.md`） |
-| 007 落盘命名空间 | 生成物是否落 `docs/adr` 治理序列 | D | A9 | 生成文档落 `<output_root>/<project_key>/<category>/…`（默认 `docs/generated/`），不落治理目录；测试用临时根 | **已裁决**（`ADR-design-007`，`Proposed`，2026-12-21；审稿报告 `.rddf/reviews/ADR-design-007-doc-output-namespace.md`） |
+| 004 created_at 规范化 | 格式/时区/精度、是否移出哈希域 | E | A5b | A5b 只比 `graph_hash` 与 `gate_decision` 事件；004 未落地前不比字节 | **已 `Accepted`**（`ADR-design-004`，2026-12-22 转正：UTC 秒精度 + `created_at` 移出哈希域；起草审稿 `.rddf/reviews/ADR-design-004-created-at-normalization.md`；转正审稿 `.rddf/reviews/ADR-design-004-005-007-acceptance-review.md`） |
+| 005 handoff 是否 S7 必过 | J1–J7 是否并入 S7 | C、E | A3、A9 | **不并入 S7**（S7 只跑 I0–I11 全量 + P5.2 激活的 I12/I13/I14），J1–J7 保持独立 `check_handoff.py` | **已 `Accepted`**（`ADR-design-005`，2026-12-22 转正；无独立实施 change；起草审稿 `.rddf/reviews/ADR-design-005-handoff-s7-gate.md`；转正审稿 `.rddf/reviews/ADR-design-004-005-007-acceptance-review.md`） |
+| 007 落盘命名空间 | 生成物是否落 `docs/adr` 治理序列 | D | A9 | 生成文档落 `<output_root>/<project_key>/<category>/…`（默认 `docs/generated/`），不落治理目录；测试用临时根 | **已 `Accepted`**（`ADR-design-007`，2026-12-22 转正；落地 change `design-doc-projection` 已归档 2026-12-22；起草审稿 `.rddf/reviews/ADR-design-007-doc-output-namespace.md`；转正审稿 `.rddf/reviews/ADR-design-004-005-007-acceptance-review.md`） |
 | 008 G1/冲突披露展示面 | G1 展示内容、条件 6 的 (b) 列表结构 | C、D | A4、A11 | 按 ADR-001 D1 默认（G1 不展示推荐）；**(b) 降级为只验 `CHOICE.info_snapshot_hash` 非空且等于记录的 `snapshot_hash`** | **外部，已起草**（`docs/adr/ADR-design-008-gate-disclosure.md`，Status `Draft`；权威口径 = `docs/architecture/design-e2e-predicates.md` P1/P3） |
 | **011 目录边界** | E2E 运行时落 `compiler/`；域实现留 `workflow-transformer/` 并按 ADR-003 修正；沙箱运行；`compiler/runs/<run_id>/` 自包含 | A、B、C、D、E | A2、A5b、A13、A16、A22、**A23** | **已 `Accepted`**（2026-12-13）：§6 十项全部完成 + 审稿闭合（oracle 第 3 轮 / critic 第 4 轮 / 复审 `mergeable: yes`）⇒ **change A 的门禁已解** | **外部（architect）→ 已签批** |
 | **010 机判载体** | 候选绑定表示、架构推荐载体、`relaxes` 引用字段、条件 4/6 优先级的图上表示 | **A（仅 P3 成功分支）、0** | A2 的 Positive 转绿、A9 | A 只实现「缺载体 ⇒ 整次投影中止 + `MISSING_ARCH_RECOMMENDATION`」；**不改夹具、不自行选表示** | **外部 → change 0**（已起草，`docs/adr/ADR-design-010-selection-carrier.md`，Status `Draft`） |
@@ -52,7 +52,7 @@ name: design-e2e-flow
 | A | `design-projection-hardening` | `validate.py` 按不变量拆分；P1/P2/P3/P5 fail-closed；强制时钟；`project_stage`/`project_diagnose` + 能力矩阵 + `stage_view`；`check_artifacts` 拆两条判定 | **待 `ADR-011` 转 `Accepted`**（其 §6 清单 **10 项已全部完成** ⇒ 只差 Status 转换） |
 | B | `design-e2e-runtime` | 确定性 runner、`RoleExecutor` 适配器（先用 Fake）、`RolePatchEnvelope`、`apply_patch` 字段级鉴权、`events.jsonl` 台账与重放 | A；真后端待 002 |
 | C | `design-gate-machine` | G1/G2 状态机与快照、逐子句激活判定、七条 G2 条件、有界回退、`BLOCKED` 终态、stale 计算与清零 | A、B |
-| D | `design-doc-projection` | 架构文档与 ADR Markdown 投影、漂移检测、输出根可配置、编号分配 | A；**ADR-design-007 已裁决**（2026-12-21，`Proposed`；落点 `docs/generated/<project_key>/<category>/…`） |
+| D | `design-doc-projection` | 架构文档与 ADR Markdown 投影、漂移检测、输出根可配置、编号分配 | A；**ADR-design-007 已 `Accepted`**（2026-12-22 转正；落点 `docs/generated/<project_key>/<category>/…`）；本 change **已归档**（2026-12-22） |
 | E | `design-e2e-vertical-slice` | 真实模型切片、`check_e2e`、六类对抗场景、成本上限、Accepted 申请包 | 0、A–D、008（或降级口径） |
 
 **关键设计裁决（消除歧义）**
@@ -167,6 +167,6 @@ name: design-e2e-flow
 
 **残留未决（交回 builder / 用户）**：`handoff.json` 的重导出**已定 owner**（`ADR-design-011` AC8 第 6 条 ⇒ 随**独立关闭提交**一并处理，与 artifacts 同一次）；`mk.py` 的 `OPT()` 修在哪一个 change；`apply_patch` 字段级 allowlist 加入 `data_ownership` 的落点（见 ADR-012 §已知限制）。
 
-**残留未决（交回 architect / 用户）**：**002** 已起草（`Proposed`）；**004 / 005 / 007** 已于 2026-12-21 裁决（`Proposed`，oracle → critic 零 BLOCKER）：004 = UTC 秒精度 + `created_at` 移出哈希域；005 = J1–J7 **不并入 S7**；007 = 生成文档落 `docs/generated/<project_key>/<category>/…`（详见各 ADR 与 `.rddf/reviews/ADR-design-{004,005,007}-*.md`）。**008**（闸门披露）、**010**（选择载体）、**003**（投影器）仍为 `Draft`（其审稿额度已尽、BLOCKER 闭合未经复审确认 ⇒ 本轮不推 Status，靠落地红灯判分）；**011**（目录边界）**已 `Accepted`**（2026-12-13）；**012**（数据归属载体）为 `Proposed` 且其 change **已实施**。⚠️ **008 / 010 在各自 `Accepted` 前不计入** A22 的实施基线集合，其条款只能按本 improvement 的降级口径引用。⚠️ **ADR-design-004 决策 7 对 `ADR-design-011` AC8 第 2/6 条的修订随 004 提请用户批准**（批准前以 ADR-011 原文为准）。
+**残留未决（交回 architect / 用户）**：**002** 已起草（`Proposed`）；**004 / 005 / 007** 已 `Accepted`（2026-12-22 转正；起草 oracle → critic 零 BLOCKER；转正审稿 `.rddf/reviews/ADR-design-004-005-007-acceptance-review.md`）：004 = UTC 秒精度 + `created_at` 移出哈希域（落地 change 仍 backlog: design-e2e-flow 未立项）；005 = J1–J7 **不并入 S7**（无独立实施 change）；007 = 生成文档落 `docs/generated/<project_key>/<category>/…`（`design-doc-projection` 已归档 2026-12-22；详见各 ADR 与 `.rddf/reviews/ADR-design-{004,005,007}-*.md`）。**008**（闸门披露）、**010**（选择载体）、**003**（投影器）仍为 `Draft`（其审稿额度已尽、BLOCKER 闭合未经复审确认 ⇒ 本轮不推 Status，靠落地红灯判分）；**011**（目录边界）**已 `Accepted`**（2026-12-13）；**012**（数据归属载体）为 `Proposed` 且其 change **已实施**。⚠️ **008 / 010 在各自 `Accepted` 前不计入** A22 的实施基线集合，其条款只能按本 improvement 的降级口径引用。⚠️ **ADR-design-004 决策 7 对 `ADR-design-011` AC8 第 2/6 条的修订已获用户批准（2026-12-22）并落盘 `3d91d15`**（审稿 `.rddf/reviews/ADR-design-011-ac8-revision-review.md`）。
 ⚠️ **011 已 `Accepted`** ⇒ 按 A22，它**自此计入**实施基线集合（`ADR-design-001` / `003` / `009` / **`011`**）；其 AC8 与 `ADR-012` 的三处文本差异由 **BL-7** 挂账（以 AC8 为准）。
 ⚠️ **三份反例图的判别力为零**（roadmap **BL-5**）：自始 schema 拦截 ⇒ 不变量从未执行 ⇒ `run_regression.sh` 第三节的退出码断言**自始假绿** ⇒ `ADR-012` 的 **D7 判红**；修复须由**独立 change** 承担（先定「指定缺陷码清单」，再基于当前主夹具**重建**三图）。
