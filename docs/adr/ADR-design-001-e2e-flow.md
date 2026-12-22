@@ -25,7 +25,7 @@
 **本文唯一决策**：design E2E 采用**确定性 runner + 可插拔 RoleExecutor + 结构化 patch 协议**，内核按阶段夹逼校验与投影；状态跳转、重试判定、权限校验一律归 runner，不归模型。
 
 **本文不决定**（另立单决策 ADR，都是影响方向的选择）：
-- ADR-design-002：默认执行后端（OpenCode 会话 vs runner 直调 LLM API）—— **已起草**（`docs/adr/ADR-design-002-execution-backend.md`，2026-12-14；裁决：默认 = **宿主 OpenCode 会话**，B 保留为非默认实现）
+- ADR-design-002：默认执行后端（OpenCode 会话 vs runner 直调 LLM API）—— **已起草**（`docs/adr/ADR-design-002-execution-backend.md`，2026-12-14；裁决：默认 = **宿主 OpenCode 会话**，B 保留为非默认实现；**2026-12-23 修订**：默认按执行 profile 区分 —— `standalone`/`host-isolated` 默认 A，`plugin` 无可验证隔离执行器时默认 B，见 ADR-002 §1）
 - ADR-design-003：投影器处置（修内核 vs 另建独立 E2E 投影链）。**前提已由本文定死**：投影器不得用默认值替代缺失字段（fail-closed 语义）；ADR-design-003 只裁决「改哪里」，不裁决「要不要 fail-closed」。
 - ADR-design-004：`created_at` 与派生 `inputs.hash` 的规范化重放规则（**已裁决**：UTC 秒精度 + `created_at` 移出哈希域）
 - ADR-design-005：`handoff.json` / J1–J7 **不并入 S7**（已裁决）
@@ -187,4 +187,4 @@ raw_requirement → [内核] VOICE/SH → [RoleExecutor] 语义 patch
 
 - 无真实模型执行记录；状态保持 Draft。真实模型垂直切片是**阻塞转 Accepted 的硬前置**，不是「Accepted 后的首关」。
 - AC1–AC10 中除 AC6 可按近似验收外，其余当前均不可验收（见上表）。
-- 原未决项 ADR-design-003 ～ ADR-design-007 **均已起草/裁决**：**004**（`created_at` 规范化）/ **005**（`handoff` / J1–J7 不并入 S7）/ **007**（落盘命名空间）已于 2026-12-21 裁决；**ADR-design-002（执行后端）已起草**（`docs/adr/ADR-design-002-execution-backend.md`，2026-12-14；裁决：默认 = **宿主 OpenCode 会话**）；**ADR-design-003**（投影器）、**ADR-design-008**（闸门披露）、**ADR-design-010**（选择载体）、**ADR-design-012**（数据归属载体）**均已起草**；其中 008 与 010 分别是条件 6 的 (b) 半边与 S5 侧引用闭环的前置，012 已补齐数据归属维度（D11 闭合 / D23 登记）。
+- 原未决项 ADR-design-003 ～ ADR-design-007 **均已起草/裁决**：**004**（`created_at` 规范化）/ **005**（`handoff` / J1–J7 不并入 S7）/ **007**（落盘命名空间）已于 2026-12-21 裁决；**ADR-design-002（执行后端）已起草**（`docs/adr/ADR-design-002-execution-backend.md`，2026-12-14；裁决：默认 = **宿主 OpenCode 会话**；**2026-12-23 修订：profile-scoped 默认** —— `standalone`/`host-isolated` 默认 A；`plugin` 无可验证隔离执行器时默认 B，见 ADR-002 §1）；**ADR-design-003**（投影器）、**ADR-design-008**（闸门披露）、**ADR-design-010**（选择载体）、**ADR-design-012**（数据归属载体）**均已起草**；其中 008 与 010 分别是条件 6 的 (b) 半边与 S5 侧引用闭环的前置，012 已补齐数据归属维度（D11 闭合 / D23 登记）。
