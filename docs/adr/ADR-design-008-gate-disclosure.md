@@ -4,13 +4,14 @@
 
 | 项 | 值 |
 |---|---|
-| Status | Draft（第 4 版；v1 独立快照文件、v2 的绑定键与保真基准均经复审否决；**2026-12-15 记法澄清**：§4 表与 AC5 的「取被选选项」改为按 **`option_id == chosen`**（**非数组下标**，取法见真源 P1）⇒ 语义不变；**2026-12-22 第 4 版**：AC7 前件放宽（BL-11）、I14 缺失语义（BL-13/BL-17）、值层题字段判据扩至全部 CHOICE（BL-14）） |
-| Date | 2026-12-13（**2026-12-15 记法澄清**；**2026-12-22 修订 BL-11/13/14/17**） |
+| Status | **`Accepted`**（2026-12-23 转正批次：**现行第 4 版修订审稿已闭合（2026-12-22 批次：oracle×2 + critic×2，末轮 `APPROVE_WITH_CONDITIONS` / `mergeable: yes` / 零 BLOCKER）**；**Verification 复选框均未逐条勾选；change 级验收不等于本文 Verification 全通过（Accepted = 决策生效）**；未落实现 / 待夹具逐条见转正报告 `.rddf/reviews/ADR-design-008-acceptance-review.md`。起草沿革：v1 独立快照文件、v2 的绑定键与保真基准均经复审否决；2026-12-15 记法澄清：§4 表与 AC5 的「取被选选项」改为按 `option_id == chosen`（非数组下标，取法见真源 P1）；2026-12-22 第 4 版：AC7 前件放宽（BL-11）、I14 缺失语义（BL-13/BL-17）、值层题字段判据扩至全部 CHOICE（BL-14）） |
+| Date | 2026-12-13（**2026-12-15 记法澄清**；**2026-12-22 修订 BL-11/13/14/17**；**2026-12-23 转正**） |
 | Author | architect session（本仓库） |
 | Parent | `ADR-design-001`（D1 本文裁决、D9 归 009）、`ADR-design-009`（条件 4/6）、`ADR-design-010`（I13 同源） |
-| 关联 change | 无独立 change；被 `design-gate-machine`（C）消费 |
-| AC 映射 | 本文 Verification 章 AC1–AC13（其中 3 条标注「待夹具」） |
-| 审稿报告 | `.rddf/reviews/ADR-design-008-gate-disclosure.md` |
+| 关联 change | **无独立 change**；被已归档 change `design-gate-machine`（2026-12-21，`56f19ae` / `831a673` / `85469ba`）与 `design-s7-release-gate`（2026-12-21，`b1cf323` / `337294f`）消费；**未落实现 / 待夹具**移交 builder（清单见转正报告） |
+| AC 映射 | 本文 Verification 章 AC1–AC13 ↔ 落地 change 的 AC（**非一一对应、部分覆盖**；逐 AC 支撑证据与未覆盖子句见转正报告）；change 级验收：`design-gate-machine` 18/18 pass、`design-s7-release-gate` 11/11 pass（**change 级 ≠ 本文 Verification 全通过**） |
+| 审稿报告 | 起草 + 修订：`.rddf/reviews/ADR-design-008-gate-disclosure.md`；转正：`.rddf/reviews/ADR-design-008-acceptance-review.md` |
+| 验收证据 | `.rddf/reviews/design-gate-machine-verify.md`（18/18 pass）、`.rddf/reviews/design-s7-release-gate-verify.md`（11/11 pass）—— 均为 change 级；本文 AC 的未落实现与待夹具逐条见转正报告 |
 | 谓词真源 | `docs/architecture/design-e2e-predicates.md` — 本文涉及的判定式（`E_disclose` / `E_unselect` / `verdict`）**一律只引用编号 P1–P10，不重述定义式** |
 
 ## 背景与问题
@@ -96,7 +97,7 @@ I14 通过 ⇔ 对每个 status ≠ pending 的 CHOICE c：
 > ⚠️ **「候选域」不再有独立含义**：v2 写的「`ev 声明的候选域`」二义（是 `options[]`？还是事件字段？），而 `options[]` 在偏离 **D24** 之后**恒等于** `OPTION` 全集 ⇒ 该措辞会把披露期望集裁成与题内候选绑定、从而与被阻断候选必须进清单的义务互斥。现统一取「**快照图 `G` 内的 `OPTION` 节点集合**」，不新增事件字段（保住 AC9 的零新增面）。
 > ⚠️ **求值图必须是 `ev` 自己的快照图**，不得用当前图：`rejected_in` 在 S5 生成后，当前图上的 `E_unselect` 即为空 ⇒ I14 会把已披露的不可选项判成「多则虚构」（不可发布的假红），或反向把义务判成真空（假绿）。指派见真源 P2（偏离 **D24**）。
 
-激活：**G1、G2、S7 复跑**。`--stage` 取值集合需扩展出 `G1/G2`（v2 沿用 010 的 `S0..S7`，使 G1 无处执行），已进 §8。
+激活：**G1、G2、S7 复跑**。`--stage` 取值集合需扩展出 `G1/G2`（v2 沿用 010 的 `S0..S7`，使 G1 无处执行），已进 §8（= 现 §9 同步清单的历史引用）。⚠️ 2026-12-23 转正注：G1/G2/S7 现已接入（`validate_stage` 支持 G1/G2/S7）。
 
 ### 4. 文本保真：两条基准（v2 只有一条且恒真）
 
@@ -141,7 +142,7 @@ expected_hash = h( set(E_disclose) ∪ set(E_unselect(G = 本事件的快照图)
 
 **权威归属**：P2 是 `E_unselect` 的**唯一**权威处；ADR-009 条件 4 与 `design-e2e-stage-validation.md` 对应条目**均为委托引用**（此前并存三份并行定义，本批已收敛为一处）。
 
-**求值图与重建义务（偏离 D24 的配套）**：本文所有 `E_unselect` 的求值对象**一律是该事件自己的快照图**，取值口径由真源 P2 的「求值图 `G`」行给出，本文不复述。由此产生一条**新增的可执行义务**：S7 复跑 I14 与重算 `expected_hash` 时，校验器必须能仅凭 `events.jsonl` + `raw/` **重建出该历史快照图**（ADR-011 §3 只承诺「一个 run 目录自包含」，未承诺可重建任意中间态）。该义务的执行属 change `design-gate-machine`；在其落地前，本文 I14 与 AC7 **不可判**，只能记 `skipped`（不得按「已生效」计入发布判据）。
+**求值图与重建义务（偏离 D24 的配套）**：本文所有 `E_unselect` 的求值对象**一律是该事件自己的快照图**，取值口径由真源 P2 的「求值图 `G`」行给出，本文不复述。由此产生一条**新增的可执行义务**：S7 复跑 I14 与重算 `expected_hash` 时，校验器必须能仅凭 `events.jsonl` + `raw/` **重建出该历史快照图**（ADR-011 §3 只承诺「一个 run 目录自包含」，未承诺可重建任意中间态）。该义务的执行属 change `design-gate-machine`；在其落地前，本文 I14 与 AC7 **不可判**，只能记 `skipped`（不得按「已生效」计入发布判据）。⚠️ 2026-12-23 转正注：`design-gate-machine` 已于 2026-12-21 归档，快照重建模块及 inline-ops 主路径已落地（`workflow-transformer/design/snapshot.py`；`raw_dir` 路径未在 I14/G2 调用处接通）。
 
 `superseded` 标志**无图侧载体**（`supersedes` 边是 ADR→ADR）⇒ 显式标为 **`advisory`**：I14 不核验其真值，「仅出现一次」按事件行数判定。v2 把它当可校验字段，属超额宣称。
 
@@ -171,7 +172,7 @@ D9（条件 6 是新增要求）归属仍为 **ADR-009**，本文不接管。
 
 - [ ] **AC1** 每条 `gate_decision` 必含 `snapshot_hash`、`covers[]`、`disclosed[]`、`unselectable[]`、`expected_hash`、`rev`，且 `render_hash` 在存在 `render_ref` 时必填；缺任一 ⇒ 闸门不得判通过。
 - [ ] **AC2** I14 双向（**去重集合**口径）：漏披露、多披露各 FAIL；`covers[]` 与 `info_snapshot_hash` 指向不一致 ⇒ FAIL（v2 无此判据，绑定形同虚设）。
-- [ ] **AC3** 软 REQ 冲突必须披露且 `verdict=soft_disclose`。⚠ **待夹具**：全库不存在对软 REQ 的 `undermine`（实测唯一 `undermine` 是 `case` C-002→hard R-002）。
+- [ ] **AC3** 软 REQ 冲突必须披露且 `verdict=soft_disclose`。⚠ **待夹具**：五份主夹具不存在「**已选选项**削弱软 REQ」的正例（`case3` R-003 / `case4` R-004 是被**未选**选项 undermine，不构成 `E_disclose` 行；唯一已选 `undermine` 是 `case` C-002→hard R-002）；合成 `_i13_setup`（`test_gate_predicates.py:216-231`）已覆盖 soft REQ + chosen=a + undermine 的 I13 路径，完整 AC3 / `verdict` 闭环仍待夹具。
 - [ ] **AC4** EXT 支撑冲突必须披露、`verdict=blocked_disclose`、且被确认引用时 I13 FAIL。⚠ **待夹具**：`case3` R-004 / `case4` R-005 确为 EXT 支撑的 hard REQ，但无已选选项削弱它们。
 - [ ] **AC5** 价值层题：`disclosed[]` 文本逐字等于图内 **`option_id == chosen` 的那个 option** 的同名字段（取法见真源 **P1**「取选项的方式」行；⚠️ **不是**数组下标 —— `chosen` 是选项 id 字符串；改一个字 ⇒ FAIL）；架构选型题的派生校验归 010 AC5，不由 I14 判。
 - [ ] **AC6** `case` 的 C-002（GATE1 已决、削弱 hard R-002）由 G1 事件满足 I14；G2 事件不含它 ⇒ 不判漏披露。**图侧已可验**；台账侧 ⚠ **待夹具**（全库无 `events.jsonl`）。
@@ -197,6 +198,7 @@ D9（条件 6 是新增要求）归属仍为 **ADR-009**，本文不接管。
 ## 已知限制
 
 - **AC3/AC4/AC6 的台账侧均「待夹具」**：全库不存在 `events.jsonl`，且不存在对软 REQ / EXT 支撑 REQ 的已选削弱。这三条在夹具补齐前**不得计入已通过**（v1/v2 都曾把它们当可验项列出，属超额宣称）。
+- **转正时点（2026-12-23）尚未落地的实现**（逐条证据与缺口见转正报告）：I14② `chosen` 唯一命中（BL-17 的决定级已闭、实现未落）；AC5 价值层题披露文本逐字保真（I14 内未查；P10 文本失效与架构派生半边已有证据）；§4.1 / AC13 值层题 C 类字段判据（I12⑦⑧ 只在满足 P7 的架构题分支跑）；AC10 的 JSON→Markdown 披露渲染器未实现；AC11 `verdict` 在 I14 内未消费/无直测；AC12 合成反例矩阵；`gate_decision` 字段完整性强校验（含 `render_ref` 存在时 `render_hash` 必填）；`unselectable[]` 仅在 G2 条件 4 核验、未在 I14/S7 路径核验；`info_snapshot_hash` 重指（§1 B2-重指）与 `snapshot_reanchored` 未见生产接线（`invalidated_choices` 调用仅在测试）。
 - `advisory` 字段（`goal`、`top3_guess_risks`、`superseded`）无图侧载体、不可校验，I14 明确不覆盖；§4.1 值层题题面字段的**语义正确性**同样未机判（其形态 + 引用 + 准入判据见 §4.1 / AC13，**不得**读成不受任何判据约束）。
 - 本文只裁决披露载体、绑定、`verdict` 与 G1 是否展示推荐；G2 展示面的其余视觉形态、Markdown 模板样式不在范围。
-- EXT 支撑链的权威算法沿用 `validate.py:360-361`（`obligates` → `derives` 反查），本文不重定义。
+- EXT 支撑链的权威算法沿用 `validate.py:360-361`（`obligates` → `derives` 反查），本文不重定义。⚠️ 2026-12-23 转正注：该行号为起草时点引用；现图侧重算在 `workflow-transformer/design/gate_predicates.py` 的 `ext_supported`，全量 I8 检查在 `validate.py`。

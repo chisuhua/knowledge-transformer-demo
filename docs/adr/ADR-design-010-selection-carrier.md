@@ -214,10 +214,11 @@ v3 曾写「S5 的 `relaxes` 写入须引用 G2 事件序号，由 `apply_patch`
 |---|---|---|
 | `[已可判]` | 断言载体已存在，可红可绿 | AC1(a)(b)(c)、AC3、AC6、AC7、AC9、**AC11 的架构题（P7）半边**（C 类形态与引用完整性；载体 = `test_landing_order.py` 的 I12⑦/⑧ 断言；⚠️ 该载体只校验新增的那一个架构 CHOICE，**不覆盖**值层题扩域半边）、**AC5**（含 `label`/`consequence`/`difference` 全部 45 个黄金值；载体 = `workflow-transformer/design/derive.py` + `test_derive.py`，2026-12-15 由 change `design-e2e-runtime` 落地） |
 | `[待实现:design-gate-machine]` | 已签但依赖校验器 / 闸门机落地，现无断言载体 | AC2 六条、AC4 全部、AC8 各分支、AC10 的 (i)(iii)、**AC11 的值层题扩域半边**（2026-12-22 扩展：`question`/`reason`/`flip_condition` 形态 + `decider`/`beneficiary` 主体准入覆盖**全部 CHOICE**；现无持久载体 —— `test_landing_order.py` 只校验新增的架构 CHOICE；运行时 `gate_predicates.py` 只在 `len(hits)==1` 的架构题分支执行⑦⑧ ⇒ 无架构题即 skipped）、**ADR-008 AC13 的持久断言载体**（值层题正例 + 定向反例；实现**不得**以架构题 `hits` 作总开关，须遍历全部 CHOICE，仅对 P7 追加 `proxy_note` id 引用子句；值层题反例须因 `I12_SHAPE`/`I12_SUBJECT` 等目标原因变红，**不得**因「修改既有节点」而红） |
-| `[未可判:ADR-008]` | 已签但依赖 ADR-008 的台账展示面结构生效 | AC10 的 (ii) 半边、I13 的「知情」半边 |
+| ~~`[未可判:ADR-008]`~~ → **实现待办**（2026-12-23 重分类：ADR-008 已 `Accepted`，结构落点生效） | 原「已签但依赖 ADR-008 结构生效」的条件已满足；现为无持久断言载体的实现项 | AC10 的 (ii) 半边、I13 的「知情」半边（实现待办；与 `[待实现:design-gate-machine]` 同格） |
 
 ⚠️ **三态不可合并**：`[未可判:ADR-008]` 只用于**真依赖 008 结构**的条目——台账记录形状归 **ADR-009 条件 6(a)**、校验器 `--events`/`--stage` 归本仓实现，把它们一并标成「只差 008」会在 008 生效后留下一批**永久无人认领**的空洞判据。
 ⚠️ **不可判定 ≠ 通过**（沿用 §6 末行纪律）：S7 发布链上只要存在 `[未可判:*]` 项未被满足 ⇒ 一律判**不可发布**，不得判「可发布」。
+⚠️ **2026-12-23 同步**：ADR-008 已转 `Accepted`（`.rddf/reviews/ADR-design-008-acceptance-review.md`）⇒ 原 `[未可判:ADR-008]` 一类**不再有效**，其条目并入实现待办；「未满足即不可发布」照旧（实现未落前仍阻断，**不是**豁免）。
 
 ## 8. 同批原子同步清单（生效前置）
 |---|---|---|---|
@@ -244,12 +245,12 @@ v3 曾写「S5 的 `relaxes` 写入须引用 G2 事件序号，由 `apply_patch`
 ## 已知限制
 
 - 支持范围为单架构选型图；多架构/跨图需另立决策。
-- ADR-008 已起草（`ADR-design-008-gate-disclosure.md`，Draft）⇒ 不可选清单与冲突披露的结构落点已定（台账 `gate_decision.disclosed[]` / `unselectable[]`）；但两文均为 Draft，故本文 §1 的**选择期阻断与不可选清单展示面**与 I13 的「知情」半边**在两者生效前仍只有 hash 级校验**。
+- ADR-008 已 **`Accepted`**（2026-12-23；`ADR-design-008-gate-disclosure.md`）⇒ 不可选清单与冲突披露的结构落点已定（台账 `gate_decision.disclosed[]` / `unselectable[]`）；⚠️ 实现仍有缺口（见 ADR-008 转正报告：字段强校验 / I14 `unselectable[]` / 文本保真 / 值层题判据等），未落前按实际执行结果为准。
 - **P2c 的求值图分工是本批新增的机制**（偏离 **D24**）：`rejected_in` 生成后，`E_unselect`（快照口径）会收缩而 `V_cur`（当前口径）不会。⇒ 校验器若把两者写成同一个集合，**I12⑤ 会在 S5 之后恒真空**——这条只能靠 `AC2` 后两条反例「补 `rejected_in` 后仍红」来防，散文不构成证据。
 - §2.1 的 C 类（`question`/`reason`/`flip_condition`/`decider`/`beneficiary`/`proxy_note`）是**策展输入**：判据只保**准入 + 形态 + 引用 + 重放**，**不保语义正确** —— 口径与本批的范围声明一致（见 §2.1 末段；值层题同类字段的形态+准入判据已由 `ADR-design-008` §4.1 扩至全部 CHOICE，**BL-14** 2026-12-22 闭合）。⚠️ **有一条退化形态判据抓不到**：`decider ≡ beneficiary` 即可让 **I9** 恒绿（等于为了过判据而删掉判据的前提）⇒ 只能靠评审读夹具，此处**点名**，不假装判据覆盖了它。
 - **BL-9 已由偏离 D25 / D26 裁决**（§2.1）：写权载体 = allowlist 的**条件化写集**；主体归 S4 作者写 + 三条图侧判据；静默默认 = `recommendation.option`；`status=defaulted` **仅当** G2 事件 `basis=self_approved`（无台账 ⇒ 记 `skipped`）。⇒ 本文的判据面已补齐，**change 0 的实施前置**从「BL-9 未闭」变为「按 D25/D26 落地 + 守卫同步」。
 - I13 仅 S7 激活；`relaxes` 无字段承载引用，故无图内早失败。
-- **值层题的 `info_snapshot_hash` 缺失曾静默 skipped**（**BL-13**，2026-12-22 闭合）：ADR-008 I14 已增「非 pending 缺 / 悬空 `info_snapshot_hash` ⇒ FAIL」（ADR-008 AC12），实现待落地；本文的 **I12⑨** 只限架构题侧的同名前置。
-- **值层题同类字段的判据**（**BL-14**，2026-12-22 闭合）：形态 + 主体准入判据已由 `ADR-design-008` §4.1 **扩至全部 CHOICE**（12 道既有值层题实测 12/12 通过）；`proxy_note` 的 **id 引用子句**仍限 P7（既有 6 条不含 id，迁移归另一 change）。⚠️ 该作用域扩展的决策载于 **Draft** 的 `ADR-design-008` §4.1（若其审稿推翻，本同步随之回退）。
+- **值层题的 `info_snapshot_hash` 缺失曾静默 skipped**（**BL-13**，2026-12-22 闭合）：ADR-008 I14 已增「非 pending 缺 / 悬空 `info_snapshot_hash` ⇒ FAIL」（ADR-008 AC12）。⚠️ 实现状态：I14 的 `I14_NO_EVENT`（非 pending 缺 / 空 / 悬空 hash ⇒ FAIL）**已落地**；**剩余缺口** = AC12 的合成反例矩阵与 ② `chosen` 唯一命中未落（见 ADR-008 转正报告）。本文的 **I12⑨** 只限架构题侧的同名前置。
+- **值层题同类字段的判据**（**BL-14**，2026-12-22 闭合）：形态 + 主体准入判据已由 `ADR-design-008` §4.1 **扩至全部 CHOICE**（12 道既有值层题实测 12/12 通过）；`proxy_note` 的 **id 引用子句**仍限 P7（既有 6 条不含 id，迁移归另一 change）。⚠️ 该作用域扩展的决策载于 **`Accepted`** 的 `ADR-design-008` §4.1（2026-12-23 转正）。
 - **allowlist 条件化写集的域实现已落地**（2026-12-15，change `design-e2e-runtime` 归档）：消费方 = `compiler/kernel/patch_auth.py`（读 `domains/**` 数据并输出判定），条件化写集测试见 `compiler/tests/test_kernel_patch_auth.py`；域侧 P7 可执行表达见 `workflow-transformer/design/materialize.py`。
 - `created_at` 规范化归 ADR-004；handoff 是否 S7 必过归 ADR-005。
