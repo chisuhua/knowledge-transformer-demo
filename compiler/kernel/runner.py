@@ -9,7 +9,9 @@
 """
 from __future__ import annotations
 
+import datetime as _dt
 import hashlib
+import os
 import pathlib
 import re
 from dataclasses import dataclass, field
@@ -20,9 +22,62 @@ from kernel.ledger import (
     EVENT_CAPABILITY_PROBE,
     EVENT_CONTEXT_RENDERED,
     EVENT_MODEL_CALLED,
+    EVENT_RUN_CLOCK,
     EVENT_RUN_STARTED,
     Ledger,
 )
+
+
+_CANONICAL_CLOCK_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+
+
+class InvalidClock(KernelError):
+    code = "INVALID_CLOCK"
+
+
+class MissingClock(KernelError):
+    code = "MISSING_CLOCK"
+
+
+def _is_canonical_clock(s):
+    if not isinstance(s, str) or not _CANONICAL_CLOCK_RE.fullmatch(s):
+        return False
+    try:
+        _dt.datetime(int(s[0:4]), int(s[5:7]), int(s[8:10]),
+                     int(s[11:13]), int(s[14:16]), int(s[17:19]))
+    except ValueError:
+        return False
+    return True
+
+
+def _resolve_run_clock(options, ledger):
+    """ADR-design-004 恢复/冲突口径（kernel 只接受规范串，不做归一）。"""
+    rows = [e for e in ledger.events()
+            if e.get("run_id") == options.run_id and e.get("event") == EVENT_RUN_CLOCK]
+    if len(rows) > 1:
+        raise InvalidClock("同一 run_id 出现多条 run_clock")
+    restored = None
+    if rows:
+        restored = (rows[0].get("payload") or {}).get("clock", rows[0].get("clock"))
+        if not _is_canonical_clock(restored):
+            raise InvalidClock("run_clock 非规范串")
+    explicit = options.clock
+    env_set = "PROJECT_CLOCK" in os.environ
+    env = os.environ.get("PROJECT_CLOCK")
+    if restored is not None:
+        for value in (explicit, env if env_set else None):
+            if value is not None and value != restored:
+                raise InvalidClock("恢复值与注入值不一致")
+        return restored, "restored"
+    if explicit is not None:
+        clock, source = explicit, "injected"
+    elif env_set:
+        clock, source = env, "injected"
+    else:
+        raise MissingClock("未注入 clock / PROJECT_CLOCK 且无 run_clock 恢复值")
+    if not _is_canonical_clock(clock):
+        raise InvalidClock(f"clock 非规范串：{clock!r}")
+    return clock, source
 from kernel.probe import fatal_failures, probe_capabilities
 from kernel.prompt import (
     PromptCall,
@@ -72,6 +127,7 @@ class RunOptions:
     backend: str | None = None
     backend_source: str = "default"
     run_id: str = "run-1"
+    clock: str | None = None
     fragments: list = field(default_factory=list)
     #: 透传给后端构造器的参数（如 llm-api 的 endpoint / provider / model）
     backend_kwargs: dict = field(default_factory=dict)
@@ -134,6 +190,7 @@ def run(options: RunOptions) -> dict:
         prompt_result, prompt_source = _prepare_prompt(options)
         fragments = [prompt_result.prompt]
     ledger = Ledger(options.ledger_path, run_id=options.run_id)
+    run_clock, clock_source = _resolve_run_clock(options, ledger)
     declared = options.backend
     source = "explicit" if declared else "default"
     backend = (resolve_backend(declared, **options.backend_kwargs)
@@ -160,6 +217,8 @@ def run(options: RunOptions) -> dict:
             payload={"result": probe_result(probes), "probed_backend": backend.backend_id,
                      "detail": _probe_detail(backend, probes)},
         )
+    ledger.append(EVENT_RUN_CLOCK,
+                  payload={"clock": run_clock, "source": clock_source})
     ledger.append(EVENT_RUN_STARTED, backend=backend.backend_id,
                   backend_source=source, payload={})
     if prompt_result is not None:
@@ -211,6 +270,7 @@ def main(argv=None) -> int:
     parser.add_argument("--run-id", default="run-1")
     parser.add_argument("--backend", default=None, help="host-session | llm-api（省略 ⇒ 默认）")
     parser.add_argument("--fragments", default="[]", help="投喂片段（JSON 数组）")
+    parser.add_argument("--clock", default=None, help="规范时钟串（YYYY-MM-DDTHH:MM:SSZ）")
     parser.add_argument("--endpoint", default=None, help="llm-api 的 endpoint（透传给后端）")
     parser.add_argument("--provider", default=None, help="llm-api 的 provider")
     parser.add_argument("--model", default=None, help="llm-api 的 model")
@@ -225,7 +285,7 @@ def main(argv=None) -> int:
                                         ("model", args.model)) if v is not None}
     try:
         result = run(RunOptions(ledger_path=pathlib.Path(args.ledger), backend=args.backend,
-                                run_id=args.run_id, fragments=fragments,
+                                run_id=args.run_id, clock=args.clock, fragments=fragments,
                                 backend_kwargs=backend_kwargs))
     except ValueError as exc:
         print(str(exc), file=sys.stderr)

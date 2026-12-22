@@ -487,6 +487,7 @@ class LiveLlmApiE2ETest(unittest.TestCase):
             backend="llm-api",
             backend_source="explicit",
             run_id=run_id,
+            clock="1970-01-01T00:00:00Z",
             fragments=[requirement],
             backend_kwargs={
                 "endpoint": env["E2E_LLM_ENDPOINT"],

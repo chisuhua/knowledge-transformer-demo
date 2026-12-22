@@ -238,6 +238,7 @@ def call_llm_api(cfg: dict, prompt: str, *, run_id: str,
             backend="llm-api",
             backend_source="explicit",
             run_id=run_id,
+            clock="1970-01-01T00:00:00Z",
             fragments=[prompt],
             backend_kwargs={
                 "endpoint": cfg["endpoint"],

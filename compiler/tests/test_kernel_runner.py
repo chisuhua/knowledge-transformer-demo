@@ -13,6 +13,7 @@ import pathlib
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 # 把 `compiler/kernel` 注册成可导入包（**不**用 sys.path 注入：AC2(i) 禁它）
@@ -129,7 +130,8 @@ class RunnerTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def _options(self, **kw):
-        opts = {"ledger_path": self.path, "backend": "host-session", "backend_source": "explicit"}
+        opts = {"ledger_path": self.path, "backend": "host-session",
+                "backend_source": "explicit", "clock": "1970-01-01T00:00:00Z"}
         opts.update(kw)
         return RunOptions(**opts)
 
@@ -147,7 +149,8 @@ class RunnerTest(unittest.TestCase):
         result = run(self._options())
         events = [e["event"] for e in result["events"]]
         self.assertEqual("capability_probe", events[0])
-        self.assertEqual("run_started", events[1])
+        self.assertEqual("run_clock", events[1])
+        self.assertEqual("run_started", events[2])
         self.assertIn("model_called", events)
 
     def test_backend_is_single_valued_per_run(self):
@@ -253,7 +256,8 @@ class RunnerTest(unittest.TestCase):
 
         self._patch_resolver(lambda bid=None: NoPatchBackend())
         with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
-            rc = main(["--ledger", str(self.path), "--backend", "host-session"])
+            rc = main(["--ledger", str(self.path), "--backend", "host-session",
+                       "--clock", "1970-01-01T00:00:00Z"])
         self.assertEqual(1, rc)
 
     def test_cli_main_runs_and_writes_ledger(self):
@@ -261,7 +265,8 @@ class RunnerTest(unittest.TestCase):
         self._patch_resolver(lambda bid=None: StubBackend())
         with contextlib.redirect_stdout(io.StringIO()):
             rc = main(["--ledger", str(self.path), "--run-id", "run-cli",
-                       "--backend", "host-session", "--fragments", '["ctx"]'])
+                       "--backend", "host-session", "--fragments", '["ctx"]',
+                       "--clock", "1970-01-01T00:00:00Z"])
         self.assertEqual(0, rc)
         rows = [json.loads(line) for line in
                 self.path.read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -271,15 +276,52 @@ class RunnerTest(unittest.TestCase):
     def test_cli_main_rejects_illegal_backend(self):
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            rc = main(["--ledger", str(self.path), "--backend", "no-such-backend"])
+            rc = main(["--ledger", str(self.path), "--backend", "no-such-backend",
+                       "--clock", "1970-01-01T00:00:00Z"])
         self.assertEqual(2, rc)
         self.assertIn("host-session", err.getvalue())
 
     def test_cli_main_returns_1_when_failed(self):
         self._patch_resolver(lambda bid=None: FailingBackend())
         with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
-            rc = main(["--ledger", str(self.path), "--backend", "host-session"])
+            rc = main(["--ledger", str(self.path), "--backend", "host-session",
+                       "--clock", "1970-01-01T00:00:00Z"])
         self.assertEqual(1, rc)
+
+    def test_run_clock_event_written_after_probe_before_run_started(self):
+        self._patch_resolver(lambda bid=None: StubBackend())
+        result = run(self._options())
+        events = [e["event"] for e in result["events"]]
+        self.assertEqual(["capability_probe", "run_clock", "run_started"], events[:3])
+        row = next(e for e in result["events"] if e["event"] == "run_clock")
+        self.assertEqual({"clock": "1970-01-01T00:00:00Z", "source": "injected"},
+                         row["payload"])
+
+    def test_missing_clock_fails_closed(self):
+        self._patch_resolver(lambda bid=None: StubBackend())
+        with unittest.mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("PROJECT_CLOCK", None)
+            with self.assertRaises(Exception) as cm:
+                run(self._options(clock=None))
+        self.assertEqual("MISSING_CLOCK", getattr(cm.exception, "code", None))
+
+    def test_restored_clock_conflict_and_duplicate_fail(self):
+        from kernel.ledger import Ledger
+        self._patch_resolver(lambda bid=None: StubBackend())
+        ledger = Ledger(self.path, run_id="run-1")
+        ledger.append("run_clock", payload={"clock": "2030-01-02T03:04:05Z",
+                                           "source": "injected"})
+        r = run(self._options(clock="2030-01-02T03:04:05Z"))
+        row = [e for e in r["events"] if e["event"] == "run_clock"][-1]
+        self.assertEqual("restored", row["payload"]["source"])
+        with self.assertRaises(Exception) as cm:
+            run(self._options(clock="2031-01-02T03:04:05Z"))
+        self.assertEqual("INVALID_CLOCK", getattr(cm.exception, "code", None))
+        ledger.append("run_clock", payload={"clock": "2030-01-02T03:04:05Z",
+                                           "source": "injected"})
+        with self.assertRaises(Exception) as cm:
+            run(self._options(clock="2030-01-02T03:04:05Z"))
+        self.assertEqual("INVALID_CLOCK", getattr(cm.exception, "code", None))
 
 
 if __name__ == "__main__":

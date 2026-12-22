@@ -56,6 +56,7 @@ class CliEntryTests(unittest.TestCase):
             proc = subprocess.run(
                 [sys.executable, str(CLI), "--graph", str(CASE_GRAPH),
                  "--endpoint", stub.endpoint, "--role", "specifier",
+                 "--clock", "1970-01-01T00:00:00Z",
                  "--run-dir", str(run_dir)],
                 capture_output=True, text=True, cwd=str(ROOT))
             self.assertEqual(proc.returncode, 0, proc.stdout + "\n" + proc.stderr)

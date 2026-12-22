@@ -80,7 +80,7 @@ class PromptRunnerTest(unittest.TestCase):
 
     def _options(self, **kw):
         opts = {"ledger_path": self.path, "backend": "host-session",
-                "backend_source": "explicit"}
+                "backend_source": "explicit", "clock": "1970-01-01T00:00:00Z"}
         opts.update(kw)
         return RunOptions(**opts)
 

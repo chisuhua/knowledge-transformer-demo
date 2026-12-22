@@ -131,6 +131,7 @@ def _run_attempt(stub, run_dir, *, attempt, k3, run_id):
                              backend="llm-api",
                              backend_kwargs={"endpoint": stub.endpoint, "provider": "stub",
                                              "model": "stub"},
+                             clock="1970-01-01T00:00:00Z",
                              prompt=call))
     raw_path = run_dir / "raw" / f"specifier-{attempt}.prompt.txt"
     return result, raw_path.read_text(encoding="utf-8")

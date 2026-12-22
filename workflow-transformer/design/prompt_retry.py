@@ -112,6 +112,7 @@ def main(argv=None):
     parser.add_argument("--stage", default="S1_SPEC_DRAFT")
     parser.add_argument("--max-attempts", type=int, default=DEFAULT_MAX_ATTEMPTS)
     parser.add_argument("--run-dir", default="", help="台账与 raw 快照目录（默认 <graph 目录>/runs）")
+    parser.add_argument("--clock", default=None, help="规范时钟串（YYYY-MM-DDTHH:MM:SSZ）")
     args = parser.parse_args(argv)
 
     from kernel.prompt import PromptCall
@@ -133,6 +134,7 @@ def main(argv=None):
                        backend="llm-api",
                        backend_kwargs={"endpoint": args.endpoint, "provider": "cli",
                                        "model": "cli"},
+                       clock=args.clock,
                        prompt=call))
 
     attempt_fn = build_domain_attempt_fn(graph_path=str(graph_path), role=args.role,

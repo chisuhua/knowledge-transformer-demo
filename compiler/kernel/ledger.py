@@ -25,6 +25,7 @@ EVENT_CONTEXT_RENDERED = "context_rendered"
 EVENT_GATE_DECISION = "gate_decision"
 EVENT_STALE_CLEARED = "stale_cleared"
 EVENT_STATUS_SET = "status_set"
+EVENT_RUN_CLOCK = "run_clock"
 
 #: 台账允许的事件名（形状归 patch 协议 §4）
 EVENT_NAMES = (
@@ -38,6 +39,7 @@ EVENT_NAMES = (
     EVENT_GATE_DECISION,
     EVENT_STALE_CLEARED,
     EVENT_STATUS_SET,
+    EVENT_RUN_CLOCK,
 )
 
 
