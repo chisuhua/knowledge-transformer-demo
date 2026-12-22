@@ -4,14 +4,15 @@
 
 | 项 | 值 |
 |---|---|
-| Status | Draft |
+| Status | **`Accepted`**（2026-12-22 转正批次：起草审稿已闭合 —— oracle 第 2 轮 `REJECT` 的唯一 BLOCKER 经处置闭合、未开第 3 轮；critic 2 轮，末轮 `APPROVE_WITH_CONDITIONS` / `mergeable: yes` / 零 BLOCKER；落地 change `design-projection-hardening` 与 `design-adr010-carrier` 均已于 2026-12-15 归档。**Verification 复选框（含 AC7′）均未逐条勾选；change 级验收不等于本文 Verification 全通过（Accepted = 决策生效）**；转正审稿见 `.rddf/reviews/ADR-design-003-acceptance-review.md`） |
 | Date | 2026-12-12 |
 | Author | architect session（本仓库） |
 | Parent | `ADR-design-001`（本文实现其已登记偏离 **D5**、**D12**、**D16**） |
-| 关联 change | backlog: design-e2e-flow |
-| 硬前置 | `ADR-design-010`（架构推荐的**载体表示形式**由其裁决）——本文**只**规定「缺载体即失败」，不规定载体长什么样 |
-| AC 映射 | 本文 Verification 章 AC1–AC9（含当前可验收性表） |
-| 审稿报告 | `.rddf/reviews/ADR-design-003-projector.md` |
+| 关联 change | `openspec/changes/archive/2026-12-15-design-projection-hardening/`（实现 `bdc5ccf`…`b33d653`）+ `openspec/changes/archive/2026-12-15-design-adr010-carrier/`（AC7′ 载体翻转：载体 `c4fe6d2`、测试侧翻转 `3354e9d`、交付包刷新 `09f3f40`） |
+| 硬前置 | `ADR-design-010`（**已 `Accepted`** 2026-12-14，载体已落地）——本文**只**规定「缺载体即失败」，不规定载体长什么样 |
+| AC 映射 | 本文 Verification 章 AC1–AC9 ↔ 落地 change 的 AC（**非一一对应**，实质核对：AC1→AC-A4；AC2→AC-A4；AC3→AC-A2+AC-A3；AC4→AC-A5；AC5→AC-A2+AC-A4；AC6→AC-A6；AC7→AC-A1+AC-A2+AC-A3+AC-A8；AC7′→AC-C0-7；AC8→AC-A6；AC9→AC-A7；**AC-A9 / AC-A10 属实现级能力或落点守卫，不强行映射**；逐 AC 的支撑证据与未覆盖子句见转正报告） |
+| 审稿报告 | 起草：`.rddf/reviews/ADR-design-003-projector.md`；转正：`.rddf/reviews/ADR-design-003-acceptance-review.md` |
+| 验收证据 | `openspec/changes/archive/2026-12-15-design-projection-hardening/proposal.md`（change 级 AC-A1…A10 已逐条给出状态或证据注记；**AC-A4 为 `[~]`，AC-A10 虽标 `[x]` 但其 E2E 运行前后差分半句明确未执行**，二者均不得视为完整通过）+ `.rddf/reviews/design-adr010-carrier-verify.md`（AC-C0-7 ⇒ AC7′ 翻转） |
 
 ## 背景与问题
 
@@ -109,7 +110,7 @@ S5 之后**从更新后的图重新投影**，不得手工覆盖 S4 的 JSON。
 |---|---|
 | P1 图夹具 | **不需改**：五份图的 `serves` 均已有 `how`，无 `note` 依赖 |
 | P2 图夹具 | **不需改**：五份图每个 `(OPTION, DRIVER)` 恰有一条 `assesses`（实测 12/15/21/12/15 条边 = DRIVER×OPTION） |
-| **P3 图夹具** | **本 ADR 不改夹具**。ADR-010 未落地前，五案例的 DecisionMatrix 投影**预期失败**（`MISSING_ARCH_RECOMMENDATION`）；这是已声明的阻塞状态，不是回归失败，也不是可绕过的问题 |
+| **P3 图夹具** | **本 ADR 不改夹具**。ADR-010 未落地前，五案例的 DecisionMatrix 投影**预期失败**（`MISSING_ARCH_RECOMMENDATION`）；这是已声明的阻塞状态，不是回归失败，也不是可绕过的问题。⚠️ 2026-12-14 载体已由 change `design-adr010-carrier` 落地 ⇒ 五案例 DecisionMatrix 投影已恢复成功（AC7′） |
 | P5 图夹具 | **不需改**：实测 15 个 OPTION 的 `costs` 均 ≥1 项（1–2 条），`decision-matrix.schema.json` 的 `top3_regrets` 只要求 `minItems:1`，1–2 条合法 |
 | P4 调用点 | `run_all.sh:7`、`run_regression.sh`、`tests/test_regression.py:73-74`（subprocess 直调 `project.py`）三处必须注入 `PROJECT_CLOCK=1970-01-01T00:00:00Z`。**影响面精确化**：只有 `Positive.test_all_cases_pipeline` 这一个测试方法（5 case × 4 脚本）会调用投影器；其余 32 项不碰投影器，不会因时钟而红 |
 | 影响面 | 不止「五案例回归」：还包括 S4–S7 的 artifact 产出链，以及 ADR-001 的 AC8/AC9 可验收性（P3 的 fail-closed 是无条件规则，不是夹具问题） |
@@ -123,7 +124,11 @@ S5 之后**从更新后的图重新投影**，不得手工覆盖 S4 的 JSON。
 
 **「预期的阻塞红」≠ 回归失败**，但只有在错误码匹配时才成立。
 
+> ⚠️ 2026-12-22 转正注：上表为起草时点期望（change A 实施期成立）；载体落地（2026-12-14）后 `Positive.test_all_cases_pipeline` 已翻转为成功 —— 见 AC7′ 与 change `design-adr010-carrier` 的 AC-C0-7。
+
 ## Verification（前瞻判据）
+
+> ⚠️ 2026-12-22 转正注：`AC7（当前可验收）` 的「当前」指 change A 实施期；`AC7′（被 ADR-010 阻塞）` 的「被 ADR-010 阻塞」为起草时点标记，该阻塞已于 2026-12-14 解除并翻转。以下判据文本与复选框保持不变。
 
 - [ ] **AC1** 删任一 `assesses` 边 ⇒ 投影失败并指名 `(DRIVER, OPTION)`；同一对出现两条冲突 `assesses` ⇒ 失败。
 - [ ] **AC2** `serves` 投影结果与图字段 `how` 逐字相同；改动前若把 `how` 改成 `note` 会静默变成套话——AC2 断言的是「读 `how`、无 note 兜底」。
@@ -138,11 +143,13 @@ S5 之后**从更新后的图重新投影**，不得手工覆盖 S4 的 JSON。
 
 ## 已知限制
 
-- **被 ADR-010 阻塞**：AC7′ 与「合法推荐值能否产出」。本文不提供任何绕过路径（诊断通道不在此列，它不产出 artifact、不参与任何 AC）。
+- ~~**被 ADR-010 阻塞**~~（已解除：ADR-010 已 `Accepted`（2026-12-14）且载体已落地；AC7′ 已翻转）：AC7′ 与「合法推荐值能否产出」。本文不提供任何绕过路径（诊断通道不在此列，它不产出 artifact、不参与任何 AC）。
 - 时钟格式与派生哈希的规范化由 `ADR-design-004` 裁决。
 - 本文不裁决 G2 闸门强度（ADR-design-009）。
 
 ## 各 AC 的前置依赖与当前可验收性
+
+> ⚠️ 2026-12-22 转正注：下表为起草时点评估（唯一已变化项：AC7′ 前置已解除，见行内注）。
 
 | AC | 前置依赖 | 当前可否验收 |
 |---|---|---|
@@ -150,4 +157,4 @@ S5 之后**从更新后的图重新投影**，不得手工覆盖 S4 的 JSON。
 | AC3 | 载体表示（AC3 的「推荐源缺失」分支可先验；「合法推荐值」分支需 010） | 部分 |
 | AC4 | `run_clock` 事件载体（patch-protocol §4）；**「同图重放逐字节一致」另需 ADR-design-004** | 可验「同注入串⇒同字节」与「未注入⇒失败」；**不可**宣称重放逐字节 |
 | AC7 | 无 | **可** |
-| AC7′ | **ADR-design-010** | **否** |
+| AC7′ | ~~**ADR-design-010**~~（已解除，2026-12-14） | **可**（已翻转；见 AC7′ 与 AC-C0-7） |
