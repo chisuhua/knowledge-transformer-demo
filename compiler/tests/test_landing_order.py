@@ -48,7 +48,9 @@ SCHEMA = "workflow-transformer/design/schema/graph.schema.json"
 MANIFEST = "compiler/fixtures/SHA256SUMS"
 ARTIFACT_DIR = "workflow-transformer/design"
 
-# ADR-011 AC8 第 2 条：交付包路径集 = `git ls-files` 的 glob 全集（**不写死数字**）
+# ADR-011 AC8 第 2 条（2026-12-22 修订）：`U` = 候选全集（`C^` 中已跟踪且匹配
+# 这两个 glob 的路径集；`git ls-files` 的 HEAD 口径只是当前态），**不写死数字**。
+# 关闭提交路径集是机判变化子集 `E`（`U` 中 `C^` 字节 ≠ `fresh_C` 者），不是 `U` 全集。
 DELIVERY_GLOBS = ("workflow-transformer/design/*/artifacts/*.json",
                   "workflow-transformer/design/*/handoff.json")
 # ADR-011 AC8 第 1 条的固定注入串
@@ -144,7 +146,8 @@ def is_handoff_path(path):
 def is_delivery_path(path):
     """交付包路径：`artifacts/*.json` **或** `handoff.json`。
 
-    ⚠️ ADR-011 AC8 第 2 条的路径集**含** `handoff.json`（60 份 = 55 artifacts + 5 handoff）。
+    ⚠️ 候选全集 `U` **含** `handoff.json`（当前 60 份 = 55 artifacts + 5 handoff；
+    关闭提交路径集是机判变化子集 `E` ⊂ `U`，见 `delivery_change_set`）。
     ⚠️ 既有 `is_artifact_path` **只**认 artifacts ⇒ 「只刷 handoff 的提交」会绕过识别器
     ⇒ 交付包路径集**自建**在此，不复用 artifacts 口径。
     """
@@ -152,9 +155,48 @@ def is_delivery_path(path):
 
 
 def delivery_paths():
-    """`git ls-files` 的交付包路径全集（glob 全集，不写死数字）。"""
+    """`git ls-files` 的交付包路径全集（HEAD 态；glob 全集，不写死数字）。"""
     out = git("ls-files", *DELIVERY_GLOBS)
     return [p for p in out.splitlines() if p]
+
+
+def delivery_paths_at(ref):
+    """`ref` 时刻的已跟踪交付包路径集（= ADR-011 AC8 第 2 条的 `U` 的取法，glob 全集）。
+
+    ⚠️ `U` 取的是**候选关闭提交 `C` 的父提交 `C^`** 的已跟踪路径集，不是 HEAD 态：
+    新案例的产物在其引入提交入库，关闭提交只改**已入库**的产物。
+    """
+    out = git("ls-tree", "-r", "--name-only", ref)
+    return [p for p in out.splitlines() if is_delivery_path(p)]
+
+
+def delivery_modifying_commits():
+    """**所有**修改（M / R）交付包路径的提交（时间正序）。
+
+    ⚠️ 这是「候选关闭提交」的定位口径：**不得**只看仓库史上首个交付包修改提交
+    （ADR-011 AC8 第 2 条「落地断言同步」①：按 stale 窗口定位候选关闭提交 `C`）。
+    """
+    out = []
+    for sha in commit_list():
+        paths = commit_paths(sha)
+        if any(is_delivery_path(p) and paths[p] in ("M", "R") for p in paths):
+            out.append(sha)
+    return out
+
+
+def blob_bytes(ref, path):
+    """读 `ref` 里 `path` 的原始字节（`git show` 只读，不动工作树）。"""
+    return subprocess.run(["git", "show", f"{ref}:{path}"], cwd=ROOT,
+                          check=True, capture_output=True).stdout
+
+
+def delivery_change_set(u_paths, parent_bytes, fresh_bytes):
+    """ADR-011 AC8 第 2 条的**机判变化子集 `E`**：
+
+    `E` = `U` 中「其 `C^` 版本字节 ≠ `fresh_C[p]`」者。
+    ⚠️ 不得以 `C` 自身的 diff 反推 `E`（否则期望集与实际集恒等，漏刷不可见）。
+    """
+    return {p for p in u_paths if parent_bytes.get(p) != fresh_bytes.get(p)}
 
 
 def commits_touching(paths, statuses=("M", "R", "A")):
@@ -210,25 +252,46 @@ def identify_steps():
 
 
 # ---------------------------------------------------------------- 交付包新鲜度判定（ADR-011 AC8）
-def closing_commit_violations(paths, delivery):
-    """关闭提交的三项判据：路径集 == glob 全集、状态全为 `M`、不得混入非交付包路径。
+def closing_commit_violations(paths, expected_set):
+    """关闭提交判据（ADR-011 AC8 第 2 条，2026-12-22 修订）：
 
-    `paths` = {路径: 状态}（取自 `git diff-tree --name-status`）。
+    `git diff-tree` 的**全路径集**必须**恰为**机判变化集 `E`（`expected_set`）、状态全为 `M`。
+    - `E` 内缺失 ⇒ 漏刷；`E` 之外多出（含未变交付包文件 / 非交付包路径）⇒ 多刷或混入。
+    - 旧口径「路径集 == `U` glob 全集」已废止：`E = ∅` 时**不产生**关闭提交。
     """
     out = []
-    got = {p for p in paths if is_delivery_path(p)}
-    missing = sorted(set(delivery) - got)
-    extra = sorted(got - set(delivery))
+    got = set(paths)
+    exp = set(expected_set)
+    missing = sorted(exp - got)
+    extra = sorted(got - exp)
     if missing:
-        out.append(f"未刷 {len(missing)} 个（例：{missing[:3]}）")
+        out.append(f"漏刷 E 内 {len(missing)} 个（例：{missing[:3]}）")
     if extra:
-        out.append(f"多出 {len(extra)} 个（例：{extra[:3]}）")
+        out.append(f"多出 {len(extra)} 个（不在 E / 未变 / 非交付包，例：{extra[:3]}）")
     bad = {p: paths[p] for p in got if paths[p] != "M"}
     if bad:
         out.append(f"状态非 M（例：{list(bad.items())[:2]}）")
-    foreign = sorted(p for p in paths if not is_delivery_path(p))
-    if foreign:
-        out.append(f"混入非交付包路径（例：{foreign[:3]}）")
+    return out
+
+
+def head_freshness_violations(u_paths, head_bytes, fresh_head, produced, errors=()):
+    """HEAD 重投影判据（ADR-011 AC8 第 2 条「零变化分支」/ 第 1 条内容判据）：
+
+    `HEAD` 中 `U` 内每份已提交文件均须逐字节等于 `fresh_HEAD`；
+    投影入口失败、未产出、输出缺失或任一字节不等**均判红**（不得以「无变化」跳过）。
+    """
+    out = []
+    if errors:
+        out.append(f"重投影入口失败（例：{list(errors)[:2]}）")
+    if not produced:
+        out.append("重投影未产出任何 artifact（fail-closed）")
+    u = set(u_paths)
+    missing = sorted(u - set(fresh_head))
+    if missing:
+        out.append(f"重投影输出未覆盖 U，缺 {len(missing)} 份（例：{missing[:3]}）")
+    bad = [p for p in sorted(u & set(fresh_head)) if head_bytes.get(p) != fresh_head[p]]
+    if bad:
+        out.append(f"HEAD 字节与重投影不一致：{len(bad)} 份（例：{bad[:3]}）")
     return out
 
 
@@ -241,19 +304,23 @@ def missing_closing_commit_violations(steps):
 
 def projected_delivery_bytes(work_root, clock):
     """在 `work_root`（含 `workflow-transformer/design/…` 的一份树副本）上跑终态投影，
-    返回 **(是否产出, {仓库相对路径: bytes})**。
+    返回 **(是否产出, {仓库相对路径: bytes}, [错误])**。
 
-    两个入口都跑（ADR-011 AC8 第 1 条）：`project.py` 产 artifacts，`handoff.py` 产 handoff.json。
-    `ok=False` = 投影**未产出任何 artifact**（fail-closed，例如载体未落地）⇒ 该情形下
-    内容判据**不可判定**（不是「相等」也不是「不相等」）。
+    两个入口都跑（ADR-011 AC8 第 1 / 2 条）：`project.py` 产 artifacts，`handoff.py` 产 handoff.json；
+    **两个入口均须成功**（ADR-011 AC8 第 2 条「机判定义」：否则判红）⇒ 非零退出码记入 errors。
+    `produced=False` = 投影**未产出任何 artifact**（fail-closed，例如载体未落地）。
     """
     design_root = os.path.join(work_root, "workflow-transformer", "design")
     env = dict(os.environ, PROJECT_CLOCK=clock, PYTHONDONTWRITEBYTECODE="1")
+    errors = []
     for case in CASES:
         graph = os.path.join(design_root, case, "graph.json")
         for script in ("project.py", "handoff.py"):
-            subprocess.run([sys.executable, os.path.join(design_root, script), graph],
-                           env=env, capture_output=True, text=True)
+            proc = subprocess.run([sys.executable, os.path.join(design_root, script), graph],
+                                  env=env, capture_output=True, text=True)
+            if proc.returncode != 0:
+                errors.append(f"{case}:{script} rc={proc.returncode}: "
+                              f"{(proc.stderr or proc.stdout).strip()[:200]}")
     out = {}
     for dirpath, _, files in os.walk(design_root):
         for fn in files:
@@ -264,11 +331,12 @@ def projected_delivery_bytes(work_root, clock):
             if is_delivery_path(rel):
                 out[rel] = pathlib.Path(full).read_bytes()
     produced = any(is_artifact_path(p) for p in out)
-    return produced, out
+    return produced, out, errors
 
 
 def projection_output_at(ref, clock):
-    """取 `ref`（提交 sha 或 `HEAD`）的 design/ 树，跑终态投影，返回 (是否产出, {路径: bytes})。"""
+    """取 `ref`（提交 sha 或 `HEAD`）的 design/ 树，跑终态投影，
+    返回 (是否产出, {路径: bytes}, [错误])。"""
     with tempfile.TemporaryDirectory() as tmp:
         archive = os.path.join(tmp, "a.tar")
         subprocess.run(["git", "archive", "--format=tar", "-o", archive, ref,
@@ -652,11 +720,13 @@ class CascadeTest(unittest.TestCase):
 
 
 class DeliveryFreshnessTest(unittest.TestCase):
-    """ADR-011 AC8 的三项可执行判据：存在性 / 路径集 / 内容（逐字节）。
+    """ADR-011 AC8（2026-12-22 修订）可执行判据：U / E 机判 + 关闭提交 + HEAD 重投影。
 
-    ⚠️ **三态而非二态**：窗口开启时（尚无关闭提交）判据**不可判定** ⇒ 显式 `skipTest`
-    并指向 **BL-6**；窗口关闭后（关闭提交存在）判据**硬绑定**。
-    「不可判定」**不算通过**——它由下面的反例自检证明「一旦可判定就必须能红」。
+    口径（见 `ADR-design-011` AC8 第 2 条）：
+    - `U` = 候选关闭提交 `C` 的父提交 `C^` 中已跟踪的交付包路径集（glob 全集）；
+    - `E` = `U` 中「其 `C^` 版本字节 ≠ `fresh_C[p]`」者（**不得**用 `C` 自身 diff 反推）；
+    - `C` 的 `diff-tree` 全路径集恰为 `E`、状态全 `M`；`E = ∅` 时**不产生**关闭提交；
+    - 无新关闭提交时仍须 HEAD 重投影：`HEAD` 的 `U` 内文件逐字节等于 `fresh_HEAD`。
     """
 
     @classmethod
@@ -665,7 +735,7 @@ class DeliveryFreshnessTest(unittest.TestCase):
         cls.delivery = delivery_paths()
 
     def test_delivery_path_set_covers_artifacts_and_handoff(self):
-        """交付包路径集 = artifacts **与** handoff（ADR-011 AC8 第 2 条的 60 份口径）。"""
+        """交付包候选全集 `U` 含 artifacts **与** handoff（glob 全集，不写死数字）。"""
         self.assertTrue(any(is_artifact_path(p) for p in self.delivery))
         self.assertTrue(any(is_handoff_path(p) for p in self.delivery),
                         "交付包路径集不含 handoff.json ⇒ 「只刷 handoff」会绕过识别器")
@@ -676,33 +746,35 @@ class DeliveryFreshnessTest(unittest.TestCase):
         """存在性：change 0 已落地 ⇒ 关闭提交必须存在（否则「步骤消失」无判据）。"""
         self.assertEqual([], missing_closing_commit_violations(self.steps))
 
-    def test_closing_commit_path_set_is_the_full_glob(self):
-        sha = self.steps["reproj"]
-        if sha is None:
-            self.skipTest("stale 窗口开启中：尚无关闭提交（BL-6）")
-        self.assertEqual([], closing_commit_violations(commit_paths(sha), self.delivery))
+    def test_every_delivery_commit_has_exact_machine_change_set(self):
+        """按 stale 窗口逐个定位候选关闭提交（**不只**历史首个交付包修改提交）：
+        `U`/`E` 机判 + `diff-tree` 全路径集恰为 `E` 且状态全 `M`。"""
+        candidates = delivery_modifying_commits()
+        self.assertTrue(candidates, "没有任何修改交付包的提交 ⇒ 判据空转（识别器坏了）")
+        for sha in candidates:
+            self._validate_closing_commit(sha)
 
-    def test_closing_commit_content_matches_reprojection(self):
-        """内容判据：固定注入串下重跑投影 ⇒ 已提交内容必须**逐字节**相等。
+    def _validate_closing_commit(self, sha):
+        parent = f"{sha}^"
+        u_paths = delivery_paths_at(parent)
+        self.assertTrue(u_paths, f"{sha[:8]}：C^ 无已跟踪交付包路径（U 为空）")
+        produced, fresh, errors = projection_output_at(sha, FIXED_CLOCK)
+        self.assertEqual([], errors, f"{sha[:8]} 投影入口失败：{errors}")
+        self.assertTrue(produced, f"{sha[:8]} 重投影未产出 artifact ⇒ 不可能由投影产生")
+        missing = sorted(set(u_paths) - set(fresh))
+        self.assertEqual([], missing, f"{sha[:8]} 重投影输出未覆盖 U：{missing[:3]}")
+        parent_bytes = {p: blob_bytes(parent, p) for p in u_paths}
+        e_set = delivery_change_set(u_paths, parent_bytes, fresh)
+        self.assertEqual([], closing_commit_violations(commit_paths(sha), e_set),
+                         f"{sha[:8]} 关闭提交 diff-tree 路径集 != 机判变化集 E")
 
-        检查对象 = **关闭提交与 HEAD 两个**（ADR-011 AC8 第 1 条）⇒ 关闭提交之后
-        再改源图而不刷新时，HEAD 这一侧会先红（否则存在判别力缺口）。
-        """
-        sha = self.steps["reproj"]
-        if sha is None:
-            self.skipTest("stale 窗口开启中：尚无关闭提交（BL-6）")
-        for ref in (sha, "HEAD"):
-            produced, fresh = projection_output_at(ref, FIXED_CLOCK)
-            if not produced:
-                if ref == sha:
-                    self.fail("关闭提交存在，但其源图投影跑不出 artifact "
-                              "⇒ 关闭提交不可能由投影产生")
-                self.skipTest("HEAD 的投影跑不出 artifact（载体未落地）⇒ 对 HEAD 暂不可判定")
-            for rel in self.delivery:
-                committed = subprocess.run(["git", "show", f"{ref}:{rel}"],
-                                           cwd=ROOT, check=True, capture_output=True).stdout
-                self.assertEqual(committed, fresh.get(rel),
-                                 f"{ref}:{rel} 与固定注入串下的重跑输出不一致")
+    def test_head_matches_reprojection(self):
+        """HEAD 内容判据（对零变化分支同样适用）：`U` 内每份已提交文件逐字节等于 `fresh_HEAD`。"""
+        u_paths = delivery_paths_at("HEAD")
+        self.assertTrue(u_paths, "HEAD 无交付包路径 ⇒ U 为空")
+        produced, fresh, errors = projection_output_at("HEAD", FIXED_CLOCK)
+        head_bytes = {p: blob_bytes("HEAD", p) for p in u_paths}
+        self.assertEqual([], head_freshness_violations(u_paths, head_bytes, fresh, produced, errors))
 
 
 class DeliveryCheckerSelfTest(unittest.TestCase):
@@ -733,6 +805,48 @@ class DeliveryCheckerSelfTest(unittest.TestCase):
         """change 0 已落地而关闭提交缺失 ⇒ 判红（「步骤消失」）。"""
         self.assertTrue(missing_closing_commit_violations({"0": "sha0", "reproj": None}))
         self.assertEqual([], missing_closing_commit_violations({"0": None, "reproj": None}))
+
+    def test_change_set_is_machine_derived_from_parent_and_fresh(self):
+        """`E` = U 中 C^ 字节 != fresh_C 者（字节未变的 handoff 不入 E —— 新口径核心）。"""
+        u = ["a", "h"]
+        parent = {"a": b"old", "h": b"same"}
+        fresh = {"a": b"new", "h": b"same"}
+        self.assertEqual({"a"}, delivery_change_set(u, parent, fresh))
+
+    def test_true_zero_change_and_reverted_window_is_accepted(self):
+        """真实零变化（含窗口内变化后回退）：C^ 与 fresh 相等 ⇒ E=∅；HEAD 重投影一致 ⇒ 通过。"""
+        u = ["a", "h"]
+        parent = {"a": b"v1", "h": b"same"}
+        fresh = {"a": b"v1", "h": b"same"}   # 窗口内曾变 v2 又回退到 v1 ⇒ 净变化为空
+        e = delivery_change_set(u, parent, fresh)
+        self.assertEqual(set(), e)
+        self.assertEqual([], closing_commit_violations({}, e), "E=∅ 时不得产关闭提交")
+        self.assertTrue(closing_commit_violations({"a": "M"}, e),
+                        "E=∅ 时若仍产生关闭提交 ⇒ 必须判红")
+        self.assertEqual([], head_freshness_violations(u, fresh, fresh, True))
+
+    def test_false_zero_change_claim_is_rejected_by_head_reprojection(self):
+        """谎称零变化：E=∅ 但 HEAD 字节 != fresh_HEAD ⇒ 必须判红（不得跳过 HEAD 校验）。"""
+        u = ["a", "h"]
+        fresh = {"a": b"v1", "h": b"same"}
+        head_stale = {"a": b"v0", "h": b"same"}
+        self.assertTrue(head_freshness_violations(u, head_stale, fresh, True))
+
+    def test_head_reprojection_failure_or_missing_output_is_rejected(self):
+        """投影入口失败 / 未产出 / 输出缺失 ⇒ 均判红（零变化分支同样适用）。"""
+        u = ["a"]
+        self.assertTrue(head_freshness_violations(u, {"a": b"x"}, {"a": b"x"}, False))
+        self.assertTrue(head_freshness_violations(u, {"a": b"x"}, {}, True))
+        self.assertTrue(head_freshness_violations(u, {"a": b"x"}, {"a": b"x"}, True, errors=["x"]))
+
+    def test_over_refreshing_an_unchanged_file_is_rejected(self):
+        """多刷未变文件（不在 E 内）：关闭提交路径集多出 ⇒ 判红。"""
+        self.assertTrue(closing_commit_violations({"a": "M", "h": "M"}, {"a"}))
+
+    def test_missing_an_e_member_is_rejected(self):
+        """漏刷 E 内文件：关闭提交路径集缺 E 成员 ⇒ 判红。"""
+        viol = closing_commit_violations({"a": "M"}, {"a", "h"})
+        self.assertTrue(any("漏刷 E" in v for v in viol), viol)
 
 
 class CheckerSelfTest(unittest.TestCase):
