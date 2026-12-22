@@ -1,0 +1,10 @@
+## Tasks
+
+- [x] ### Task 1: 时钟规范串归一与严格校验（`design/project.py`）
+- [x] ### Task 2: 恢复/冲突口径（`resolve_clock(restored=...)` + `project()` 透传）
+- [x] ### Task 3: `h(obj)` 剔顶层 `created_at` + 黄金向量（design / check_artifacts / knowledge 三副本）
+- [x] ### Task 4: `check_artifacts.py` §5 检查（created_at / run_clock / 全量 inputs / 期望边集合 / 稳定 FAIL 标识）
+- [x] ### Task 5: kernel `ledger.py` + `runner.py` 的 `run_clock` 写入/恢复
+- [x] ### Task 6: knowledge 域同规则 + fail-closed（`knowledge/project.py`、`harness.py`、`run_live.py`、`README.md`）
+- [x] ### Task 7: 既有守卫兼容 + 全量回归
+- [x] ### Task 8: 独立交付包刷新提交（按 ADR-011 AC8 U/E 判据）
