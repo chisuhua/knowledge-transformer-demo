@@ -54,7 +54,7 @@
 1. `stage` 是否允许该 `role` 执行（如 S3 只收 Architect）
 2. `ops` 触及的节点类型 / 边类型是否在该角色写集内（**含条件化写集**：`role_write_allowlist.json` 的 `conditional_grants` —— `writer=kernel` ∧ 节点满足 **P7** ⇒ 内核可写该架构选型题的载体字段；同一字段在**值层题**上仍归原写集，偏离 **D25**）（Specifier：NEED/REQ/ASSUME/`CHOICE.question|options[].label|options[].difference|options[].impact[]|deadline_stage|default_if_silent`；Driver：DRIVER/TENSION/`CHOICE.options[].consequence`；Evaluator：assesses/recommendation）。**`options[].impact[]` 必须归 Specifier**：I7 只读该字段，无归属则 I7 恒不触发，或被迫由 Author 越权代写（违反源方案 §6.4）。
 3. **架构选型题的三步序列（偏离 D25 / D26；顺序不可颠倒；三个信封）**：该题由**内核**建骨架、再由 **Evaluator** 写语义内容、最后内核回填派生字段 ——
-   ① **内核 `add_node`**：`id` / `options[]`（= 该图 `OPTION` 全集；其中 `option_id`/`label`/`consequence` **① 即可派生**，而 **`difference` ① 不可派生**——它的基准是 `recommendation.option`，此刻**尚不存在** ⇒ ① 只能写**占位串 `"待派生"`**（⚠️ 哨兵值：出现即表示该题尚未派生完成））/ `deadline_stage` / `status=pending`，`default_if_silent` 此刻**不可写真值**（它等于 `recommendation.option`，而 `recommendation` 还不存在）⇒ 按本条下一段以**空串占位**写入；⚠️ **`difference` 不适用空串占位**（schema 对它要求 `minLength ≥ 2` ⇒ 空串非法）；
+   ① **内核 `add_node`**：`id` / `options[]`（= 该图 `OPTION` 全集；其中 `option_id`/`label`/`consequence` **① 即可派生**，而 **`difference` ① 不可派生**——它的基准是 `recommendation.option`，此刻**尚不存在** ⇒ ① 只能写**占位串 `"待派生"`**（⚠️ 哨兵值：出现即表示该题尚未派生完成））/ `deadline_stage` / `status=pending`，`default_if_silent` 此刻**不可写真值**（它等于 `recommendation.option`，而 `recommendation` 还不存在）⇒ 以**空串占位**写入（**① 的占位清单只此一项**——内核写集只覆盖它）；`question`/`decider`/`beneficiary` 属 C 类四字段 ⇒ **归 ② Evaluator 写**（内核无权写它们；**BL-18 闭合，2026-12-22**）；⚠️ **`difference` 不适用空串占位**（schema 对它要求 `minLength ≥ 2` ⇒ 空串非法）；
    ② **Evaluator `set_field`**：`recommendation`（含 `option`/`reason`/`flip_condition`）+ C 类四字段（`question`/`decider`/`beneficiary`/`proxy_note`）；
    ③ **内核 `set_field`**：`default_if_silent` := `recommendation.option`（**定义式**）**与全部 `options[].difference`**（按 ADR-010 §2 规则派生；基准 = `recommendation.option` ⇒ **只能在 ③ 派生**）。
       ⇒ **op 寻址约定**（本批写死，否则数组元素无法寻址）：③ 的 `options[].difference` 写入用 `field: "options[<option_id>].difference"`（`option_id` = 目标 `OPTION.id`），**一个信封内 N 个 op**（N = 该题候选数）；**鉴权按去下标的路径模板匹配** —— `options[<option_id>].difference` 的模板 `options[].difference` 命中 `role_write_allowlist.json` 的 `CHOICE.options[].difference`；⚠️ **不得**用「整数组替换」形态（那会触及未授权的 `options` 路径 ⇒ 整包拒绝）。
@@ -67,7 +67,7 @@
      | ① | **物化中**（`default_if_silent` 为空 ⇒ 载体未完整） | L1 只校验**本信封已写字段的类型与授权**；**S4 的 I12⑥⑦⑧ 记 `skipped`（不判）** |
      | ② | **物化中** | 同上；**I12⑤ 的 `recommendation` 合取项此刻开始判** |
      | ③ | **物化完成**（`default_if_silent` 非空） | L1 + `validate_stage("S4")` **全集**（含 ⑥⑦⑧） |
-     ⇒ ① 必须让节点满足 **schema 的 CHOICE `required`**：`question`/`default_if_silent`/`decider`/`beneficiary` 以**空串占位**写入（⇒ L1 过），占位期 ⑥⑦⑧ 不判（**不可判定 ≠ 通过**：③ 之后必须判）。
+     ⇒ ① 的 L1 **只校验本信封已写字段**（**不要求 schema `required` 全齐**）：`default_if_silent` 以**空串占位**写入（内核写集只覆盖它；`question`/`decider`/`beneficiary` 归 ② Evaluator 写，**BL-18 闭合**）；占位期 ⑥⑦⑧ 不判（**不可判定 ≠ 通过**：③ 之后必须判）。
      ⇒ **同型先例**：S1 的「`consequence` 未填 ⇒ 不满足最终 schema」由 `validate_stage("SPEC_DRAFT")` 的 draft 校验兜住（`design-e2e-stage-validation.md` §3.2）⇒ S4 的同型规则即本条。
 4. `chosen`/`status` 是否只有内核算写
 5. 是否触碰冻结快照或根字段
