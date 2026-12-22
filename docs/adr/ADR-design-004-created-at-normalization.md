@@ -4,13 +4,13 @@
 
 | 项 | 值 |
 |---|---|
-| Status | **`Accepted`**（2026-12-22 转 Accepted：关联 change `backlog: design-e2e-flow` 已登记（尚未立项）；起草审稿已闭合；**Verification AC1–AC7 尚未实施/未勾选（Accepted = 决策生效）**；转正批次 oracle → critic 双审见 `.rddf/reviews/ADR-design-004-005-007-acceptance-review.md`。原起草审稿：2026-12-21 起草；oracle 首轮 REJECT → 复审 APPROVE；critic 第 1 轮 REJECT → 第 2 轮 APPROVE，无 BLOCKER；审稿报告 `.rddf/reviews/ADR-design-004-created-at-normalization.md`。✅ 决策 7 对 `ADR-design-011` AC8 第 2/6 条的修订**已获用户批准**（2026-12-22），并已落盘至 `ADR-design-011`（见该文档「用户裁决」2026-12-22 条与 AC8 第 2/6 条）） |
+| Status | **`Accepted`**（2026-12-22 转 Accepted；**落地 change `design-created-at-normalization` 已实施并归档（2026-12-22）**；change Acceptance AC1–AC9 = 9/9 pass（`.rddf/reviews/design-created-at-normalization-verify.md`）；依「AC 映射」覆盖本文 Verification AC1–AC7（**本文复选框未勾**）；转正批次 oracle → critic 双审见 `.rddf/reviews/ADR-design-004-005-007-acceptance-review.md`。原起草审稿：2026-12-21 起草；oracle 首轮 REJECT → 复审 APPROVE；critic 第 1 轮 REJECT → 第 2 轮 APPROVE，无 BLOCKER；审稿报告 `.rddf/reviews/ADR-design-004-created-at-normalization.md`。✅ 决策 7 对 `ADR-design-011` AC8 第 2/6 条的修订**已获用户批准**（2026-12-22），并已落盘至 `ADR-design-011`（见该文档「用户裁决」2026-12-22 条与 AC8 第 2/6 条）） |
 | Date | 2026-12-21 |
 | Author | architect session（本仓库） |
 | Parent | `ADR-design-001`（AC6 / 风险条「`created_at` 污染下游 `inputs.hash`」）、`ADR-design-003`（§4 时钟强制、AC4） |
-| 关联 change | backlog: design-e2e-flow（improvement `.rddf/improvements/design-e2e-flow.md`；落地 change **尚未立项**，立项后回填；落地需重投影已提交 artifacts） |
-| AC 映射 | 本文 Verification AC1–AC7 → 落地 change 的 AC（**未立项，立项后回填**；当前无 change AC 可映射） |
-| 审稿报告 | 起草：`.rddf/reviews/ADR-design-004-created-at-normalization.md`；转正：`.rddf/reviews/ADR-design-004-005-007-acceptance-review.md`；后续闭合（原 critic BLOCKER 的 AC8 修订）：`.rddf/reviews/ADR-design-011-ac8-revision-review.md` |
+| 关联 change | `openspec/changes/archive/2026-12-22-design-created-at-normalization/`（**已立项、已实施、已归档**；实现提交 `fa3df6d` / `fec76b1`，关闭提交 `5dd20a0`（master 对应提交 `f5ede24`），归档提交 `222348a`，记录同步 `39b0f62`；improvement `.rddf/improvements/design-created-at-normalization.md`） |
+| AC 映射 | 本文 Verification **AC1→change AC1；AC2→change AC1+AC2；AC3–AC7→change 同号 AC3–AC7**（主映射 + AC2 交叉覆盖；change 额外 AC8 守卫与回归 / AC9 遗留清扫属实现级契约，不映射本文 Verification） |
+| 审稿报告 | 起草：`.rddf/reviews/ADR-design-004-created-at-normalization.md`；转正：`.rddf/reviews/ADR-design-004-005-007-acceptance-review.md`；后续闭合（原 critic BLOCKER 的 AC8 修订）：`.rddf/reviews/ADR-design-011-ac8-revision-review.md`；验收：`.rddf/reviews/design-created-at-normalization-verify.md` |
 | 机制真源 | `docs/architecture/design-e2e-projections.md` §3/§4 |
 
 ## 背景与问题
@@ -22,7 +22,7 @@
 - `common.schema.json` 只要求 `created_at` 为 `string` / `format: date-time`（**不**约束 UTC/秒精度/大写 Z）；`check_artifacts.py` 无规范形式/跨 artifact 同值校验；
 - `compiler/kernel/ledger.py` 的 `EVENT_NAMES` **不含 `run_clock`**（写它会 `ValueError`）；knowledge 域沿用本 ADR 的规范化/哈希域归属（`docs/architecture/knowledge-e2e-projections.md`），但其 `run_clock` 载体偏离仍登记为另案。
 
-### 实测前提
+### 实测前提（落地前）
 
 | 事实 | 证据 |
 |---|---|

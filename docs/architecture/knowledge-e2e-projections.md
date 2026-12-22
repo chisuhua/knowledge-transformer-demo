@@ -41,18 +41,20 @@ graph_hash → answers.json.inputs[].hash → grounding-report.json.inputs[].has
 
 knowledge 域**沿用** `ADR-design-004` 的裁决（2026-12-21）：规范形式 `YYYY-MM-DDTHH:MM:SSZ`；`resolve_clock()` 归一（注入值）/ `is_canonical_clock()` 严格校验（`run_clock` 写入/恢复/产物检查）；`created_at` 移出内容哈希域（`h` 剔顶层 `created_at`，字段仍在 artifact）；knowledge 域纳入同一规范化/哈希规则。其 `run_clock` 载体偏离（§3.1）保持另案，不影响本域时钟规范化口径。knowledge 域同规范时钟下可声称「同图重放逐字节一致」（旧 run 边界同 `ADR-design-004`）。
 
-### 3.1 偏离登记：`run_clock` 台账事件在本轮**不可用**（登记偏离）
+### 3.1 偏离登记：knowledge 域不写 `run_clock` 台账事件（登记偏离）
 
 | 项 | 结论 |
 |---|---|
 | 通用口径要求 | run 级时钟载体 = `events.jsonl` 的 `run_clock` 事件（`design-e2e-patch-protocol.md` §4） |
-| 既有内核事实 | `compiler/kernel/ledger.py` 的 `EVENT_NAMES` **不含** `run_clock`；`Ledger.append` 遇未知事件名**直接抛 `ValueError`**（`ledger.py:27-35`、`:57-58`）⇒ 写该事件会**崩**，不是「不被记录」 |
-| 本轮约束 | `ADR-knowledge-001` AC1 冻结 `compiler/kernel/**` ⇒ **不**为本域扩 `EVENT_NAMES` |
-| **本域实际口径** | 以 **`PROJECT_CLOCK` 环境变量注入**（与 `examples/design-e2e/harness.py` 现行做法同形），并在 **`run.json` 内记录时钟值**（`environment.clock`） |
-| **代价** | run 级时钟**没有独立的台账事件载体** ⇒ 「仅凭 `events.jsonl` 重放」不足以恢复时钟，须并读 `run.json` ⇒ 与 design 域的 `run_clock` 载体**不同**（design 域那条本轮也未补齐） |
+| 现状内核事实 | `compiler/kernel/ledger.py` 的 `EVENT_NAMES` 自 `design-created-at-normalization`（2026-12-22）起**已含** `run_clock`；design 域 runner 已写/恢复 `run_clock`（`compiler/kernel/runner.py`） |
+| 本轮约束 | `design-created-at-normalization` 按 AC7 保持本域 `run_clock` 载体偏离**另案**（未给 knowledge 域接线），未改 knowledge 时钟载体 |
+| **本域实际口径** | 以 **`PROJECT_CLOCK` 环境变量注入**（`examples/knowledge-e2e/harness.py` 经 `kg_project.resolve_clock()`，无 env ⇒ fail-closed），并在 **`run.json` 内记录时钟值**（`environment.clock`） |
+| **代价** | run 级时钟**没有独立的台账事件载体** ⇒ 「仅凭 `events.jsonl` 重放」不足以恢复时钟，须并读 `run.json` ⇒ 与 design 域的 `run_clock` 载体**不同**（design 域已补齐；knowledge 域仍未接线） |
 | 处置 | 登记为**显式偏离**（不是隐藏缺口）；**不得**声称 knowledge 域满足通用协议 §4 的 `run_clock` 条款 |
 
-⚠️ 该偏离的修法（扩 `EVENT_NAMES`）属**内核改动**，与 `ADR-knowledge-001` AC1 冲突 ⇒ **不在本切片内**；若日后要修，须另立 change 并同时补 design 域的同一缺口。
+⚠️ 该偏离的剩余修法 = **knowledge 域接线**（`examples/knowledge-e2e/harness.py` 写 `run_clock` 事件并从台账恢复/校验）；`EVENT_NAMES` 的内核支持已由 `design-created-at-normalization`（ADR-design-004 决策 7）补齐，**不再需要**扩 `EVENT_NAMES`；须另立 change 实施。
+
+⚠️ `ADR-knowledge-001` 中「`EVENT_NAMES` 不含 `run_clock`」的表述为其切片落地前的**历史前提**（该 ADR 冻结的是该切片的 kernel diff，不禁止后续独立 change）；其 ADR 文本同步登记为范围外后续项。
 
 ## 4. 三种重放，分别验收
 
