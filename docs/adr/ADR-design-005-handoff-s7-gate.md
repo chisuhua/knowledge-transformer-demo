@@ -4,13 +4,13 @@
 
 | 项 | 值 |
 |---|---|
-| Status | **`Proposed`**（2026-12-21 起草；oracle 首轮 REJECT → 复审 APPROVE；critic 第 1 轮 APPROVE，无 BLOCKER；审稿报告 `.rddf/reviews/ADR-design-005-handoff-s7-gate.md`） |
+| Status | **`Accepted`**（2026-12-22 转 Accepted：本 ADR 为「不并入 S7」的否定性决定、**无独立实施 change**（登记形态见「关联 change」）；起草审稿已闭合；**Verification AC1–AC5 尚未实施/未勾选（Accepted = 决策生效）**；转正批次 oracle → critic 双审见 `.rddf/reviews/ADR-design-004-005-007-acceptance-review.md`。原起草审稿：2026-12-21 起草；oracle 首轮 REJECT → 复审 APPROVE；critic 第 1 轮 APPROVE，无 BLOCKER；审稿报告 `.rddf/reviews/ADR-design-005-handoff-s7-gate.md`） |
 | Date | 2026-12-21 |
 | Author | architect session（本仓库） |
 | Parent | `ADR-design-001`（S7 终态审计 / `[check_e2e] → 发布`）、`ADR-design-011`（`handoff.json` 落 `compiler/runs/<run_id>/`） |
-| 关联 change | backlog: design-e2e-flow（尚未立项） |
-| AC 映射 | 本文 Verification AC1–AC5 → 配套 change 的 AC（立项后回填） |
-| 审稿报告 | `.rddf/reviews/ADR-design-005-handoff-s7-gate.md` |
+| 关联 change | **无独立实施 change**（决定 = 不并入 S7、维持现状）；文档/台账同步已随本 ADR 完成（`bae0771` / `ecb5a95`）；验证落点 = 归档 change `design-s7-release-gate`（S7 发布门 / `check_e2e`）、`design-e2e-vertical-slice`（`harness` 独立 `check_handoff`）与既有回归 `test_regression.py::Contract`（J1–J7 部分子句） |
+| AC 映射 | 本文 Verification AC1–AC5 无独立 change AC 映射（无实施 change）；验证落点见「关联 change」与转正审稿报告（**AC1–AC5 未全验/未勾选**，证据覆盖与缺口逐条见转正报告） |
+| 审稿报告 | 起草：`.rddf/reviews/ADR-design-005-handoff-s7-gate.md`；转正：`.rddf/reviews/ADR-design-004-005-007-acceptance-review.md` |
 | 机制真源 | `docs/architecture/design-e2e-stage-validation.md` §2；`docs/architecture/design-e2e-projections.md` §1/§6 |
 
 ## 背景与问题

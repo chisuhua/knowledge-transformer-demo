@@ -4,13 +4,14 @@
 
 | 项 | 值 |
 |---|---|
-| Status | **`Proposed`**（2026-12-21 起草；oracle 首轮 REJECT → 复审 REJECT（3 项，预算用尽）→ critic 第 1 轮 REJECT（2 BLOCKER）→ 第 2 轮 APPROVE，无 BLOCKER；审稿报告 `.rddf/reviews/ADR-design-007-doc-output-namespace.md`） |
+| Status | **`Accepted`**（2026-12-22 转 Accepted：关联 change `design-doc-projection` 已归档且 verifier 9/9 AC pass；转正批次 oracle → critic 双审见 `.rddf/reviews/ADR-design-004-005-007-acceptance-review.md`。原起草审稿：2026-12-21 起草；oracle 首轮 REJECT → 复审 REJECT（3 项，预算用尽）→ critic 第 1 轮 REJECT（2 BLOCKER）→ 第 2 轮 APPROVE，无 BLOCKER；审稿报告 `.rddf/reviews/ADR-design-007-doc-output-namespace.md`） |
 | Date | 2026-12-21 |
 | Author | architect session（本仓库） |
 | Parent | `ADR-design-001`（约束 8 / 偏离登记 **D4** / AC4）、`ADR-design-011`（目录与落点边界） |
-| 关联 change | backlog: design-doc-projection（尚未立项；立项后回填） |
-| AC 映射 | 本文 Verification AC1–AC8 → change `design-doc-projection` 的 AC（立项后回填） |
-| 审稿报告 | `.rddf/reviews/ADR-design-007-doc-output-namespace.md` |
+| 关联 change | `openspec/changes/archive/2026-12-22-design-doc-projection/`（**已立项、已归档**；实现提交 `9310093`，归档提交 `3763cc3`） |
+| AC 映射 | 本文 Verification AC1–AC8 ↔ change Acceptance AC1–AC9（**非一一对应**，实质核对：AC1→AC1+AC2+AC7；AC2→AC1+AC3+AC4；AC3→AC3（错误码/退出码断言另见 change AC7）；AC4→AC2+AC8；AC5→AC5+AC3；AC6→AC1+AC4+AC5；AC7→AC1+AC3；AC8→AC4+AC2+AC6；change AC6/AC7/AC8 **仅部分子句**参与上述映射，其余子句与 AC9 属实现级契约，不映射本文 Verification） |
+| 审稿报告 | 起草：`.rddf/reviews/ADR-design-007-doc-output-namespace.md`；转正：`.rddf/reviews/ADR-design-004-005-007-acceptance-review.md` |
+| 验收证据 | `.rddf/reviews/design-doc-projection-verify.md`（**change 级** AC1–AC9 = **9/9 pass**，非本文 Verification AC1–AC8 已全勾选）；归档包 `openspec/changes/archive/2026-12-22-design-doc-projection/` |
 | 机制真源 | `docs/architecture/design-e2e-projections.md` §1/§2 |
 
 ## 背景与问题
