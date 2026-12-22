@@ -6,8 +6,9 @@
 
 | 提案 | 优先级 | 来源 | 日期 |
 |---|---|---|---|
-| — | — | （当前无「已批准待实施」提案） | — |
+| [design-created-at-normalization](improvements/design-created-at-normalization.md) | P1 | ADR-design-004（`created_at` 规范化） | 2026-12-22 |
 
+> 2026-12-22 批准：`design-created-at-normalization` —— 依据用户 2026-12-22 指令「切 planner 为 ADR-004 落地 change 立项」并「批准，按草稿落盘」。设计草稿（7 段 + 固定输入 D1–D9）经用户确认并过 `pre_create_brainstorm_check.sh` HARD-GATE；metis 1 轮复审（`.rddf/improvements/design-created-at-normalization.md`「metis 结论」「复审处置」段：P0 5 项 + P1 3 项 + P2 2 项已折进草稿；预期 `E` 修正为约 50 份 artifacts）。依赖 `ADR-design-004`（`Accepted` 2026-12-22）与 `ADR-design-003`/`ADR-design-011`/`ADR-design-001`。
 > 2026-12-21 批准：`design-doc-projection` —— 依据用户 2026-12-21 指令「切 planner」并「批准」设计确认与立项。设计草稿（7 段 + 固定输入 D1–D7）经用户确认并过 `pre_create_brainstorm_check.sh` HARD-GATE；metis 1 轮复审（`.rddf/improvements/design-doc-projection.md`「metis 结论」「复审处置」段：P0 7 项 + P1/P2 已折进草稿）。依赖 `ADR-design-007`（2026-12-21 裁决，`Proposed`）与 `ADR-design-001`/`011`。
 > 2026-12-21 批准：`design-s7-release-gate` —— 依据用户 2026-12-21 指令「启动实施 backlog design-s7-release-gate」「确认」「切 architect 角色对该冲突作裁决」「切回 planner」「确认」。设计草稿（7 段 + 固定输入 D1–D5）经用户确认并过 `pre_create_brainstorm_check.sh` HARD-GATE；metis 1 轮复审（`.rddf/improvements/design-s7-release-gate.md`「metis 结论」「复审处置」段）；D2（信封 `g2_rev`）由 architect 裁决 D31 闭合（`5d064c9`，oracle 首轮 REJECT → 复审 APPROVE；critic arch 档 APPROVE_WITH_CONDITIONS、无 BLOCKER；审稿报告 `.rddf/reviews/D31-envelope-g2-rev.md`），D1/D3/D4/D5 定案；`docs/adr/**` 与 `docs/architecture/*.md` 零 diff 限定为 builder 实施窗口内。
 > 2026-12-19 批准：`compiler-gate-domain-param` + `knowledge-qa-e2e` —— 用户在 architect 批次收口后明示「拆两个 change（metis 建议，推荐）」，并授权按 metis 的 4 组 P0 精化验收项；两份草稿均过 `pre_create_brainstorm_check.sh` HARD-GATE 校验，metis 独立复审结论已落盘在各自 improvement 的「metis 结论」段。

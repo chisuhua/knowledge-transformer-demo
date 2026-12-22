@@ -5,3 +5,4 @@
 
 | 提案 | 优先级 | 来源 | 日期 |
 |---|---|---|---|
+| [design-created-at-normalization](improvements/design-created-at-normalization.md) | P1 | ADR-design-004（`created_at` 规范化；关联 backlog: design-e2e-flow） | 2026-12-22 |
