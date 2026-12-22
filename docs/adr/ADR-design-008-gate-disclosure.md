@@ -4,12 +4,12 @@
 
 | 项 | 值 |
 |---|---|
-| Status | Draft（第 3 版；v1 独立快照文件、v2 的绑定键与保真基准均经复审否决；**2026-12-15 记法澄清**：§4 表与 AC5 的「取被选选项」改为按 **`option_id == chosen`**（**非数组下标**，取法见真源 P1）⇒ 语义不变） |
-| Date | 2026-12-13（**2026-12-15 记法澄清**） |
+| Status | Draft（第 4 版；v1 独立快照文件、v2 的绑定键与保真基准均经复审否决；**2026-12-15 记法澄清**：§4 表与 AC5 的「取被选选项」改为按 **`option_id == chosen`**（**非数组下标**，取法见真源 P1）⇒ 语义不变；**2026-12-22 第 4 版**：AC7 前件放宽（BL-11）、I14 缺失语义（BL-13/BL-17）、值层题字段判据扩至全部 CHOICE（BL-14）） |
+| Date | 2026-12-13（**2026-12-15 记法澄清**；**2026-12-22 修订 BL-11/13/14/17**） |
 | Author | architect session（本仓库） |
 | Parent | `ADR-design-001`（D1 本文裁决、D9 归 009）、`ADR-design-009`（条件 4/6）、`ADR-design-010`（I13 同源） |
 | 关联 change | 无独立 change；被 `design-gate-machine`（C）消费 |
-| AC 映射 | 本文 Verification 章 AC1–AC11（其中 3 条标注「待夹具」） |
+| AC 映射 | 本文 Verification 章 AC1–AC13（其中 3 条标注「待夹具」） |
 | 审稿报告 | `.rddf/reviews/ADR-design-008-gate-disclosure.md` |
 | 谓词真源 | `docs/architecture/design-e2e-predicates.md` — 本文涉及的判定式（`E_disclose` / `E_unselect` / `verdict`）**一律只引用编号 P1–P10，不重述定义式** |
 
@@ -76,6 +76,8 @@
 
 ```
 I14 通过 ⇔ 对每个 status ≠ pending 的 CHOICE c：
+   ① c.info_snapshot_hash 存在且指向一条 gate_decision 事件   # 缺失 / 空 / 悬空 ⇒ FAIL（不得静默 skipped）
+   ② c.chosen 在 c.options[].option_id 中恰好命中一个 option   # 悬空 / 多义 ⇒ FAIL（不得静默跳过）
    设 ev = c.info_snapshot_hash 指向的 gate_decision 事件
    设 G = ev.snapshot_hash 绑定的快照图（求值图锚点见真源 P2）
    则 set(ev.disclosed 的 {choice, option_id, req, effect})
@@ -85,6 +87,11 @@ I14 通过 ⇔ 对每个 status ≠ pending 的 CHOICE c：
 ```
 
 （`E_disclose` = **P1**；`E_unselect` = **P2**。两者定义与**求值图 `G` 的指派**均见 `docs/architecture/design-e2e-predicates.md`，本文不保留副本。）
+
+> ⚠️ **缺失语义统一口径（2026-12-22，BL-13 / BL-17 闭合）**：**优先级** —— 全局输入不可用（**台账文件不存在 / 不可读**）⇒ I14 整体记 `skipped`（发布链按 blocker 处理，**不可判定 ≠ 通过**）；**一旦进入逐题求值**，①② 与「事件快照图不可重建」是**无条件 FAIL**——既不是 `skipped`，也不是「期望集为空 ⇒ 双向相等恒真」。
+> - **① 覆盖全部非 pending CHOICE（不因「值层题」豁免）**：`I12⑨` 只管架构题侧的同名前置，不做值层题的豁免。
+> - **② 是真源 P1「`chosen` 命中唯一性（悬空）」行的消费点**：`chosen` 悬空时 `E_disclose(c)` 会**静默为空**，若不设本条，双向比较会把它判成「期望空 == 实际空 = 通过」（静默假绿）。
+> - **快照图不可重建（事件粒度）**：`info_snapshot_hash` 指向**存在**的 `gate_decision` 事件、但该事件快照图无法由 `events.jsonl` + `raw/` 重建 ⇒ **按事件粒度**归到绑定该事件的 CHOICE ⇒ **FAIL**（与 ① 同语义）；**不**因单个事件重建失败而令 I14 整体退化 `skipped`（整体 `skipped` 只适用于台账文件不存在 / 不可读）。**时序限定**：本条适用于**重建义务生效后**；生效前按 §6 整体 `skipped`。
 
 > ⚠️ **「候选域」不再有独立含义**：v2 写的「`ev 声明的候选域`」二义（是 `options[]`？还是事件字段？），而 `options[]` 在偏离 **D24** 之后**恒等于** `OPTION` 全集 ⇒ 该措辞会把披露期望集裁成与题内候选绑定、从而与被阻断候选必须进清单的义务互斥。现统一取「**快照图 `G` 内的 `OPTION` 节点集合**」，不新增事件字段（保住 AC9 的零新增面）。
 > ⚠️ **求值图必须是 `ev` 自己的快照图**，不得用当前图：`rejected_in` 在 S5 生成后，当前图上的 `E_unselect` 即为空 ⇒ I14 会把已披露的不可选项判成「多则虚构」（不可发布的假红），或反向把义务判成真空（假绿）。指派见真源 P2（偏离 **D24**）。
@@ -101,6 +108,18 @@ I14 通过 ⇔ 对每个 status ≠ pending 的 CHOICE c：
 v2 把保真基准写成「等于 010 §2 派生值」，而 010 的派生只作用于架构选型题、其 `impact[]` 恒空 ⇒ 该基准在 `E_disclose` 上**是空集判据、恒真**，且示例行恰好举了一个永不出现的架构形态。v3 拆成两条，示例改用价值层形态。
 
 `goal`、`top3_guess_risks` 显式标 **`advisory`**：无图侧来源，I14 不覆盖。本文只主张「冲突条目与其文本保真可判」，不主张「用户看到的一切可判」。
+
+### 4.1 值层题题面字段的判据（BL-14 闭合）
+
+架构选型题 C 类字段（`question` / `recommendation.reason` / `recommendation.flip_condition` / `decider` / `beneficiary` / `proxy_note`）的形态与准入判据由 `ADR-design-010` §2.1（I12⑦⑧ / AC11）规定，原先**作用域限满足 P7 的 CHOICE**。值层题（五份夹具实测 **12 道**）的同名字段无内容判据。本文裁决：**把该组判据的「形态 + 主体准入」部分扩到全部 CHOICE（值层题与架构选型题同口径）**：
+
+- `question` / `recommendation.reason` / `recommendation.flip_condition`：`strip() != ""`；不含未解析占位符（`\{[^}]*\}` 无残留）；文中出现的 `O-\d{3}` / `SH-\d{3}` / `V-\d{3}` / `N-\d{3}` 字面量必须存在；
+- `decider` / `beneficiary` ∈ `SH.id`；`decider` 的 SH `can_express == true`；
+- `decider != beneficiary` ⇒ `proxy_note.strip() != ""`（已由 I9 对全部 CHOICE 判定，保持）；
+- **不推广** `proxy_note` 的 **id 引用子句**（必须引用受益人的 `V-*`/`N-*` id）：既有 6 条非空值层题 `proxy_note`（`case2:292/338/384`、`case3:300/346`、`case4:396`）不含任何 id ⇒ 全局化会判红既有节点 ⇒ 该子句**维持 P7 作用域**（既有节点迁移归另一 change；`AC-C0-8` 的禁令只约束 `design-adr010-carrier` 那个已归档 change 的提交窗口，不是永久禁止）；
+- **语义正确性**仍标 `advisory`（沿用 `ADR-design-010` §2.1 对 C 类的口径 —— 判据只到形态 + 引用 + 准入，不保语义正确；不得读成「不受任何判据约束」）；
+- **实测**：既有 12 道值层题的上述形态 + 准入判据 **12/12 通过**（非空/无占位符/引用存在；`decider`/`beneficiary` ∈ `SH.id` 且 `can_express == true`；`decider != beneficiary` 的 6 道均有非空 `proxy_note`）⇒ 不破坏夹具；
+- **同步**：`ADR-design-010` §2.1 / I12⑦⑧ / AC11 的「作用域限满足 P7」措辞已按本裁决同步（2026-12-22）。
 
 ### 5. 失效锚
 
@@ -156,11 +175,13 @@ D9（条件 6 是新增要求）归属仍为 **ADR-009**，本文不接管。
 - [ ] **AC4** EXT 支撑冲突必须披露、`verdict=blocked_disclose`、且被确认引用时 I13 FAIL。⚠ **待夹具**：`case3` R-004 / `case4` R-005 确为 EXT 支撑的 hard REQ，但无已选选项削弱它们。
 - [ ] **AC5** 价值层题：`disclosed[]` 文本逐字等于图内 **`option_id == chosen` 的那个 option** 的同名字段（取法见真源 **P1**「取选项的方式」行；⚠️ **不是**数组下标 —— `chosen` 是选项 id 字符串；改一个字 ⇒ FAIL）；架构选型题的派生校验归 010 AC5，不由 I14 判。
 - [ ] **AC6** `case` 的 C-002（GATE1 已决、削弱 hard R-002）由 G1 事件满足 I14；G2 事件不含它 ⇒ 不判漏披露。**图侧已可验**；台账侧 ⚠ **待夹具**（全库无 `events.jsonl`）。
-- [ ] **AC7** 失效锚：S5 仅新增 ADR/DESIGN 节点 ⇒ `expected_hash` 不变、G2 快照仍有效；改一条 `impact.effect` ⇒ `rev` 递增且**仅受影响 CHOICE** 需重确认。
+- [ ] **AC7** 失效锚（**可证伪的两次求值**）：设 `G0` / `G1` 为纯 S5 的前后图、`Gs` 为原 G2 事件快照图 ⇒ 断言 `h(E_disclose 在 G0 时点图上的取值 ∪ E_unselect(Gs)) == h(E_disclose 在 G1 时点图上的取值 ∪ E_unselect(Gs))`（`E_disclose` 的求值时点见真源 **P1「求值时点」行**——按该时点当前图；P10 的求值图行只覆盖 reopen 签发新事件时；`E_unselect` 恒按事件快照图 `Gs`）。**反例**：把 `E_unselect` 误用 `G1`（当前图）必须红 ⇒ 证明快照锚定生效；改一条 `impact.effect`（被选选项的 `undermine` 集合、或 P10 所管字段发生变化）⇒ `rev` 递增且**仅 `Invalidated(c)`（P10）**需重确认；改**未选选项**或 `support ↔ neutral` 不得触发 `rev`。⚠️ 「只是新增节点」的旧前件在真实 S5 恒不适用（S5 必同时新增边）⇒ 空判据（BL-11）。
 - [ ] **AC8** reopen 走 `remove_edge + rejected_in` 路径时，被取代候选退出 `E_unselect`，不因历史累积 FAIL；`superseded` 仅作 advisory。
 - [ ] **AC9** 零新增面：不新增 schema 文件、顶层落点类别或 CLI 参数（`--stage` 取值扩展不算新增参数）；`graph.schema.json` 与五份 `graph.json` 除 010 change 0 外字节不变。
 - [ ] **AC10** 渲染器词汇中立（源码无 `CHOICE`/`REQ`/`OPTION` 字面量）；手改 Markdown 不影响判定。
 - [ ] **AC11** `verdict` 三级 first-match 唯一确定：构造「软 ∧ EXT 支撑」的组合 ⇒ 必须得 `blocked_disclose`，且 AC3 的断言不适用于该行（v2 在此组合下 AC3/AC4 互斥）。
+- [ ] **AC12** 缺失语义（§3 ①②，BL-13/BL-17）：**优先级** = 全局输入不可用（无台账 / 无法重建事件快照图）⇒ I14 记 `skipped`（发布链按 blocker 处理）；**一旦进入逐题求值**，①② 失败 ⇒ **FAIL**（禁止降级为 skipped）。非 pending CHOICE 缺 `info_snapshot_hash`（缺失 / 空串 / 悬空指向不存在事件）、指向**存在**的事件但**快照图不可重建**、或 `chosen` 在 `options[].option_id` 中**零命中 / 双命中** ⇒ **I14 FAIL**（快照图不可重建按事件粒度 ⇒ 不退化整体 skipped；**重建义务生效前**按 §6 整体 skipped）；值层题与架构选型题**同口径**。**合成反例矩阵**（值层题与架构题各覆盖）：缺字段 / 空串 / 悬空 hash / 事件存在但快照图不可重建 / `chosen` 零命中 / `chosen` 双命中 / `pending` 对照例（`pending` 不判）⇒ 各行必须红/绿对应（不得只靠五份夹具全绿自证）。
+- [ ] **AC13** 值层题题面字段判据（§4.1，BL-14 闭合）：**值层题**（非满足 P7 的 CHOICE）同样判——`question` / `recommendation.reason` / `recommendation.flip_condition` 非空、无未解析占位符（`\{[^}]*\}`）、文中出现的 `O-\d{3}`/`SH-\d{3}`/`V-\d{3}`/`N-\d{3}` 字面量必须存在；`decider` / `beneficiary` ∈ `SH.id` 且 `decider` 的 SH `can_express == true`。**例外**：`proxy_note` 的 **id 引用子句**维持 P7 作用域（既有 6 条非空值层题 `proxy_note` 不含 id）。**反例自检**：值层题 `question` 空串 / 未解析占位符 / 引用不存在 id / `decider` 不在 `SH.id` / `can_express=false` 的 decider ⇒ 各必须红。语义正确性标 `advisory`（同 `ADR-design-010` §2.1 对架构题 C 类的先例）。
 
 ## 9. 同批原子同步清单
 
@@ -176,6 +197,6 @@ D9（条件 6 是新增要求）归属仍为 **ADR-009**，本文不接管。
 ## 已知限制
 
 - **AC3/AC4/AC6 的台账侧均「待夹具」**：全库不存在 `events.jsonl`，且不存在对软 REQ / EXT 支撑 REQ 的已选削弱。这三条在夹具补齐前**不得计入已通过**（v1/v2 都曾把它们当可验项列出，属超额宣称）。
-- `advisory` 字段（`goal`、`top3_guess_risks`、`superseded`）不可校验，I14 明确不覆盖。
+- `advisory` 字段（`goal`、`top3_guess_risks`、`superseded`）无图侧载体、不可校验，I14 明确不覆盖；§4.1 值层题题面字段的**语义正确性**同样未机判（其形态 + 引用 + 准入判据见 §4.1 / AC13，**不得**读成不受任何判据约束）。
 - 本文只裁决披露载体、绑定、`verdict` 与 G1 是否展示推荐；G2 展示面的其余视觉形态、Markdown 模板样式不在范围。
 - EXT 支撑链的权威算法沿用 `validate.py:360-361`（`obligates` → `derives` 反查），本文不重定义。
