@@ -5,7 +5,7 @@
 | 项 | 值 |
 |---|---|
 | Status | **Proposed**（第 3 版：v1 的「归属层 = `DESIGN` 层」经 oracle 第 1 轮 `REJECT` 推翻重写；v2 经 critic 第 1 轮 `REJECT`（3 BLOCKER）修正；critic 复审 `APPROVE_WITH_CONDITIONS` / `mergeable: yes` / 零 BLOCKER，B1–B3 全闭合）。⚠️ **未转 `Accepted`**：`ADR-001` 规定真实模型垂直切片是转 `Accepted` 的硬前置 |
-| Date | 2026-12-13 |
+| Date | 2026-12-13（**2026-12-22 BL-7 文本同步**：§5 第 5 步 / §后果风险 / §已知限制 与 `ADR-design-011` AC8 第 2 / 6 条对齐） |
 | Author | architect session（本仓库） |
 | Parent | `ADR-design-001`（**D11** 的归属对象；本文新增登记 **D23**）、`ADR-design-009`（决策二条件 1）、`ADR-design-010`（`difference` 派生规则、定义 D） |
 | 关联 change | `design-adr012-data-ownership`（`openspec/changes/design-adr012-data-ownership/proposal.md`） |
@@ -93,7 +93,7 @@ v1 曾要求「Architect 必须让两维体现数据归属差异」⇒ oracle R4
 | 2 | 新 change `design-adr012-data-ownership`：改 schema（`OPTION` 增 `data_ownership`）+ **全部 8 份图**（5 份主夹具 + 3 份反例图）的 **24 个 OPTION 节点**补该字段 + **首次建立** `compiler/fixtures/SHA256SUMS` + **下游级联同批刷新**（见下方「⚠️ 下游级联」） | ① schema 与夹具**必须同批**，否则中间态 schema 与夹具不一致 ⇒ 34 项回归红；② **反例图也必须补**（`graph-broken.json` / `graph-pregate.json` / `graph-nodegate.json`）——否则它们会**先在 schema 层被拦**，旧的门禁演示断言**假绿**；③ `compiler/` 此前不存在 ⇒ 清单是**首次建立**而非「重算」（无基线可比），建立后即为后续 change 的字节守卫基线 |
 | 3 | change `design-projection-hardening`（投影器 fail-closed + 时钟 + `validate` 拆分） | **ADR-003 AC7** 要求该 change 验收时 `Positive.test_all_cases_pipeline` 的 DecisionMatrix 步骤**唯一失败原因是 `MISSING_ARCH_RECOMMENDATION`** ⇒ **它执行时夹具里必须还没有载体** ⇒ **必须早于 change 0** |
 | 4 | change `design-adr010-carrier`：五份主夹具新增**恰好一道**架构选型 CHOICE（`options[]` = `OPTION` 全集，**不过滤**，见 010 偏离 **D24**）+ 给既有 `assesses` 边补 `note` + **同批重算下游 plan 夹具的 `design_hash`** | 010 **AC1(b)**（第 5 版已改写）要求 change 0 的提交路径集**恰等于** {五份 `graph.json`、2 份 plan 夹具、`compiler/fixtures/SHA256SUMS`}，且**既有节点字段差异集为空** ⇒ 第 2 步的 `data_ownership` 补齐若排在后面，就会落进本条的差异集 ⇒ **必须排在第 2 步之后** |
-| 5 | **artifact 重投影迁移提交**（五案例 × 11 份 = **55 份** `artifacts/*.json`；**独立一次提交**，与逻辑改动分提交） | ⚠️ **只能在 change 0 之后**：`ADR-003` **AC3** 规定「推荐源缺失 ⇒ 整次中止、**零 artifact 写出**」，而 change A 执行时夹具里**还没有载体**（AC7 的前提）⇒ **change A 处不存在可重投影的产物**（重投影写出 0 份 ⇒ 提交是空的）⇒ 重投影必须等载体落地（change 0）后执行。⇒ 载体落地后投影恢复成功 ⇒ 此处才可重投影 |
+| 5 | **交付包重投影迁移提交**（候选全集 `U` = `workflow-transformer/design/*/artifacts/*.json` ∪ `workflow-transformer/design/*/handoff.json` 的已跟踪路径集，当前 **60 份** = 55 artifacts + 5 handoff；关闭提交的路径集 = **机判变化子集 `E`**（`E = U` 中 `C^` 字节 ≠ `fresh_C[p]` 者），**不写死 55 / 60**；**独立一次提交**，与逻辑改动分提交） | ⚠️ **只能在 change 0 之后**：`ADR-003` **AC3** 规定「推荐源缺失 ⇒ 整次中止、**零 artifact 写出**」，而 change A 执行时夹具里**还没有载体**（AC7 的前提）⇒ **change A 处不存在可重投影的产物**（重投影写出 0 份 ⇒ 提交是空的）⇒ 重投影必须等载体落地（change 0）后执行。⇒ 载体落地后投影恢复成功 ⇒ 此处才可重投影。⚠️ **口径以 `ADR-design-011` AC8 第 2 / 6 条为准**（2026-12-22 修订；**BL-7 闭合**）：`handoff.json` 归该独立关闭提交、按**字节实际变化**判定（变化时并入，不变时不得为凑 `M` 伪改、可不入提交）；例：ADR-004 落地预期 `E` = 55 份 artifacts、5 份 handoff 字节不变不进入提交 |
 
 ⚠️ **下游级联分两类（2026-12-13 builder 实施期事实更正，X5 → X6 两版；待 architect 确认）**：
 
@@ -169,7 +169,7 @@ A″ 在「用户知情」目标上**优于** B/E/F：差异以**带标签**的�
 - **Architect 填写的真实性不可机判**：`data_ownership` 是自由文本数组，判据只做集合相等 ⇒ 「把归属写错」不可检出。这与 `decomposition` / `mechanisms` 的既有性质**完全相同**，**不新增**该类风险。
 - **占位值**：`minItems` + `minLength` 挡不住 `["无"]` / `["   "]`（schema 做不到 `strip` 与黑名单）⇒ 维度可能「形式上活着、内容上是占位」⇒ 由**夹具 lint**（builder 侧）承担，登记为 §已知限制。
 - **伪差异**（同既有风险，非本文引入）：两个候选只在 `data_ownership` 上措辞不同 ⇒ 集合不等 ⇒ 条件 1 被**放松**。与两维的既有措辞差异同质。
-- **派生文件失配**：`data_ownership` 改变 `h(g)`（`project.py:66`）⇒ 已提交的 `artifacts/**` 与 `handoff.json` 的 `graph_hash` / `design_hash` 失配。`handoff.json` 的重导出**当前无 owner**（ADR-011 AC8 的「11 份 artifact」不含它）⇒ 登记为 backlog。
+- **派生文件失配**：`data_ownership` 改变 `h(g)`（`project.py:66`）⇒ 已提交的 `artifacts/**` 与 `handoff.json` 的 `graph_hash` / `design_hash` 失配。**`handoff.json` 的重导出归 `ADR-design-011` AC8 第 2 条的独立关闭提交**（2026-12-22 修订 + 第 6 条优先级声明；按**字节实际变化**判定：变化时并入同一次关闭提交，字节不变时不得为凑 `M` 伪改、可不入提交；**不得**并入 change 0 / change A）—— 不是「无 owner」。
 - **反例图被 schema 抢先拦（**本 change 已发生，且原因是既存缺陷**）**：三份反例图补齐 `data_ownership` **并未**恢复其判别力 —— 它们**自创建起**（`b274e5a`）就缺 `attributed_to` 等当前 schema 必需字段 ⇒ `validate.py:142` 在 schema 失败时**提前返回、不变量根本不执行** ⇒ `run_regression.sh` 第三节只看退出码 ⇒ **门禁演示断言自始假绿**（**X7**）。⇒ 本 change 的 **D7 判红**（红因是既存缺陷，非本 change 引入）；修复须由**独立 change** 承担（三份反例图基于当前主夹具**重建**并各自注入**指定单点缺陷**，断言**具体缺陷码**而非退出码）⇒ 登记为 **backlog BL-5**（owner = planner / architect：先确定三份反例图各自的指定缺陷码——该清单**从未被写下**，正是假绿的根因）。
 - **`minItems: 1` 的刚性**：确实无数据归属的方案也必须写一条声明 ⇒ 可能催生占位式声明 ⇒ 缓解：规范要求写「指名持有者的话」而非裸「无」（§2 值质量行）。
 - **排序脆弱**：§5 的顺序一旦被打乱 ⇒ 上面三类红各不相同 ⇒ 必须由 roadmap 的「开工门禁」段**显式登记**，并在 builder 批次以**可执行断言**（提交序列检查）兜底。
@@ -194,7 +194,7 @@ A″ 在「用户知情」目标上**优于** B/E/F：差异以**带标签**的�
 - **本文不评价** `data_ownership` / `DESIGN.data_flow` 的取值词表是否足够（是否收紧属另一决策）；本决策的效力**不依赖**它们被收紧。
 - **值质量的三条约束（空白 / 占位 / 格式）不可在 schema 层完全表达** ⇒ 由**夹具 lint**（builder 侧测试）承担；本文只规定该 lint 的**判据方向**（§2 值质量行），不规定其实现位置。
 - **`apply_patch` 的字段级 allowlist** 须在 change `design-e2e-runtime` 把 `data_ownership` 列入 Architect 可写字段，否则 Architect 写它会被鉴权拒 ⇒ **下游义务**，本文只登记不实现。
-- **`handoff.json` 的重导出当前无 owner**（ADR-011 AC8 的「11 份 artifact」不含它；`handoff.json` 内的 `graph_hash`/`design_hash` 会因 `h(g)` 变化而失配）⇒ 登记为 **backlog**（`.rddf/roadmap.md`），owner = change `design-adr010-carrier` 或 `design-projection-hardening`。
+- ~~**`handoff.json` 的重导出当前无 owner**（ADR-011 AC8 的「11 份 artifact」不含它；`handoff.json` 内的 `graph_hash`/`design_hash` 会因 `h(g)` 变化而失配）⇒ 登记为 backlog（`.rddf/roadmap.md`），owner = change `design-adr010-carrier` 或 `design-projection-hardening`~~ **✅ BL-7 闭合（2026-12-22）**：`ADR-design-011` AC8 第 2 / 6 条已裁决 —— `handoff.json` 归**独立关闭提交**、按**字节实际变化**判定并入（变化时并入，不变时不得伪改、可不入提交）；**不得**并入 change 0 / change A。
 - `data_ownership` 的**真实性**不可机判（与既有两维同质，非本文新增）。
 - 「纯数据归属分歧」在**存量五份主夹具**上不存在（其数据归属分歧均伴随组件命名差异，F7）⇒ AC5 需在**临时构造的图**上验证，**不**要求改夹具（改夹具是 §5 第 2 步的职责，且那里改的是**字段存在性**，不是差异场景）。⚠️ **例外**：本 change 的夹具 lint 必须要求**每份主夹具的三个 OPTION 中至少两个 `data_ownership` 集合不同**（否则 15 处全写同一数组也能全绿 ⇒ 维度「形式上活着、实际上是死的」）。
 - **本文不处理**「G2 条件 1 因第三维而通过、但两维实际同构」的补救路径（那属 ADR-009 决策三「决策冲突」的状态机问题）。
