@@ -6,7 +6,7 @@
 
 | 提案 | 优先级 | 来源 | 日期 |
 |---|---|---|---|
-| [design-created-at-normalization](improvements/design-created-at-normalization.md) | P1 | ADR-design-004（`created_at` 规范化） | 2026-12-22 |
+| — | — | （当前无「已批准待实施」提案） | — |
 
 > 2026-12-22 批准：`design-created-at-normalization` —— 依据用户 2026-12-22 指令「切 planner 为 ADR-004 落地 change 立项」并「批准，按草稿落盘」。设计草稿（7 段 + 固定输入 D1–D9）经用户确认并过 `pre_create_brainstorm_check.sh` HARD-GATE；metis 1 轮复审（`.rddf/improvements/design-created-at-normalization.md`「metis 结论」「复审处置」段：P0 5 项 + P1 3 项 + P2 2 项已折进草稿；预期 `E` 修正为约 50 份 artifacts）。依赖 `ADR-design-004`（`Accepted` 2026-12-22）与 `ADR-design-003`/`ADR-design-011`/`ADR-design-001`。
 > 2026-12-21 批准：`design-doc-projection` —— 依据用户 2026-12-21 指令「切 planner」并「批准」设计确认与立项。设计草稿（7 段 + 固定输入 D1–D7）经用户确认并过 `pre_create_brainstorm_check.sh` HARD-GATE；metis 1 轮复审（`.rddf/improvements/design-doc-projection.md`「metis 结论」「复审处置」段：P0 7 项 + P1/P2 已折进草稿）。依赖 `ADR-design-007`（2026-12-21 裁决，`Proposed`）与 `ADR-design-001`/`011`。
@@ -22,6 +22,7 @@
 
 | 提案 | 优先级 | 完成时间 |
 |---|---|---|
+| [design-created-at-normalization](improvements/design-created-at-normalization.md) | P1 | 2026-12-22 |
 | [design-doc-projection](improvements/design-doc-projection.md) | P1 | 2026-12-22 |
 | [design-s7-release-gate](improvements/design-s7-release-gate.md) | P1 | 2026-12-21 |
 | [design-gate-machine](improvements/design-gate-machine.md) | P1 | 2026-12-21 |

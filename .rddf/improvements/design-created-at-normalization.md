@@ -4,7 +4,7 @@ priority: P1
 phase: phase-1
 category: core-impl
 type: feature
-状态: pending
+状态: "✅ **已完成并归档**（2026-12-22 归档） · 原记录：pending"
 优先级: P1
 主题: design-e2e
 依赖: ADR-design-001, ADR-design-003, ADR-design-004, ADR-design-011
