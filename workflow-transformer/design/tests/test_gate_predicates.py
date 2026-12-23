@@ -816,3 +816,234 @@ class AC11VerdictConsumptionTest(unittest.TestCase):
         g, ev, _want = _verdict_fixture(verdict_value="soft_disclose")
         r = gp.evaluate_i14(g, ev)
         self.assertTrue(any(i.code == "I14_VERDICT_MISMATCH" for i in r.items))
+
+
+def _matrix_fixture(kind="value"):
+    """AC12 矩阵夹具：值层题 / 架构选型题各一套（快照可重建，正例可绿）。"""
+    if kind == "arch":
+        nodes = [
+            _node("C-001", "CHOICE", status="user_chosen", chosen="O-001",
+                  info_snapshot_hash="sha256:s1",
+                  options=[{"option_id": "O-001"}, {"option_id": "O-002"}]),
+            _node("O-001", "OPTION", decomposition=["a"], mechanisms=["m"],
+                  data_ownership=["d"]),
+            _node("O-002", "OPTION", decomposition=["b"], mechanisms=["m"],
+                  data_ownership=["d"]),
+        ]
+        disclosed = []
+    else:
+        nodes = [
+            _node("C-001", "CHOICE", status="user_chosen", chosen="a",
+                  info_snapshot_hash="sha256:s1",
+                  options=[{"option_id": "a",
+                            "impact": [{"req_id": "R-001", "effect": "undermine"}],
+                            "label": "L", "difference": "D", "consequence": "C"},
+                           {"option_id": "b"}]),
+            _node("R-001", "REQ", strength="hard"),
+        ]
+        disclosed = [{"choice": "C-001", "chosen_option_id": "a", "req": "R-001",
+                      "effect": "undermine", "req_strength": "hard",
+                      "ext_supported": False, "verdict": "hard_disclose",
+                      "label": "L", "difference": "D", "consequence": "C"}]
+    ops = [{"op": "add_node", "node": copy.deepcopy(n)} for n in nodes]
+    rows = [{"event": "patch_applied", "payload": {"ops": ops}}]
+    state = snapshot.reconstruct_at(rows, seq=1)
+    g_snap = {"nodes": list(state["nodes"].values()), "edges": state["edges"]}
+    ev = {"event": "gate_decision", "gate": "G2", "rev": 1,
+          "snapshot_hash": "sha256:s1", "graph_hash": snapshot.graph_hash(g_snap),
+          "covers": ["C-001"], "disclosed": disclosed, "unselectable": [],
+          "expected_hash": gp.expected_hash(g_snap), "confirmed_conflicts": []}
+    return {"nodes": nodes, "edges": []}, rows + [ev]
+
+
+class AC12MissingSemanticsMatrixTest(unittest.TestCase):
+    """AC12：缺失语义矩阵（值层题与架构题同口径，红/绿逐行对应）。"""
+
+    def _choice(self, g):
+        return next(n for n in g["nodes"] if n.get("type") == "CHOICE")
+
+    def _assert_fail(self, r, code=None):
+        self.assertEqual("fail", r.status)
+        self.assertTrue(any(i.result == "fail" for i in r.items))
+        if code is not None:
+            self.assertTrue(any(i.code == code for i in r.items),
+                            [i.to_dict() for i in r.items])
+
+    def test_positive_control_both_kinds(self):
+        for kind in ("value", "arch"):
+            with self.subTest(kind=kind):
+                g, rows = _matrix_fixture(kind)
+                self.assertTrue(gp.evaluate_i14(g, rows).ok)
+
+    def test_missing_info_snapshot_hash_fails(self):
+        for kind in ("value", "arch"):
+            with self.subTest(kind=kind):
+                g, rows = _matrix_fixture(kind)
+                self._choice(g).pop("info_snapshot_hash")
+                self._assert_fail(gp.evaluate_i14(g, rows), "I14_NO_EVENT")
+
+    def test_empty_info_snapshot_hash_fails(self):
+        for kind in ("value", "arch"):
+            with self.subTest(kind=kind):
+                g, rows = _matrix_fixture(kind)
+                self._choice(g)["info_snapshot_hash"] = ""
+                self._assert_fail(gp.evaluate_i14(g, rows), "I14_NO_EVENT")
+
+    def test_dangling_info_snapshot_hash_fails(self):
+        for kind in ("value", "arch"):
+            with self.subTest(kind=kind):
+                g, rows = _matrix_fixture(kind)
+                self._choice(g)["info_snapshot_hash"] = "sha256:missing"
+                self._assert_fail(gp.evaluate_i14(g, rows), "I14_NO_EVENT")
+
+    def test_event_exists_but_snapshot_unreconstructable_fails_per_event(self):
+        for kind in ("value", "arch"):
+            with self.subTest(kind=kind):
+                g, rows = _matrix_fixture(kind)
+                rows[-1]["graph_hash"] = "sha256:wrong"
+                r = gp.evaluate_i14(g, rows)
+                # 按事件粒度 FAIL，不退化整体 skipped
+                self.assertNotEqual("skipped", r.status)
+                self._assert_fail(r, "GRAPH_HASH_MISMATCH")
+
+    def test_chosen_zero_hit_fails(self):
+        for kind in ("value", "arch"):
+            with self.subTest(kind=kind):
+                g, rows = _matrix_fixture(kind)
+                self._choice(g)["chosen"] = "zzz"
+                self._assert_fail(gp.evaluate_i14(g, rows), "I14_CHOSEN_NOT_UNIQUE")
+
+    def test_chosen_double_hit_fails(self):
+        for kind in ("value", "arch"):
+            with self.subTest(kind=kind):
+                g, rows = _matrix_fixture(kind)
+                c = self._choice(g)
+                c["options"].append({"option_id": c["chosen"]})
+                self._assert_fail(gp.evaluate_i14(g, rows), "I14_CHOSEN_NOT_UNIQUE")
+
+    def test_pending_control_not_judged(self):
+        for kind in ("value", "arch"):
+            with self.subTest(kind=kind):
+                g, rows = _matrix_fixture(kind)
+                self._choice(g)["status"] = "pending"
+                self.assertTrue(gp.evaluate_i14(g, rows).ok)
+                # pending 不判：即便缺 info_snapshot_hash 也不得 FAIL
+                self._choice(g).pop("info_snapshot_hash", None)
+                self.assertTrue(gp.evaluate_i14(g, rows).ok)
+
+    def test_global_input_unavailable_is_skipped(self):
+        g, _rows = _matrix_fixture("value")
+        self.assertEqual("skipped", gp.evaluate_i14(g, None).status)
+        self.assertEqual("skipped", gp.evaluate_i14(g, []).status)
+        self.assertEqual("no_events_ledger", gp.evaluate_i14(g, None).reason_code)
+
+
+def _ac3_ac4_fixture(*, soft, ext):
+    """AC3/AC4 正例夹具：已选选项削弱 soft / EXT 支撑 REQ（合成，不动五份主夹具）。"""
+    nodes = [
+        _node("C-001", "CHOICE", status="user_chosen", chosen="a",
+              info_snapshot_hash="sha256:s1",
+              options=[{"option_id": "a",
+                        "impact": [{"req_id": "R-001", "effect": "undermine"}],
+                        "label": "L", "difference": "D", "consequence": "C"},
+                       {"option_id": "b"}]),
+        _node("R-001", "REQ", strength="soft" if soft else "hard"),
+        _node("A-001", "ADR"),
+    ]
+    edges = [{"from": "A-001", "to": "R-001", "type": "relaxes", "note": "n"}]
+    if ext:
+        nodes.append(_node("D-001", "DRIVER"))
+        nodes.append(_node("E-001", "EXT", citation="law"))
+        edges += [{"from": "E-001", "to": "D-001", "type": "obligates"},
+                  {"from": "R-001", "to": "D-001", "type": "derives"}]
+    ops = [{"op": "add_node", "node": copy.deepcopy(n)} for n in nodes]
+    ops += [{"op": "add_edge", **e} for e in edges]
+    rows = [{"event": "patch_applied", "payload": {"ops": ops}}]
+    state = snapshot.reconstruct_at(rows, seq=1)
+    g_snap = {"nodes": list(state["nodes"].values()), "edges": state["edges"]}
+    want = gp.verdict(g_snap, "C-001", "a", "R-001")
+    ev = {"event": "gate_decision", "gate": "G2", "rev": 1,
+          "snapshot_hash": "sha256:s1", "graph_hash": snapshot.graph_hash(g_snap),
+          "covers": ["C-001"],
+          "disclosed": [{"choice": "C-001", "chosen_option_id": "a", "req": "R-001",
+                         "effect": "undermine",
+                         "req_strength": "soft" if soft else "hard",
+                         "ext_supported": ext, "verdict": want,
+                         "label": "L", "difference": "D", "consequence": "C"}],
+          "unselectable": [], "expected_hash": gp.expected_hash(g_snap),
+          "confirmed_conflicts": [{"choice": "C-001", "chosen_option_id": "a",
+                                   "req": "R-001", "effect": "undermine",
+                                   "basis": "user_chosen", "ext_supported": ext}]}
+    return {"nodes": nodes, "edges": edges}, rows + [ev], want
+
+
+class AC3AC4FixturesTest(unittest.TestCase):
+    """AC3 / AC4：已选选项削弱 soft / EXT 支撑 REQ 的披露与 verdict 闭环。"""
+
+    def test_ac3_soft_disclose_verdict_and_i13_pass(self):
+        g, rows, want = _ac3_ac4_fixture(soft=True, ext=False)
+        self.assertEqual("soft_disclose", want)
+        self.assertTrue(gp.evaluate_i14(g, rows).ok)
+        self.assertTrue(gp.evaluate_i13(g, rows).ok)
+
+    def test_ac4_ext_supported_blocked_disclose_and_i13_fails(self):
+        g, rows, want = _ac3_ac4_fixture(soft=False, ext=True)
+        self.assertEqual("blocked_disclose", want)
+        self.assertTrue(gp.evaluate_i14(g, rows).ok)
+        r = gp.evaluate_i13(g, rows)
+        self.assertFalse(r.ok)
+        self.assertTrue(any(i.code == "I13_BASIS_REJECTED" for i in r.items))
+
+
+class AC6CrossGateBindingTest(unittest.TestCase):
+    """AC6：GATE1 已决 C-002 由 G1 事件满足 I14；G2 事件不含它 ⇒ 不判漏披露。"""
+
+    def _ledger(self):
+        c002 = _node("C-002", "CHOICE", status="user_chosen", chosen="b",
+                     info_snapshot_hash="sha256:s1",
+                     options=[{"option_id": "b",
+                               "impact": [{"req_id": "R-002", "effect": "undermine"}],
+                               "label": "L2", "difference": "D2", "consequence": "C2"},
+                              {"option_id": "a"}])
+        r002 = _node("R-002", "REQ", strength="hard")
+        patch1 = [{"op": "add_node", "node": copy.deepcopy(n)} for n in (c002, r002)]
+        rows = [{"event": "patch_applied", "payload": {"ops": patch1}}]
+        state1 = snapshot.reconstruct_at(rows, seq=1)
+        g1 = {"nodes": list(state1["nodes"].values()), "edges": state1["edges"]}
+        ev1 = {"event": "gate_decision", "gate": "G1", "rev": 1,
+               "snapshot_hash": "sha256:s1", "graph_hash": snapshot.graph_hash(g1),
+               "covers": ["C-002"],
+               "disclosed": [{"choice": "C-002", "chosen_option_id": "b",
+                              "req": "R-002", "effect": "undermine",
+                              "req_strength": "hard", "ext_supported": False,
+                              "verdict": "hard_disclose",
+                              "label": "L2", "difference": "D2", "consequence": "C2"}],
+               "unselectable": [], "expected_hash": gp.expected_hash(g1),
+               "confirmed_conflicts": []}
+        rows.append(ev1)
+        c001 = _node("C-001", "CHOICE", status="user_chosen", chosen="a",
+                     info_snapshot_hash="sha256:s2",
+                     options=[{"option_id": "a"}, {"option_id": "b"}])
+        patch2 = [{"op": "add_node", "node": copy.deepcopy(c001)}]
+        rows.append({"event": "patch_applied", "payload": {"ops": patch2}})
+        state2 = snapshot.reconstruct_at(rows, seq=3)
+        g2 = {"nodes": list(state2["nodes"].values()), "edges": state2["edges"]}
+        ev2 = {"event": "gate_decision", "gate": "G2", "rev": 1,
+               "snapshot_hash": "sha256:s2", "graph_hash": snapshot.graph_hash(g2),
+               "covers": ["C-001"], "disclosed": [], "unselectable": [],
+               "expected_hash": gp.expected_hash(g2), "confirmed_conflicts": []}
+        rows.append(ev2)
+        g = {"nodes": [copy.deepcopy(c002), copy.deepcopy(r002), copy.deepcopy(c001)],
+             "edges": []}
+        return g, rows
+
+    def test_c002_satisfied_by_g1_event_g2_event_does_not_own_it(self):
+        g, rows = self._ledger()
+        r = gp.evaluate_i14(g, rows)
+        self.assertTrue(r.ok, [i.to_dict() for i in r.items if i.result == "fail"])
+        # 反例：若把 C-002 指到 G2 事件（不含 C-002 披露行）⇒ 必须判漏披露
+        g_bad, rows_bad = self._ledger()
+        next(n for n in g_bad["nodes"] if n["id"] == "C-002")["info_snapshot_hash"] = "sha256:s2"
+        r_bad = gp.evaluate_i14(g_bad, rows_bad)
+        self.assertTrue(any(i.code in ("I14_DISCLOSURE_MISMATCH", "I14_COVERS_MISMATCH")
+                            for i in r_bad.items))
