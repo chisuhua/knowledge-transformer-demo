@@ -644,6 +644,13 @@ def evaluate_i14(g: dict, events: list | None = None, raw_dir=None) -> EvalResul
                   for x in rows}
         if actual != expected:
             r.fail("I14", "I14_DISCLOSURE_MISMATCH", f"{cid} 披露集不相等", "G2")
+        # AC11：I14 消费 disclosed[].verdict（P3 first-match 重算值比对）
+        for x in rows:
+            want = verdict(g_snap, cid, x.get("chosen_option_id"), x.get("req"))
+            if x.get("verdict") != want:
+                r.fail("I14", "I14_VERDICT_MISMATCH",
+                       f"{cid}/{x.get('req')} 披露 verdict={x.get('verdict')!r} != 重算 {want}",
+                       "G2")
         covers = set(ev.get("covers") or [])
         bound = {x["id"] for x in _by_type(g_snap, "CHOICE")
                  if x.get("status") != "pending" and x.get("info_snapshot_hash") == snap_hash}

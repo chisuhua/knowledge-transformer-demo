@@ -38,8 +38,11 @@ def full_s7_ledger(g):
             cnode = next((n for n in g_snap["nodes"] if n.get("id") == q[0]), {})
             opt = next((o for o in cnode.get("options") or []
                         if o.get("option_id") == q[1]), {})
+            req = next((n for n in g_snap["nodes"] if n.get("id") == q[2]), {})
             row = {"choice": q[0], "chosen_option_id": q[1], "req": q[2],
-                   "effect": q[3]}
+                   "effect": q[3], "req_strength": req.get("strength"),
+                   "ext_supported": gp.ext_supported(g_snap, q[2]),
+                   "verdict": gp.verdict(g_snap, q[0], q[1], q[2])}
             for field_name in ("label", "difference", "consequence"):
                 if field_name in opt:
                     row[field_name] = opt[field_name]

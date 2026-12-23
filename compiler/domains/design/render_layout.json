@@ -1,0 +1,68 @@
+{
+  "title": "闸门披露",
+  "order": [
+    "gate",
+    "rev",
+    "snapshot_hash",
+    "graph_hash",
+    "expected_hash",
+    "covers",
+    "disclosed",
+    "unselectable",
+    "confirmed_conflicts"
+  ],
+  "skip_fields": [
+    "event",
+    "ts",
+    "run_id",
+    "decision",
+    "by",
+    "kernel_issued",
+    "kernel_writes"
+  ],
+  "labels": {
+    "gate": "闸门",
+    "rev": "代次",
+    "snapshot_hash": "快照哈希",
+    "graph_hash": "图哈希",
+    "expected_hash": "期望锚",
+    "covers": "覆盖",
+    "disclosed": "披露清单",
+    "unselectable": "不可选候选",
+    "confirmed_conflicts": "确认记录",
+    "choice": "题",
+    "chosen_option_id": "被选项",
+    "req": "需求",
+    "effect": "效应",
+    "req_strength": "需求强度",
+    "ext_supported": "外部支撑",
+    "verdict": "分级",
+    "label": "名称",
+    "difference": "差异",
+    "consequence": "后果",
+    "basis": "依据"
+  },
+  "table_fields": {
+    "disclosed": [
+      "choice",
+      "chosen_option_id",
+      "req",
+      "effect",
+      "req_strength",
+      "ext_supported",
+      "verdict",
+      "label",
+      "difference",
+      "consequence"
+    ],
+    "confirmed_conflicts": [
+      "choice",
+      "chosen_option_id",
+      "req",
+      "effect",
+      "ext_supported",
+      "basis",
+      "snapshot_hash"
+    ]
+  }
+}

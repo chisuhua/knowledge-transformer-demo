@@ -296,6 +296,8 @@ def _snapshot_fixture(extra_event_kwargs=None, drop_disclosed=False, wrong_cover
     g_snap = {"nodes": list(state["nodes"].values()), "edges": state["edges"]}
     disclosed = [] if drop_disclosed else [{"choice": "C-001", "chosen_option_id": "a",
                                             "req": "R-001", "effect": "undermine",
+                                            "req_strength": "hard", "ext_supported": False,
+                                            "verdict": "hard_disclose",
                                             "label": "L", "difference": "D",
                                             "consequence": "C"}]
     covers = ["C-999"] if wrong_covers else ["C-001"]
@@ -672,7 +674,8 @@ class Condition6BFormalTest(unittest.TestCase):
 
     def _disclosed(self):
         return [{"choice": "C-001", "chosen_option_id": "a", "req": "R-001",
-                 "effect": "undermine", "label": "L", "difference": "D",
+                 "effect": "undermine", "req_strength": "hard", "ext_supported": False,
+                 "verdict": "hard_disclose", "label": "L", "difference": "D",
                  "consequence": "C"}]
 
     def test_condition6_b_formal_matches_snapshot(self):
@@ -711,6 +714,8 @@ class RawDirWiringTest(unittest.TestCase):
               "snapshot_hash": "sha256:s1", "covers": ["C-001"],
               "disclosed": [{"choice": "C-001", "chosen_option_id": "a",
                              "req": "R-001", "effect": "undermine",
+                             "req_strength": "hard", "ext_supported": False,
+                             "verdict": "hard_disclose",
                              "label": "L", "difference": "D", "consequence": "C"}],
               "unselectable": [], "expected_hash": gp.expected_hash(g_snap),
               "confirmed_conflicts": [{"choice": "C-001", "chosen_option_id": "a",
@@ -741,3 +746,73 @@ class RawDirWiringTest(unittest.TestCase):
                 encoding="utf-8")
             rep = validate.validate_stage("G2", str(graph_path), events=str(events_path))
             self.assertFalse(any("SNAPSHOT_RAW_MISSING" in msg for _l, _s, msg in rep.items))
+
+
+def _verdict_fixture(*, soft=False, ext=False, verdict_value=None):
+    """AC11 夹具：值层题 + 单条 undermine；可配 soft / EXT 支撑。"""
+    nodes = [
+        _node("C-001", "CHOICE", status="user_chosen", chosen="a",
+              info_snapshot_hash="sha256:s1",
+              options=[{"option_id": "a",
+                        "impact": [{"req_id": "R-001", "effect": "undermine"}],
+                        "label": "L", "difference": "D", "consequence": "C"}]),
+        _node("R-001", "REQ", strength="soft" if soft else "hard"),
+        _node("D-001", "DRIVER"),
+    ]
+    edges = []
+    if ext:
+        nodes.append(_node("E-001", "EXT", citation="law"))
+        edges += [{"from": "E-001", "to": "D-001", "type": "obligates"},
+                  {"from": "R-001", "to": "D-001", "type": "derives"}]
+    ops = [{"op": "add_node", "node": n} for n in nodes]
+    ops += [{"op": "add_edge", **e} for e in edges]
+    rows = [{"event": "patch_applied", "payload": {"ops": ops}}]
+    state = snapshot.reconstruct_at(rows, seq=1)
+    g_snap = {"nodes": list(state["nodes"].values()), "edges": state["edges"]}
+    want = gp.verdict(g_snap, "C-001", "a", "R-001")
+    ev = {"event": "gate_decision", "gate": "G2", "rev": 1,
+          "snapshot_hash": "sha256:s1", "graph_hash": snapshot.graph_hash(g_snap),
+          "covers": ["C-001"],
+          "disclosed": [{"choice": "C-001", "chosen_option_id": "a", "req": "R-001",
+                         "effect": "undermine", "req_strength": "soft" if soft else "hard",
+                         "ext_supported": ext,
+                         "verdict": want if verdict_value is None else verdict_value,
+                         "label": "L", "difference": "D", "consequence": "C"}],
+          "unselectable": [], "expected_hash": gp.expected_hash(g_snap),
+          "confirmed_conflicts": []}
+    return {"nodes": nodes, "edges": edges}, rows + [ev], want
+
+
+class AC11VerdictConsumptionTest(unittest.TestCase):
+    """AC11：I14 消费 disclosed[].verdict（P3 重算比对）；软∧EXT ⇒ blocked_disclose。"""
+
+    def test_soft_verdict_soft_disclose_passes(self):
+        g, ev, want = _verdict_fixture(soft=True)
+        self.assertEqual("soft_disclose", want)
+        self.assertTrue(gp.evaluate_i14(g, ev).ok)
+
+    def test_hard_verdict_hard_disclose_passes(self):
+        g, ev, want = _verdict_fixture()
+        self.assertEqual("hard_disclose", want)
+        self.assertTrue(gp.evaluate_i14(g, ev).ok)
+
+    def test_soft_and_ext_verdict_is_blocked_disclose(self):
+        g, ev, want = _verdict_fixture(soft=True, ext=True)
+        self.assertEqual("blocked_disclose", want)
+        self.assertTrue(gp.evaluate_i14(g, ev).ok)
+
+    def test_soft_and_ext_wrong_soft_verdict_fails(self):
+        g, ev, _want = _verdict_fixture(soft=True, ext=True, verdict_value="soft_disclose")
+        r = gp.evaluate_i14(g, ev)
+        self.assertTrue(any(i.code == "I14_VERDICT_MISMATCH" for i in r.items))
+
+    def test_missing_verdict_fails(self):
+        g, ev, _want = _verdict_fixture()
+        ev[-1]["disclosed"][0].pop("verdict")
+        r = gp.evaluate_i14(g, ev)
+        self.assertTrue(any(i.code == "I14_VERDICT_MISMATCH" for i in r.items))
+
+    def test_wrong_verdict_value_fails(self):
+        g, ev, _want = _verdict_fixture(verdict_value="soft_disclose")
+        r = gp.evaluate_i14(g, ev)
+        self.assertTrue(any(i.code == "I14_VERDICT_MISMATCH" for i in r.items))
