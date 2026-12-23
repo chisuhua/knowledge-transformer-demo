@@ -510,10 +510,12 @@ class LiveLlmApiE2ETest(unittest.TestCase):
 
         events = result["events"]
         self.assertEqual(
-            ["capability_probe", "run_started", "model_called"],
+            ["capability_probe", "run_clock", "run_started", "model_called"],
             [e["event"] for e in events],
         )
-        probe, started, called = events
+        probe, clock, started, called = events
+        self.assertEqual({"clock": "1970-01-01T00:00:00Z", "source": "injected"},
+                         clock["payload"])
         self.assertEqual("llm-api", probe["payload"]["probed_backend"])
         self.assertEqual("pass", probe["payload"]["result"])
         self.assertIn("call-shape", probe["payload"]["detail"])
