@@ -5,3 +5,4 @@
 
 | 提案 | 优先级 | 来源 | 日期 |
 |---|---|---|---|
+| [landing-order-f5ede24-exemption](improvements/landing-order-f5ede24-exemption.md) | P1 | roadmap BL-21（planner 2026-12-23 处置策略 = 定向豁免 + 显式说明）；来源 `compiler/tests` 全量门禁长期红 | 2026-12-23 |
