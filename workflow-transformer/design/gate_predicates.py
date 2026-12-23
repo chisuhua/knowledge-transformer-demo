@@ -590,9 +590,16 @@ def evaluate_i14(g: dict, events: list | None = None) -> EvalResult:
     for c in _by_type(g, "CHOICE"):
         if c.get("status") == "pending":
             continue
+        cid = c["id"]
+        # ② chosen 必须在该题 options[].option_id 中恰好命中一个（BL-17 / AC12）
+        option_ids = [o.get("option_id") for o in c.get("options") or []]
+        if option_ids.count(c.get("chosen")) != 1:
+            r.fail("I14", "I14_CHOSEN_NOT_UNIQUE",
+                   f"CHOICE {cid} chosen 未唯一命中 option_id", "G2")
+            continue
         ev = _resolve_valid_event(c, events)
         if ev is None:
-            r.fail("I14", "I14_NO_EVENT", f"CHOICE {c.get('id')} 无有效 gate_decision", "G2")
+            r.fail("I14", "I14_NO_EVENT", f"CHOICE {cid} 无有效 gate_decision", "G2")
             continue
         snap_hash = ev.get("snapshot_hash")
         try:
@@ -601,10 +608,10 @@ def evaluate_i14(g: dict, events: list | None = None) -> EvalResult:
             code = getattr(exc, "code", "SNAPSHOT_FAILED")
             r.fail("I14", code, f"快照重建失败：{exc}", "G2")
             continue
-        cid = c["id"]
         expected = {q for q in E_disclose(g_snap) if q[0] == cid}
+        rows = [x for x in ev.get("disclosed") or [] if x.get("choice") == cid]
         actual = {(cid, x.get("chosen_option_id"), x.get("req"), x.get("effect"))
-                  for x in ev.get("disclosed") or [] if x.get("choice") == cid}
+                  for x in rows}
         if actual != expected:
             r.fail("I14", "I14_DISCLOSURE_MISMATCH", f"{cid} 披露集不相等", "G2")
         covers = set(ev.get("covers") or [])
@@ -612,6 +619,28 @@ def evaluate_i14(g: dict, events: list | None = None) -> EvalResult:
                  if x.get("status") != "pending" and x.get("info_snapshot_hash") == snap_hash}
         if covers != bound:
             r.fail("I14", "I14_COVERS_MISMATCH", "covers[] 与 info_snapshot_hash 不一致", "G2")
+        # §3 I14：unselectable[] 投影 == π_o(E_unselect(快照图))（G2 条件 4 与 S7 共用）
+        got_uns = set(ev.get("unselectable") or [])
+        expected_uns = {o for (o, _d) in E_unselect(g_snap)}
+        if got_uns != expected_uns:
+            r.fail("I14", "I14_UNSELECTABLE_MISMATCH",
+                   f"{cid} unselectable[] 与快照图 E_unselect 不相等", "G2")
+        # AC5 文本保真（价值层题；架构题由 ADR-010 §2 派生校验，不归 I14）
+        arch_ids = {x["id"] for x in project.find_arch_choice(g_snap)}
+        if cid not in arch_ids:
+            snap_choice = next((x for x in _by_type(g_snap, "CHOICE")
+                                if x.get("id") == cid), None)
+            opt = _chosen_option(snap_choice) if snap_choice else None
+            if opt is None:
+                r.fail("I14", "I14_TEXT_MISMATCH",
+                       f"{cid} 快照图中取不到 chosen 选项", "G2")
+            else:
+                for x in rows:
+                    for field_name in ("label", "difference", "consequence"):
+                        if x.get(field_name) != opt.get(field_name):
+                            r.fail("I14", "I14_TEXT_MISMATCH",
+                                   f"{cid} 披露文本 {field_name} 与快照图选项不一致", "G2")
+                            break
         if ev.get("expected_hash") != expected_hash(g_snap):
             r.fail("I14", "I14_EXPECTED_HASH", "expected_hash 不符", "G2")
     if not any(i.result == "fail" for i in r.items):

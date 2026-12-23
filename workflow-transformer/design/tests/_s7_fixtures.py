@@ -31,10 +31,19 @@ def full_s7_ledger(g):
         covered = [c["id"] for c in g["nodes"]
                    if c.get("type") == "CHOICE" and c.get("status") != "pending"
                    and c.get("info_snapshot_hash") == snap]
-        disclosed = [
-            {"choice": q[0], "chosen_option_id": q[1], "req": q[2], "effect": q[3]}
-            for q in sorted(gp.E_disclose(g_snap)) if q[0] in covered
-        ]
+        disclosed = []
+        for q in sorted(gp.E_disclose(g_snap)):
+            if q[0] not in covered:
+                continue
+            cnode = next((n for n in g_snap["nodes"] if n.get("id") == q[0]), {})
+            opt = next((o for o in cnode.get("options") or []
+                        if o.get("option_id") == q[1]), {})
+            row = {"choice": q[0], "chosen_option_id": q[1], "req": q[2],
+                   "effect": q[3]}
+            for field_name in ("label", "difference", "consequence"):
+                if field_name in opt:
+                    row[field_name] = opt[field_name]
+            disclosed.append(row)
         rows.append({
             "event": "gate_decision", "gate": "G2", "rev": i,
             "snapshot_hash": snap, "covers": covered, "disclosed": disclosed,

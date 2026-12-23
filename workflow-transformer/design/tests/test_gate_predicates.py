@@ -82,6 +82,19 @@ class PredicatePrimitivesTest(unittest.TestCase):
         self.assertFalse(gp.basis_allowed("soft", "silent_default", False))
         self.assertFalse(gp.basis_allowed("soft", "user_chosen", True))
 
+    def test_p3_verdict_first_match(self):
+        g = {"nodes": [_node("D-001", "DRIVER"), _node("R-001", "REQ", strength="soft"),
+                       _node("EXT-001", "EXT"), _node("D-002", "DRIVER"),
+                       _node("R-002", "REQ", strength="hard")],
+             "edges": [{"from": "EXT-001", "to": "D-001", "type": "obligates"},
+                       {"from": "R-002", "to": "D-002", "type": "derives"}]}
+        self.assertEqual("soft_disclose", gp.verdict(g, "C-001", "a", "R-001"))
+        self.assertEqual("hard_disclose", gp.verdict(g, "C-001", "a", "R-002"))
+        g2 = copy.deepcopy(g)
+        g2["nodes"].append(_node("R-003", "REQ", strength="soft"))
+        g2["edges"].append({"from": "R-003", "to": "D-001", "type": "derives"})
+        self.assertEqual("blocked_disclose", gp.verdict(g2, "C-001", "a", "R-003"))
+
     def test_p9_normalization_boundaries(self):
         base = {"mechanisms": ["m"], "data_ownership": ["d"]}
         self.assertFalse(gp.structural_difference(
@@ -280,7 +293,9 @@ def _snapshot_fixture(extra_event_kwargs=None, drop_disclosed=False, wrong_cover
     state = snapshot.reconstruct_at(rows, seq=1)
     g_snap = {"nodes": list(state["nodes"].values()), "edges": state["edges"]}
     disclosed = [] if drop_disclosed else [{"choice": "C-001", "chosen_option_id": "a",
-                                            "req": "R-001", "effect": "undermine"}]
+                                            "req": "R-001", "effect": "undermine",
+                                            "label": "L", "difference": "D",
+                                            "consequence": "C"}]
     covers = ["C-999"] if wrong_covers else ["C-001"]
     ev = {"event": "gate_decision", "gate": "G2", "rev": 1,
           "snapshot_hash": "sha256:s1", "graph_hash": snapshot.graph_hash(g_snap),
@@ -313,6 +328,42 @@ class I14Test(unittest.TestCase):
         self.assertEqual(r.status, "skipped")
         self.assertEqual(r.reason_code, "no_events_ledger")
 
+
+    def test_i14_chosen_dangling_fails(self):
+        g, ev = _snapshot_fixture()
+        for n in g["nodes"]:
+            if n.get("type") == "CHOICE":
+                n["chosen"] = "zzz"
+        r = gp.evaluate_i14(g, ev)
+        self.assertTrue(any(i.code == "I14_CHOSEN_NOT_UNIQUE" for i in r.items))
+
+    def test_i14_chosen_duplicate_fails(self):
+        g, ev = _snapshot_fixture()
+        for n in g["nodes"]:
+            if n.get("type") == "CHOICE":
+                n["options"].append({"option_id": "a"})
+        r = gp.evaluate_i14(g, ev)
+        self.assertTrue(any(i.code == "I14_CHOSEN_NOT_UNIQUE" for i in r.items))
+
+    def test_i14_missing_info_snapshot_hash_fails(self):
+        g, ev = _snapshot_fixture()
+        for n in g["nodes"]:
+            if n.get("type") == "CHOICE":
+                n.pop("info_snapshot_hash", None)
+        r = gp.evaluate_i14(g, ev)
+        self.assertTrue(any(i.code == "I14_NO_EVENT" for i in r.items))
+
+    def test_i14_unselectable_mismatch_fails(self):
+        g, ev = _snapshot_fixture()
+        ev[-1]["unselectable"] = ["O-999"]
+        r = gp.evaluate_i14(g, ev)
+        self.assertTrue(any(i.code == "I14_UNSELECTABLE_MISMATCH" for i in r.items))
+
+    def test_i14_text_mismatch_fails(self):
+        g, ev = _snapshot_fixture()
+        ev[-1]["disclosed"][0]["label"] = "L!"
+        r = gp.evaluate_i14(g, ev)
+        self.assertTrue(any(i.code == "I14_TEXT_MISMATCH" for i in r.items))
 
 class SkippedAndReadinessTest(unittest.TestCase):
     def test_release_readiness_blocks_on_skipped(self):
