@@ -22,7 +22,7 @@ type: feature
 - **ADR-design-001**（E2E 流程主线，Status=`Draft`）：S0–S7 阶段表与三条回环（澄清 / 范围 / 修正）；G1 / G2 是用户拍板点，`validate_stage(stage, graph)` 只跑该阶段可满足的子集。
 - **ADR-design-010**（选择载体，`Accepted`）：条件 4 / 6 的优先级在图上可判定（**AC8**）；架构选型题代决仅限 `self_approved`。
 - **ADR-design-011**（项目布局，`Accepted`）：`kernel/` 只留通用协议的解释与执行（**跑状态机**）；`domains/design/` 只承载声明式数据；可执行判定留在 `workflow-transformer/design/`。§3.6 白名单已登记 `compiler/kernel/gate_machine.py` 为「可读 `domains/**` 并输出判定」的两个文件之一。
-- **ADR-design-008**（闸门披露，Status=`Draft`）：条件 6(b) 的内容契约；**008 未转 `Accepted` 前只按降级口径**验 `CHOICE.info_snapshot_hash` 非空且等于 `gate_decision` 记录的 `snapshot_hash`。
+- **ADR-design-008**（闸门披露，**2026-12-23 已 `Accepted`**，commit `831a99a`）：条件 6(b) 的内容契约；**008 未转 `Accepted` 前只按降级口径**验 `CHOICE.info_snapshot_hash` 非空且等于 `gate_decision` 记录的 `snapshot_hash`（转正后实现仍按降级口径，放宽属 builder 后续实现，见 `.rddf/reviews/ADR-design-008-acceptance-review.md`）。
 - **ADR-design-012**（数据归属，`Proposed`，载体已落地）：条件 1 第三维 `OPTION.data_ownership`；**G2 条件 1 的第三维反例依赖该 change**（已归档）。
 - **共享真源**：`docs/architecture/design-e2e-predicates.md` P1–P10（判定式**只引用编号，不复制定义**；P10 `Invalidated(c)` = 偏离 D30，commit `f101709`）；`docs/architecture/design-e2e-stage-validation.md` §2（S0–S7 阶段表与回退列）。
 - **上游**：`design-e2e-flow` improvement 的 C 阶段验收 **A3 / A4 / A11 / A12 / A14 / A19 / A20**。
@@ -58,7 +58,7 @@ type: feature
 
 - **`design-s7-release-gate`**（另立，硬排在本 change 之后）：S7 激活子集 / 信封 `g2_rev` 生产侧强制 / S7 发布门端到端接线 / `check_e2e` 发布链接线。
 - **文档投影**（架构文档 / ADR Markdown，change `design-doc-projection`）；**真实模型切片**（已由 `design-e2e-vertical-slice` 归档）。
-- **条件 6(b) 的内容契约放宽**：008 转 `Accepted` 前只按降级口径实现；放宽属 architect 决策。
+- **条件 6(b) 的内容契约放宽**：008 转 `Accepted` 前只按降级口径实现；放宽属 architect 决策（2026-12-23：008 已 `Accepted`；放宽的实现属 builder 后续）。
 - **不改** `examples/design-e2e/harness.py` 阶段编排；**不在** `kernel/runner.py` 造阶段循环（D3）。
 - **BL-5**（三份化石反例图自始 schema 拦截）：本 change 的 A3 / A11 / A12 用**测试内基于当前主夹具构造**的图，**不复用**三份化石图；化石图重建另立 change。
 - **BL-13 / BL-14 / BL-17**（ADR-008 侧值层题字段判据）：只登记，不在本 change 裁决；BL-13/17 图在条件 6 / I14 的临时口径见 D5/D4（按 008 降级口径 + `skipped` 显式标注，不得判通过）。
@@ -112,7 +112,7 @@ type: feature
 
 - **代码**：`compiler/kernel/gate_machine.py`（新建；ADR-011 §3.6 白名单文件）+ `workflow-transformer/design/`（域判定 / 重建 / stale）+ `compiler/domains/design/`（纯数据）+ `compiler/kernel/ledger.py`（`EVENT_NAMES`）+ 两侧测试。
 - **不改**：`graph.schema.json` 与五份主夹具字节不变；`compiler/fixtures/SHA256SUMS` 7/7 不变；`compiler/domains/**` 不出现 `.py`；`compiler/live/` 不存在；`examples/design-e2e/harness.py` 不改。
-- **风险**：① 条件 6(b) 在 008 转 `Accepted` 前只按降级口径，S5 侧 `relaxes` 引用闭环仍不可验（ADR-009 已知限制）；② stale 计算依赖 `events.jsonl` 完整性（半截行须按 A15 口径截断 + 告警）；③ 有界回退会让部分项目在额度耗尽后 `BLOCKED`，属期望行为，须在交付说明中写明；④ 历史快照重建失败 = FAIL（不得 skipped），否则 I14/条件 4 在坏台账下静默真空。
+- **风险**：① 条件 6(b) 在 008 转 `Accepted` 前只按降级口径，S5 侧 `relaxes` 引用闭环仍不可验（ADR-009 已知限制；2026-12-23：008 已 `Accepted`，实现放宽待 builder）；② stale 计算依赖 `events.jsonl` 完整性（半截行须按 A15 口径截断 + 告警）；③ 有界回退会让部分项目在额度耗尽后 `BLOCKED`，属期望行为，须在交付说明中写明；④ 历史快照重建失败 = FAIL（不得 skipped），否则 I14/条件 4 在坏台账下静默真空。
 - **基线**：实施基线 = ADR-001 / 003 / 009 的文件 hash（**A22**）；任一基线 ADR 变更须产生「实现影响评估」条目，否则验收失败（记录位置 = change 的 `design.md` 实施影响评估段）。
 
 ## Acceptance

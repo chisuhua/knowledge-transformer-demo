@@ -95,7 +95,7 @@ type: feature
 - **六类对抗、语义哨兵、`check_e2e` 的其余检查项**（只做发布链接线）。
 - **文档投影**（`design-doc-projection`）；**真实模型切片**（已归档）。
 - **graph schema / 五份主夹具 / SHA256SUMS** 改动；**`compiler/kernel/**` 改动**；**`_ACTIVATION` 搬进 `gate_config.json`**；新增持久化中间产物。
-- **条件 6(b) 的 008 Draft 降级口径放宽**（architect 决策）。
+- **条件 6(b) 的 008 Draft 降级口径放宽**（architect 决策；2026-12-23：008 已 `Accepted`，放宽的实现属 builder 后续）。
 - 范围外既存 BL 项（BL-5 / BL-13 / BL-14 / BL-17 / BL-18 等）只记录。
 
 ## Why
@@ -124,7 +124,7 @@ type: feature
 
 - **代码**：`workflow-transformer/design/validate.py`、`workflow-transformer/design/gate_predicates.py`、新建 `workflow-transformer/design/check_e2e.py` + 域侧发布门模块 + 域侧信封校验模块 + `examples/design-e2e/harness.py`（D31 接线点）+ 测试；`compiler/domains/design/` 如有新增只放声明式数据。
 - **不改**：`graph.schema.json` 与五份主夹具字节不变；`compiler/fixtures/SHA256SUMS` 7/7 不变；`compiler/domains/**` 无 `.py`；`compiler/kernel/**` 零改动；builder 实施窗口内 `docs/adr/**` 与 `docs/architecture/*.md` 零 diff（D31 文档同步已由 architect 落 `5d064c9`）。
-- **风险**：① 008 仍是 Draft ⇒ 条件 6(b) 沿用降级口径（本 change 不放宽）；② `g2_rev` 声称口径**条件式**（实施完成 + 仅在存在有效 G2 事件的 run 上可声称提交批入口已接线强制；不声称完整生产状态机闭环 / 不声称已防造假；真实通路现状无 G1/G2 ⇒ 退化为恒拒，正例仅合成台账单测可达）；③ S7 依赖台账完整（半截行按既有 A15 截断口径，告警须可见）；④ 发布门对空台账必须判不可发布（不得因 `skipped` 判绿）；⑤ `evaluate_i14` 对长台账重复重建快照的 O(CHOICE × 台账) 现状不改（不引入缓存/新持久化）；⑥ `patch_applied` 不追加 `g2_rev` ⇒ 重放台账不保留该审计值（D31 已知缺口）。
+- **风险**：① ~~008 仍是 Draft~~（2026-12-23 已 `Accepted`）⇒ 本 change 实施时条件 6(b) 沿用降级口径（不放宽；放宽属 builder 后续）；② `g2_rev` 声称口径**条件式**（实施完成 + 仅在存在有效 G2 事件的 run 上可声称提交批入口已接线强制；不声称完整生产状态机闭环 / 不声称已防造假；真实通路现状无 G1/G2 ⇒ 退化为恒拒，正例仅合成台账单测可达）；③ S7 依赖台账完整（半截行按既有 A15 截断口径，告警须可见）；④ 发布门对空台账必须判不可发布（不得因 `skipped` 判绿）；⑤ `evaluate_i14` 对长台账重复重建快照的 O(CHOICE × 台账) 现状不改（不引入缓存/新持久化）；⑥ `patch_applied` 不追加 `g2_rev` ⇒ 重放台账不保留该审计值（D31 已知缺口）。
 - **基线**：实施基线 = 当前 HEAD（`design-gate-machine` 归档后）；实施影响评估记录在 change 的 `design.md`。
 
 ## Acceptance
