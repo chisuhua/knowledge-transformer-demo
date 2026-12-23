@@ -9,7 +9,7 @@
 | Author | architect session（本仓库） |
 | Parent | `ADR-design-001`（偏离登记 D2/D8/D9/D10/D23 指向本文；**D11 由 ADR-design-012 闭合**） |
 | 关联 change | backlog: design-e2e-flow |
-| 硬前置 | `ADR-design-010` — 仅阻塞 **S5 侧 `relaxes`→确认记录的引用闭环**（闭环判据在 **S7** 执行，见 P5.2）。G2 侧条件 6 的 **(a) 记录载体**已在 `gate_decision.confirmed_conflicts[]` 落地、不被 010 阻塞；**(b) 冲突披露列表的内容契约**由 `ADR-design-008`（**已 `Accepted`**，2026-12-23）定义 ⇒ (b) 半边不再缺落点；⚠️ 当前实现仍按降级口径只验 `CHOICE.info_snapshot_hash` 非空且等于记录中的 `snapshot_hash` —— 放宽属后续 builder 实现（见 ADR-008 转正报告） |
+| 硬前置 | `ADR-design-010` — 仅阻塞 **S5 侧 `relaxes`→确认记录的引用闭环**（闭环判据在 **S7** 执行，见 P5.2）。G2 侧条件 6 的 **(a) 记录载体**已在 `gate_decision.confirmed_conflicts[]` 落地、不被 010 阻塞；**(b) 冲突披露列表的内容契约**由 `ADR-design-008`（**已 `Accepted`**，2026-12-23）定义 ⇒ (b) 半边不再缺落点；⚠️ **2026-12-23 同步**：条件 6 的 (b) 半边**已按正式口径落地**（`disclosed[]` 四元组与**事件快照图**上的 `E_disclose` 期望集相等 ⇒ `G2_COND6_B`；降级口径只验 `info_snapshot_hash` 非空且等于 `snapshot_hash` 的形态已被替换） |
 | 谓词真源 | `docs/architecture/design-e2e-predicates.md` — 本文涉及的判定式（`E_disclose` / `E_unselect` / `verdict` / `basis` 白名单 / 阶段激活表 / `stale` / 定义 D / 条件 1 判据形状）**一律只引用编号 P1–P10，不重述定义式** |
 | AC 映射 | 本文 Verification 章 AC1–AC8 |
 | 审稿报告 | `.rddf/reviews/ADR-design-009-g2-gate.md` |
@@ -127,5 +127,5 @@
 
 - **被 ADR-010 阻塞**：S5 侧 `relaxes`→确认记录的引用闭环（对应 AC7 的 S5 半边、以及 ADR-001 AC9 的跨空间「选择一致」）。G2 侧条件 6（AC3）**不被阻塞**。
 - 条件 1 的**维度近似已消除**（三维析取，真源 **P9**）；残余近似有两处且**均不归本文**：① 第三维**取值词表未收紧**（ADR-012 §已知限制 明示不裁决）；② 第三维为自由文本 ⇒ **归属声明的真实性不可机判**（与既有两维同质）。
-- **本文不裁决**「G1/G2 展示面的具体形态」（`ADR-design-008`）与投影器实现（`ADR-design-003`）。条件 6 的 **(b) 冲突披露列表内容契约由 ADR-008 定义**，而 **008 已 `Accepted`**（2026-12-23；`docs/adr/ADR-design-008-gate-disclosure.md`）⇒ (b) 半边不再缺落点；⚠️ 实现仍按降级口径验 `(a) + info_snapshot_hash` 一致（放宽属后续 builder 实现）。
+- **本文不裁决**「G1/G2 展示面的具体形态」（`ADR-design-008`）与投影器实现（`ADR-design-003`）。条件 6 的 **(b) 冲突披露列表内容契约由 ADR-008 定义**，而 **008 已 `Accepted`**（2026-12-23；`docs/adr/ADR-design-008-gate-disclosure.md`）⇒ (b) 半边不再缺落点；⚠️ **2026-12-23 同步**：实现**已按正式口径**判 (b)（`disclosed[]` 与事件快照图上的 `E_disclose` 期望集相等），不再是「`(a) + info_snapshot_hash` 一致」的降级形态。
 - **`ADR-design-010` 只拥有「条件 4/6 优先级在图上的表示」**；本文决策二已确定的闸门执行顺序（`I8 > 条件4 > 条件6`）**现在就可验收**，AC8 不被 010 阻塞。

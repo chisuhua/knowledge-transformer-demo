@@ -78,7 +78,7 @@ G2 增加一条前置条件（**判据本体见 `ADR-design-009` 决策二条件
 - 确认准入（什么确认才算数）= **P4** `basis` 白名单；
 - 披露载体的绑定键与一致性判据 = **ADR-design-008** §1/§3。
 
-**「知情」的机判落点**：不是「有记录」就算。必须 `(a)` 记录存在 **且** `(b)` 该冲突出现在用户看到的那份快照里 —— 图内挂点为 `CHOICE.info_snapshot_hash`（graph schema 已有该字段）必须等于记录中的 `snapshot_hash`；**(b) 的披露列表内容结构由 `ADR-design-008` 定义（已 `Accepted`，2026-12-23）**；⚠️ 当前实现仍按上述等式做降级校验（放宽属后续 builder 实现）。再加 `(c)` basis 准入与 `(d)` 非 EXT 支撑。未确认不得进入 S5；S5 的 `relaxes` 只能记录已被确认的放宽，引用白名单见 **P4**。
+**「知情」的机判落点**：不是「有记录」就算。必须 `(a)` 记录存在 **且** `(b)` 该冲突出现在用户看到的那份快照里 —— 图内挂点为 `CHOICE.info_snapshot_hash`（graph schema 已有该字段）必须等于记录中的 `snapshot_hash`；**(b) 的披露列表内容结构由 `ADR-design-008` 定义（已 `Accepted`，2026-12-23）**；⚠️ **2026-12-23 同步**：实现**已按正式口径**判 (b)（`disclosed[]` 四元组与**事件快照图**上的 `E_disclose` 期望集相等 ⇒ `G2_COND6_B`），不再是降级等式校验。再加 `(c)` basis 准入与 `(d)` 非 EXT 支撑。未确认不得进入 S5；S5 的 `relaxes` 只能记录已被确认的放宽，引用白名单见 **P4**。
 
 ### 3.7 G1 驳回回路与 S1.5 后果失效规则
 
@@ -115,7 +115,7 @@ ELEM 在 S6 创建。S5 的入边要求是 `OPTION→ADR`（selected_as/rejected
    量词是 `∀o ∀d (条件⇒义务)`，不得写成 `∀o ∃d`（恒真）；清单由图遍历生成期望集、由展示面渲染另行核对，两者走不同实现以避免自证。
    （真实 `rejected_in` 归属在 S5 检查，见 §3.5 与 **P2b**）
 5. `deadline_stage=GATE2` 的 CHOICE 非 pending，且 `chosen` **唯一命中** `options[].option_id`
-6. **全部非 pending 的 CHOICE（含 G1 已决项）**：已 chosen 选项若 undermine 硬需求，须**四项同时成立**：`(a)` 内核签发记录存在、`(b)` 该冲突出现在 `CHOICE.info_snapshot_hash` 所指向的 `gate_decision` 事件的 `disclosed[]` 中，且该四元组与图侧 `E_disclose` 的期望集相等（**定义与集合口径见 P1**；008 未转 `Accepted` 前按降级口径验 `CHOICE.info_snapshot_hash` 非空且等于记录的 `snapshot_hash`）、`(c)` **basis 准入**（白名单见 **P4**）、`(d)` 被削弱 REQ **不由 EXT 支撑**（I8）。缺任一项即阻断，不得进 S5（权威定义见 ADR-009 决策二条件 6）
+6. **全部非 pending 的 CHOICE（含 G1 已决项）**：已 chosen 选项若 undermine 硬需求，须**四项同时成立**：`(a)` 内核签发记录存在、`(b)` 该冲突出现在 `CHOICE.info_snapshot_hash` 所指向的 `gate_decision` 事件的 `disclosed[]` 中，且该四元组与图侧 `E_disclose` 的期望集相等（**定义与集合口径见 P1**）、`(c)` **basis 准入**（白名单见 **P4**）、`(d)` 被削弱 REQ **不由 EXT 支撑**（I8）。缺任一项即阻断，不得进 S5（权威定义见 ADR-009 决策二条件 6）
 7. **按逐子句激活表全绿（表体见 `docs/architecture/design-e2e-predicates.md` P5.1，决策见 `ADR-design-009` 决策一）+ stale 集合为空（stale 定义见 **P6**）**（stale 由 `events.jsonl` 的 patch 序列与上游依赖计算，**不是**「信封 `base_graph_hash` ≠ 当前 `graph_hash`」，后者会永久恒红）
 
 每条条件都要有对应的 E2E 反例（断言「该条件缺失时状态不前进」）。
