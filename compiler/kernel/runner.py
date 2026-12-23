@@ -1,11 +1,15 @@
-"""一次 run 的编排（ADR-002 §5：降级可见 + 两级失败分流）。
+"""一次 run 的编排（ADR-002 §5：降级可见 + 两级失败分流；§1 profile 2026-12-23）。
 
-- 后端在 run 级**不可变**；`run_started` 只出现一次，记**生效后端**。
-- 降级只发生在 run 开始前（探测阶段）⇒ 「发生过降级」由 **`capability_probe` 的 fail
-  记录** + **`backend_source=default` 且生效后端 ≠ 默认后端** 两个事实联合表达
-  （不写第二个后端取值）⇒ 降级路径不会触发「同一 run 两个后端取值」。
-- 显式声明而后端探测不过 ⇒ **fail**（尊重调用方的意图，不代其改）；未声明（取默认）
-  而探测不过 ⇒ **显式**降级到备用实现，且降级在返回值里可见（不得静默回退）。
+- `profile` 是必填的 run 级启动参数（`standalone` / `host-isolated` / `plugin`）；
+  默认后端按 profile 取（`plugin` → B；其余 → A，见 `registry.PROFILE_DEFAULT_BACKENDS`）。
+- 后端在 run 级**不可变**；`run_started` 只出现一次，记**生效后端** + `profile` +
+  `backend_resolution`（`profile-default` / `probe-fallback` / `explicit`）。
+- 降级只发生在 run 开始前（探测阶段）且仅限「默认解析为 A 的 profile 实际尝试 A 后
+  探测不过」⇒ `backend_resolution=probe-fallback`（`degraded=True`）；`plugin` 的默认 B
+  是 `profile-default`（**不是**降级，见 §5 状态矩阵）。
+- 显式声明而后端探测不过 ⇒ **fail**（尊重调用方的意图，不代其改；在 `run_started`
+  之前失败，不落 `run_started`）；未声明（取默认 A）而探测不过 ⇒ **显式**降级到备用
+  实现（不得静默回退）。
 """
 from __future__ import annotations
 
@@ -16,7 +20,12 @@ import pathlib
 import re
 from dataclasses import dataclass, field
 
-from kernel.backends.registry import DEFAULT_BACKEND, resolve_backend
+from kernel.backends.registry import (
+    KNOWN_PROFILES,
+    default_backend_for_profile,
+    resolve_backend,
+    validate_profile,
+)
 from kernel.errors import KernelError
 from kernel.ledger import (
     EVENT_CAPABILITY_PROBE,
@@ -125,6 +134,7 @@ class RunOptions:
 
     ledger_path: pathlib.Path
     backend: str | None = None
+    profile: str | None = None
     backend_source: str = "default"
     run_id: str = "run-1"
     clock: str | None = None
@@ -181,8 +191,63 @@ def _prepare_prompt(options: RunOptions):
     return result, prompt_source
 
 
+def selection_violations(started: dict, probe_rows) -> list:
+    """ADR-002 §5 状态矩阵：校验一条 `run_started`（+ probe 行）是否落在合法组合内。
+
+    纯函数；返回违规描述列表（空 = 合法）。`probe_rows` 可传整批台账行（`{"event": ...,
+    "payload": ...}`）或直接传 `capability_probe` 的 payload dict 列表。
+    """
+    v = []
+    profile = started.get("profile")
+    backend = started.get("backend")
+    source = started.get("backend_source")
+    resolution = started.get("backend_resolution")
+    if profile not in KNOWN_PROFILES:
+        v.append(f"非法 profile: {profile!r}")
+    probes = []
+    for row in probe_rows or []:
+        if not isinstance(row, dict):
+            continue
+        body = row.get("payload") if isinstance(row.get("payload"), dict) else row
+        if isinstance(body, dict) and "probed_backend" in body:
+            probes.append(body)
+    a_results = [p.get("result") for p in probes if p.get("probed_backend") == "host-session"]
+    if source == "explicit":
+        if resolution != "explicit":
+            v.append("explicit 必须 backend_resolution=explicit")
+        if backend == "host-session" and "pass" not in a_results:
+            v.append("显式 A 通过需 capability_probe{probed_backend: host-session, result: pass}")
+    elif source == "default":
+        if backend == "host-session":
+            if profile not in ("standalone", "host-isolated"):
+                v.append("host-session 仅 standalone/host-isolated 可作默认")
+            if resolution != "profile-default":
+                v.append("默认 A 通过必须 profile-default")
+            if "pass" not in a_results:
+                v.append("默认 A 通过需 A probe result=pass")
+        elif backend == "llm-api":
+            if resolution == "probe-fallback":
+                if profile not in ("standalone", "host-isolated"):
+                    v.append("probe-fallback 仅 standalone/host-isolated")
+                if not any(r in ("fail", "undecidable") for r in a_results):
+                    v.append("probe-fallback 需 A probe result ∈ fail|undecidable")
+            elif resolution == "profile-default":
+                if profile != "plugin":
+                    v.append("profile-default 的 B 仅 plugin profile 合法")
+                if a_results:
+                    v.append("plugin profile-default 不得有 A probe")
+            else:
+                v.append(f"非法 backend_resolution: {resolution!r}")
+        else:
+            v.append(f"非法 backend: {backend!r}")
+    else:
+        v.append(f"非法 backend_source: {source!r}")
+    return v
+
+
 def run(options: RunOptions) -> dict:
-    """跑一次 run；返回 `{events, backend, backend_source, degraded, failed, reason?}`。"""
+    """跑一次 run；返回 `{events, backend, backend_source, backend_resolution, profile, degraded, failed, reason?}`。"""
+    profile = validate_profile(getattr(options, "profile", None))
     prompt_result = None
     prompt_source = None
     fragments = list(options.fragments)
@@ -193,8 +258,9 @@ def run(options: RunOptions) -> dict:
     run_clock, clock_source = _resolve_run_clock(options, ledger)
     declared = options.backend
     source = "explicit" if declared else "default"
-    backend = (resolve_backend(declared, **options.backend_kwargs)
-               if options.backend_kwargs else resolve_backend(declared))
+    target = declared if declared else default_backend_for_profile(profile)
+    backend = (resolve_backend(target, **options.backend_kwargs)
+               if options.backend_kwargs else resolve_backend(target))
     probes = probe_capabilities(backend, run_dir=options.ledger_path.parent)
     fatal = fatal_failures(probes)
     # ⚠️ 探测事件**不写行级后端标识**：被探测的后端记在 payload 里 ⇒ 一个 run 里
@@ -206,21 +272,26 @@ def run(options: RunOptions) -> dict:
                      "fatal": fatal, "detail": _probe_detail(backend, probes)},
         )
         if declared:
+            # 显式 A 探测不过 ⇒ 启动失败：在 run_started 之前返回（不落 run_started）
             return {"events": ledger.events(), "backend": backend.backend_id,
-                    "backend_source": source, "degraded": False, "failed": True,
+                    "backend_source": source, "backend_resolution": None,
+                    "profile": profile, "degraded": False, "failed": True,
                     "reason": "声明的后端未通过能力探测：%s" % ",".join(fatal)}
         backend = (resolve_backend(FALLBACK_BACKEND, **options.backend_kwargs)
                    if options.backend_kwargs else resolve_backend(FALLBACK_BACKEND))
+        resolution = "probe-fallback"
     else:
         ledger.append(
             EVENT_CAPABILITY_PROBE,
             payload={"result": probe_result(probes), "probed_backend": backend.backend_id,
                      "detail": _probe_detail(backend, probes)},
         )
+        resolution = "explicit" if declared else "profile-default"
     ledger.append(EVENT_RUN_CLOCK,
                   payload={"clock": run_clock, "source": clock_source})
     ledger.append(EVENT_RUN_STARTED, backend=backend.backend_id,
-                  backend_source=source, payload={})
+                  backend_source=source, profile=profile,
+                  backend_resolution=resolution, payload={})
     if prompt_result is not None:
         ledger.append(
             EVENT_CONTEXT_RENDERED,
@@ -250,7 +321,9 @@ def run(options: RunOptions) -> dict:
         "events": ledger.events(),
         "backend": backend.backend_id,
         "backend_source": source,
-        "degraded": bool(fatal) and source == "default",
+        "backend_resolution": resolution,
+        "profile": profile,
+        "degraded": resolution == "probe-fallback",
         "failed": False,
         "patch": patch_text,
     }
@@ -268,7 +341,9 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="kernel.runner", description="执行一次 run（ADR-002 §5）")
     parser.add_argument("--ledger", required=True, help="events.jsonl 的落点")
     parser.add_argument("--run-id", default="run-1")
-    parser.add_argument("--backend", default=None, help="host-session | llm-api（省略 ⇒ 默认）")
+    parser.add_argument("--profile", default=None,
+                        help="执行 profile（必填）：standalone | host-isolated | plugin")
+    parser.add_argument("--backend", default=None, help="host-session | llm-api（省略 ⇒ 按 profile 默认）")
     parser.add_argument("--fragments", default="[]", help="投喂片段（JSON 数组）")
     parser.add_argument("--clock", default=None, help="规范时钟串（YYYY-MM-DDTHH:MM:SSZ）")
     parser.add_argument("--endpoint", default=None, help="llm-api 的 endpoint（透传给后端）")
@@ -284,7 +359,8 @@ def main(argv=None) -> int:
                                         ("provider", args.provider),
                                         ("model", args.model)) if v is not None}
     try:
-        result = run(RunOptions(ledger_path=pathlib.Path(args.ledger), backend=args.backend,
+        result = run(RunOptions(ledger_path=pathlib.Path(args.ledger),
+                                profile=args.profile, backend=args.backend,
                                 run_id=args.run_id, clock=args.clock, fragments=fragments,
                                 backend_kwargs=backend_kwargs))
     except ValueError as exc:

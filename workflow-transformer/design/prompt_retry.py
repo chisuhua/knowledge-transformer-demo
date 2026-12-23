@@ -131,6 +131,7 @@ def main(argv=None):
                            role=args.role, instance="default", variant="default",
                            attempt=attempt, version=1, k2=scope["k2"], k3=tuple(k3))
         run(RunOptions(ledger_path=ledger_path, run_id=f"design-{attempt}",
+                       profile="standalone",
                        backend="llm-api",
                        backend_kwargs={"endpoint": args.endpoint, "provider": "cli",
                                        "model": "cli"},

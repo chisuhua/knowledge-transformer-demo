@@ -22,7 +22,8 @@ if "kernel" not in sys.modules:
     _spec.loader.exec_module(_module)
 
 from kernel.backends.registry import (  # noqa: E402
-    DEFAULT_BACKEND, known_backends, resolve_backend,
+    DEFAULT_BACKEND, default_backend_for_profile, known_backends, known_profiles,
+    resolve_backend, validate_profile,
 )
 from kernel.backends.host_session.adapter import HostSession, HostSessionBackend  # noqa: E402
 from kernel.backends.llm_api.adapter import LlmApiSession  # noqa: E402
@@ -64,6 +65,24 @@ class BackendRegistryTest(unittest.TestCase):
     def test_backend_kwargs_rejected_by_backend_that_does_not_accept_them(self):
         with self.assertRaises(ValueError):
             resolve_backend("host-session", endpoint="http://example.invalid/v1")
+
+
+class ProfileDefaultsTest(unittest.TestCase):
+    """ADR-002 §1 / §5 状态矩阵（2026-12-23）：profile 必填 + 按 profile 取默认后端。"""
+
+    def test_known_profiles(self):
+        self.assertEqual(["standalone", "host-isolated", "plugin"], known_profiles())
+
+    def test_profile_default_backends(self):
+        self.assertEqual("host-session", default_backend_for_profile("standalone"))
+        self.assertEqual("host-session", default_backend_for_profile("host-isolated"))
+        self.assertEqual("llm-api", default_backend_for_profile("plugin"))
+
+    def test_profile_validation(self):
+        for bad in (None, "", "nope"):
+            with self.assertRaises(ValueError):
+                validate_profile(bad)
+        self.assertEqual("plugin", validate_profile("plugin"))
 
 
 class HostWhitelistTest(unittest.TestCase):

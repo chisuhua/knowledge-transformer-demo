@@ -235,6 +235,7 @@ def call_llm_api(cfg: dict, prompt: str, *, run_id: str,
     try:
         result = run_kernel(RunOptions(
             ledger_path=ledger_path,
+            profile="standalone",
             backend="llm-api",
             backend_source="explicit",
             run_id=run_id,

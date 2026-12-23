@@ -60,8 +60,14 @@ class Ledger:
         self._backend = None
 
     def append(self, event: str, backend: str | None = None,
-               backend_source: str | None = None, payload: dict | None = None) -> dict:
-        """追加一条事件；后端标识在 run 内只能有一个取值。"""
+               backend_source: str | None = None, payload: dict | None = None,
+               profile: str | None = None,
+               backend_resolution: str | None = None) -> dict:
+        """追加一条事件；后端标识在 run 内只能有一个取值。
+
+        `profile` / `backend_resolution`：ADR-002 §5 状态矩阵的行级字段（2026-12-23），
+        仅 `run_started` 使用；其余事件不传。
+        """
         if event not in EVENT_NAMES:
             raise ValueError(f"未知事件名 {event!r}（合法：{list(EVENT_NAMES)}）")
         if backend is not None:
@@ -77,6 +83,10 @@ class Ledger:
             row["backend"] = backend
         if backend_source is not None:
             row["backend_source"] = backend_source
+        if profile is not None:
+            row["profile"] = profile
+        if backend_resolution is not None:
+            row["backend_resolution"] = backend_resolution
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")

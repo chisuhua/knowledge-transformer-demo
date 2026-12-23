@@ -484,6 +484,7 @@ class LiveLlmApiE2ETest(unittest.TestCase):
 
         result = run(RunOptions(
             ledger_path=ledger_path,
+            profile="standalone",
             backend="llm-api",
             backend_source="explicit",
             run_id=run_id,

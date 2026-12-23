@@ -8,8 +8,19 @@ from __future__ import annotations
 from kernel.backends.host_session.adapter import HostSessionBackend
 from kernel.backends.llm_api.adapter import LlmApiBackend
 
-#: 默认执行后端（ADR-002 §1：宿主 OpenCode 会话）
+#: 默认执行后端（ADR-002 §1：宿主 OpenCode 会话；**按 profile 取默认**见
+#: `PROFILE_DEFAULT_BACKENDS` / `default_backend_for_profile`）
 DEFAULT_BACKEND = "host-session"
+
+#: 执行 profile（ADR-002 §1，2026-12-23）：必填的 run 级启动参数，描述部署拓扑
+KNOWN_PROFILES = ("standalone", "host-isolated", "plugin")
+
+#: 各 profile 的默认后端（ADR-002 §1 / §5 状态矩阵）：plugin → B；其余 → A
+PROFILE_DEFAULT_BACKENDS = {
+    "standalone": "host-session",
+    "host-isolated": "host-session",
+    "plugin": "llm-api",
+}
 
 _FACTORIES = {
     "host-session": HostSessionBackend,
@@ -20,6 +31,26 @@ _FACTORIES = {
 def known_backends() -> list:
     """合法取值列表（供 CLI 的错误提示用）。"""
     return sorted(_FACTORIES)
+
+
+def known_profiles() -> list:
+    """合法执行 profile 列表（ADR-002 §1）。"""
+    return list(KNOWN_PROFILES)
+
+
+def validate_profile(profile) -> str:
+    """`profile` 是必填的 run 级启动参数：缺失/非法 ⇒ 启动即失败（ADR-002 §1）。"""
+    if profile not in PROFILE_DEFAULT_BACKENDS:
+        raise ValueError(
+            f"非法或缺失 profile 取值 {profile!r}（合法：{known_profiles()}）；"
+            "profile 是必填的 run 级启动参数（ADR-002 §1）")
+    return profile
+
+
+def default_backend_for_profile(profile: str) -> str:
+    """按 profile 取默认后端（`standalone`/`host-isolated` → A；`plugin` → B）。"""
+    validate_profile(profile)
+    return PROFILE_DEFAULT_BACKENDS[profile]
 
 
 def resolve_backend(backend_id: str | None, **kwargs):

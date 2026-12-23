@@ -27,7 +27,9 @@ if "kernel" not in sys.modules:
 
 from kernel.backends.base import BackendSession  # noqa: E402
 from kernel.errors import BackendUnavailable  # noqa: E402
-from kernel.runner import RunOptions, main, probe_result, run  # noqa: E402
+from kernel.runner import (
+    RunOptions, main, probe_result, run, selection_violations,
+)  # noqa: E402
 
 
 class StubSession(BackendSession):
@@ -130,7 +132,8 @@ class RunnerTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def _options(self, **kw):
-        opts = {"ledger_path": self.path, "backend": "host-session",
+        opts = {"ledger_path": self.path, "profile": "standalone",
+                "backend": "host-session",
                 "backend_source": "explicit", "clock": "1970-01-01T00:00:00Z"}
         opts.update(kw)
         return RunOptions(**opts)
@@ -256,7 +259,8 @@ class RunnerTest(unittest.TestCase):
 
         self._patch_resolver(lambda bid=None: NoPatchBackend())
         with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
-            rc = main(["--ledger", str(self.path), "--backend", "host-session",
+            rc = main(["--ledger", str(self.path), "--profile", "standalone",
+                       "--backend", "host-session",
                        "--clock", "1970-01-01T00:00:00Z"])
         self.assertEqual(1, rc)
 
@@ -264,7 +268,8 @@ class RunnerTest(unittest.TestCase):
         """AC-P2-6：runner CLI 可跑并写台账。"""
         self._patch_resolver(lambda bid=None: StubBackend())
         with contextlib.redirect_stdout(io.StringIO()):
-            rc = main(["--ledger", str(self.path), "--run-id", "run-cli",
+            rc = main(["--ledger", str(self.path), "--profile", "standalone",
+                       "--run-id", "run-cli",
                        "--backend", "host-session", "--fragments", '["ctx"]',
                        "--clock", "1970-01-01T00:00:00Z"])
         self.assertEqual(0, rc)
@@ -276,7 +281,8 @@ class RunnerTest(unittest.TestCase):
     def test_cli_main_rejects_illegal_backend(self):
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            rc = main(["--ledger", str(self.path), "--backend", "no-such-backend",
+            rc = main(["--ledger", str(self.path), "--profile", "standalone",
+                       "--backend", "no-such-backend",
                        "--clock", "1970-01-01T00:00:00Z"])
         self.assertEqual(2, rc)
         self.assertIn("host-session", err.getvalue())
@@ -284,7 +290,8 @@ class RunnerTest(unittest.TestCase):
     def test_cli_main_returns_1_when_failed(self):
         self._patch_resolver(lambda bid=None: FailingBackend())
         with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
-            rc = main(["--ledger", str(self.path), "--backend", "host-session",
+            rc = main(["--ledger", str(self.path), "--profile", "standalone",
+                       "--backend", "host-session",
                        "--clock", "1970-01-01T00:00:00Z"])
         self.assertEqual(1, rc)
 
@@ -322,6 +329,138 @@ class RunnerTest(unittest.TestCase):
         with self.assertRaises(Exception) as cm:
             run(self._options(clock="2030-01-02T03:04:05Z"))
         self.assertEqual("INVALID_CLOCK", getattr(cm.exception, "code", None))
+
+
+class ProfileSelectionTest(unittest.TestCase):
+    """ADR-002 §5 状态矩阵 + §1 profile（2026-12-23）：profile 必填 / 默认后端 / 来源推导。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = pathlib.Path(self.tmp.name) / "events.jsonl"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _options(self, **kw):
+        opts = {"ledger_path": self.path, "profile": "standalone",
+                "clock": "1970-01-01T00:00:00Z"}
+        opts.update(kw)
+        return RunOptions(**opts)
+
+    def _patch_resolver(self, fake):
+        import kernel.runner as runner_module
+        original = runner_module.resolve_backend
+        runner_module.resolve_backend = fake
+        self.addCleanup(setattr, runner_module, "resolve_backend", original)
+
+    def _started(self, result):
+        return [e for e in result["events"] if e["event"] == "run_started"][0]
+
+    def test_profile_is_required(self):
+        with self.assertRaises(ValueError):
+            run(self._options(profile=None))
+        self.assertFalse(self.path.exists())
+
+    def test_unknown_profile_fails_at_start(self):
+        with self.assertRaises(ValueError):
+            run(self._options(profile="nope"))
+        self.assertFalse(self.path.exists())
+
+    def test_plugin_defaults_to_llm_api_without_a_probe(self):
+        self._patch_resolver(lambda bid=None, **kw: LlmLikeBackend())
+        result = run(self._options(profile="plugin"))
+        self.assertFalse(result["failed"])
+        self.assertEqual("llm-api", result["backend"])
+        self.assertEqual("default", result["backend_source"])
+        self.assertEqual("profile-default", result["backend_resolution"])
+        self.assertFalse(result["degraded"])
+        started = self._started(result)
+        self.assertEqual("plugin", started["profile"])
+        self.assertEqual("profile-default", started["backend_resolution"])
+        probes = [e for e in result["events"] if e["event"] == "capability_probe"]
+        self.assertEqual(1, len(probes))
+        self.assertEqual("llm-api", probes[0]["payload"]["probed_backend"])
+        self.assertEqual([], selection_violations(started, result["events"]))
+
+    def test_standalone_default_a_pass_is_profile_default(self):
+        class ABackend(StubBackend):
+            backend_id = "host-session"
+
+        self._patch_resolver(lambda bid=None, **kw: ABackend())
+        result = run(self._options(profile="standalone"))
+        self.assertFalse(result["failed"])
+        self.assertEqual("host-session", result["backend"])
+        self.assertEqual("profile-default", result["backend_resolution"])
+        self.assertFalse(result["degraded"])
+        started = self._started(result)
+        self.assertEqual("standalone", started["profile"])
+        self.assertEqual("profile-default", started["backend_resolution"])
+        self.assertEqual([], selection_violations(started, result["events"]))
+
+    def test_standalone_default_a_failure_is_probe_fallback(self):
+        self._patch_resolver(
+            lambda bid=None, **kw: (FailingBackend() if bid == "host-session" else LlmLikeBackend()))
+        result = run(self._options(profile="standalone"))
+        self.assertTrue(result["degraded"])
+        self.assertEqual("llm-api", result["backend"])
+        self.assertEqual("probe-fallback", result["backend_resolution"])
+        started = self._started(result)
+        self.assertEqual("probe-fallback", started["backend_resolution"])
+        self.assertEqual([], selection_violations(started, result["events"]))
+
+    def test_explicit_a_failure_never_writes_run_started(self):
+        self._patch_resolver(lambda bid=None, **kw: FailingBackend())
+        result = run(self._options(profile="plugin", backend="host-session",
+                                   backend_source="explicit"))
+        self.assertTrue(result["failed"])
+        self.assertNotIn("run_started", [e["event"] for e in result["events"]])
+        self.assertEqual(["capability_probe"], [e["event"] for e in result["events"]])
+
+    def test_explicit_b_is_explicit_resolution(self):
+        self._patch_resolver(lambda bid=None, **kw: LlmLikeBackend())
+        result = run(self._options(profile="standalone", backend="llm-api",
+                                   backend_source="explicit"))
+        self.assertFalse(result["failed"])
+        self.assertEqual("explicit", result["backend_resolution"])
+        started = self._started(result)
+        self.assertEqual("explicit", started["backend_resolution"])
+        self.assertEqual([], selection_violations(started, result["events"]))
+
+    def test_selection_violations_reject_silent_fallback_combo(self):
+        """AC-B4 负控：standalone + default + llm-api + profile-default + 无 probe ⇒ 非法。"""
+        started = {"profile": "standalone", "backend": "llm-api",
+                   "backend_source": "default", "backend_resolution": "profile-default"}
+        self.assertTrue(selection_violations(started, []))
+
+    def test_selection_violations_reject_plugin_with_a_probe(self):
+        started = {"profile": "plugin", "backend": "llm-api",
+                   "backend_source": "default", "backend_resolution": "profile-default"}
+        probes = [{"probed_backend": "host-session", "result": "fail"}]
+        self.assertTrue(selection_violations(started, probes))
+
+    def test_selection_violations_accept_legal_matrix_rows(self):
+        rows = [
+            ({"profile": "standalone", "backend": "host-session",
+              "backend_source": "default", "backend_resolution": "profile-default"},
+             [{"probed_backend": "host-session", "result": "pass"}]),
+            ({"profile": "host-isolated", "backend": "host-session",
+              "backend_source": "default", "backend_resolution": "profile-default"},
+             [{"probed_backend": "host-session", "result": "pass"}]),
+            ({"profile": "plugin", "backend": "llm-api",
+              "backend_source": "default", "backend_resolution": "profile-default"},
+             [{"probed_backend": "llm-api", "result": "pass"}]),
+            ({"profile": "standalone", "backend": "llm-api",
+              "backend_source": "default", "backend_resolution": "probe-fallback"},
+             [{"probed_backend": "host-session", "result": "fail"}]),
+            ({"profile": "standalone", "backend": "host-session",
+              "backend_source": "explicit", "backend_resolution": "explicit"},
+             [{"probed_backend": "host-session", "result": "pass"}]),
+            ({"profile": "plugin", "backend": "llm-api",
+              "backend_source": "explicit", "backend_resolution": "explicit"},
+             [{"probed_backend": "llm-api", "result": "pass"}]),
+        ]
+        for started, probes in rows:
+            self.assertEqual([], selection_violations(started, probes), started)
 
 
 if __name__ == "__main__":

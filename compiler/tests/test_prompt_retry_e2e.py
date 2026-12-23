@@ -128,7 +128,7 @@ def _run_attempt(stub, run_dir, *, attempt, k3, run_id):
                        stage="S1_SPEC_DRAFT", role="specifier", instance="default",
                        variant="default", attempt=attempt, version=1, k2="[]", k3=tuple(k3))
     result = run(RunOptions(ledger_path=run_dir / "events.jsonl", run_id=run_id,
-                             backend="llm-api",
+                             profile="standalone", backend="llm-api",
                              backend_kwargs={"endpoint": stub.endpoint, "provider": "stub",
                                              "model": "stub"},
                              clock="1970-01-01T00:00:00Z",
