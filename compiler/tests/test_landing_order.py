@@ -56,6 +56,18 @@ DELIVERY_GLOBS = ("workflow-transformer/design/*/artifacts/*.json",
 # ADR-011 AC8 第 1 条的固定注入串
 FIXED_CLOCK = "1970-01-01T00:00:00Z"
 
+# Historical one-off audit record (BL-21), not a general exemption mechanism.
+# 事实：f5ede24（2026-12-22 交付包刷新）同提交内顺带下架了一个已实现 improvement
+#       ⇒ E 之外恰多出该治理面路径；E 无漏刷、状态全 M（git show --name-status 实证）。
+# 处置：只豁免该 sha 的该 extra 路径；不豁免 missing / status!=M / 其它 extra / 其它提交。
+# 键为**完整 40 位 sha**，以 `git rev-parse --verify f5ede24^{commit}` 核对（短 sha 对照：f5ede24）。
+# ⚠️ 禁止前缀 / 消息 / 路径类别匹配；⚠️ 新增条目须走 planner 决策（roadmap BL-21）。
+# ⚠️ 若历史重写（rebase/squash）导致 sha 变化 ⇒ 豁免失效、测试复红属**预期 fail-closed**；
+#    处置只能是「重新核对新 sha 后走 planner 决策更新」或「确认新历史已无该 extra」。
+HISTORICAL_CLOSING_COMMIT_EXTRA_PATH_ALLOWLIST = {
+    "f5ede24dabb8d979aeec838267737ad550da5eb8": {".rddf/improvement-suggestions.md"},
+}
+
 # 012 那个提交的冻结路径集（D5 / D9 的机器可判版本）
 FROZEN_012 = sorted([
     SCHEMA, MANIFEST,
@@ -258,6 +270,12 @@ def closing_commit_violations(paths, expected_set):
     `git diff-tree` 的**全路径集**必须**恰为**机判变化集 `E`（`expected_set`）、状态全为 `M`。
     - `E` 内缺失 ⇒ 漏刷；`E` 之外多出（含未变交付包文件 / 非交付包路径）⇒ 多刷或混入。
     - 旧口径「路径集 == `U` glob 全集」已废止：`E = ∅` 时**不产生**关闭提交。
+
+    BL-21（一次性历史特例，不改本判据语义）：f5ede24 的 E 外 extra 恰为
+    `.rddf/improvement-suggestions.md`（治理面路径，已核对）。仅在调用层
+    （`closing_commit_violations_for_commit`）对该完整 sha 精确剔除该 extra；
+    不豁免 missing / status!=M / 其它 extra / 其它提交；sha 重写 ⇒ fail-closed。
+    名单见 `HISTORICAL_CLOSING_COMMIT_EXTRA_PATH_ALLOWLIST`（变更须走 planner 决策）。
     """
     out = []
     got = set(paths)
@@ -272,6 +290,30 @@ def closing_commit_violations(paths, expected_set):
     if bad:
         out.append(f"状态非 M（例：{list(bad.items())[:2]}）")
     return out
+
+
+def closing_commit_extra_allowlist_for(sha, allowlist=None):
+    """BL-21：仅当 sha **完整精确相等**命中时返回允许的 extra 路径集，否则返回空集。
+
+    这是**调用层**的历史特例入口（不是通用判据）；`closing_commit_violations` 语义不变。
+    """
+    if allowlist is None:
+        allowlist = HISTORICAL_CLOSING_COMMIT_EXTRA_PATH_ALLOWLIST
+    return set(allowlist.get(sha, ()))
+
+
+def closing_commit_violations_for_commit(sha, paths, expected_set, allowlist=None):
+    """关闭提交判据（调用层）：对**精确命中的历史 sha** 仅从 extra 比较中剔除已核对路径。
+
+    - `closing_commit_violations(paths, expected_set)` 的语义**不变**（全路径集恰为 E、状态全 M）。
+    - 仅剔除「在 allowlist 中 且 不在 E 中」的 extra 路径；**missing / status!=M 一律不豁免**。
+    - allowlist 为空 / sha 不命中 ⇒ 与直接调用 `closing_commit_violations` 完全一致。
+    """
+    allowed_extra = closing_commit_extra_allowlist_for(sha, allowlist=allowlist)
+    exp = set(expected_set)
+    # 只剔除“允许的 extra”；不触碰 E 内路径，也不触碰 status 判定。
+    filtered = {p: s for p, s in paths.items() if not (p in allowed_extra and p not in exp)}
+    return closing_commit_violations(filtered, exp)
 
 
 def head_freshness_violations(u_paths, head_bytes, fresh_head, produced, errors=()):
@@ -765,7 +807,8 @@ class DeliveryFreshnessTest(unittest.TestCase):
         self.assertEqual([], missing, f"{sha[:8]} 重投影输出未覆盖 U：{missing[:3]}")
         parent_bytes = {p: blob_bytes(parent, p) for p in u_paths}
         e_set = delivery_change_set(u_paths, parent_bytes, fresh)
-        self.assertEqual([], closing_commit_violations(commit_paths(sha), e_set),
+        # BL-21：仅对精确命中的历史 sha 在调用层剔除已核对 extra；判据本身不变。
+        self.assertEqual([], closing_commit_violations_for_commit(sha, commit_paths(sha), e_set),
                          f"{sha[:8]} 关闭提交 diff-tree 路径集 != 机判变化集 E")
 
     def test_head_matches_reprojection(self):
@@ -847,6 +890,112 @@ class DeliveryCheckerSelfTest(unittest.TestCase):
         """漏刷 E 内文件：关闭提交路径集缺 E 成员 ⇒ 判红。"""
         viol = closing_commit_violations({"a": "M"}, {"a", "h"})
         self.assertTrue(any("漏刷 E" in v for v in viol), viol)
+
+    # ---------------------------------------------------------------- BL-21（AC3/AC4/AC5/AC7）
+    # Historical one-off audit record (BL-21), not a general exemption mechanism.
+
+    _BL21_SHA = "f5ede24dabb8d979aeec838267737ad550da5eb8"
+    _BL21_PATH = ".rddf/improvement-suggestions.md"
+
+    def test_bl21_allowlist_mechanical_constraints(self):
+        """AC4：白名单机械约束（防泛化）——恰好 1 条 / 完整 sha / 非交付包路径 / 精确匹配。"""
+        allow = HISTORICAL_CLOSING_COMMIT_EXTRA_PATH_ALLOWLIST
+        self.assertEqual({self._BL21_SHA}, set(allow.keys()),
+                         "BL-21 白名单必须恰好 1 条且键为 f5ede24 的完整 sha")
+        self.assertEqual(40, len(self._BL21_SHA))
+        self.assertRegex(self._BL21_SHA, r"^[0-9a-f]{40}$")
+        self.assertEqual({self._BL21_PATH}, allow[self._BL21_SHA])
+        for sha, paths in allow.items():
+            self.assertIsInstance(paths, (set, frozenset))
+            for path in paths:
+                self.assertFalse(is_delivery_path(path),
+                                 f"豁免路径不得是交付包路径：{sha} -> {path}")
+        # 精确匹配：短 sha / 前缀 / 其它 sha 均不得命中。
+        self.assertEqual(set(), closing_commit_extra_allowlist_for("f5ede24"))
+        self.assertEqual(set(), closing_commit_extra_allowlist_for(self._BL21_SHA[:12]))
+        self.assertEqual(set(), closing_commit_extra_allowlist_for("0" * 40))
+        self.assertEqual({self._BL21_PATH},
+                         closing_commit_extra_allowlist_for(self._BL21_SHA))
+
+    def test_bl21_counterexample_a_non_matching_sha_same_extra_still_rejected(self):
+        """AC3-a：名单外提交出现同样 extra ⇒ 判红（不得扩大到其它提交）。"""
+        paths = {"a": "M", self._BL21_PATH: "M"}
+        viol = closing_commit_violations_for_commit("0" * 40, paths, {"a"})
+        self.assertTrue(any("多出" in v for v in viol), viol)
+        # 显式空白名单同样判红（行为与现状一致）。
+        viol2 = closing_commit_violations_for_commit(self._BL21_SHA, paths, {"a"}, allowlist={})
+        self.assertTrue(any("多出" in v for v in viol2), viol2)
+
+    def test_bl21_counterexample_b_matching_sha_but_missing_still_rejected(self):
+        """AC3-b：名单内 sha 仍有 missing（漏刷 E 内文件）⇒ 判红（不得豁免）。"""
+        paths = {"a": "M", self._BL21_PATH: "M"}      # E 还要求 "h"，但 "h" 缺失
+        viol = closing_commit_violations_for_commit(self._BL21_SHA, paths, {"a", "h"})
+        self.assertTrue(any("漏刷 E" in v for v in viol), viol)
+        self.assertFalse(any("多出" in v for v in viol), viol)
+
+    def test_bl21_counterexample_c_matching_sha_but_non_m_status_still_rejected(self):
+        """AC3-c：名单内 sha 仍有 status!=M ⇒ 判红（不得豁免）。"""
+        paths = {"a": "A", self._BL21_PATH: "M"}      # 交付包路径状态非 M
+        viol = closing_commit_violations_for_commit(self._BL21_SHA, paths, {"a"})
+        self.assertTrue(any("状态非 M" in v for v in viol), viol)
+        self.assertFalse(any("多出" in v for v in viol), viol)
+
+    def test_bl21_counterexample_d_matching_sha_but_other_extra_still_rejected(self):
+        """AC3-d：名单内 sha 但 extra 含另一个未允许路径 ⇒ 判红（只豁免该路径）。"""
+        paths = {"a": "M", self._BL21_PATH: "M", "README.md": "M"}
+        viol = closing_commit_violations_for_commit(self._BL21_SHA, paths, {"a"})
+        self.assertTrue(any("多出" in v for v in viol), viol)
+        self.assertTrue(any("README.md" in v for v in viol), viol)
+        # 被允许的那一个路径不应出现在“多出”报告里。
+        self.assertFalse(any(self._BL21_PATH in v for v in viol), viol)
+
+    def test_bl21_counterexample_e_empty_allowlist_same_as_baseline(self):
+        """AC3-e / AC7：白名单为空时行为与现状完全一致（通用判据语义不变）。"""
+        cases = [
+            ({}, ["a", "b"]),
+            ({"a": "M"}, ["a", "b"]),
+            ({"a": "A"}, ["a"]),
+            ({"a": "M", "b": "M"}, ["a"]),
+        ]
+        for paths, expected in cases:
+            self.assertEqual(
+                closing_commit_violations(paths, expected),
+                closing_commit_violations_for_commit("0" * 40, paths, expected, allowlist={}),
+            )
+            self.assertEqual(
+                closing_commit_violations(paths, expected),
+                closing_commit_violations_for_commit(self._BL21_SHA, paths, expected, allowlist={}),
+            )
+
+    def test_bl21_evidence_closure_f5ede24_extra_is_exactly_the_allowlisted_path(self):
+        """AC5：f5ede24 的 E 外 extra 恰为该单一路径；missing 空、状态全 M；应用 allowlist 后通过。
+
+        证据锚点：git show --name-status --format= f5ede24^{commit}（非交付包改动恰为 1 个）。
+        """
+        sha = self._BL21_SHA
+        # 真实提交必须存在（历史锚点）；若被重写，测试按 fail-closed 复红（见 BL-21）。
+        parent = f"{sha}^"
+        u_paths = delivery_paths_at(parent)
+        self.assertTrue(u_paths)
+        parent_bytes = {p: blob_bytes(parent, p) for p in u_paths}
+        produced, fresh, errors = projection_output_at(sha, FIXED_CLOCK)
+        self.assertEqual([], errors)
+        self.assertTrue(produced)
+        e_set = delivery_change_set(u_paths, parent_bytes, fresh)
+        paths = commit_paths(sha)
+
+        # 事实核对：extra 恰为该单一路径，missing 为空，状态全 M。
+        got = set(paths)
+        self.assertEqual(set(), set(e_set) - got, "f5ede24 不得有 E 内漏刷")
+        self.assertEqual({self._BL21_PATH}, got - set(e_set),
+                         "f5ede24 的 E 外 extra 必须恰为被允许的那一个治理面路径")
+        self.assertTrue(all(s == "M" for s in paths.values()),
+                        f"f5ede24 的 diff-tree 状态必须全为 M：{paths}")
+
+        # 未应用 allowlist 时（通用判据）必须判红；应用 allowlist 后必须通过。
+        raw = closing_commit_violations(paths, e_set)
+        self.assertTrue(any("多出" in v for v in raw), raw)
+        self.assertEqual([], closing_commit_violations_for_commit(sha, paths, e_set))
 
 
 class CheckerSelfTest(unittest.TestCase):
