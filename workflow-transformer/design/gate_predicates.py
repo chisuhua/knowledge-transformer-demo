@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import pathlib
+import re as _re
 from dataclasses import dataclass, field
 from typing import Any, Iterable
 
@@ -432,11 +433,44 @@ def evaluate_i12(g: dict) -> EvalResult:
     r = EvalResult()
     nodes, _, _ = _index(g)
     opt_ids = {n["id"] for n in g.get("nodes", []) if n.get("type") == "OPTION"}
+    sh_ids = {n["id"] for n in _by_type(g, "SH")}
+    need_ids = {n["id"] for n in _by_type(g, "NEED")}
+    voice_ids = {n["id"] for n in _by_type(g, "VOICE")}
     hits = project.find_arch_choice(g)
     if len(hits) == 0:
         r.skipped("I12", "NO_ARCH_CHOICE", "G2")
     elif len(hits) > 1:
         r.fail("I12", "I12_MULTIPLE_ARCH", "多于一个架构选型题 → BLOCKED", "S4")
+    # 2026-12-23（ADR-008 §4.1 / AC13 / BL-14）：C 类「形态 + 主体准入」判据覆盖
+    # **全部 CHOICE**（值层题与架构选型题同口径）；`proxy_note` 的 id 引用子句仍限 P7。
+    for c in _by_type(g, "CHOICE"):
+        rec_obj = c.get("recommendation") or {}
+        if not str(c.get("question", "")).strip():
+            r.fail("I12", "I12_SHAPE", f"{c.get('id')} question 为空", "S4")
+        for field_name in ("reason", "flip_condition"):
+            if not str(rec_obj.get(field_name, "")).strip():
+                r.fail("I12", "I12_SHAPE",
+                       f"{c.get('id')} recommendation.{field_name} 为空", "S4")
+        blob = " ".join(str(x or "") for x in
+                        (c.get("question"), rec_obj.get("reason"),
+                         rec_obj.get("flip_condition")))
+        if _re.search(r"\{[^}]*\}", blob):
+            r.fail("I12", "I12_SHAPE", f"{c.get('id')} 存在未解析占位符", "S4")
+        for pat, pool in (("O-", opt_ids), ("N-", need_ids),
+                          ("V-", voice_ids), ("SH-", sh_ids)):
+            for ref in _re.findall(pat + r"\d{3}", blob):
+                if ref not in pool:
+                    r.fail("I12", "I12_SHAPE", f"{c.get('id')} 引用不存在 id {ref}", "S4")
+        decider, beneficiary = c.get("decider"), c.get("beneficiary")
+        if decider not in sh_ids or beneficiary not in sh_ids:
+            r.fail("I12", "I12_SUBJECT",
+                   f"{c.get('id')} decider/beneficiary 非 SH id", "S4")
+        dec = nodes.get(decider) or {}
+        if dec and not dec.get("can_express", False):
+            r.fail("I12", "I12_SUBJECT",
+                   f"{c.get('id')} decider {decider} can_express=false", "S4")
+        if decider != beneficiary and not str(c.get("proxy_note") or "").strip():
+            r.fail("I12", "I12_SUBJECT", f"{c.get('id')} proxy_note 为空", "S4")
     if len(hits) == 1:
         c = hits[0]
         rec = (c.get("recommendation") or {}).get("option")
@@ -447,18 +481,10 @@ def evaluate_i12(g: dict) -> EvalResult:
         if c.get("default_if_silent") != rec:
             r.fail("I12", "I12_DEFAULT_NOT_RECOMMENDATION",
                    "default_if_silent != recommendation.option", "S4")
-        # ⑦ 主体准入
-        sh_ids = {n["id"] for n in _by_type(g, "SH")}
+        # ⑦ `proxy_note` 的 id 引用子句仍限 P7（架构选型题）
         decider, beneficiary = c.get("decider"), c.get("beneficiary")
-        if decider not in sh_ids or beneficiary not in sh_ids:
-            r.fail("I12", "I12_SUBJECT", "decider/beneficiary 非 SH id", "S4")
-        dec = nodes.get(decider) or {}
-        if dec and not dec.get("can_express", False):
-            r.fail("I12", "I12_SUBJECT", f"decider {decider} can_express=false", "S4")
         if decider != beneficiary:
             note = str(c.get("proxy_note") or "").strip()
-            if not note:
-                r.fail("I12", "I12_SUBJECT", "proxy_note 为空", "S4")
             refs = [t for t in note.replace("，", " ").replace(",", " ").split()
                     if t.startswith(("V-", "N-"))]
             if not refs:
@@ -471,23 +497,6 @@ def evaluate_i12(g: dict) -> EvalResult:
                     subj = node.get("subject") if node.get("type") == "NEED" else node.get("attributed_to")
                     if subj != beneficiary:
                         r.fail("I12", "I12_SUBJECT", f"proxy_note 引用非受益人 {ref}", "S4")
-        # ⑧ C 类形态
-        for field_name in ("question",):
-            if not str(c.get(field_name, "")).strip():
-                r.fail("I12", "I12_SHAPE", f"{field_name} 为空", "S4")
-        for field_name in ("reason", "flip_condition"):
-            if not str((c.get("recommendation") or {}).get(field_name, "")).strip():
-                r.fail("I12", "I12_SHAPE", f"recommendation.{field_name} 为空", "S4")
-        import re as _re
-        blob = str(c.get("question", "")) + str(c.get("recommendation"))
-        if "待派生" in blob:
-            r.fail("I12", "I12_SHAPE", "存在未解析占位符", "S4")
-        for pat, pool in (("O-", opt_ids), ("N-", {n["id"] for n in _by_type(g, "NEED")}),
-                          ("V-", {n["id"] for n in _by_type(g, "VOICE")}),
-                          ("SH-", sh_ids)):
-            for ref in _re.findall(pat + r"\d{3}", blob):
-                if ref not in pool:
-                    r.fail("I12", "I12_SHAPE", f"引用不存在 id {ref}", "S4")
         if c.get("status") != "pending":
             option_ids = {o.get("option_id") for o in c.get("options") or []}
             if chosen not in opt_ids or chosen not in option_ids:
@@ -580,11 +589,32 @@ def evaluate_i13(g: dict, events: list | None = None) -> EvalResult:
 
 
 # ---------------------------------------------------------------- I14 (008 §3)
+_GATE_DECISION_REQUIRED_FIELDS = (
+    "snapshot_hash", "covers", "disclosed", "unselectable", "expected_hash", "rev")
+
+
+def _gate_decision_field_violations(events: list | None) -> list:
+    """AC1（ADR-008）：每条 `gate_decision` 必含六个字段；有 `render_ref` ⇒ `render_hash` 必填。"""
+    out = []
+    for ev in events or []:
+        body = ev.get("payload") if isinstance(ev.get("payload"), dict) else ev
+        if not isinstance(body, dict) or body.get("event") != "gate_decision":
+            continue
+        for f in _GATE_DECISION_REQUIRED_FIELDS:
+            if f not in body:
+                out.append(f"gate_decision 缺字段 {f}")
+        if body.get("render_ref") and not body.get("render_hash"):
+            out.append("gate_decision 有 render_ref 但缺 render_hash")
+    return out
+
+
 def evaluate_i14(g: dict, events: list | None = None) -> EvalResult:
     r = EvalResult()
     if not events:
         r.skipped("I14", "no_events_ledger", "G2")
         return r
+    for msg in _gate_decision_field_violations(events):
+        r.fail("I14", "I14_EVENT_FIELDS", msg, "G2")
     import snapshot as snap_mod
     nodes, _, _ = _index(g)
     for c in _by_type(g, "CHOICE"):

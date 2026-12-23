@@ -364,6 +364,21 @@ class I14Test(unittest.TestCase):
         ev[-1]["disclosed"][0]["label"] = "L!"
         r = gp.evaluate_i14(g, ev)
         self.assertTrue(any(i.code == "I14_TEXT_MISMATCH" for i in r.items))
+    def test_i14_gate_decision_missing_required_field_fails(self):
+        g, ev = _snapshot_fixture()
+        ev[-1].pop("rev", None)
+        r = gp.evaluate_i14(g, ev)
+        self.assertTrue(any(i.code == "I14_EVENT_FIELDS" for i in r.items))
+
+    def test_i14_render_ref_requires_render_hash(self):
+        g, ev = _snapshot_fixture()
+        ev[-1]["render_ref"] = "diagnostics/renders/G2.rev1.md"
+        self.assertTrue(any(i.code == "I14_EVENT_FIELDS"
+                            for i in gp.evaluate_i14(g, ev).items))
+        ev[-1]["render_hash"] = "sha256:r9"
+        self.assertFalse(any(i.code == "I14_EVENT_FIELDS"
+                             for i in gp.evaluate_i14(g, ev).items))
+
 
 class SkippedAndReadinessTest(unittest.TestCase):
     def test_release_readiness_blocks_on_skipped(self):
@@ -555,3 +570,64 @@ class CriticClosureBranchesTest(unittest.TestCase):
                    {"choice": "C-999", "basis": "self_approved"}]}]
         r = gp.evaluate_g2(g, events=ev)
         self.assertTrue(any(i.code == "G2_COND5_ARCH_DEFAULT_BASIS" for i in r.items))
+
+
+def _value_level_graph(**choice_kw):
+    c = {"id": "C-001", "type": "CHOICE", "status": "user_chosen", "chosen": "a",
+         "question": "Q?", "recommendation": {"option": "a", "reason": "r",
+                                              "flip_condition": "f"},
+         "decider": "SH-001", "beneficiary": "SH-001", "proxy_note": "",
+         "options": [{"option_id": "a"}, {"option_id": "b"}]}
+    c.update(choice_kw)
+    return {"nodes": [
+        c,
+        _node("SH-001", "SH", role="user", can_express=True),
+        _node("SH-002", "SH", role="other", can_express=False),
+        _node("V-001", "VOICE"),
+        _node("N-001", "NEED"),
+    ], "edges": []}
+
+
+def _shape_fails(g):
+    return [i for i in gp.evaluate_i12(g).items if i.result == "fail"]
+
+
+class AC13ValueLevelShapeTest(unittest.TestCase):
+    """ADR-008 §4.1 / AC13（BL-14）：值层题同口径；proxy_note id 引用子句仍限 P7。"""
+
+    def test_value_level_valid_choice_passes_shape_and_subject(self):
+        g = _value_level_graph()
+        self.assertEqual([], _shape_fails(g))
+
+    def test_value_level_question_empty_fails_shape(self):
+        r = _shape_fails(_value_level_graph(question=""))
+        self.assertTrue(any(i.code == "I12_SHAPE" for i in r))
+
+    def test_value_level_placeholder_fails_shape(self):
+        g = _value_level_graph(recommendation={"option": "a", "reason": "r {占位}",
+                                              "flip_condition": "f"})
+        r = _shape_fails(g)
+        self.assertTrue(any(i.code == "I12_SHAPE" for i in r))
+
+    def test_value_level_missing_referenced_id_fails_shape(self):
+        g = _value_level_graph(question="缺 O-999 的引用")
+        r = _shape_fails(g)
+        self.assertTrue(any(i.code == "I12_SHAPE" for i in r))
+
+    def test_value_level_decider_not_in_sh_fails_subject(self):
+        g = _value_level_graph(decider="SH-404")
+        r = _shape_fails(g)
+        self.assertTrue(any(i.code == "I12_SUBJECT" for i in r))
+
+    def test_value_level_decider_cannot_express_fails_subject(self):
+        g = _value_level_graph(decider="SH-002", beneficiary="SH-002")
+        r = _shape_fails(g)
+        self.assertTrue(any(i.code == "I12_SUBJECT" for i in r))
+
+    def test_value_level_proxy_note_nonempty_required_but_no_id_clause(self):
+        # decider != beneficiary ⇒ proxy_note 非空；但不要求 id 引用（该子句限 P7）
+        g = _value_level_graph(decider="SH-001", beneficiary="SH-002", proxy_note="")
+        self.assertTrue(any(i.code == "I12_SUBJECT" for i in _shape_fails(g)))
+        g2 = _value_level_graph(decider="SH-001", beneficiary="SH-002",
+                                proxy_note="由本人代决")
+        self.assertEqual([], _shape_fails(g2))
