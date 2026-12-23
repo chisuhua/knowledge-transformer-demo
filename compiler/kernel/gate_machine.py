@@ -12,6 +12,7 @@ import pathlib
 EVENT_GATE_DECISION = "gate_decision"
 EVENT_STALE_CLEARED = "stale_cleared"
 EVENT_STATUS_SET = "status_set"
+EVENT_SNAPSHOT_REANCHORED = "snapshot_reanchored"
 
 _BLOCKED = "BLOCKED"
 
@@ -126,3 +127,16 @@ class GateMachine:
 
     def record_status_set(self, node: str, value: str) -> dict:
         return self.ledger.append(EVENT_STATUS_SET, payload={"node": node, "value": value})
+
+    def record_snapshot_reanchored(self, gate: str, rev: int, snapshot_hash: str,
+                                   expected_hash: str,
+                                   reason: str = "graph_hash_changed") -> dict:
+        """Record a re-anchor: the graph hash moved but the expected anchor did not.
+
+        No rev increment and no re-confirmation (ADR-design-008 §5).
+        """
+        return self.ledger.append(
+            EVENT_SNAPSHOT_REANCHORED,
+            payload={"gate": gate, "rev": rev, "snapshot_hash": snapshot_hash,
+                     "expected_hash": expected_hash, "reason": reason},
+        )

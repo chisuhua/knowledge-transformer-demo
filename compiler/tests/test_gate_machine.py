@@ -77,6 +77,18 @@ class GateMachineTest(unittest.TestCase):
         names = [e["event"] for e in self.ledger.events()]
         self.assertEqual(names, ["stale_cleared", "status_set"])
 
+    def test_record_snapshot_reanchored(self):
+        row = self.m.record_snapshot_reanchored("G1", 1, "sha256:s1", "sha256:e3")
+        self.assertEqual("snapshot_reanchored", row["event"])
+        self.assertEqual({"gate": "G1", "rev": 1, "snapshot_hash": "sha256:s1",
+                          "expected_hash": "sha256:e3",
+                          "reason": "graph_hash_changed"}, row["payload"])
+        names = [e["event"] for e in self.ledger.events()]
+        self.assertIn("snapshot_reanchored", names)
+        # 重锚不改变 rev / 计数（重放仍可复现）
+        m2 = GateMachine(Ledger(self.path, "run-1"))
+        self.assertEqual(1, m2.next_rev("G1"))
+
     def test_state_replayed_from_ledger(self):
         self.m.decide("G2", outcome="reject", payload={})
         m2 = GateMachine(Ledger(self.path, "run-1"))

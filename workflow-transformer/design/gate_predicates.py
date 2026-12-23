@@ -81,6 +81,15 @@ def _index(g: dict):
     return nodes, out, inc
 
 
+def _event_body(row: dict) -> dict:
+    """事件体：兼容核侧台账的 `payload` 包装（事件名在行级）与协议的平铺字段。"""
+    if isinstance(row.get("payload"), dict):
+        body = dict(row["payload"])
+        body.setdefault("event", row.get("event"))
+        return body
+    return row
+
+
 def _by_type(g: dict, t: str) -> list:
     return [n for n in g.get("nodes", []) if n.get("type") == t]
 
@@ -226,7 +235,7 @@ def invalidated_choices(events: list, graph: dict, current_graph: dict | None = 
     choices = {c["id"]: c for c in _by_type(current_graph, "CHOICE")}
     result = set()
     for ev in events or []:
-        body = ev.get("payload") if isinstance(ev.get("payload"), dict) else ev
+        body = _event_body(ev)
         if body.get("event") != "gate_decision":
             continue
         for cid, c in choices.items():
@@ -246,6 +255,77 @@ def expected_hash(g: dict) -> str:
         "unselect": sorted(E_unselect(g)),
     }
     return _hash(payload)
+
+
+# ---------------------------------------------------------------- §1 B2-重指 / §5 失效锚
+def _latest_gate_decision(events, gate: str):
+    found = None
+    for row in events or []:
+        body = _event_body(row)
+        if body.get("event") == "gate_decision" and body.get("gate") == gate:
+            found = body
+    return found
+
+
+def repoint_writes(covers, snapshot_hash: str) -> list:
+    """B2-重指（ADR-008 §1 / P10）：生成 `info_snapshot_hash` 重指写入。"""
+    return [{"node": cid, "field": "info_snapshot_hash", "value": snapshot_hash}
+            for cid in sorted(covers)]
+
+
+def snapshot_change_plan(events, graph: dict, *, gate: str, new_snapshot_hash: str,
+                         new_graph_hash: str, kernel_writes=None) -> dict:
+    """ADR-008 §5 失效锚 / §1 B2-重指：图变化后本闸门的处置（生产入口）。
+
+    - 无既有 `gate_decision` 或图/锚未变 ⇒ `{"action": "noop", ...}`；
+    - `graph_hash` 变、`expected_hash` 不变 ⇒ `reanchor`（只重渲染 + 追加
+      `snapshot_reanchored`，**不重确认**）；
+    - `expected_hash` 变 ⇒ `rev_increment`（rev+1；`covers` = 本事件 `kernel_writes`
+      写 `chosen/status` 者 ∪ `Invalidated(c)`（P10），∩ `status ≠ pending`；
+      `repoint_writes` 重指这些 CHOICE 的 `info_snapshot_hash`）。
+    """
+    old = _latest_gate_decision(events, gate)
+    if old is None:
+        return {"action": "noop", "reason": "no_prior_decision"}
+    new_expected = expected_hash(graph)
+    if new_expected == old.get("expected_hash"):
+        if new_graph_hash == old.get("graph_hash"):
+            return {"action": "noop", "reason": "unchanged"}
+        return {"action": "reanchor",
+                "event": {"event": "snapshot_reanchored", "gate": gate,
+                          "rev": old.get("rev"),
+                          "snapshot_hash": old.get("snapshot_hash"),
+                          "expected_hash": new_expected,
+                          "reason": "graph_hash_changed"}}
+    written = {w.get("node") for w in (kernel_writes or [])
+               if w.get("field") in ("chosen", "status")}
+    invalidated_ids = invalidated_choices(events, graph, graph)
+    non_pending = {c["id"] for c in _by_type(graph, "CHOICE")
+                   if c.get("status") != "pending"}
+    covers = sorted((written | invalidated_ids) & non_pending)
+    return {"action": "rev_increment",
+            "rev": int(old.get("rev") or 0) + 1,
+            "snapshot_hash": new_snapshot_hash,
+            "graph_hash": new_graph_hash,
+            "expected_hash": new_expected,
+            "covers": covers,
+            "repoint_writes": repoint_writes(covers, new_snapshot_hash)}
+
+
+def record_snapshot_change(ledger, graph: dict, *, gate: str, new_snapshot_hash: str,
+                           new_graph_hash: str, kernel_writes=None) -> dict:
+    """把 §5 处置落到台账（生产入口；`ledger` 需有 `events()` / `append()`）。
+
+    `reanchor` ⇒ 追加 `snapshot_reanchored` 事件（不重确认）；`rev_increment` 的新
+    `gate_decision` 由调用方持 plan 的 `rev` / `covers` / `repoint_writes` 签发。
+    """
+    plan = snapshot_change_plan(ledger.events(), graph, gate=gate,
+                                new_snapshot_hash=new_snapshot_hash,
+                                new_graph_hash=new_graph_hash,
+                                kernel_writes=kernel_writes)
+    if plan["action"] == "reanchor":
+        ledger.append("snapshot_reanchored", payload=plan["event"])
+    return plan
 
 
 # ---------------------------------------------------------------- activation subset
@@ -531,7 +611,7 @@ def _resolve_valid_event(choice: dict, events: list):
     snap = choice.get("info_snapshot_hash")
     cands = []
     for idx, ev in enumerate(events or []):
-        body = ev.get("payload") if isinstance(ev.get("payload"), dict) else ev
+        body = _event_body(ev)
         if body.get("event") == "gate_decision" and body.get("snapshot_hash") == snap:
             cands.append((idx, body))
     if not cands:
@@ -597,7 +677,7 @@ def _gate_decision_field_violations(events: list | None) -> list:
     """AC1（ADR-008）：每条 `gate_decision` 必含六个字段；有 `render_ref` ⇒ `render_hash` 必填。"""
     out = []
     for ev in events or []:
-        body = ev.get("payload") if isinstance(ev.get("payload"), dict) else ev
+        body = _event_body(ev)
         if not isinstance(body, dict) or body.get("event") != "gate_decision":
             continue
         for f in _GATE_DECISION_REQUIRED_FIELDS:
@@ -719,7 +799,7 @@ def evaluate_g2(g: dict, events: list | None = None, raw_dir=None) -> EvalResult
     if events is not None:
         import snapshot as snap_mod
         for ev in events:
-            body = ev.get("payload") if isinstance(ev.get("payload"), dict) else ev
+            body = _event_body(ev)
             if body.get("event") == "gate_decision" and body.get("gate") == "G2":
                 ev_snap = body
         if ev_snap is None or not ev_snap.get("snapshot_hash"):
