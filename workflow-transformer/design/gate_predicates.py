@@ -295,7 +295,7 @@ def _eval_result_of(ev_res: EvalResult):
 
 
 def activation_subset(stage: str, graph: dict, events: list | None = None,
-                      report=None) -> list:
+                      report=None, raw_dir=None) -> list:
     """机器可读「激活子集」：每条含 {invariant, result, stage, reason, code}。
 
     - S7：`report`（`validate.Report`）必传 —— I0–I11 行取全量 Report 的真实结果
@@ -311,7 +311,7 @@ def activation_subset(stage: str, graph: dict, events: list | None = None,
     rows = []
     i12_res = evaluate_i12(graph)
     i13_res = evaluate_i13(graph, events)
-    i14_res = evaluate_i14(graph, events)
+    i14_res = evaluate_i14(graph, events, raw_dir=raw_dir)
 
     def real_row(inv: str, act_stage: str) -> EvalItem:
         if inv == "I12":
@@ -608,7 +608,7 @@ def _gate_decision_field_violations(events: list | None) -> list:
     return out
 
 
-def evaluate_i14(g: dict, events: list | None = None) -> EvalResult:
+def evaluate_i14(g: dict, events: list | None = None, raw_dir=None) -> EvalResult:
     r = EvalResult()
     if not events:
         r.skipped("I14", "no_events_ledger", "G2")
@@ -633,7 +633,7 @@ def evaluate_i14(g: dict, events: list | None = None) -> EvalResult:
             continue
         snap_hash = ev.get("snapshot_hash")
         try:
-            g_snap = snap_mod.graph_for_snapshot(events, snap_hash)
+            g_snap = snap_mod.graph_for_snapshot(events, snap_hash, raw_dir=raw_dir)
         except Exception as exc:  # SnapshotError / 其他
             code = getattr(exc, "code", "SNAPSHOT_FAILED")
             r.fail("I14", code, f"快照重建失败：{exc}", "G2")
@@ -680,7 +680,7 @@ def evaluate_i14(g: dict, events: list | None = None) -> EvalResult:
 
 
 # ---------------------------------------------------------------- G2 (7 conditions)
-def evaluate_g2(g: dict, events: list | None = None) -> EvalResult:
+def evaluate_g2(g: dict, events: list | None = None, raw_dir=None) -> EvalResult:
     r = EvalResult()
     nodes, out, inc = _index(g)
     options = _by_type(g, "OPTION")
@@ -720,7 +720,8 @@ def evaluate_g2(g: dict, events: list | None = None) -> EvalResult:
             eval_graph = {"nodes": [], "edges": []}
         else:
             try:
-                eval_graph = snap_mod.graph_for_snapshot(events, ev_snap.get("snapshot_hash"))
+                eval_graph = snap_mod.graph_for_snapshot(events, ev_snap.get("snapshot_hash"),
+                                                         raw_dir=raw_dir)
             except Exception as exc:
                 r.fail("G2", getattr(exc, "code", "SNAPSHOT_FAILED"), f"快照重建失败：{exc}", "G2")
                 eval_graph = {"nodes": [], "edges": []}
@@ -783,9 +784,25 @@ def evaluate_g2(g: dict, events: list | None = None) -> EvalResult:
             else:
                 r.fail("G2", "G2_COND6_A", f"{c['id']} 无 kernel 签发记录（缺 events）", "G2")
             continue
-        # (b) 008 Draft 降级口径：info_snapshot_hash 非空且等于 snapshot_hash
+        # (b) 正式口径（ADR-008 §3 I14 / §4 / ADR-009 条件 6(b)，2026-12-23 Accepted 后放松降级）：
+        # 冲突项须出现在 c.info_snapshot_hash 指向的 gate_decision 的 disclosed[] 中，
+        # 且 disclosed[] 四元组与图侧 E_disclose(快照图) 的期望集相等。
         if not c.get("info_snapshot_hash") or c.get("info_snapshot_hash") != ev.get("snapshot_hash"):
             r.fail("G2", "G2_COND6_B", f"{c['id']} 披露列表缺失或 snapshot_hash 不符", "G2")
+        else:
+            import snapshot as _snap
+            try:
+                g_snap = _snap.graph_for_snapshot(events, ev.get("snapshot_hash"),
+                                                  raw_dir=raw_dir)
+            except Exception as exc:
+                r.fail("G2", "G2_COND6_B", f"{c['id']} 快照重建失败：{exc}", "G2")
+            else:
+                expected = {q for q in E_disclose(g_snap) if q[0] == c["id"]}
+                actual = {(c["id"], x.get("chosen_option_id"), x.get("req"), x.get("effect"))
+                          for x in ev.get("disclosed") or [] if x.get("choice") == c["id"]}
+                if actual != expected:
+                    r.fail("G2", "G2_COND6_B",
+                           f"{c['id']} disclosed[] 与快照图 E_disclose 期望集不相等", "G2")
         for cid, oid, rid, req in conflicts:
             matches = [x for x in ev.get("confirmed_conflicts") or []
                        if x.get("choice") == cid and x.get("chosen_option_id") == oid
@@ -815,7 +832,7 @@ def evaluate_g2(g: dict, events: list | None = None) -> EvalResult:
     for it in i12.items:
         if it.result == "fail":
             r.fail("I12", it.code, it.reason, "G2")
-    i14 = evaluate_i14(g, events)
+    i14 = evaluate_i14(g, events, raw_dir=raw_dir)
     if i14.status == "skipped":
         r.items.append(EvalItem("I14", "skipped", "G2", i14.reason_code or "no_events_ledger",
                                 i14.reason_code or "no_events_ledger"))

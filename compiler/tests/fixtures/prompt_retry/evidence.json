@@ -21,7 +21,7 @@
     "workflow-transformer/design/failure_items.py": "17878485cb2947dc72de68af0f97da2279b52814f2c4969a5d5eb276d0c92bc9",
     "workflow-transformer/design/prompt_projection.py": "8676ea115ad2c22bd79db58b6a856f3c8d2bcb82b350b368f9390f798fb6d974",
     "workflow-transformer/design/prompt_retry.py": "ad92a3f024c799b20558ef2c0e55f4ff8e117cf9a66e33d5d5b5f6d056656521",
-    "workflow-transformer/design/validate.py": "19e4707620bbcb136ae0b8bfcfd52a7cba0f4418e809febe89eecb14bab64344",
+    "workflow-transformer/design/validate.py": "e7f442606460fdbfbcc955069451704fcbe52f71640b7c1618707bbc81a99017",
     "compiler/domains/design/role_read_allowlist.json": "dbf846cd395f9793edbc4e31178060134c5929461446c6caeb08f805843e43d1",
     "compiler/domains/design/prompts/manifest.json": "1b8da4bf5d7512f22ff9739bb92677993d3a1a5e719f7fec9ddb88fb4bf91249",
     "compiler/domains/design/prompts/templates/specifier.role.md": "0cff46ab2d3abe2b740e7ac676d93f467860d803006f13fb40c928ea2f11967a",

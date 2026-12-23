@@ -1,7 +1,9 @@
 """域侧闸门谓词与判定器（P1–P10 / G1 / G2 / I12 / I13 / I14 / skipped）。"""
 import copy
+import json
 import pathlib
 import sys
+import tempfile
 import unittest
 
 DESIGN = pathlib.Path(__file__).resolve().parents[1]
@@ -631,3 +633,111 @@ class AC13ValueLevelShapeTest(unittest.TestCase):
         g2 = _value_level_graph(decider="SH-001", beneficiary="SH-002",
                                 proxy_note="由本人代决")
         self.assertEqual([], _shape_fails(g2))
+
+
+class Condition6BFormalTest(unittest.TestCase):
+    """ADR-009 条件 6(b) 正式口径（ADR-008 §3 I14 / §4）：disclosed[] 与快照图 E_disclose 相等。"""
+
+    def _graph(self):
+        return {"nodes": [
+            {"id": "C-001", "type": "CHOICE", "deadline_stage": "GATE2",
+             "status": "user_chosen", "chosen": "a",
+             "info_snapshot_hash": "sha256:s1", "question": "Q?",
+             "recommendation": {"option": "a", "reason": "r", "flip_condition": "f"},
+             "decider": "SH-001", "beneficiary": "SH-001", "proxy_note": "",
+             "options": [
+                 {"option_id": "a", "label": "L", "difference": "D", "consequence": "C",
+                  "impact": [{"req_id": "R-001", "effect": "undermine"}]},
+                 {"option_id": "b", "label": "L2", "difference": "D2", "consequence": "C2"}]},
+            {"id": "SH-001", "type": "SH", "role": "user", "can_express": True},
+            {"id": "R-001", "type": "REQ", "strength": "hard"},
+            {"id": "D-001", "type": "DRIVER", "kind": "quality"},
+            {"id": "A-001", "type": "ADR"},
+        ], "edges": []}
+
+    def _events(self, g, disclosed):
+        ops = [{"op": "add_node", "node": n} for n in g["nodes"]]
+        ops += [{"op": "add_edge", **e} for e in g["edges"]]
+        rows = [{"event": "patch_applied", "payload": {"ops": ops}}]
+        state = snapshot.reconstruct_at(rows, seq=1)
+        g_snap = {"nodes": list(state["nodes"].values()), "edges": state["edges"]}
+        ev = {"event": "gate_decision", "gate": "G2", "rev": 1,
+              "snapshot_hash": "sha256:s1", "covers": ["C-001"],
+              "disclosed": disclosed, "unselectable": [],
+              "expected_hash": gp.expected_hash(g_snap),
+              "confirmed_conflicts": [{"choice": "C-001",
+                                       "chosen_option_id": "a", "req": "R-001",
+                                       "effect": "undermine", "basis": "user_chosen"}]}
+        return rows + [ev]
+
+    def _disclosed(self):
+        return [{"choice": "C-001", "chosen_option_id": "a", "req": "R-001",
+                 "effect": "undermine", "label": "L", "difference": "D",
+                 "consequence": "C"}]
+
+    def test_condition6_b_formal_matches_snapshot(self):
+        g = self._graph()
+        r = gp.evaluate_g2(g, events=self._events(g, self._disclosed()))
+        self.assertFalse(any(i.code == "G2_COND6_B" for i in r.items))
+
+    def test_condition6_b_formal_disclosed_mismatch_fails(self):
+        g = self._graph()
+        r = gp.evaluate_g2(g, events=self._events(g, []))
+        self.assertTrue(any(i.code == "G2_COND6_B" for i in r.items))
+        r2 = gp.evaluate_g2(g, events=self._events(g, self._disclosed() + [
+            {"choice": "C-001", "chosen_option_id": "b", "req": "R-001",
+             "effect": "undermine"}]))
+        self.assertTrue(any(i.code == "G2_COND6_B" for i in r2.items))
+
+
+class RawDirWiringTest(unittest.TestCase):
+    """raw_dir 接线（2026-12-23）：graph_for_snapshot 的 raw_dir 由 I14/G2/validate_stage 传入。"""
+
+    def _graph(self):
+        return Condition6BFormalTest()._graph()
+
+    def _events_and_raw(self, d):
+        g = self._graph()
+        ops = [{"op": "add_node", "node": n} for n in g["nodes"]]
+        ops += [{"op": "add_edge", **e} for e in g["edges"]]
+        (d / "raw").mkdir(exist_ok=True)
+        (d / "raw" / "patch-1.txt").write_text(
+            json.dumps({"ops": ops}), encoding="utf-8")
+        rows = [{"event": "patch_applied", "payload": {"raw_ref": "raw/patch-1.txt"}}]
+        state = snapshot.reconstruct_at(
+            [{"event": "patch_applied", "payload": {"ops": ops}}], seq=1)
+        g_snap = {"nodes": list(state["nodes"].values()), "edges": state["edges"]}
+        ev = {"event": "gate_decision", "gate": "G2", "rev": 1,
+              "snapshot_hash": "sha256:s1", "covers": ["C-001"],
+              "disclosed": [{"choice": "C-001", "chosen_option_id": "a",
+                             "req": "R-001", "effect": "undermine",
+                             "label": "L", "difference": "D", "consequence": "C"}],
+              "unselectable": [], "expected_hash": gp.expected_hash(g_snap),
+              "confirmed_conflicts": [{"choice": "C-001", "chosen_option_id": "a",
+                                       "req": "R-001", "effect": "undermine",
+                                       "basis": "user_chosen"}]}
+        rows.append(ev)
+        return g, rows
+
+    def test_i14_reads_raw_ref_when_raw_dir_given(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = pathlib.Path(tmp)
+            g, rows = self._events_and_raw(d)
+            ok = gp.evaluate_i14(g, rows, raw_dir=str(d))
+            self.assertFalse(any(i.result == "fail" for i in ok.items))
+            bad = gp.evaluate_i14(g, rows)
+            self.assertTrue(any(i.result == "fail" for i in bad.items))
+
+    def test_validate_stage_derives_raw_dir_from_events_path(self):
+        import validate
+        with tempfile.TemporaryDirectory() as tmp:
+            d = pathlib.Path(tmp)
+            g, rows = self._events_and_raw(d)
+            graph_path = d / "graph.json"
+            graph_path.write_text(json.dumps(g, ensure_ascii=False), encoding="utf-8")
+            events_path = d / "events.jsonl"
+            events_path.write_text(
+                "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
+                encoding="utf-8")
+            rep = validate.validate_stage("G2", str(graph_path), events=str(events_path))
+            self.assertFalse(any("SNAPSHOT_RAW_MISSING" in msg for _l, _s, msg in rep.items))
