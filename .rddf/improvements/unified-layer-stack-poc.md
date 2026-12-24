@@ -4,7 +4,7 @@ priority: P1
 phase: phase-1
 category: core-impl
 type: feature
-状态: ✅ **已批准（2026-12-24）**；待 rdd-builder P0 生成 openspec proposal · 原记录：pending
+状态: "✅ **已完成并归档**（2026-12-24 归档） · 原记录：已批准"
 优先级: P1
 主题: design-e2e
 依赖: ADR-knowledge-002, ADR-knowledge-003, ADR-knowledge-004, ADR-knowledge-005, ADR-design-011,
