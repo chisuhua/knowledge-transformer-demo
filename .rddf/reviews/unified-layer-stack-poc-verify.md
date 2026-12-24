@@ -77,13 +77,17 @@ AC 必填字段的位置与断言**，因此给出的是**假阳性**。本报�
 - 守卫 `poc_no_native_predicate_copy` / `boundary_diff_zero` 仍全绿（新代码未引入原域判定副本，未触碰边界目录）。
 - `reports/` 产物为 AC 指定落点，已加入 `.gitignore`（不入库）。
 
-## 已知残留（不在本轮范围，需用户裁决）
+## 已知残留（不在本轮范围）
 
-1. **归档 worktree/分支残留**：`.rddf/wt/unified-layer-stack-poc` + 分支 `openspec/unified-layer-stack-poc` 内容已过期（实现已回主仓 `master`）。清理 worktree 属**不可逆**操作 ⇒ 待用户确认后执行。
-2. **未 `git push`**：全部改动仍在本地 `master` ⇒ 待用户确认。
-3. **AC-15 live 后端未接线**：`RDDF_LIVE=1` 仍固定 `skipped`（已显式登记在 `known_residuals`）。
+1. **未 `git push`**：全部改动仍在本地 `master`（领先 `origin/master` 9 个提交）⇒ 待用户确认后推送。
+2. **AC-15 live 后端未接线**：`RDDF_LIVE=1` 仍固定 `skipped`（已显式登记在 `known_residuals`）。
+3. **归档 worktree/分支已清理**（用户 2026-12-24 确认）：`.rddf/wt/unified-layer-stack-poc` 与分支
+   `openspec/unified-layer-stack-poc` 已删除。清理前取证：分支无 master 未含的提交；
+   worktree 未提交的源码改动已全部在 master（`compiler/tests/test_single_impl.py` 与 master
+   逐字节相同、`design.md`/`proposal.md` 逐字节相同、归档前 `tasks.md` 保留为
+   `tasks.md.archived-snapshot`）；唯一独有内容是可再生的 `reports/` 验收产物。
 
 ## 判定
 
 **PASS**（第 3 轮重验；AC-1–AC-15 逐条带证据）。**取代**本报告第 2 轮的假阳性结论。
-可交付用户裁决：worktree/分支清理与 `git push`。
+`git push` 待用户确认。
