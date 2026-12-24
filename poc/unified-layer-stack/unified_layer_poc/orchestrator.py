@@ -15,6 +15,7 @@ from typing import Any, Iterable
 
 from unified_layer_poc.assess import StructuredInputError
 from unified_layer_poc.canonical import canonical_json, sha256_hex, sha256_ref
+from unified_layer_poc.gate import build_unified_run_envelope
 
 OCCURRENCE_STAGES = ("pre_gate", "post_materialization")
 
@@ -195,3 +196,99 @@ def pollution_verdict(
         "branch_kind": "hypothesis_draft" if dirty else "clean",
         "contains_unreviewed_proposal": dirty,
     }
+
+
+# ---- run 级 envelope 装配（design.md D11 落点）--------------------------------
+
+
+def knowledge_gate_identifier(mode: str, gate_decision: dict) -> str:
+    """D11：baseline 模式的知识门禁总体标识 ⇒ `not_applicable`；其余模式按判定取
+    `applied`（放行）/ `blocked`（被知识门禁拦下）。"""
+    if mode == "baseline":
+        return "not_applicable"
+    return "applied" if (gate_decision or {}).get("handoff_publishable") else "blocked"
+
+
+def build_run_envelope(
+    *,
+    schema_version: str,
+    run_id: str,
+    mode: str,
+    requirement_input_hash: str,
+    kb_snapshot_hash: str | None,
+    view_version: int,
+    registry_version: int,
+    evaluation_time: str,
+    timezone: str,
+    bundle_hash: str,
+    context_pack_hash: str,
+    rules_hash: str,
+    operator_registry_hash: str,
+    gate_policy_hash: str,
+    prompt_manifest_hash: str,
+    prompt_lockfile_hash: str,
+    prompt_template_hash: str,
+    model_role_mapping: dict,
+    provider: str | None,
+    model: str | None,
+    request_params: dict,
+    code_version: str,
+    delegation: dict,
+    layer_runs,
+    constraint_results,
+    applicability_results,
+    assess_results,
+    design_grounding_report_hash,
+    hypothesis_channel,
+    existing_domain_checks,
+    gate_decision,
+    artifacts,
+    telemetry=None,
+    branch_kind=None,
+) -> dict:
+    """D11 落点：run 级 envelope 装配（`input_manifest` 在此组装）。
+
+    包络**形状**由 `gate.py::build_unified_run_envelope` 拥有（design.md §3），
+    本函数只负责把一次 run 的冻结输入与各判定结果**装配**进去（design.md D11）。
+    """
+    input_manifest = {
+        "requirement_input_hash": requirement_input_hash,
+        "kb_snapshot_hash": kb_snapshot_hash,
+        "view_version": view_version,
+        "registry_version": registry_version,
+        "evaluation_time": evaluation_time,
+        "timezone": timezone,
+        "bundle_hash": bundle_hash,
+        "context_pack_hash": context_pack_hash,
+        "rules_hash": rules_hash,
+        "operator_registry_hash": operator_registry_hash,
+        "gate_policy_hash": gate_policy_hash,
+        "prompt_manifest_hash": prompt_manifest_hash,
+        "prompt_lockfile_hash": prompt_lockfile_hash,
+        "prompt_template_hash": prompt_template_hash,
+        "model_role_mapping": dict(model_role_mapping),
+        "provider": provider,
+        "model": model,
+        "request_params": dict(request_params),
+        "code_version": code_version,
+        "delegation": dict(delegation),
+    }
+    decision = dict(gate_decision)
+    decision.setdefault("knowledge_gate", knowledge_gate_identifier(mode, decision))
+    return build_unified_run_envelope(
+        schema_version=schema_version,
+        run_id=run_id,
+        mode=mode,
+        input_manifest=input_manifest,
+        layer_runs=layer_runs,
+        constraint_results=constraint_results,
+        applicability_results=applicability_results,
+        assess_results=assess_results,
+        design_grounding_report_hash=design_grounding_report_hash,
+        hypothesis_channel=hypothesis_channel,
+        existing_domain_checks=existing_domain_checks,
+        gate_decision=decision,
+        artifacts=artifacts,
+        telemetry=telemetry,
+        branch_kind=branch_kind,
+    )

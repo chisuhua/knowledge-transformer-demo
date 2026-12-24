@@ -92,6 +92,22 @@ def snapshot_content_hash(snapshot: dict) -> str:
     """冻结快照的内容寻址哈希（**调用方生成快照时用它**，与 `assess()` 同口径）。"""
     return sha256_ref(canonical_json(canonicalize_snapshot(snapshot)))
 
+
+def compute_assessment_input_hash(target_id: str, frozen_snapshot: dict, context: dict) -> str:
+    """D5 落点：`assessment_input_hash` 的**唯一**计算入口。
+
+    值 = `H({target_id, frozen_snapshot_hash, context, evaluator_version})`；
+    快照先规范化 ⇒ 只差声明顺序的同一逻辑图得到同一哈希。
+    `assess()` 内部调用本函数（不自算第二份），外部引用同一落点。
+    """
+    snap = canonicalize_snapshot(frozen_snapshot)
+    return sha256_ref(canonical_json({
+        "target_id": target_id,
+        "frozen_snapshot_hash": sha256_ref(canonical_json(snap)),
+        "context": context,
+        "evaluator_version": snap["evaluator_version"],
+    }))
+
 _SCHEMA_CACHE: dict | None = None
 _VALIDATOR: Draft202012Validator | None = None
 
@@ -402,12 +418,8 @@ def assess(target_id: str, frozen_snapshot: dict, context: dict) -> dict:
                  "world_ref": edge.get("world_ref")},
             )
 
-    assessment_input_hash = sha256_ref(canonical_json({
-        "target_id": target_id,
-        "frozen_snapshot_hash": computed_hash,
-        "context": context,
-        "evaluator_version": frozen_snapshot["evaluator_version"],
-    }))
+    assessment_input_hash = compute_assessment_input_hash(
+        target_id, frozen_snapshot, context)
 
     trace: dict[str, Any] = {
         "assessment_input_hash": assessment_input_hash,

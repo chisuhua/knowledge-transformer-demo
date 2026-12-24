@@ -17,6 +17,13 @@ SEMANTIC_BLIND_SPOTS = [
     "未选方案的语义恰当性",
 ]
 
+#: **已知残留**（AC-15 的诚实登记；不得静默处理）：真实 LLM 后端调用不在本 change
+#: 范围内 ⇒ `RDDF_LIVE=1` 仍固定 `skipped`。该事实必须**显式出现在报告里**。
+KNOWN_RESIDUALS = [
+    "live_backend_not_wired_in_poc: RDDF_LIVE=1 仍固定 skipped —— "
+    "真实无工具 LLM 后端调用不在本 change 范围（AC-15 为非阻塞层）",
+]
+
 
 def build_live_report(
     *,
@@ -40,6 +47,8 @@ def build_live_report(
         "failed_samples": list(failed_samples or []),
         "cpc": cpc,
         "semantic_blind_spots": list(SEMANTIC_BLIND_SPOTS),
+        "known_residuals": list(KNOWN_RESIDUALS),
+        "live_backend_wired": False,
         "s7_release": "not_evaluated",
         "not_claiming_semantic_superiority": True,
     }

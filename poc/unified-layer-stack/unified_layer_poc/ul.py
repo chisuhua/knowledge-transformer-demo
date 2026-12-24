@@ -7,8 +7,6 @@
 """
 from __future__ import annotations
 
-from typing import Any
-
 from unified_layer_poc.canonical import canonical_json
 from unified_layer_poc.gate import GatePolicy, PropositionPolicy
 from unified_layer_poc.orchestrator import pollution_verdict

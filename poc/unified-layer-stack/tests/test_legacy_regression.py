@@ -55,6 +55,22 @@ def boundary_diff_is_pure_increment_exception(diff_text: str) -> bool:
     return True
 
 
+def _summary_line(proc: subprocess.CompletedProcess) -> str:
+    """取**最后一行**非空摘要。
+
+    `unittest` 的结果摘要（`Ran N tests` / `OK` / `FAILED (...)`）写 **stderr**，
+    stdout 是用例输出 ⇒ **stderr 优先**；stderr 为空时回退 stdout 的最后一行
+    （如 `sha256sum -c` 的 `OK` 行）。
+
+    单行化（不保留换行）+ 截断 ⇒ 日志每条命令恒为一行，不会把 stderr 的多行
+    堆栈拆成多行、也不会把非最后一行当摘要。
+    """
+    stderr_lines = [line.strip() for line in (proc.stderr or "").splitlines() if line.strip()]
+    stdout_lines = [line.strip() for line in (proc.stdout or "").splitlines() if line.strip()]
+    lines = stderr_lines or stdout_lines
+    return lines[-1][:200] if lines else ""
+
+
 class LegacyRegressionTest(unittest.TestCase):
     def test_zero_diff_outside_poc(self):
         out = _git_diff()
@@ -97,7 +113,7 @@ def run_legacy_regression(out_dir: str | pathlib.Path | None = None) -> dict:
     for name, argv in commands:
         proc = subprocess.run(argv, cwd=str(REPO), env=env, capture_output=True,
                               text=True, timeout=1800)
-        summary = (proc.stdout.strip().splitlines() or [proc.stderr.strip()[:200]])[-1][:200]
+        summary = _summary_line(proc)
         records.append({"name": name, "rc": proc.returncode,
                         "argv": argv, "summary": summary})
         lines.append(f"[{name}] rc={proc.returncode} | {' '.join(argv)} | {summary}")

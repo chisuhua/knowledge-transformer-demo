@@ -101,6 +101,9 @@ class CliContractTest(unittest.TestCase):
 
 - [ ] **Step 2: Run test to verify it fails** — Run: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s poc/unified-layer-stack/tests -p "test_cli_contract.py" -v` ⇒ Expected: FAIL with `ModuleNotFoundError: No module named 'run_poc'`
 - [ ] **Step 3: Write minimal implementation** — `canonical.py` 提供 `canonical_json(obj) -> bytes`（`sort_keys=True, separators=(",",":"), ensure_ascii=False` → UTF-8）与 `sha256_hex(b)`；`exit_codes.py` 提供 `Outcome` 枚举（`MATCHED`/`MISMATCHED`/`PUBLISHED`/`GATE_BLOCKED`/`BAD_INPUT`/`INTERNAL_ERROR`）与**单点**映射 `exit_code_for(outcome)`（`MATCHED`/`PUBLISHED`→0、`MISMATCHED`/`INTERNAL_ERROR`→1、`BAD_INPUT`→2、`GATE_BLOCKED`→3）；`run_poc.py` 提供 `main(argv, registry=None) -> int`：`verify` 走 `verify` 子命令、`run` 走 `run` 子命令，从 `registry` 取 handler 并**按 outcome 映射退出码**（不设测试专用开关）；未子命令 / 缺 `--out` / 未注册的 `--matrix`/`--scenario` ⇒ `BAD_INPUT`（rc=2）；handler 抛异常 ⇒ `INTERNAL_ERROR`（rc=1）且不吞栈。Task 1 的默认 registry 为**空**（真实矩阵由 Task 11 注册）。
+> **实现说明**：Task 1 交付时 `run_poc.main()` 的默认 registry 为空；Task 11 起
+> `registry=None` 时改为加载 `MATRIX_REGISTRY`（见 `unified_layer_poc/matrices.py`）。
+> Task 1 的退出码契约测试始终**显式注入** registry，不依赖默认 registry 的内容。
 - [ ] **Step 4: Run test to verify it passes** — Run: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s poc/unified-layer-stack/tests -p "test_cli_contract.py" -v` ⇒ Expected: PASS（3 tests）
 - [ ] **Step 5: Defer commit** — 不在本任务 commit；回填 `openspec/changes/unified-layer-stack-poc/tasks.md` 的本任务 checkbox。
 
@@ -401,7 +404,10 @@ class GatePolicyTest(unittest.TestCase):
 - [ ] **Step 4: Run test to verify it passes** — Run: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s poc/unified-layer-stack/tests -p "test_gate.py" -v` ⇒ Expected: PASS（4 tests）
 - [ ] **Step 5: Defer commit** — 回填 tasks.md checkbox。
 
-### Task 8: 编排器与层执行骨架（occurrence 槽位 / 冲突登记 / 污染判定 + `effective_gate` / `LayerNorm` / 残差链）
+### Task 8: 层执行骨架（`effective_gate` / `LayerNorm` / 残差链）
+
+> **实现说明**：本任务的步骤同时覆盖编排器三件事（occurrence 槽位 / 冲突登记 / 污染判定），
+> 见下方 Files（`orchestrator.py` + `test_orchestrator.py`）。
 
 **Files:**
 - Create: `poc/unified-layer-stack/unified_layer_poc/orchestrator.py`
@@ -614,7 +620,11 @@ class LegacyRegressionTest(unittest.TestCase):
         out = subprocess.run(["git", "diff", "--exit-code", "--", "compiler", "workflow-transformer",
                               "examples", "docs/adr", "docs/architecture", "docs/research"],
                              capture_output=True, text=True)
-        self.assertEqual(out.returncode, 0, out.stdout)
+        # 例外语义：唯一允许 `compiler/tests/test_single_impl.py` 的**纯增量**（新增行、无删除行）；
+        # 该命令可因此返回非零 —— 差异必须且只允许该路径的新增行。
+        if out.returncode != 0:
+            self.assertTrue(boundary_diff_is_pure_increment_exception(out.stdout),
+                            out.stdout)
 
     def test_live_report_fields(self):
         rep = self.live_report(enabled=False)

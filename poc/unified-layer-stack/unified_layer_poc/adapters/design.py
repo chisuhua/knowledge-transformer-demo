@@ -47,6 +47,8 @@ class DesignAdapter:
 
     def run(self, command: str, *args: str, timeout: float = base.DEFAULT_TIMEOUT,
             limit: int = base.DEFAULT_OUTPUT_LIMIT,
+            cwd: str | pathlib.Path | None = None,
+            path_aliases: dict[str, str] | None = None,
             env_extra: dict[str, str] | None = None) -> dict:
         env = dict(DEFAULT_DESIGN_ENV)
         if env_extra:
@@ -56,6 +58,7 @@ class DesignAdapter:
             timeout=timeout,
             limit=limit,
             parse_json=False,
+            cwd=cwd,
             env_extra=env,
         )
         summary = {
@@ -65,5 +68,11 @@ class DesignAdapter:
             "failure_code": res.failure_code,
             "ok": res.failure_code is None,
         }
-        summary.update(base.output_hashes(res.stdout, res.stderr))
+        # 输出里出现的**绝对路径**会让哈希随 run 目录漂移 ⇒ 哈希前先按别名归一化
+        # （别名只替换路径文本，不改判定语义）。
+        stdout, stderr = res.stdout, res.stderr
+        for src, dst in (path_aliases or {}).items():
+            stdout = stdout.replace(src, dst)
+            stderr = stderr.replace(src, dst)
+        summary.update(base.output_hashes(stdout, stderr))
         return summary

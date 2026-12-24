@@ -21,3 +21,6 @@ examples/*/evidence/
 
 # 方法论快照（MANIFEST 自述非安装介质；不入 git）
 compiler-design-method-skill/
+
+# PoC 验收产物（矩阵结果 / 守卫报告 / 回归日志；每次运行重新生成，不入 git）
+poc/unified-layer-stack/reports/

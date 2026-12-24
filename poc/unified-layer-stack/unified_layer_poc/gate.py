@@ -1,4 +1,5 @@
-"""分级 Gate：`GatePolicy`、状态物化与 staging 原子链（ADR-005 §一–§三；design.md D2、D11）。
+"""分级 Gate：`UnifiedRunEnvelope`、`GatePolicy`、状态物化与 staging 原子链
+（ADR-005 §一–§三；design.md D2、D11、§3、§5.6）。
 
 `GatePolicy` 是**纯函数式判定**：只读冻结义务全集、规则求值结果、纯 `assess` 结果，
 **不读** `UnifiedRunEnvelope` 自报字段、**不读**文件存在性（AC-1 守卫 `gate_no_envelope_input`
@@ -293,6 +294,113 @@ class GatePolicy:
     def allowed(self, option: str, **kwargs) -> bool:
         """`evaluate_option(...)["allowed"]` 的布尔入口。"""
         return self.evaluate_option(option, **kwargs)["allowed"]
+
+
+# ---- `UnifiedRunEnvelope`（ADR-005 §一；design.md §3 落点、§5.6 键集）---------
+
+#: envelope 必备顶层键（ADR-005 §一 + design.md §5.6 的**额外固定项**）。
+ENVELOPE_REQUIRED_KEYS = (
+    "schema_version", "run_id", "mode", "input_manifest", "layer_runs",
+    "constraint_results", "applicability_results", "assess_results",
+    "design_grounding_report_hash", "hypothesis_channel", "existing_domain_checks",
+    "gate_decision", "artifacts", "telemetry", "envelope_hash",
+)
+#: 可选顶层键（仅提议草稿子分支携带）。
+ENVELOPE_OPTIONAL_KEYS = ("branch_kind",)
+#: 哈希域外键：`telemetry`（非确定性指标）+ `envelope_hash` 自身。
+ENVELOPE_HASH_EXCLUDED_KEYS = ("telemetry", "envelope_hash")
+#: 运行模式取值域（ADR-005 §一）。
+ENVELOPE_MODES = ("baseline", "kb_constrained", "world_assisted")
+#: `gate_decision.knowledge_gate` 取值域（D11：baseline ⇒ `not_applicable`）。
+KNOWLEDGE_GATE_VALUES = ("not_applicable", "applied", "blocked")
+#: 提议草稿子分支标识（ADR-005 §一）。
+HYPOTHESIS_BRANCH_KIND = "hypothesis_draft"
+
+
+def envelope_hash(payload: dict) -> str:
+    """envelope 的完整 SHA-256（`telemetry` 与 `envelope_hash` 自身在哈希域外）。"""
+    body = {k: v for k, v in payload.items() if k not in ENVELOPE_HASH_EXCLUDED_KEYS}
+    return sha256_ref(canonical_json(body))
+
+
+def build_assess_result_entry(
+    *,
+    proposition_id: str,
+    target_id: str,
+    assessment_result: dict,
+    result_hash: str,
+) -> dict:
+    """envelope 的 `assess_results[]` 条目（ADR-005 §一 + design.md D5）。
+
+    条目 = `AssessResult` 的字段 + `proposition_id` / `target_id` / **`result_hash`**
+    （`result_hash` 是 envelope 侧字段，**不**写回 `AssessResult` ⇒ 无自引用）。
+    """
+    entry = dict(assessment_result)
+    entry["proposition_id"] = proposition_id
+    entry["target_id"] = target_id
+    entry["result_hash"] = result_hash
+    return entry
+
+
+def build_unified_run_envelope(
+    *,
+    schema_version: str,
+    run_id: str,
+    mode: str,
+    input_manifest: dict,
+    layer_runs: Iterable[dict],
+    constraint_results: Iterable[dict],
+    applicability_results: Iterable[dict],
+    assess_results: Iterable[dict],
+    design_grounding_report_hash: str | None,
+    hypothesis_channel: dict,
+    existing_domain_checks: Iterable[dict],
+    gate_decision: dict,
+    artifacts: dict,
+    telemetry: dict | None = None,
+    branch_kind: str | None = None,
+) -> dict:
+    """组装权威运行包络（ADR-005 §一；design.md §5.6）。
+
+    - 顶层键集合**封闭**：`ENVELOPE_REQUIRED_KEYS` 全在 + 可选 `branch_kind`；
+    - `telemetry` 与 `envelope_hash` **不进哈希域**（`envelope_hash` 只覆盖其余键）；
+    - `gate_decision.knowledge_gate` 必填（D11：baseline ⇒ `not_applicable`）。
+    """
+    if mode not in ENVELOPE_MODES:
+        raise StructuredInputError("envelope_invalid_mode", f"未知运行模式: {mode}")
+    if branch_kind is not None and branch_kind != HYPOTHESIS_BRANCH_KIND:
+        raise StructuredInputError("envelope_invalid_branch_kind",
+                                   f"未知分支标识: {branch_kind}")
+    knowledge_gate = (gate_decision or {}).get("knowledge_gate")
+    if knowledge_gate not in KNOWLEDGE_GATE_VALUES:
+        raise StructuredInputError(
+            "envelope_invalid_knowledge_gate",
+            f"gate_decision.knowledge_gate 取值非法: {knowledge_gate!r}")
+    payload: dict[str, Any] = {
+        "schema_version": schema_version,
+        "run_id": run_id,
+        "mode": mode,
+        "input_manifest": input_manifest,
+        "layer_runs": [dict(x) for x in layer_runs],
+        "constraint_results": [dict(x) for x in constraint_results],
+        "applicability_results": [dict(x) for x in applicability_results],
+        "assess_results": [dict(x) for x in assess_results],
+        "design_grounding_report_hash": design_grounding_report_hash,
+        "hypothesis_channel": dict(hypothesis_channel),
+        "existing_domain_checks": [dict(x) for x in existing_domain_checks],
+        "gate_decision": dict(gate_decision),
+        "artifacts": dict(artifacts),
+        "telemetry": dict(telemetry or {}),
+    }
+    if branch_kind is not None:
+        payload["branch_kind"] = branch_kind
+    missing = [k for k in ENVELOPE_REQUIRED_KEYS
+               if k not in payload and k != "envelope_hash"]
+    if missing:
+        raise StructuredInputError("envelope_incomplete",
+                                   "envelope 缺必备键: " + ",".join(missing))
+    payload["envelope_hash"] = envelope_hash(payload)
+    return payload
 
 
 # ---- 状态物化与四元组（ADR-005 §二.3、§三）-----------------------------------

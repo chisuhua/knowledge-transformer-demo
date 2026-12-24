@@ -8,8 +8,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from unified_layer_poc.canonical import canonical_json, sha256_hex  # noqa: E402
+from unified_layer_poc.assess import StructuredInputError  # noqa: E402
 from unified_layer_poc.layers import (  # noqa: E402
-    GENERIC_CHECKS, LAYER_SPECIFIC_CHECKS, LayerRunner, compute_effective_gate,
+    GENERIC_CHECKS, LAYER_SPECIFIC_CHECKS, LIGHTWEIGHT_REPLAY_MIN_GATE, LAYERS,
+    MODEL_ROLE_BY_LAYER, MODEL_ROLES, LayerRunner, assert_model_role_allowed,
+    compute_effective_gate, model_role_activation,
 )
 
 
@@ -72,6 +75,61 @@ class LayerContractTest(unittest.TestCase):
         self.assertEqual(len(with_obj["residual_chain_hash"]), 64)
         self.assertEqual(recompute_chain(with_obj), with_obj["residual_chain_hash"])
         self.assertNotEqual(with_obj["residual_chain_hash"], entry["residual_chain_hash"])
+
+
+class L1GateSemanticsTest(unittest.TestCase):
+    """ADR-002 §一.5 L1 行：0.3≤Gate<0.5 只做锚点忠实性轻量回放，不生成新抽取编译位。"""
+
+    def setUp(self):
+        self.runner = LayerRunner(input_manifest_hash="sha256:" + "e" * 64)
+
+    def test_low_gate_lightweight_replay_without_new_extraction_bit(self):
+        for gate in (LIGHTWEIGHT_REPLAY_MIN_GATE, 0.49):
+            with self.subTest(gate=gate):
+                entry = self.runner.run_layer(layer="L1", effective_gate=gate)
+                self.assertEqual(entry["status"], "lightweight_replay")
+                self.assertFalse(entry["capability_bitmap_bit"])
+                self.assertEqual(entry["objects_added"], [])
+                self.assertEqual(entry["failure_code"],
+                                 "model_extraction_not_run_below_gate")
+                self.assertEqual(entry["model_role"], "D-SPEC")
+                self.assertFalse(entry["model_role_allowed"])
+
+    def test_below_lightweight_floor_is_skipped_low_gate(self):
+        entry = self.runner.run_layer(layer="L1", effective_gate=0.1)
+        self.assertEqual(entry["status"], "skipped_low_gate")
+        self.assertEqual(entry["failure_code"], "gate_below_threshold")
+        self.assertFalse(entry["capability_bitmap_bit"])
+
+    def test_full_gate_compiles_and_sets_bit(self):
+        entry = self.runner.run_layer(layer="L1", effective_gate=0.5)
+        self.assertEqual(entry["status"], "completed")
+        self.assertTrue(entry["capability_bitmap_bit"])
+        self.assertTrue(entry["model_role_allowed"])
+
+    def test_d_spec_call_rejected_below_gate(self):
+        for gate in (0.3, 0.49):
+            with self.subTest(gate=gate):
+                with self.assertRaises(StructuredInputError) as ctx:
+                    assert_model_role_allowed("L1", gate)
+                self.assertEqual(ctx.exception.code, "model_role_gate_below_threshold")
+        status = assert_model_role_allowed("L1", 0.5)
+        self.assertTrue(status["allowed"])
+        self.assertEqual(status["role"], "D-SPEC")
+
+    def test_c_star_enumeration_is_exactly_manifest_declared(self):
+        self.assertEqual(MODEL_ROLES, ("D-AUTH", "D-EVAL", "D-SPEC"))
+        self.assertEqual(MODEL_ROLE_BY_LAYER,
+                         {"L1": "D-SPEC", "L3": "D-EVAL", "L5": "D-AUTH"})
+        for layer, role in MODEL_ROLE_BY_LAYER.items():
+            with self.subTest(layer=layer):
+                status = model_role_activation(layer, 0.5)
+                self.assertEqual(status["role"], role)
+                self.assertTrue(status["allowed"])
+                self.assertEqual(status["required_gate"], 0.5)
+
+    def test_layers_enumeration_has_seven_levels(self):
+        self.assertEqual(len(LAYERS), 7)
 
 
 if __name__ == "__main__":

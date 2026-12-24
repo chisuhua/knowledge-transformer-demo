@@ -18,7 +18,7 @@ import json
 import os
 import pathlib
 import tempfile
-from typing import Any, Callable, Iterable
+from typing import Callable, Iterable
 
 from jsonschema import Draft202012Validator
 

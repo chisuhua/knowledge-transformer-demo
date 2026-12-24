@@ -23,7 +23,7 @@
 
 | 提案 | 优先级 | 完成时间 |
 |---|---|---|
-| [unified-layer-stack-poc](improvements/unified-layer-stack-poc.md) | P1 | 2026-12-24 |
+| [unified-layer-stack-poc](improvements/unified-layer-stack-poc.md) | P1 | 2026-12-24（归档后审计修复，第 3 轮重验通过） |
 | [design-created-at-normalization](improvements/design-created-at-normalization.md) | P1 | 2026-12-22 |
 | [design-doc-projection](improvements/design-doc-projection.md) | P1 | 2026-12-22 |
 | [design-s7-release-gate](improvements/design-s7-release-gate.md) | P1 | 2026-12-21 |

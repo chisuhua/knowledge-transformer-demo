@@ -20,11 +20,22 @@ from unified_layer_poc.canonical import canonical_json, sha256_hex, sha256_ref
 
 LAYERS = ("L0", "L1", "L2", "L3", "L4", "L5", "L6")
 
-#: PoC 阈值策略（ADR-002 §一.5）：完整编译能力位 `bit=true` 的最低 Gate。
+#: PoC 阈值策略（ADR-002 §一.5）：**模型激活**阈值（`bit=true` 的最低 Gate）。
+#: L1 的模型角色 `D-SPEC` 与 L3 的 `D-EVAL`、L5 的 `D-AUTH` 同取 Gate≥0.5；
+#: L1 在 `0.3≤Gate<0.5` 只做锚点忠实性轻量回放（见 `LIGHTWEIGHT_REPLAY_MIN_GATE`）。
 GATE_THRESHOLDS = {
-    "L0": 1.0, "L1": 0.3, "L2": 0.5, "L3": 0.5,
+    "L0": 1.0, "L1": 0.5, "L2": 0.5, "L3": 0.5,
     "L4": 0.5, "L5": 0.5, "L6": 0.5,
 }
+
+#: 轻量回放下限（ADR-002 §一.5 L1 行）：`0.3≤Gate<0.5` 时 L1 只做锚点忠实性回放，
+#: **不生成新抽取编译位**（`capability_bitmap[L1]=false`），且 `D-SPEC` 调用被拒。
+LIGHTWEIGHT_REPLAY_MIN_GATE = 0.3
+
+#: 正式候选模型角色（`C*` 枚举；ADR-002 §一.3/§一.5）：恰为三个，**不含**层外
+#: `D-WORLD-PROPOSE`（后者只允许在层外 hypothesis side channel 运行）。
+MODEL_ROLE_BY_LAYER = {"L1": "D-SPEC", "L3": "D-EVAL", "L5": "D-AUTH"}
+MODEL_ROLES = ("D-AUTH", "D-EVAL", "D-SPEC")
 
 #: 纯确定性层（无模型候选 ⇒ 无 Gate 门）。
 PURE_DETERMINISTIC_LAYERS = frozenset({"L0", "L4", "L6"})
@@ -71,6 +82,38 @@ def compute_effective_gate(layer: str, frozen_inputs: dict | None = None) -> dic
     if isinstance(gate, bool) or not isinstance(gate, (int, float)):
         raise StructuredInputError("invalid_effective_gate", f"{layer} Gate 非数值: {gate!r}")
     return {"effective_gate": float(gate), "gate_applicable": True}
+
+
+def model_role_activation(layer: str, effective_gate: float) -> dict:
+    """该层的正式候选模型角色在给定 Gate 下**能否被调用**（ADR-002 §一.5）。
+
+    返回 `{role, required_gate, effective_gate, allowed, reason_code}`；
+    无模型角色的层 ⇒ `role=None` 且 `allowed=True`（不涉及模型调用）。
+    Gate 低于 0.5 ⇒ `allowed=False` + `reason_code="model_role_gate_below_threshold"`
+    （调用方必须**拒发**该模型调用，不得降级为「轻量回放」之外的任何替代产出）。
+    """
+    role = MODEL_ROLE_BY_LAYER.get(layer)
+    if role is None:
+        return {"role": None, "required_gate": None, "effective_gate": float(effective_gate),
+                "allowed": True, "reason_code": "no_model_role_for_layer"}
+    required = GATE_THRESHOLDS[layer]
+    allowed = float(effective_gate) >= required
+    return {"role": role, "required_gate": required, "effective_gate": float(effective_gate),
+            "allowed": allowed,
+            "reason_code": "ok" if allowed else "model_role_gate_below_threshold"}
+
+
+def assert_model_role_allowed(layer: str, effective_gate: float) -> dict:
+    """模型调用前置：Gate 不足 ⇒ 结构化错误（调用被**拒**，不静默降级）。"""
+    status = model_role_activation(layer, effective_gate)
+    if not status["allowed"]:
+        raise StructuredInputError(
+            "model_role_gate_below_threshold",
+            f"{layer} 的模型角色 {status['role']} 要求 Gate≥{status['required_gate']}，"
+            f"实测 {status['effective_gate']}",
+            status,
+        )
+    return status
 
 
 def _objects_typed(objects: Any) -> bool:
@@ -178,6 +221,27 @@ class LayerRunner:
         objects = [dict(o) for o in (objects_added or [])]
 
         if effective_gate < GATE_THRESHOLDS[layer]:
+            lightweight = (layer == "L1"
+                           and effective_gate >= LIGHTWEIGHT_REPLAY_MIN_GATE)
+            role_status = model_role_activation(layer, effective_gate)
+            if lightweight:
+                # ADR-002 §一.5 L1 行：0.3≤Gate<0.5 只做锚点忠实性轻量回放，
+                # **不生成新抽取编译位**（bit=false），模型角色调用被拒。
+                return {
+                    "layer": layer,
+                    "effective_gate": float(effective_gate),
+                    "gate_applicable": bool(gate_applicable),
+                    "status": "lightweight_replay",
+                    "objects_added": [],
+                    "capability_bitmap_bit": False,
+                    "parent_residual_chain_hash": parent,
+                    "residual_chain_hash": parent,
+                    "layer_norm_report_hash": None,
+                    "failure_code": "model_extraction_not_run_below_gate",
+                    "model_role": role_status["role"],
+                    "model_role_allowed": False,
+                    "model_role_reason_code": role_status["reason_code"],
+                }
             return {
                 "layer": layer,
                 "effective_gate": float(effective_gate),
@@ -189,6 +253,9 @@ class LayerRunner:
                 "residual_chain_hash": parent,
                 "layer_norm_report_hash": None,
                 "failure_code": "gate_below_threshold",
+                "model_role": role_status["role"],
+                "model_role_allowed": False,
+                "model_role_reason_code": role_status["reason_code"],
             }
 
         chain = parent
@@ -201,6 +268,7 @@ class LayerRunner:
         norm = layer_norm_report(layer, norm_delta, context)
         norm_hash = sha256_ref(canonical_json(norm))
         failed = sorted(name for name, c in norm["checks"].items() if not c.get("passed"))
+        role_status = model_role_activation(layer, effective_gate)
         return {
             "layer": layer,
             "effective_gate": float(effective_gate),
@@ -212,6 +280,9 @@ class LayerRunner:
             "residual_chain_hash": chain,
             "layer_norm_report_hash": norm_hash,
             "failure_code": None if not failed else "layer_norm_failed:" + failed[0],
+            "model_role": role_status["role"],
+            "model_role_allowed": role_status["allowed"],
+            "model_role_reason_code": role_status["reason_code"],
         }
 
 

@@ -30,6 +30,10 @@ class LiveReportTest(unittest.TestCase):
         self.assertEqual(report["s7_release"], "not_evaluated")
         self.assertEqual(report["status"], "skipped")
         self.assertTrue(report["skip_reason"])
+        # 已知残留**显式登记**（AC-15 的诚实登记，不得静默处理）
+        self.assertIn("known_residuals", report)
+        self.assertTrue(report["known_residuals"])
+        self.assertIs(report["live_backend_wired"], False)
         # 正确数非 0 时 cpc 有定义；语义盲区清单固定存在且不宣称语义已证
         report2 = build_live_report(enabled=True, correct_count=2)
         self.assertNotEqual(report2["cpc"], "undefined")

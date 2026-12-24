@@ -44,6 +44,8 @@ FEEDBACK_KEYS = (
 _L4_LAYERS = frozenset({"L4"})
 _L5_LAYERS = frozenset({"L5"})
 _CHAIN_GENESIS = sha256_ref(canonical_json({"genesis": "candidate_attempt_chain"}))
+#: 反馈可执行性判定用的**空视图**（只判失败集本身是否带可执行内容）。
+_EMPTY_BUNDLE_VIEW = {"claims": [], "world_entries": [], "rule_bindings": []}
 
 
 @dataclass(frozen=True)
@@ -209,13 +211,28 @@ class RecompileLoop:
         return path, (path,)
 
     def run(self, *, failures: Iterable[dict] | None = None,
-            role_retry: bool = False) -> RecompileResult:
+            role_retry: bool = False,
+            failure_sequence: list[list[dict]] | None = None) -> RecompileResult:
+        """跑有界重试主环。
+
+        `failure_sequence` 给出**逐 attempt 演化**的失败集（路线 C 的真实形态：
+        每次 attempt 的反馈都不同）⇒ 可触发 `max_attempts_exhausted`；
+        反馈**无可执行内容**（失败集不带 rule/proposition/failure_code/target_path）
+        ⇒ `no_actionable_feedback` 停机（不空转烧 attempt 预算）。
+        """
         failures = [dict(f) for f in (failures or [])]
         reentry_layer = next_reentry_layer(failures)
         reran_l4_precheck = reentry_layer == "L5"
         attempts: list[AttemptRecord] = []
         stop_reason = "no_actionable_feedback"
         prev_fp: str | None = None
+
+        def _attempt_failures(index: int) -> list[dict]:
+            if not failure_sequence:
+                return failures
+            if index < len(failure_sequence):
+                return [dict(f) for f in failure_sequence[index]]
+            return [dict(f) for f in failure_sequence[-1]]
 
         if role_retry:
             # prompt 重试在 attempt 内部：不创建新 attempt、不消耗 attempt 预算
@@ -232,21 +249,28 @@ class RecompileLoop:
         else:
             prev_candidate = ""
             for attempt_index in range(self.max_candidate_attempts):
-                fp = failure_fingerprint(failures)
+                attempt_failures = _attempt_failures(attempt_index)
+                fp = failure_fingerprint(attempt_failures)
+                packet = feedback_packet(attempt_failures, _EMPTY_BUNDLE_VIEW)
+                actionable = bool(packet["failure_codes"] or packet["target_paths"]
+                                  or packet["rule_or_proposition_refs"])
                 record = AttemptRecord(
                     attempt_id=f"attempt-{attempt_index}",
                     parent_candidate_hash=prev_candidate,
-                    feedback_packet_hash=sha256_ref(canonical_json(failures)),
+                    feedback_packet_hash=sha256_ref(canonical_json(packet)),
                     design_candidate_hash=sha256_ref(canonical_json(
-                        {"attempt": attempt_index, "failures": failure_fingerprint(failures)})),
+                        {"attempt": attempt_index, "failures": fp})),
                     unresolved_failure_fingerprints=tuple(sorted({fp} - {None})),
                     gate_decision_hash=sha256_ref(canonical_json(
-                        {"attempt": attempt_index, "failures": failures})),
+                        {"attempt": attempt_index, "failures": attempt_failures})),
                 )
                 attempts.append(record)
                 prev_candidate = record.design_candidate_hash
-                if not failures:
+                if not attempt_failures:
                     stop_reason = "publishable_candidate_found"
+                    break
+                if not actionable:
+                    stop_reason = "no_actionable_feedback"
                     break
                 if prev_fp is not None and prev_fp == fp:
                     stop_reason = "repeated_failure_fingerprint"
