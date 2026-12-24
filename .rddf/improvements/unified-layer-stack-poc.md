@@ -83,16 +83,23 @@ roadmap_ref:
   - 不改 `compiler/` / `workflow-transformer/` / `examples/` 的**生产代码与 schema**；不引入 `EXT`/`DRIVER` 投影；不实现原生 S7/G1/G2/I12–I14（`s7_release=not_evaluated`）；不实现完整 research Store（六视图、全量治理队列、派生图缓存、L5/L6 审核平台）。
   - 不做多架构 CHOICE、不做 `preselection_policy` 偏离分支、不做 `world_conflict` 冲突派生档位（D1/D2）；不引入第三方依赖；不把 `run_poc.py` 做成产品 CLI。
   - 不改 `ADR-knowledge-001` 及其 legacy `workflow-transformer/knowledge` 实现。
-- **边界与失败总则**（详细夹具留给 `design.md`，此处只定行为口径）：
-  - **空集不得真空真**：空 `expected_choice_ids`、空 `ExpectedB`、空 `required_propositions`、空 AND 前提、空攻击集、空 `top_base_paths` —— 必须区分「合法空知识 baseline」与「配置缺失」，后者**硬拒**（不得 `all([])` 判真、不得「没找到冲突」判无冲突）。
-  - **子进程与宿主边界**：超时被杀、非零退出、崩溃、stdout 混入日志、坏 JSON、输出超大小上限、cwd/`PYTHONPATH` 污染、域目录出现 `.pyc` —— 一律分类为**结构化错误**，不与「门禁合法阻断」混用（`run` rc=1 vs rc=3）。
-  - **模型输出边界**：非 JSON、截断 JSON、合法 JSON 但 schema 错或含未知顶层键、patch 试图写 `CHOICE.status/chosen`、`ADR.status/approved_by`、`world_tier`、空 ops —— 整批拒绝，**不得部分落图后继续**。
-  - **Store 边界**：并发 `put_if_absent` 竞态、写一半崩溃、原子 rename 失败、预存在 `release/`/`staging/`、`run_id` 重用、只读 `store_root`、写失败 —— 阻断发布且不留半正式产物。
-  - **world 生命周期边界**：评估期间撤回/取代/过期、`valid_until` 恰等于 `evaluation_time`、时区/DST、`as_of` 晚于评估时点、`review_record` 为空 —— 已冻结快照的旧 run 重放**结果不变**，新 run 按新 `registry_version` 阻断。
-  - **多对象关系边界**：多个命题共享同一目标、同一命题被多个选项/策略引用、同一 claim 出现在多个图/多个 run、同一 `world_ref` 在单次评估多条路径重复出现、ID 归一与去重顺序 —— 键口径见 D8。
-  - **大图与资源边界**：节点/路径爆炸、超深循环、超过预算 —— 返回结构化资源错误，**绝不**静默截断子图后返回与完整图等价的结果。
-  - **失败现场边界**：原生脚本失败但已生成 `handoff.json`、报告文件缺失或坏 JSON、quarantine 缺 `QUARANTINE.json`、手工创建空 `release/`、`draft/` 出现裸 artifacts 或裸 `handoff.json` —— 一律判失败并给具体机码。
-  - **重放边界**：`telemetry`（墙钟/耗时/token/金额）**在哈希域外**；set/dict 迭代顺序、locale、路径绝对化、临时目录名**不得**进入产物；`evaluation_time` 固定但 `timezone` 缺失/非法 → 结构化输入错误。
+
+## 关键场景
+
+> **边界与失败总则**（详细夹具留给 change `design.md`，此处只定行为口径）。下列 12 组是本 change 必须处理正确的关键场景；每组给出「预期行为 + fail-closed 产物形态」。
+
+- **空图/空运行**：空 `input_manifest`、空 `sources/claims/world`、空 `official/`、`compiled_target_ids=[]`、没有任何 `CHOICE`/`ADR`/命题 —— 须区分「合法空知识 baseline」与「配置缺失」并写死对应 rc/错误码；`assess` 在空 `compiled_target_ids` 返回 `not_compiled, grade=None`，快照缺字段则结构化输入错误。
+- **空集不得真空真**：空 `expected_choice_ids`、空 `ExpectedB`、空 `required_propositions`、空 AND 前提、空攻击集、空 `top_base_paths` —— 必须区分「合法空知识 baseline」与「配置缺失」，后者**硬拒**（不得 `all([])` 判真、不得「没找到冲突」判无冲突）。
+- **子进程与宿主边界**：超时被杀、非零退出、崩溃、stdout 混入日志、坏 JSON、输出超大小上限、cwd/`PYTHONPATH` 污染、域目录出现 `.pyc` —— 一律分类为**结构化错误**，不与「门禁合法阻断」混用（`run` rc=1 vs rc=3）。
+- **模型输出边界**：非 JSON、截断 JSON、合法 JSON 但 schema 错或含未知顶层键、patch 试图写 `CHOICE.status/chosen`、`ADR.status/approved_by`、`world_tier`、空 ops —— 整批拒绝，**不得部分落图后继续**。
+- **Store 边界**：并发 `put_if_absent` 竞态、写一半崩溃、原子 rename 失败、预存在 `release/`/`staging/`、`run_id` 重用、只读 `store_root`、写失败 —— 阻断发布且不留半正式产物。
+- **world 生命周期边界**：评估期间撤回/取代/过期、`valid_until` 恰等于 `evaluation_time`、时区/DST、`as_of` 晚于评估时点、`review_record` 为空 —— 已冻结快照的旧 run 重放**结果不变**，新 run 按新 `registry_version` 阻断。
+- **多对象关系边界**：多个命题共享同一目标、同一命题被多个选项/策略引用、同一 claim 出现在多个图/多个 run、同一 `world_ref` 在单次评估多条路径重复出现、ID 归一与去重顺序 —— 键口径见 D8。
+- **大图与资源边界**：节点/路径爆炸、超深循环、超过预算 —— 返回结构化资源错误，**绝不**静默截断子图后返回与完整图等价的结果。
+- **CHOICE/ADR 结构边界**：0 个或多个 P7 CHOICE、额外非架构 CHOICE、`recommendation.option` 缺失或不属 `options`、多个 `selected_as`、悬空 `chosen`、0 个或多个 ADR、首 ADR 为 `proposed`/`human`、重复 `selected_as`/`rejected_in` 归属 —— 一律按 D2 与 ADR-005 §二.3 的四元组规则判失败并给具体机码。
+- **失败现场边界**：原生脚本失败但已生成 `handoff.json`、报告文件缺失或坏 JSON、quarantine 缺 `QUARANTINE.json`、手工创建空 `release/`、`draft/` 出现裸 artifacts 或裸 `handoff.json` —— 一律判失败并给具体机码。
+- **重放边界**：`telemetry`（墙钟/耗时/token/金额）**在哈希域外**；set/dict 迭代顺序、locale、路径绝对化、临时目录名**不得**进入产物；`evaluation_time` 固定但 `timezone` 缺失/非法 → 结构化输入错误。
+- **真实模型边界**：HTTP 超时、空文本、限流、凭据缺失 —— 默认门禁不得 skip 当绿，也不得因缺凭据使第一层确定性验收失败（第二层为非阻塞对照，见 AC-15）。
 
 ## Why
 
