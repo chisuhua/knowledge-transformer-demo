@@ -6,8 +6,9 @@
 
 | 提案 | 优先级 | 来源 | 日期 |
 |---|---|---|---|
-| — | — | （当前无「已批准待实施」提案） | — |
+| [unified-layer-stack-poc](improvements/unified-layer-stack-poc.md) | P1 | 用户 2026-12-24 逐项裁决的 4 项决策 + architect 修订轮双审闭合的 `ADR-knowledge-002`～`005`（均 `Draft`）；metis 1 轮 gap 分析已折进 | 2026-12-24 |
 
+> 2026-12-24 批准：`unified-layer-stack-poc` —— 依据用户 2026-12-24 指令「切planner继续推进」。设计草稿（7 段 + 固定输入 D1–D8 + Acceptance AC-1～AC-15 + 35 条 ADR AC-MAP 映射表）经用户逐项确认（change 粒度选**方案 A：单 change**；整体设计批准）并过 `pre_create_brainstorm_check.sh` HARD-GATE；metis 1 轮 gap 分析的 6 节结论已折进草稿「metis 结论」「复审处置」段（P0 6 项 + P1 5 项 + P2 1 项；其中 metis 的「不新建 feature fragment」建议**推翻了 planner 初判**，改挂既有 `design-e2e/phase-1`，见草稿 D6）。依赖 `ADR-knowledge-002`～`005`（均 `Draft`，修订轮 oracle 3 轮 + critic 1 轮闭合）、`ADR-design-011`（`Accepted`，**不修改**，窄扩展留痕落 `ADR-knowledge-002` 元数据 + 后果章已知残留）、`ADR-knowledge-001`（`Proposed`，legacy 边界保留、不得作废）。
 > 2026-12-22 批准：`design-created-at-normalization` —— 依据用户 2026-12-22 指令「切 planner 为 ADR-004 落地 change 立项」并「批准，按草稿落盘」。设计草稿（7 段 + 固定输入 D1–D9）经用户确认并过 `pre_create_brainstorm_check.sh` HARD-GATE；metis 1 轮复审（`.rddf/improvements/design-created-at-normalization.md`「metis 结论」「复审处置」段：P0 5 项 + P1 3 项 + P2 2 项已折进草稿；预期 `E` 修正为约 50 份 artifacts）。依赖 `ADR-design-004`（`Accepted` 2026-12-22）与 `ADR-design-003`/`ADR-design-011`/`ADR-design-001`。
 > 2026-12-21 批准：`design-doc-projection` —— 依据用户 2026-12-21 指令「切 planner」并「批准」设计确认与立项。设计草稿（7 段 + 固定输入 D1–D7）经用户确认并过 `pre_create_brainstorm_check.sh` HARD-GATE；metis 1 轮复审（`.rddf/improvements/design-doc-projection.md`「metis 结论」「复审处置」段：P0 7 项 + P1/P2 已折进草稿）。依赖 `ADR-design-007`（2026-12-21 裁决，`Proposed`）与 `ADR-design-001`/`011`。
 > 2026-12-21 批准：`design-s7-release-gate` —— 依据用户 2026-12-21 指令「启动实施 backlog design-s7-release-gate」「确认」「切 architect 角色对该冲突作裁决」「切回 planner」「确认」。设计草稿（7 段 + 固定输入 D1–D5）经用户确认并过 `pre_create_brainstorm_check.sh` HARD-GATE；metis 1 轮复审（`.rddf/improvements/design-s7-release-gate.md`「metis 结论」「复审处置」段）；D2（信封 `g2_rev`）由 architect 裁决 D31 闭合（`5d064c9`，oracle 首轮 REJECT → 复审 APPROVE；critic arch 档 APPROVE_WITH_CONDITIONS、无 BLOCKER；审稿报告 `.rddf/reviews/D31-envelope-g2-rev.md`），D1/D3/D4/D5 定案；`docs/adr/**` 与 `docs/architecture/*.md` 零 diff 限定为 builder 实施窗口内。
