@@ -4,15 +4,21 @@ priority: P1
 phase: phase-1
 category: core-impl
 type: feature
-状态: "✅ **已批准（2026-12-24）**；待 rdd-builder P0 生成 openspec proposal · 原记录：pending"
+状态: ✅ **已批准（2026-12-24）**；待 rdd-builder P0 生成 openspec proposal · 原记录：pending
 优先级: P1
 主题: design-e2e
-依赖: ADR-knowledge-002, ADR-knowledge-003, ADR-knowledge-004, ADR-knowledge-005, ADR-design-011, ADR-knowledge-001
-来源: 用户 2026-12-24 逐项裁决的 4 项决策 + architect 修订轮双审闭合的 4 篇 ADR（`ADR-knowledge-002`～`005`，均 Draft）
+依赖: ADR-knowledge-002, ADR-knowledge-003, ADR-knowledge-004, ADR-knowledge-005, ADR-design-011,
+  ADR-knowledge-001
+来源: 用户 2026-12-24 逐项裁决的 4 项决策 + architect 修订轮双审闭合的 4 篇 ADR（`ADR-knowledge-002`～`005`，均
+  Draft）
 生成时间: 2026-12-24
 roadmap_ref:
   project_id: design-e2e
   phase: phase-1
+revision_count: 1
+last_feedback_id: feedback-20261224-001
+last_feedback_at: '2026-12-24T10:13:55+00:00'
+feedback_status: needs-revision
 ---
 
 # unified-layer-stack-poc
@@ -169,7 +175,9 @@ roadmap_ref:
 - [ ] **AC-11 UL 真源单一性、预注册义务全集与 Gate 策略消费**（覆盖 `ADR-005` AC-MAP-1/2/3）：命令 `python3 poc/unified-layer-stack/run_poc.py verify --matrix UL --out poc/unified-layer-stack/reports/ul` ⇒ rc=0；产物 `.../ul/ul-results.json`；必填字段：`predicate_id` / `local_impl_hash` / `doc_ref_hash` / `positive_pass` / `mutant_failed_code`；断言：①`UL1–UL6` 在**真源文档、实现、测试**三方的编号集合**完全相等**（且不新增编号）；②每条谓词有正例 + 定向变异反例（反例只改该谓词针对的条件并被该编号具体捕获）；③向实现注入 KG 逐字或 I0–I14 副本 ⇒ 守卫判红；④对适用 mandatory 义务与必需命题分别做缺失/重复/`unknown`/`error` 变异 ⇒ 不得 `allowed`；合法 `not_applicable` 可被排除并在报告列出理由，而把 scope 实际适用或判别字段缺失的 mandatory 绑定伪标 `not_applicable` **必判失败**；⑤弱反驳降级后 `grade="supported"` 但 `unresolved_rebuttal_count>0` ⇒ **不可锁**；纯外部证书 `allow_world_only=false` ⇒ 不可锁；W3 在默认 `allowed_grades={closed,supported}` 下只出草稿；L5 未编译按策略显式判定。
 - [ ] **AC-12 因果可证伪差分与原域链失败下的原子发布**（覆盖 `ADR-005` AC-MAP-4/6）：命令 `python3 poc/unified-layer-stack/run_poc.py verify --matrix CAUSAL --out poc/unified-layer-stack/reports/causal` ⇒ rc=0；产物 `.../causal/causal-results.json`；必填字段：`case_id` / `candidate_graph_hash` / `gate_decision_hash` / `assess_results_hash` / `release_present` / `handoff_publishable` / `release_manifest_sha256` / `native_handoff_sha256` / `mutant_kind`；断言：①**M0 与 M2 的 `candidate_graph_hash` 完全相同**（同一候选），仅受治理知识输入不同 ⇒ `handoff_publishable` 与 `release_present` **翻转**、`assess_results_hash` 变化；②**阴性对照**：注入与该命题无关的知识变异 ⇒ 判定不变；③M2 的候选在原 design 全套校验与投影检查**均绿**（草稿临时沙箱内），仅因知识规则被拦；④原域链单点失败注入（`validate`/`check_artifacts`/`check_ledgers`/`check_handoff` 各一次，含 staging 已生成 handoff 后检查失败）⇒ `release/` 不存在、失败现场在 quarantine、`QUARANTINE.json` 链哈希与实际链一致、链末对账 `official/`、`handoff_publishable=false`；⑤**发布终态对齐 example**：对 `release/` 运行**未修改**的 `check_handoff.py` rc=0、`handoff.schema.json` 校验通过、产物文件名集合与 `examples/design-e2e` 同级终态集合一致，且 `s7_release=not_evaluated` **只**出现在 `release-manifest.json`/envelope、**不污染**原生 `handoff.json`。
 - [ ] **AC-13 唯一 P7 收窄、知识定向变异保护环与报告语义边界**（覆盖 `ADR-005` AC-MAP-8/9、`ADR-002` AC-MAP-4/7）：命令 `python3 poc/unified-layer-stack/run_poc.py verify --matrix P7 --out poc/unified-layer-stack/reports/p7` **且** `... verify --matrix MUTATE --out poc/unified-layer-stack/reports/mutate` ⇒ 两者 rc=0；产物 `.../p7/p7-results.json` 与 `.../mutate/mutate-results.json`；必填字段：`case_id` / `error_code` / `staging_entered` / `release_present` / `decision_hash`（mutate）；断言：①候选图携带**额外非架构 CHOICE** ⇒ 物化器前置检查报 `unsupported_choice_set`、**不进入物化与 staging**、`release/` 不存在、无 staging 目录残留；②近阈值跨点变异 ⇒ 规则判定按预期翻转；远阈值变异 ⇒ 判定不变；③撤回无关规则 ⇒ 不变；撤回唯一 AND 支撑规则 ⇒ 依赖路径失效（有独立完整 OR 支撑时不受影响）；④新增 scope 不适用的同名规则 ⇒ 判定不变且 N/A 回执独立记录；⑤把实际适用规则的 `world_tier` 由 W1 改为 W3 ⇒ 外部路径由 `supported` 变 `assumed` 且默认门禁转草稿；⑥检索池词面干扰文档**不改动**已冻结规则对固定候选的求值结果（检索排序变化另作检索指标报告，不混入门禁因果断言）；⑦报告强制含 `s7_release=not_evaluated`、固定 `semantic_blind_spots`、各指标明确分母与 CPC（含 0 正确 → `undefined` 分支），且**不把** UL 全绿表述为自由文本语义已被完全证明。
-- [ ] **AC-14 非 live 回归总门禁与零改动面**：命令（依次执行，全部 rc=0，**任一非零即本 AC 失败**）：①`PYTHONDONTWRITEBYTECODE=1 PROJECT_CLOCK=1970-01-01T00:00:00Z python3 -m unittest discover -s workflow-transformer/design/tests`；②`PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s workflow-transformer/knowledge/tests`；③`PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s compiler/tests -t .`；④`sha256sum -c compiler/fixtures/SHA256SUMS`；⑤`git diff --exit-code -- compiler workflow-transformer examples docs/adr docs/architecture docs/research`（**允许的唯一例外**：`compiler/tests/test_single_impl.py` 的**纯增量**扫描面扩展，且不得改动既有断言行）。产物 `poc/unified-layer-stack/reports/legacy-regression.log`（含各命令的 rc 与摘要行）；必填字段与复算关系：日志文件的 SHA-256（复算一致）+ `sha256sum -c` 的 `OK` 行数 + 三域用例计数。**本 AC 必须可被单命令触发**（禁止「只在 PoC 目录里自测」的盲区）。
+- [ ] **AC-14 非 live 回归总门禁与零改动面**：命令（依次执行；①–④ 全部 rc=0，⑤ 按例外语义判定）：①`PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s workflow-transformer/design/tests`（**不设** `PROJECT_CLOCK` 环境变量：既有 `ClockRestoreTest` 的 `restored` 与 env 冲突时按设计抛 `INVALID_CLOCK`）；②`PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s workflow-transformer/knowledge/tests`；③`PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s compiler/tests -t compiler/tests`（`compiler/tests` 无 `__init__.py`，`-t .` 会报不可导入）；④`sha256sum -c compiler/fixtures/SHA256SUMS`；⑤`git diff --exit-code -- compiler workflow-transformer examples docs/adr docs/architecture docs/research`（**允许的唯一例外**：`compiler/tests/test_single_impl.py` 的**纯增量**扫描面扩展，且不得改动既有断言行；因该例外该命令可返回非零，此时差异必须且只允许该路径的新增行、不得有删除行或其它路径 diff）。产物 `poc/unified-layer-stack/reports/legacy-regression.log`（含各命令的 rc 与摘要行）；必填字段与复算关系：日志文件的 SHA-256（复算一致）+ `sha256sum -c` 的 `OK` 行数 + 三域用例计数。**本 AC 必须可被单命令触发**（禁止「只在 PoC 目录里自测」的盲区）。
+
+> AC-14 修订（planner，2026-12-24，处置 feedback-20261224-001）：①去掉 `PROJECT_CLOCK` 前缀；③`-t .` 改 `-t compiler/tests`；⑤明确纯增量例外按差异语义判定（该命令可返回非零）。其余 AC 不变。
 - [ ] **AC-15（**非阻塞**）第二层真实无工具 LLM 表现对照**：命令 `RDDF_LIVE=1 python3 poc/unified-layer-stack/run_poc.py run --scenario live-world-assisted --live --out poc/unified-layer-stack/reports/live` ⇒ rc=0（**缺凭据/预算不足时本 AC 标 `skipped` 并记录原因，不得因此使其它 AC 失败**）；产物 `.../live/live-e2e-report.json`；必填字段：`replay_mode="non_deterministic_model"` / 各臂的分母 / 失败样本路径 / `cpc`（0 正确时为 `undefined`）/ `semantic_blind_spots`；**明确排除**：本 AC **不**宣称知识对语义质量的严格因果提升，性能与成本**不**写成硬阈值（只要求字段齐全与 `undefined` 分支存在）；默认 `verify` 矩阵**不依赖网络**。
 
 ### ADR AC-MAP → 本提案 AC 的映射（须无孤儿、无多余）
@@ -226,3 +234,85 @@ roadmap_ref:
 | 新增 `not_applicable` 载体、`world_conflict` 目标映射、多命题共享目标键等 | **采纳（归 D8）** | 全部属实现级歧义，落 `design.md` 的 D 表 + 引用到对应 AC |
 
 > **状态**：本提案的 metis 轮已闭环（1 轮，无未决）。后续若 `design.md` 的 D 表在实施中暴露**必须改 ADR 判定式**的需求，属 `design_drift`，由 builder 停手上报（`rddf feedback add --kind ac-fail --ref-change unified-layer-stack-poc`），**不得**在 PoC 内静默选边。
+
+## Feedback
+
+### feedback-20261224-001
+
+- **source**: rdd-builder
+- **kind**: needs-revision
+- **created_at**: 2026-12-24T10:13:55+00:00
+- **ref_change**: unified-layer-stack-poc
+- **resolution**: open
+
+#### Body
+
+# unified-layer-stack-poc · 实施发现（builder · Task 13 收尾前）
+
+- 日期：2026-12-24
+- 范围：P2 Task 13 / AC-14 全量回归门禁
+
+## 发现 1 · AC-14① 的 `PROJECT_CLOCK` 前缀与既有 design 测试冲突
+
+命令（AC-14① 原文）：
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 PROJECT_CLOCK=1970-01-01T00:00:00Z \
+  python3 -m unittest discover -s workflow-transformer/design/tests
+```
+
+结果：`Ran 436 tests ... FAILED (errors=2)`，两条错误集中在
+`test_projection.ClockRestoreTest.test_project_passes_restored_through` 与
+`test_restored_alone_is_accepted`：`project.resolve_clock(restored=...)` 在
+`PROJECT_CLOCK` 环境变量已被设置且与 `restored` 不一致时按设计抛 `INVALID_CLOCK`。
+
+不设 `PROJECT_CLOCK` 时同一套测试 `Ran 64 tests ... OK`。
+⇒ 命令前缀与既有测试的时钟冲突约定相撞；修复方式二选一，均在 builder 边界之外：
+
+- 修改 `workflow-transformer/design/tests`（违反 AC-14⑤ 零改动面禁令）；
+- 修订 AC-14①（去掉 `PROJECT_CLOCK=` 前缀，或改由测试显式注入）。
+
+## 发现 2 · AC-14③ `compiler/tests` 不是可导入包
+
+命令（AC-14③ 原文）：
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s compiler/tests -t .
+```
+
+结果：`ImportError: Start directory is not importable:
+'.../compiler/tests'`（`compiler/` 与 `compiler/tests/` 均无 `__init__.py`）。
+在主仓同样复现（非本 worktree 引入）。
+
+⇒ 修复需要新增 `compiler/__init__.py` / `compiler/tests/__init__.py`（违反 AC-14⑤
+零改动面禁令），或修订 AC-14③ 的调用方式（如 `discover -s compiler/tests -t
+compiler/tests` / 直接按文件跑）。
+
+## 发现 3 · AC-14⑤ 字面命令与「`test_single_impl.py` 纯增量例外」不可同时成立
+
+Task 9 Step 5 要求 `compiler/tests/test_single_impl.py` 做**纯增量**扫描面扩展
+（本次为 3 行新增、0 行删除），AC-14⑤ 也明文把它列为唯一例外；但 AC-14⑤ 的字面命令
+`git diff --exit-code -- compiler workflow-transformer examples docs/adr
+docs/architecture docs/research` 在该文件有新增时**必然返回非零**。
+
+⇒ `tests/test_legacy_regression.py::test_zero_diff_outside_poc` 已按例外语义实现
+（只接受该路径的纯增行，任何删除行或其它路径 diff 必红）；
+AC-14⑤ 的字面命令需要 verifier/planner 按例外语义核对，或修订其命令写法。
+
+## 已完成的 Task 13 产物（不含上述阻塞项的验收结论）
+
+- `run_poc.py`：`run --live` 分支（缺凭据/后端未接线 ⇒ `status="skipped"` + 原因，rc=0）。
+- `unified_layer_poc/live_report.py`：`replay_mode` / `denominators` / `failed_samples` /
+  `cpc`（0 正确 ⇒ `"undefined"`） / `semantic_blind_spots` / `s7_release="not_evaluated"`。
+- `tests/test_live_report.py`、`tests/test_legacy_regression.py`（含单命令触发入口
+  `run_legacy_regression()`，如实记录每条命令 rc 到 `reports/legacy-regression.log`，
+  不伪造全绿）。
+- `tests/test_legacy_regression.py` 在默认单测中只跑零改动面判定（全量三域回归由
+  verifier 独立跑一次，避免单测内跑全量）。
+
+## 结论
+
+Task 1–12 已完成并全绿（96 tests，含 guards 9 条 + UL 6 条）。
+Task 13 的实现产物已就绪但其 AC-14 验收受上述 3 条 **plan/边界级阻塞** 影响，
+建议：planner 修订 AC-14 的 ①③⑤ 命令表述（或批准边界目录例外），再交 verifier 终验。
+

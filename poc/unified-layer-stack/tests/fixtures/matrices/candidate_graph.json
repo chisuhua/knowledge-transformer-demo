@@ -1,0 +1,39 @@
+{
+  "version": "1.0",
+  "project": "poc-matrix",
+  "schema_version": "1.0",
+  "raw_requirement": "离线笔记工具",
+  "goal": ["离线可用"],
+  "out_of_scope": [],
+  "nodes": [
+    {
+      "id": "C-001",
+      "type": "CHOICE",
+      "question": "架构选型：选 O-001 还是 O-002？",
+      "options": [
+        {"option_id": "O-001", "label": "O-001 · 单进程 CLI", "difference": "基准项", "consequence": "", "impact": []},
+        {"option_id": "O-002", "label": "O-002 · 本地 SQLite", "difference": "引入数据库", "consequence": "", "impact": []}
+      ],
+      "deadline_stage": "GATE2",
+      "default_if_silent": "O-001",
+      "recommendation": {"option": "O-001", "reason": "满足离线约束", "flip_condition": ""},
+      "status": "pending"
+    },
+    {"id": "O-001", "type": "OPTION", "instance": "arch-a", "style": "单进程 CLI"},
+    {"id": "O-002", "type": "OPTION", "instance": "arch-b", "style": "本地 SQLite"},
+    {
+      "id": "ADR-001",
+      "type": "ADR",
+      "status": "proposed",
+      "approved_by": "self",
+      "context": "离线笔记工具",
+      "decision": "采用 O-001",
+      "consequences": {"positive": [], "negative": [], "tensions_resolved": []}
+    },
+    {"id": "R-001", "type": "REQ", "text": "离线可用"}
+  ],
+  "edges": [
+    {"from": "O-001", "to": "ADR-001", "type": "selected_as"},
+    {"from": "O-002", "to": "ADR-001", "type": "rejected_in"}
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "bundle_view.schema.json",
+  "title": "BundleView 封闭 schema（ADR-004 §三.1、§五；design.md D7）",
+  "description": "角色/阶段可见视图。顶层 additionalProperties=false；bundle_hash 绑定来源 Bundle，allowed_namespaces_hash/role/phase/view_hash 为可见性契约。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "bundle_hash", "allowed_namespaces_hash", "role", "phase",
+    "view_version", "registry_version",
+    "claims", "world_entries", "rule_bindings",
+    "view_hash"
+  ],
+  "properties": {
+    "bundle_hash": {"type": "string", "minLength": 1},
+    "allowed_namespaces_hash": {"type": "string", "minLength": 1},
+    "role": {"type": "string", "minLength": 1},
+    "phase": {"type": "string", "minLength": 1},
+    "view_version": {"type": "integer", "minimum": 0},
+    "registry_version": {"type": "integer", "minimum": 0},
+    "claims": {"type": "array", "items": {"type": "object"}},
+    "world_entries": {"type": "array", "items": {"type": "object"}},
+    "rule_bindings": {"type": "array", "items": {"type": "object"}},
+    "view_hash": {"type": "string", "minLength": 1}
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "design_grounding_report.schema.json",
+  "title": "DesignGroundingReport 封闭 schema（ADR-004 §三.1；design.md D7）",
+  "description": "确定性求值器产出的单向回执（禁模型编写）。顶层 additionalProperties=false ⇒ visible_context_hash 与 telemetry 在该层被 schema 直接拒绝（D7 明确不绑定二者）。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "bundle_hash", "graph_hash", "assessment_input_hash",
+    "constraint_results_hash", "report_hash"
+  ],
+  "properties": {
+    "bundle_hash": {"type": "string", "minLength": 1},
+    "graph_hash": {"type": "string", "minLength": 1},
+    "assessment_input_hash": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1}
+    },
+    "constraint_results_hash": {"type": "string", "minLength": 1},
+    "report_hash": {"type": "string", "minLength": 1}
+  }
+}

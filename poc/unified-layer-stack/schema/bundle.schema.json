@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "bundle.schema.json",
+  "title": "KnowledgeConstraintBundle 封闭 schema（ADR-004 §三.1；design.md D7）",
+  "description": "冻结输入。顶层 additionalProperties=false；字段清单唯一真源在此文件。bundle_hash 覆盖除自身外的全部字段。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "source_snapshot_hash", "world_snapshot_hash", "rules_hash",
+    "view_version", "registry_version",
+    "claims", "world_entries", "rule_bindings",
+    "bundle_hash"
+  ],
+  "properties": {
+    "source_snapshot_hash": {"type": "string", "minLength": 1},
+    "world_snapshot_hash": {"type": "string", "minLength": 1},
+    "rules_hash": {"type": "string", "minLength": 1},
+    "view_version": {"type": "integer", "minimum": 0},
+    "registry_version": {"type": "integer", "minimum": 0},
+    "claims": {"type": "array", "items": {"type": "object"}},
+    "world_entries": {"type": "array", "items": {"type": "object"}},
+    "rule_bindings": {"type": "array", "items": {"type": "object"}},
+    "bundle_hash": {"type": "string", "minLength": 1}
+  }
+}

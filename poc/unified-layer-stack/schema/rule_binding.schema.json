@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rule_binding.schema.json",
+  "title": "RuleBinding 封闭 schema（ADR-004 §三.2；design.md §5.4、D13）",
+  "description": "顶层键集合**精确固定 12 个**（additionalProperties=false）。operator / selector 的取值域由求值器判定：未登记 ⇒ unknown（ADR-004 §三.2），不在 schema 层硬拒。required_support 首版恒 null（D13）。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "rule_id", "rule_version", "binding_status", "source_ref", "target_path", "operator",
+    "selector", "expected", "scope", "mandatory", "required_support", "on_unknown"
+  ],
+  "properties": {
+    "rule_id": {"type": "string", "minLength": 1},
+    "rule_version": {"type": "string", "minLength": 1},
+    "binding_status": {"enum": ["registered", "human_approved", "candidate"]},
+    "source_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_hash", "anchor", "quote"],
+      "properties": {
+        "claim_id": {"type": "string", "minLength": 1},
+        "world_ref": {"type": "string", "minLength": 1},
+        "source_hash": {"type": "string", "minLength": 1},
+        "anchor": {"type": "string", "minLength": 1},
+        "quote": {"type": "string", "minLength": 1}
+      },
+      "oneOf": [{"required": ["claim_id"]}, {"required": ["world_ref"]}]
+    },
+    "target_path": {"type": "string", "minLength": 1},
+    "operator": {"type": "string", "minLength": 1},
+    "selector": {"type": "string", "minLength": 1},
+    "expected": {},
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "conditions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "equals"],
+            "properties": {"path": {"type": "string", "minLength": 1}, "equals": {}}
+          }
+        }
+      }
+    },
+    "mandatory": {"type": "boolean"},
+    "required_support": {"const": null},
+    "on_unknown": {"const": "block"}
+  }
+}

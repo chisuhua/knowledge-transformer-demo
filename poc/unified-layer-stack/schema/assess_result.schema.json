@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "assess_result.schema.json",
+  "title": "AssessResult 封闭 DTO（ADR-003 §三；design.md §5.1）",
+  "description": "顶层键**恰好 10 个**（additionalProperties=false）。唯一线上最终档位字段是 `grade`（不存在 `final_grade` 别名）。`unresolved_world_conflict_count` 首版结构性恒 0 且**未求值**（见 trace.uncomputed_fields）。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "availability", "grade", "gaps", "citations", "world_citations",
+    "selected_base_certificate", "conflict_witnesses",
+    "unresolved_rebuttal_count", "unresolved_world_conflict_count", "trace"
+  ],
+  "properties": {
+    "availability": {"enum": ["compiled", "not_compiled"]},
+    "grade": {
+      "type": ["string", "null"],
+      "enum": ["closed", "supported", "assumed", "open", "conflicted", "retracted", null]
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "target", "reason"],
+        "properties": {
+          "type": {"type": "string", "minLength": 1},
+          "target": {"type": "string", "minLength": 1},
+          "reason": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "citations": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "world_citations": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "selected_base_certificate": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["path", "document_leaves", "external_leaves", "reasoning_steps", "path_base", "applied_caps"],
+      "properties": {
+        "path": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "document_leaves": {"type": "array", "items": {"type": "object"}},
+        "external_leaves": {"type": "array", "items": {"type": "object"}},
+        "reasoning_steps": {"type": "array", "items": {"type": "object"}},
+        "path_base": {"enum": ["closed", "supported", "assumed", "open"]},
+        "applied_caps": {"type": "array", "items": {"type": "object"}}
+      }
+    },
+    "conflict_witnesses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["claim_or_world_ref", "role", "base", "citation_refs", "world_citation_refs"],
+        "properties": {
+          "claim_or_world_ref": {"type": "string", "minLength": 1},
+          "role": {"enum": ["support", "attack"]},
+          "base": {"enum": ["closed", "supported", "assumed", "open"]},
+          "citation_refs": {"type": "array", "items": {"type": "string"}},
+          "world_citation_refs": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    },
+    "unresolved_rebuttal_count": {"type": "integer", "minimum": 0},
+    "unresolved_world_conflict_count": {"type": "integer", "minimum": 0},
+    "trace": {
+      "type": "object",
+      "required": [
+        "assessment_input_hash", "proposition_policy_ref", "canonical_certificate_hash",
+        "applied_caps", "path_trace", "attack_trace", "conflict_index_hit",
+        "uncomputed_fields", "required_premises"
+      ],
+      "properties": {
+        "assessment_input_hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "proposition_policy_ref": {"type": "string", "minLength": 1},
+        "canonical_certificate_hash": {"type": ["string", "null"]},
+        "applied_caps": {"type": "array"},
+        "path_trace": {"type": "array"},
+        "attack_trace": {"type": "array"},
+        "conflict_index_hit": {"type": "boolean"},
+        "uncomputed_fields": {"type": "array", "items": {"type": "string"}},
+        "required_premises": {"type": "array"}
+      }
+    }
+  }
+}

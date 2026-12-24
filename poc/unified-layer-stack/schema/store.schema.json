@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "store.schema.json",
+  "title": "Unified Layer PoC 最小 Store 记录合同（ADR-004 §一/§二）",
+  "description": "PoC Store 只是最小实验合同：research 的 edges/concepts/norms/inferred/current_view/documents/arguments 均无独立顶层权威目录。本文件是记录字段的唯一真源，写入前必须用 Draft202012Validator 校验。",
+  "$defs": {
+    "claim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["claim_id", "content_type", "provenance", "modality", "hedge", "conditions", "initial_status"],
+      "properties": {
+        "claim_id": {"type": "string", "minLength": 1},
+        "content_type": {"type": "string", "minLength": 1},
+        "provenance": {"type": "string", "minLength": 1},
+        "modality": {"type": "string", "minLength": 1},
+        "hedge": {"type": "boolean"},
+        "conditions": {"type": "array", "items": {"type": "string"}},
+        "initial_status": {"type": "string", "minLength": 1}
+      }
+    },
+    "governance_event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event_id", "claim_id", "type", "operator", "base_view_version", "turn_id", "review_record", "scope", "grounds", "at"],
+      "properties": {
+        "event_id": {"type": "string", "minLength": 1},
+        "claim_id": {"type": "string", "minLength": 1},
+        "type": {"enum": ["verified", "withdrawn", "superseded"]},
+        "operator": {"type": "string", "pattern": "^(human|rule:[A-Za-z0-9_.-]+)$"},
+        "base_view_version": {"type": "integer", "minimum": 1},
+        "turn_id": {"type": "string", "minLength": 1},
+        "review_record": {"type": "string", "minLength": 1},
+        "scope": {"type": "object"},
+        "grounds": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+        "at": {"type": "string", "minLength": 1}
+      }
+    },
+    "turn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["turn_id", "view_version", "parent_view_version", "claimset_hash", "source_snapshot_hash", "written_at", "claim_ids"],
+      "properties": {
+        "turn_id": {"type": "string", "minLength": 1},
+        "view_version": {"type": "integer", "minimum": 1},
+        "parent_view_version": {"type": "integer", "minimum": 0},
+        "claimset_hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "source_snapshot_hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "written_at": {"type": "string", "minLength": 1},
+        "claim_ids": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1},
+          "description": "本批引入的 claim ID；视图投影需要 claim↔view 的关联，claimset_hash 单靠哈希无法还原成员，故显式登记。"
+        }
+      }
+    },
+    "usage_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["usage_id", "assessment_occurrence_id", "world_ref", "assessment_input_hash", "result_hash", "uses", "at"],
+      "properties": {
+        "usage_id": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "assessment_occurrence_id": {"type": "string", "minLength": 1},
+        "world_ref": {"type": "string", "minLength": 1},
+        "assessment_input_hash": {"type": "string", "minLength": 1},
+        "result_hash": {"type": "string", "minLength": 1},
+        "uses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["purpose", "result"],
+            "properties": {"purpose": {"type": "string", "minLength": 1}, "result": {"type": "string", "minLength": 1}}
+          }
+        },
+        "at": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}

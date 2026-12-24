@@ -1,0 +1,19 @@
+{
+  "view_version": 1,
+  "claims": [
+    {
+      "claim_id": "c1",
+      "namespace": "kb",
+      "content_type": "verbatim",
+      "provenance": "observed",
+      "modality": "asserted",
+      "hedge": false,
+      "conditions": [],
+      "initial_status": "verified",
+      "effective_status": "verified",
+      "source_hash": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "anchor": "p1",
+      "quote": "离线可用"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "responses": {
+    "D-EVAL": {"candidate_graph": "candidate_graph.json"},
+    "D-AUTH": {"adr_status": "proposed", "approved_by": "self"},
+    "D-WORLD-PROPOSE": {"proposal": "none"}
+  }
+}

@@ -17,6 +17,7 @@ COMPILER = ROOT / "compiler"
 KERNEL = COMPILER / "kernel"
 DOMAINS = COMPILER / "domains"
 TESTS = COMPILER / "tests"
+POC_IMPL = ROOT / "poc" / "unified-layer-stack" / "unified_layer_poc"
 
 # AC2(iv) 白名单：允许「读 domains/** 并输出判定/抛违规」的模块（新增须改 ADR-011）
 DATA_DRIVEN_WHITELIST = {
@@ -241,6 +242,7 @@ class SingleImplBoundaryTest(unittest.TestCase):
 
     def test_i_no_domain_imports(self):
         self.assertEqual([], self._scan(check_domain_imports))
+        self.assertEqual([], self._scan(check_domain_imports, roots=[POC_IMPL]))
 
     def test_ii_no_semantic_judge_functions(self):
         """AC2(ii)。
@@ -258,6 +260,7 @@ class SingleImplBoundaryTest(unittest.TestCase):
             for h in check_semantic_judge(tree):
                 offenders.append(f"{rel(p)}:{h}")
         self.assertEqual([], offenders)
+        self.assertEqual([], self._scan(check_semantic_judge, roots=[POC_IMPL]))
 
     def test_iii_no_py_under_domains(self):
         # 平铺规则（ADR-011 AC2(iii) + ADR-compiler-001 窄修订）：
