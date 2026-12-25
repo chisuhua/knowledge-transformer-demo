@@ -14,9 +14,9 @@
 
 ## 背景与问题
 
-用户要在多个 design 编译运行之间复用领域知识库与世界知识，因此仅有单次 run 内的内存图不足；但若按完整 research `Knowledge Store` 一次实现，又会把多租户、全量治理队列、派生图缓存和 L5/L6 审核平台一并拉入 PoC。另一个直接代码约束是：原 `project.py` 终态投影会在 `artifacts/` 中写出 `validation.passed=true`，`handoff.py` 也会直接在图目录写 `handoff.json`。仅在 run 外层标 `publishable=false` 不能阻止下游绕过外层读取这些正式外观文件。
+用户要在多个 design 编译运行之间复用领域知识库与世界知识，因此仅有单次 run 内的内存图不足；但若按完整 research `Knowledge Store` 一次实现，又会把多租户、全量治理队列、派生图缓存和 L5/L6 审核平台一并拉入 PoC。另一个直接代码约束是：原 `project.py` 终态artifact 投影会在 `artifacts/` 中写出 `validation.passed=true`，`handoff.py` 也会直接在图目录写 `handoff.json`。仅在 run 外层标 `publishable=false` 不能阻止下游绕过外层读取这些正式外观文件。
 
-经代码核实，在 design 图中注入 `EXT/DRIVER` 也不能替代跨域约束机制：原生 I8/P4 只覆盖特定引用与 `relaxes` 关系，不能通用否决候选 OPTION；多数角色 `read_scopes` 不含 EXT，example K2 也不传 EXT，且注入会改变图哈希链并引入 Bundle 与 EXT 双源。
+经代码核实，在 design 图中注入 `EXT/DRIVER` 也不能替代跨域约束机制：原生 I8/P4 只覆盖特定引用与 `relaxes` 关系，不能通用否决候选 OPTION；多数角色 `read_scopes` 不含 EXT，example Prompt-K2 也不传 EXT，且注入会改变图哈希链并引入 Bundle 与 EXT 双源。
 
 意图与范围边界（含用户最新确认）：
 
@@ -68,8 +68,8 @@
   | `world/` | `world/` | 同名同职责（W1–W3 条目与 append-only 修订/撤回/取代） |
   | `world_usage_log/` | `world_usage_log/` | 同名同职责（外层 `put_if_absent` 写入） |
   | `current_view/` | 无独立目录 | **缺席**：当前有效视图是派生投影，按 `view_version` 从 `claims/` + `turns/` + `governance/` 重算（`effective_status` 的投影依赖治理记录，故 `governance/` 不可漏），不建事实源目录 |
-  | （research 无） | `proposals/` | **新增**：假设提议的单源 append-only 日志（`review_queue` 仅为查询投影） |
-  | （research 无） | 无 Store 目录 | **PoC 新增的 world 冲突登记是 run 内对象**（`derived/governance/world_conflicts.json`，见决策四），**不建 Store 目录**；代价是未消解冲突**不跨 run 继承**（该残留已在 ADR-003 的 K72 PoC 特化中登记） |
+  | （research 无） | `proposals/` | **新增**：假设提议的单源 append-only 日志（`review_queue` 仅为查询KT 视图投影） |
+  | （research 无） | 无 Store 目录 | **PoC 新增的 world 冲突登记是 run 内对象**（`derived/governance/world_conflicts.json`，见决策四），**不建 Store 目录**；代价是未消解冲突**不跨 run 继承**（该残留已在 ADR-003 的 KT-K72 PoC 特化中登记） |
 
 - 跨 run 派生图缓存默认关闭。跨 run 源知识复用通过第二进程/第二 run 重新读取持久 `claims/world` 并重新编译验证；派生缓存只在后续 P1 单独开启并验证依赖元组与审计不漏记。
 - 检索候选包、`KnowledgeConstraintBundle` 的运行实例、角色 `BundleView`、检索/评估临时子图与缓存均为运行瞬态对象，存于 run 目录，不进入 `claims/` 或 `world/`。
@@ -153,7 +153,7 @@ Run 根固定为 `compiler/runs/unified-layer-poc/<run_id>/`，结构包含 `inp
 
 > 立项后回填 change AC 编号；测试使用临时 `store_root` 与临时 run 根，检查文件系统真实状态与字节哈希。
 
-- [ ] AC-MAP-1（最小 Store 与跨 run 源复用）：Store 目录与单源职责符合决策一（含本 ADR 声明的**完整 research 目录差异集**：`edges/concepts/norms/inferred/current_view` 无独立顶层权威目录、`documents→sources` 改名、`arguments` 裁剪至 run 内），`review_queue` 仅为查询投影；关闭派生缓存后，第二进程/第二 run 读取同一持久 Store 得到相同 Bundle 与判定。**时间轴限定**：此处「修改任一源字节或 world 条目后旧快照哈希/绑定检查立即失败」指**后续新 run / 新读取消费事件**基于可变 Store 新构造 Bundle 时的行为，与 AC-MAP-7 的**已完成 run** 离线重放不冲突；跨 run 直接写 claims/world 的非授权请求被拒。
+- [ ] AC-MAP-1（最小 Store 与跨 run 源复用）：Store 目录与单源职责符合决策一（含本 ADR 声明的**完整 research 目录差异集**：`edges/concepts/norms/inferred/current_view` 无独立顶层权威目录、`documents→sources` 改名、`arguments` 裁剪至 run 内），`review_queue` 仅为查询KT 视图投影；关闭派生缓存后，第二进程/第二 run 读取同一持久 Store 得到相同 Bundle 与判定。**时间轴限定**：此处「修改任一源字节或 world 条目后旧快照哈希/绑定检查立即失败」指**后续新 run / 新读取消费事件**基于可变 Store 新构造 Bundle 时的行为，与 AC-MAP-7 的**已完成 run** 离线重放不冲突；跨 run 直接写 claims/world 的非授权请求被拒。
 - [ ] AC-MAP-2（视图与治理投影）：`view_version` 与 `turns/` 元数据一致且与 `registry_version` 独立推进；未实现状态迁移与无 `review_record/scope/grounds` 的 verified 事件被拒；历史 `registry_version` 重放不读取未来撤回或修订。**治理投影定向断言（两个独立夹具）**：分别追加一条合法 `verified` 事件与一条合法 `withdrawn`（或 `superseded`）事件并各自生成新的 `view_version` ⇒ 新视图的 `effective_status` / active 集合按规则变化，而**旧 `view_version` 重放仍保持原有效状态与判定**（固定视图不得读取未来治理事件）；且这两类治理事件**不改变** `registry_version`（版本轴正交）。
 - [ ] AC-MAP-3（RuleBinding 算子与 unknown）：错 quote/源哈希、未知算子、白名单外 `target_path`、类型不符、未绑定目标、`candidate` 绑定伪造 veto/pass、mandatory 字段缺失导致 `unknown` 均按规则阻断或不生效（按属性区分），非 mandatory fail 不 veto；测试无关键词/相似度判定路径。**封闭性定向断言**：注入未知顶层键 ⇒ schema 阶段硬拒（结构错误，**不是** `unknown`）；`required_support` 非 `null` ⇒ 按结构化「不支持」错误拒绝；`required_support=null` 不参与任何支持强度求值（支持强度只由 ADR-005 的 `allowed_grades` 与 `require_all_document_leaves_verified` 决定）。
 - [ ] AC-MAP-4（sidecar 唯一与哈希链）：静态守卫确认 PoC 未向 design 图写入 `EXT` 或 `obligates`；篡改 Bundle、BundleView、prompt 块、模型图或 Report 任一字节后重求值或哈希链对账失败；`native_design_hash` 与完整 SHA-256 字段类型格式各自正确且不混用。

@@ -21,7 +21,7 @@
 
 - `CHOICE.status` 枚举为 `pending | user_chosen | defaulted`，普通 `validate()` 的 I5 并未完整核对 `chosen` 属于 `options`；`project.resolve_arch_selection`（`project.py:176-199`）取 `recommendation.option`，候选归属又由 `selected_as/rejected_in` 决定。
 - `CHOICE.chosen/status` 与 `ADR.status` 在正式域清单中为 kernel-only，`check_handoff.py` J4 要求至少一条 ADR 为 `accepted`；`ADR.approved_by` 枚举仅为 `human | self`。
-- 原生 S7 需要完整 G1/G2 事件台账、快照与 I12–I14；当前 `examples/design-e2e` 明确只覆盖 example 终态链，不覆盖 G1/G2/S7。
+- 原生 S7 需要完整 E2E-G1/E2E-G2 事件台账、快照与 I12–I14；当前 `examples/design-e2e` 明确只覆盖 example 终态链，不覆盖 E2E-G1/E2E-G2/S7。
 
 用户已明确选择：发布对齐 **example 同级终态链**、明确标 `s7_release=not_evaluated`；自动运行采用**诚实委派策略状态**（不伪造 `user_chosen` 或 `human`）；以**预注册跨模式差异矩阵**证明约束有效；验收保留语义盲区，不用词面代理伪机判。
 
@@ -62,7 +62,7 @@
 3. **选项与发布判定**：
    - 每个候选选项先得到精确的 `{choice_id, proposed_option_id, allowed, reason_codes}`，其 `allowed` 为该选项关联的全部冻结 mandatory 规则与必需命题通过、且原 design 结构前置允许该选项。
    - **发布以整个 handoff 为单位**：仅当所有 `expected_choice_ids` 都存在唯一被授权的 `(choice_id, proposed_option_id)`、且输入设计快照与本轮 `DesignGroundingReport` 绑定图哈希一致时，才进入 release staging；否则只做草稿诊断，不进入 release staging。
-   - **锁定四元组一致**：为保证未修改的 `project.py`（取 `recommendation.option`）与图锁定及 `selected_as` 不产生分叉，staging 正式发布前必须机判满足 `proposed_option == recommendation.option == chosen == 指向对应 ADR 的 selected_as 源 OPTION`，且该 `proposed_option` 属于该架构 CHOICE `options[].option_id`，所有 OPTION 均有 `selected_as/rejected_in` 归属。**首版发布目标图只允许 `project.resolve_arch_selection` 可处理的唯一 P7 架构选型 CHOICE**：发布目标图中 `type=="CHOICE"` 的节点集合必须**恰等于** `expected_choice_ids`（基数为 1，且该节点是 P7 架构选型）；图中携带任何额外的非架构 CHOICE 都不进入 staging。**这是对原域能力的显式 PoC 收窄**（原域允许多 CHOICE 流程，见选项 F）。首版不支持“推荐 A 但锁 B 后复用旧投影”，也不自动回退选择次优选项。
+   - **锁定四元组一致**：为保证未修改的 `project.py`（取 `recommendation.option`）与图锁定及 `selected_as` 不产生分叉，staging 正式发布前必须机判满足 `proposed_option == recommendation.option == chosen == 指向对应 ADR 的 selected_as 源 OPTION`，且该 `proposed_option` 属于该架构 CHOICE `options[].option_id`，所有 OPTION 均有 `selected_as/rejected_in` 归属。**首版发布目标图只允许 `project.resolve_arch_selection` 可处理的唯一 P7 架构选型 CHOICE**：发布目标图中 `type=="CHOICE"` 的节点集合必须**恰等于** `expected_choice_ids`（基数为 1，且该节点是 P7 架构选型）；图中携带任何额外的非架构 CHOICE 都不进入 staging。**这是对原域能力的显式 PoC 收窄**（原域允许多 CHOICE 流程，见选项 F）。首版不支持“推荐 A 但锁 B 后复用旧artifact 投影”，也不自动回退选择次优选项。
    - 若 staging 中原生链任一步失败，最终 `handoff_publishable=false`。最终发布许可由“预门禁 + 原生检查结果 + 图哈希一致”计算；`release/handoff.json` 的物理存在性只作发布后的 UL4 双向对账断言。
 
 ### 三、诚实委派策略状态与提交权限
@@ -154,6 +154,6 @@
 - [ ] AC-MAP-4（M0/M1/M2 可证伪差分）：M0 中原域合法的坏补丁可发布且知识门禁为 `not_applicable`；M1 知识支持补丁发布成功且引用精确；M2 同一坏补丁在 draft 临时沙箱中原 design 校验/投影检查全绿，却因知识规则被拦，`release/` 与任何裸 `handoff.json` 均不存在。
 - [ ] AC-MAP-5（世界、提议污染与模式隔离 M4–M7）：W1/W2 路径不判 `closed` 且策略允许时可发布、W3 不高于 `assumed` 且默认不可发布；模型调用 `D-WORLD-PROPOSE` 生成提议后即使零读取/零注入或模型不引用 proposal ID，所在分支仍被 `T≠∅` 判为 `hypothesis_draft` 而不能发布；干净新 run 在提议审核入 `world/` 后可重评，干净分支零提议生成/写/读；跨模式引用与 prompt canary 越权反例均被拦截。
 - [ ] AC-MAP-6（原域链失败与原子发布 M8）：对 `validate` 或 `check_artifacts`、`check_ledgers`、`check_handoff` 分别注入一次失败（含 staging 已生成 handoff 后检查失败的场景），断言 `release/` 不存在（单独在失败态手工创建空 `release/` 目录的 UL4 反例也必判失败）、失败目录在 quarantine 且 `QUARANTINE.json` 中 `candidate_attempt_chain_hash` 与实际链一致、链末对账 `official/`、`loop_stop_reason`（修复环成功进入 staging 时为 `publishable_candidate_found`）与独立 `staging_failure_reason` 分别记录且最终 `handoff_publishable=false`、envelope 与文件状态对账一致；另覆盖 post-materialization Gate 图/报告哈希不一致在 staging 失败后进入 quarantine 的对称断言；全绿对照组一次原子出现完整 release。
-- [ ] AC-MAP-7（委派状态、四元组与多 ADR 防逃逸 M12）：pre-gate 候选图 JSON schema 合法且保持 `pending/proposed`；发布成功图中 `CHOICE.status` 全为 `defaulted`（无伪造 `user_chosen`）、全部 ADR 为 `status=accepted, approved_by=self` 且 `release/handoff.json.approved_by=="self"`，`proposed_option == recommendation.option == chosen == selected_as` 成立。**唯一 P7 反例**：候选图携带 1 个额外的非架构 CHOICE 时，物化器前置检查报 `unsupported_choice_set` 且**不进入物化与 staging**（`release/` 不存在、无 staging 目录残留），原域 I5 兜底路径不被触发。双 ADR 反例（首个 ADR `proposed` 或 `approved_by=human`、第二个 ADR `accepted/self`）必拒；四元组任一不等、构造 hard/EXT `relaxes`、物化后未按新 staging 图重算或提交前图哈希改变、证书删减前提/隐藏 W3 时均拒绝且 `release/` 不存在。
+- [ ] AC-MAP-7（委派状态、四元组与多 ADR 防逃逸 M12）：pre-gate 候选图 JSON schema 合法且保持 `pending/proposed`；发布成功图中 `CHOICE.status` 全为 `defaulted`（无伪造 `user_chosen`）、全部 ADR 为 `status=accepted, approved_by=self` 且 `release/handoff.json.approved_by=="self"`，`proposed_option == recommendation.option == chosen == selected_as` 成立。**唯一 P7 反例**：候选图携带 1 个额外的非架构 CHOICE 时，物化器前置检查报 `unsupported_choice_set` 且**不进入物化与 staging**（`release/` 不存在、无 staging 目录残留），原域 I5 兜底路径不被触发。双 ADR 反例（首个 ADR `proposed` 或 `approved_by=human`、第二个 ADR `accepted/self`）必拒；四元组任一不等、构造 hard/EXT `relaxes`、物化后未按新 staging 图重算或提交前图哈希改变、PoC 双叶证书删减前提/隐藏 W3 时均拒绝且 `release/` 不存在。
 - [ ] AC-MAP-8（报告语义边界、重放与 E2E 分层）：M9–M10 及证书前提/引用篡改均按预期失败；相同 manifest 与录制模型响应两次运行确定性主体字节一致（UL6）且日志幂等；真实 LLM 运行报告强制包含 `s7_release=not_evaluated`、固定 `semantic_blind_spots`、各指标明确分母与 CPC（含 0 正确 undefined 分支），且不把 UL 全绿表述为自由文本语义已被完全证明。
 - [ ] AC-MAP-9（路线 C 知识定向变异保护环）：在固定候选 design 图与固定求值器下逐项执行决策五的知识定向变异：近阈值跨点变异使规则预期翻转、远阈值变异不变；撤回无关规则不变、撤回唯一 AND 支撑规则使依赖路径失效；非适用 scope 规则新增不变且 N/A 回执独立；W1→W3 tier 变化使路径由 supported 变 assumed 并转草稿；检索池词面干扰文档不改动已冻结规则对固定候选的求值结果。

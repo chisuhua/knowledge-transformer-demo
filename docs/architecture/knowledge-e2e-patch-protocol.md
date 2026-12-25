@@ -27,7 +27,7 @@
 | `RolePatchEnvelope` 字段集 | **不变**（基础 12 项，通用协议 §1 的封闭并集；knowledge 域无 `relaxes` 触发边 ⇒ 信封恒为基础 12 项，条件键 `g2_rev` 不出现；见 `ADR-design-001` **D31**） |
 | prompt 五层组装 / K2 定界 / K3 排序与上限 | **不变**（机制真源 §1、§3） |
 | 内核事件名 | **不新增** |
-| `compiler/kernel/**` | **零改动**。knowledge 域的投影器、失败项生产器、判定实现一律落在 `workflow-transformer/knowledge/`（单实现纪律，见 `ADR-design-011` §1） |
+| `compiler/kernel/**` | **零改动**。knowledge 域的artifact 投影器、失败项生产器、判定实现一律落在 `workflow-transformer/knowledge/`（单实现纪律，见 `ADR-design-011` §1） |
 
 ⚠️ 「零改动」是本域的**验收判据之一**（见 `ADR-knowledge-001` Verification 章）：任何需要在 `compiler/kernel/**` 加 knowledge 专属分支的做法，都等于承认「内核维度无关」这一命题失败 ⇒ 该做法应触发**重新裁决**，而不是就地加 if。
 

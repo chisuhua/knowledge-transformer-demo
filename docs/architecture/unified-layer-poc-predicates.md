@@ -3,7 +3,7 @@
 > 配套决策：`docs/adr/ADR-knowledge-002-unified-layer-poc-architecture.md`、`ADR-knowledge-003-unified-layer-certificate-assess.md`、`ADR-knowledge-004-unified-layer-store-lifecycle.md`、`ADR-knowledge-005-unified-layer-gate-verification.md`（均 Draft）。
 > 性质：机制文档（**草案**，随 ADR-knowledge-005 双审闭合后生效），不是决策文档，不引入超出配套 ADR 的方向性选择。
 > 用途：Unified Layer Stack PoC 全部新增跨域机判谓词 `UL1–UL6` 的**唯一定义真源**。ADR、其他机制文档和代码注释只引用编号与本文链接，不保留第二份判定式；PoC 代码全局只允许一份实现。
-> 范围边界：本文件**不定义也不复制** `KG0–KG5`、design `I0–I14` / `P1–P10` / G1/G2/S7、原 design/knowledge 投影或 `assess()` 证书内部代数。它们分别由既有真源/原实现或 `ADR-knowledge-003` 的唯一参考实现负责。`UL1–UL6` 只调用它们的**结果与证据哈希**或公开接口。
+> 范围边界：本文件**不定义也不复制** `KG0–KG5`、design `I0–I14` / `P1–P10` / E2E-G1/E2E-G2/S7、原 design/knowledge artifact 投影或 `assess()` PoC 双叶证书内部代数。它们分别由既有真源/原实现或 `ADR-knowledge-003` 的唯一参考实现负责。`UL1–UL6` 只调用它们的**结果与证据哈希**或公开接口。
 
 ## 1. 编号总表与变更纪律
 
@@ -114,7 +114,7 @@ ReleaseAuth = all_expected_choices_have_unique_authorized_option
 | 检查项 | 唯一负责方 | `UL` 如何使用 |
 |---|---|---|
 | 源 span / PASSAGE 逐字 quote、原 KG 候选闭包 | `workflow-transformer/knowledge/` 原 KG0–KG5 实现（经子进程适配器调用） | UL2 传快照/图并消费返回码与失败项哈希；不在 PoC 重写切片或逐字算法 |
-| design schema、I0–I11、I12–I14（不在本 PoC S7 范围）、P7、原生投影与 J1–J7 | `workflow-transformer/design/` 原 `validate.py` / `project.py` / `check_artifacts.py` / `handoff.py` / `check_handoff.py` | UL4 读取子进程真实退出码与报告字节哈希；UL5 只补跨域所需的 `chosen∈options` 与四元组一致条件（并标明是 PoC 额外跨对象一致性条件） |
+| design schema、I0–I11、I12–I14（不在本 PoC S7 范围）、P7、原生artifact 投影与 J1–J7 | `workflow-transformer/design/` 原 `validate.py` / `project.py` / `check_artifacts.py` / `handoff.py` / `check_handoff.py` | UL4 读取子进程真实退出码与报告字节哈希；UL5 只补跨域所需的 `chosen∈options` 与四元组一致条件（并标明是 PoC 额外跨对象一致性条件） |
 | 证书代数、K68 PoC 双叶特化、局部 cap、攻击聚合 | ADR-003 唯一纯函数 `assess` 实现 | UL5 按目标调用并核对重算哈希，不复制闭包伪代码 |
 | `world_ref` active/审核/过期解析 | ADR-003 快照解析器与 `world_check` 同一模块 | 各 UL 消费解析结果，不另写过期/版本判断 |
 | `UL1–UL6` 判定式 | 本文件为定义唯一真源，`poc/unified-layer-stack/` 指定模块为唯一代码实现 | AST 守卫检查无第二定义副本 |

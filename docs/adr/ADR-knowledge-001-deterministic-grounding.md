@@ -74,7 +74,7 @@
 
 | 对象 | 落点 | 依据 |
 |---|---|---|
-| 域实现（判定 / 投影 / 失败项 / 检索） | `workflow-transformer/knowledge/` | `ADR-design-011` §1：`workflow-transformer/` = 域实现目录 |
+| 域实现（判定 / artifact 投影 / 失败项 / 检索） | `workflow-transformer/knowledge/` | `ADR-design-011` §1：`workflow-transformer/` = 域实现目录 |
 | 声明式域包（读集 allowlist / **写集 allowlist** / 受保护字段 / prompt 包） | `compiler/domains/knowledge/`（**只 `.json`/`.yaml`**，prompt 包下另允许 `.md`/`.txt`）；**文件清单以域契约 §4.3 为唯一真源**（4 项），本文不复制清单 | `ADR-design-011` AC2(iii) |
 | 端到端示例（编排） | `examples/knowledge-e2e/` | 与 `examples/design-e2e/` 同形 |
 | 判定式真源 | `docs/architecture/knowledge-e2e-predicates.md` | 谓词唯一真源纪律（`design-e2e-predicates.md` §0） |
@@ -164,4 +164,4 @@ go-live 门禁的域登记从 design 硬编码改为**按域参数化**，横跨
 - **偏离登记（鉴权执行点）**：内核的 `patch_auth.py` 默认 allowlist 路径硬编码 design、`arch_choice` 必传、且只消费 `fields` 不消费 `edges` ⇒ knowledge 的写集校验**全部由域实现承担**，**不走**内核 `apply_patch` 鉴权路径（`knowledge-e2e-patch-protocol.md` §4.4）。⇒ 本域的写集保证是「域内自证 + 契约测试」，不是内核强制。
 - **已知且接受的代价（误拒不可见）**：召回不足时模型改口拒答 ⇒ 全部 `KG*` 全绿 ⇒ 系统**无信号**（真源 §10 盲区 2 / 3 / 4）。⇒ 本域**没有**「召回不足不会静默损失」这个保证，不得在任何文档、报告或对外表述中声称有。
 - **守卫覆盖面缺口（另案登记，不属本轮）**：既有的 `compiler/tests/test_predicate_source.py` 只对 **design 域的谓词编号**（`P*`）与 **D 编号**做「定义式唯一 / 只引不改」的机械守卫 ⇒ 本批 4 个 BLOCKER（含「KG5 求值范围出现第二份定义式」「KG1 与 KG2 蕴含关系写错」）**全部漏网**于该守卫。⇒ 「把 `KG*` 纳入「定义式唯一」守卫」登记为**后续改进项**（与「每条 `KG*` 的反例夹具」一并落 change 的 tasks），本轮**不**改 `compiler/tests/`（超出本 ADR 的范围，且属 builder 动作）。
-- 本文**未**声明 knowledge 域进入 go-live 范围。域登记与门禁参数化见 `ADR-compiler-002`；在 knowledge 域具备域投影器、读集 allowlist、结构化失败项接口与端到端证据之前，其场景保持 `draft`、门禁矩阵记 `N/A`。
+- 本文**未**声明 knowledge 域进入 go-live 范围。域登记与门禁参数化见 `ADR-compiler-002`；在 knowledge 域具备域artifact 投影器、读集 allowlist、结构化失败项接口与端到端证据之前，其场景保持 `draft`、门禁矩阵记 `N/A`。

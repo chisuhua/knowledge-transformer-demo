@@ -3,7 +3,7 @@
 > 配套决策：`docs/adr/ADR-knowledge-001-deterministic-grounding.md`
 > 谓词真源：`docs/architecture/knowledge-e2e-predicates.md`
 > 阶段口径：`docs/architecture/knowledge-e2e-stage-validation.md`
-> 通用规则（哈希链口径、时钟裁决、三类重放、投影器硬约束）：`docs/architecture/design-e2e-projections.md` —— 本文**只写 knowledge 域的差异与增量**，通用条款一律指针引用。
+> 通用规则（哈希链口径、时钟裁决、三类重放、artifact 投影器硬约束）：`docs/architecture/design-e2e-projections.md` —— 本文**只写 knowledge 域的差异与增量**，通用条款一律指针引用。
 
 ## 1. 事实源与产物
 
@@ -60,7 +60,7 @@ knowledge 域**沿用** `ADR-design-004` 的裁决（2026-12-21）：规范形�
 
 | 重放类型 | 依赖 | 可承诺 |
 |---|---|---|
-| 投影重放 | 同一 `graph.json` | 同图 + 同一规范时钟串 ⇒ 逐字节一致；不同规范时钟仅 `created_at` 字段不同（`ADR-design-004`） |
+| artifact 投影重放 | 同一 `graph.json` | 同图 + 同一规范时钟串 ⇒ 逐字节一致；不同规范时钟仅 `created_at` 字段不同（`ADR-design-004`） |
 | 录像重放 | `events.jsonl`（含完整 ops）+ `raw/` | 无 LLM，确定性重放 patch；结果逐字节一致（不含 `created_at` 派生字段） |
 | live 重跑 | 重新调用模型 | **不承诺**逐字节；仅比对**谓词全量判定结果**与结构 |
 

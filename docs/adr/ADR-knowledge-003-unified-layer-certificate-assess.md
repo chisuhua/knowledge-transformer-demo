@@ -14,9 +14,9 @@
 
 ## 背景与问题
 
-research 的主文 K68（`knowledge_transformer_architecture_v3.md:1279`）要求派生支持证书的所有叶满足 `observed+verbatim+有效锚点+asserted|verified`；而 `world_knowledge_spec.md:159` 允许 `external_premise` 作为证明叶并按 K71 封顶。按“主文优先”原字面两者冲突。此外，规格伪代码在 OR 聚合后对目标统一压假设/阻断，与本应“只影响实际路径”的正文相反；世界过期判断伪代码把整数 `registry_version` 传给日期过期函数；按单一证书输出引用会漏掉 `conflicted` 要求的冲突另一方来源。
+research 的主文 KT-K68（`knowledge_transformer_architecture_v3.md:1279`）要求派生支持KT 支持证书的所有叶满足 `observed+verbatim+有效锚点+asserted|verified`；而 `world_knowledge_spec.md:159` 允许 `external_premise` 作为证明叶并按 KT-K71 封顶。按“主文优先”原字面两者冲突。此外，规格伪代码在 OR 聚合后对目标统一压假设/阻断，与本应“只影响实际路径”的正文相反；世界过期判断伪代码把整数 `registry_version` 传给日期过期函数；按单一KT 支持证书输出引用会漏掉 `conflicted` 要求的冲突另一方来源。
 
-由于用户已把世界知识参与 design 编译并进入分级门禁作为首期核心模式，外部前提能否进入证明证书必须在 Unified Layer PoC 首期就裁决。同时，现有仓库只有 KG0–KG5，**没有** research `assess()` 的实现；本 ADR 定义的是一个基于冻结 research 语义、在 PoC 内新建的确定性参考实现，不得表述为“调用原 knowledge 已验证的 assess”。
+由于用户已把世界知识参与 design 编译并进入分级门禁作为首期核心模式，外部前提能否进入证明KT 支持证书必须在 Unified Layer PoC 首期就裁决。同时，现有仓库只有 KG0–KG5，**没有** research `assess()` 的实现；本 ADR 定义的是一个基于冻结 research 语义、在 PoC 内新建的确定性参考实现，不得表述为“调用原 knowledge 已验证的 assess”。
 
 意图与范围边界：
 
@@ -32,7 +32,7 @@ research 的主文 K68（`knowledge_transformer_architecture_v3.md:1279`）要�
 
 显式声明如下规范关系：
 
-> **本 PoC 在其评估作用域内，将 K68 的 `certificate_leaves` 校验特化为按叶类型分派校验。AND 必需前提完整、缺口传播、禁止 `hypothesized` 进入图与证据等其余约束不变。此处不修改、也不声称原 research K68 字面未变。**
+> **本 PoC 在其评估作用域内，将 KT-K68 的 `certificate_leaves` 校验特化为按叶类型分派校验。AND 必需前提完整、缺口传播、禁止 `hypothesized` 进入图与证据等其余约束不变。此处不修改、也不声称原 research KT-K68 字面未变。**
 
 ```text
 ProofLeaf =
@@ -78,9 +78,9 @@ SupportCertificate {
    - 挂在中间 `reasoning_step` 或证据叶上的攻击在 PoC 首版不在支持图内静默忽略，而是在编译校验时拒绝并返回 `unsupported_attack_target`；它们作为显式未支持测试契约登记。
 8. 最后施加 L5 可用性 cap：L5 未编译时仅 `closed → supported` 并附 `not_compiled`（L5 维度）缺口；`supported/assumed/open` 保持有序值，`conflicted/retracted` 不被拉回有序序。
 
-**PoC 特化（`world_conflict`，对冻结 research K72 合同）**：
+**PoC 特化（`world_conflict`，对冻结 research KT-K72 合同）**：
 
-> **本 PoC 在其评估作用域内不实现世界—文档冲突的攻击强度派生。** 未消解 `world_conflict` 不进入评估图：评估图入口对 `world_conflict` 边显式拒绝并返回 `unsupported_conflict_type`；冲突只在 **run 内治理登记**（`derived/governance/world_conflicts.json`）侧记录（登记动作仍遵守 K72 的 `resolved_by ≠ model` 与不自动选边；**不进 Store、不进 `review_queue`**——该队列仍只投影 `proposals/status=proposed`），不进证书计算、不参与档位判定。此为对冻结 research K72 合同的**显式 PoC 收窄**，不是原合同字面未变。
+> **本 PoC 在其评估作用域内不实现世界—文档冲突的攻击强度派生。** 未消解 `world_conflict` 不进入评估图：评估图入口对 `world_conflict` 边显式拒绝并返回 `unsupported_conflict_type`；冲突只在 **run 内治理登记**（`derived/governance/world_conflicts.json`）侧记录（登记动作仍遵守 KT-K72 的 `resolved_by ≠ model` 与不自动选边；**不进 Store、不进 `review_queue`**——该队列仍只KT 视图投影 `proposals/status=proposed`），不进PoC 双叶证书计算、不参与档位判定。此为对冻结 research KT-K72 合同的**显式 PoC 收窄**，不是原合同字面未变。
 
 - **失败语义（必须诚实声明，两条路径分别写死）**：
    1. **图构造错误路径**：评估图中出现 `world_conflict` **边** ⇒ 入口硬拒 ⇒ 该次 `assess()` 返回结构化输入错误 `unsupported_conflict_type`（**不是**伪造的 `open`/`closed`）。
@@ -159,10 +159,10 @@ AssessResult {
 
 ## Verification（可勾选验收判据）
 
-> 立项后回填 change AC 编号；以下 G1–G8 均以离线纯函数测试和黄金快照执行，另配 AST/依赖检查确认 `assess` 模块无 LLM、Store 写入与墙钟调用。
+> 立项后回填 change AC 编号；以下 KT-test-G1–G8 均以离线纯函数测试和黄金快照执行，另配 AST/依赖检查确认 `assess` 模块无 LLM、Store 写入与墙钟调用。
 
-- [ ] AC-MAP-1（G1 双叶与 OR 隔离）：同一主张分别具备全 verified 纯文档、W1/W2、W3 三条独立路径且 L5 已编译无攻击时，分别得 `closed/supported/assumed`；W3 不污染纯文档路径，文档与世界引用严格分轨，W1/W2 是否可锁只由后续 GatePolicy 决定。
-- [ ] AC-MAP-2（G2 AND 不缩小与未编译区分）：一条 AND 含过期 W1、另一条含 W3、另有完整纯文档路径时，过期只使所属 AND 整路失效且 `required_premises` 未被删改，纯文档路径为 `closed`；L3 或目标未编译为 `not_compiled, grade=None`，已编译无完整路径才为 `open`。
+- [ ] AC-MAP-1（KT-test-G1 双叶与 OR 隔离）：同一主张分别具备全 verified 纯文档、W1/W2、W3 三条独立路径且 L5 已编译无攻击时，分别得 `closed/supported/assumed`；W3 不污染纯文档路径，文档与世界引用严格分轨，W1/W2 是否可锁只由后续 GatePolicy 决定。
+- [ ] AC-MAP-2（KT-test-G2 AND 不缩小与未编译区分）：一条 AND 含过期 W1、另一条含 W3、另有完整纯文档路径时，过期只使所属 AND 整路失效且 `required_premises` 未被删改，纯文档路径为 `closed`；L3 或目标未编译为 `not_compiled, grade=None`，已编译无完整路径才为 `open`。
 - [ ] AC-MAP-3（G3 环与排列确定性）：纯循环为 `open+circular_support` 且不自举；旁挂独立完整路径时结果不受循环污染；对同一图随机打乱节点/边声明顺序，多次运行的 grade、证书、gaps 与 trace 字节一致。
 - [ ] AC-MAP-4（G4 攻击聚合与双方引用）：**四分支各一断言**——①无攻击且纯 verified 文档路径 ⇒ `grade="closed"`（**不被空攻击集误降级**）；②两条较弱未消解反驳合计只降一级且输出非空 gaps；③一条强度不低于 `base_support` 的反驳使结果为 `conflicted`，双方 `conflict_witnesses` 及其引用全部出现在输出引用汇总中，且 `conflicted` 不被后续 L5 cap 改写；④**open-base 反例**：目标无任何完整支持路径（`base_support="open"`）且存在一条攻击源同样无完整路径的未消解反驳时，断言 `grade="open"`（**非** `conflicted`）、`unresolved_rebuttal_count == 1`、`unresolved_world_conflict_count == 0`（**未求值**，非「已求值为 0」）、`conflict_witnesses` 与缺口照常产出。
 - [ ] AC-MAP-5（G5 策略感知选证人）：`asserted` 文档 supported 与 `verified` 文档+W1 supported 并列时，`require_all_document_leaves_verified` 策略选择后者而禁外部策略选择前者；同前提不同 `rule_version` 的两条路径得到不同证书哈希且最终选择唯一；无合规 top-base 证人时返回 null 而非退选低档路径。

@@ -17,7 +17,7 @@
 
 本仓当前有两条各自运行的编译链：`examples/design-e2e/` 把需求编译为设计图与交付包，`examples/knowledge-e2e/` 做 `DOC/PASSAGE/QUESTION/ANSWER` 字面接地问答。两者不共用层栈，也不存在知识库参与 design 编译的受控机制。用户要验证的是：在同一套类 Transformer 分层骨架下，**有领域知识库时结果受知识库约束；无领域知识库时受本地受治理世界知识（`world/` 注册表）约束**，并通过分级门禁决定能否产出正式 `handoff.json`。
 
-research 主文是 L0–L6 共七个编号维度（L0 结构解析 + L1–L6 六个处理层），七维 Gate 与七位 `capability_bitmap`。把两套现有 harness 简单串联或合并为一张大图，都会破坏现有谓词、哈希链与证据语义。已核实的代码事实包括：现有 example design harness 写死 `C-001.chosen="O-001"`，模型 prompt 的 `_build_k2` 不包含 `EXT`，且两个 example harness 都不经过 `compiler/kernel/runner.run()`。
+research 主文是 L0–L6 共七个编号维度（L0 结构解析 + L1–L6 六个处理层），七维 KT-Gate 与七位 `capability_bitmap`。把两套现有 harness 简单串联或合并为一张大图，都会破坏现有谓词、哈希链与证据语义。已核实的代码事实包括：现有 example design harness 写死 `C-001.chosen="O-001"`，模型 prompt 的 `_build_k2` 不包含 `EXT`，且两个 example harness 都不经过 `compiler/kernel/runner.run()`。
 
 意图与范围边界（已由用户逐项确认）：
 
@@ -34,7 +34,7 @@ research 主文是 L0–L6 共七个编号维度（L0 结构解析 + L1–L6 六
 
 ### 一、编号、共享 Block 与双类型对象流
 
-1. **层编号**沿用 research 原义：L0 为结构解析与输入冻结网关（含输入快照、结构解析、运行上下文冻结）；L1–L6 依次对应忠实抽取、概念对齐、关系与论证结构、规范适用、跨源一致性、治理与发布审计。Gate 恒为七维，`capability_bitmap` 恒为七位；L0 Gate=1.0，L1 Gate≥0.3。
+1. **层编号**沿用 research 原义：L0 为结构解析与输入冻结网关（含输入快照、结构解析、运行上下文冻结）；L1–L6 依次对应忠实抽取、概念对齐、关系与论证结构、规范适用、跨源一致性、治理与发布审计。KT-Gate 恒为七维，`capability_bitmap` 恒为七位；L0 KT-Gate=1.0，L1 KT-Gate≥0.3。
 2. 每层共享同一执行模板：读取 `effective_gate` → 执行声明的分型视图/确定性工具候选 → 按本 ADR 冻结的 Gate 阈值与角色白名单调用受控只读 Agent 或候选模型 → `LayerNorm` 契约检查 → 仅将通过检查的增量追加到残差流。`LayerNorm` 失败时该层增量不进入正式残差提交、对应未提交目标 `capability_bitmap` 位为 false 并记录错误（正式 Store 提交原子中止，草稿诊断另走隔离通道）；Gate=0 直通且能力位为 false。未编译范围返回 `not_compiled`，不得把非零 Gate、轻量校验或阶段标签当作已编译。
 3. 残差包络包含两个显式类型命名空间：`knowledge_objects` 与 `design_objects`。设计节点（如 REQ/OPTION/CHOICE）不伪装成 `observed+verbatim` 源 claim；跨流关联只使用显式 ID/哈希引用。
 4. 各层最小职责与模型候选位置：
@@ -75,9 +75,9 @@ research 主文是 L0–L6 共七个编号维度（L0 结构解析 + L1–L6 六
 
 ### 三、模型调用白名单的 PoC 特化
 
-research K48 的 `C1–C12` 是知识编译位置枚举，不能自然容纳 design `author`。PoC 显式采用双平面枚举，不谎称原 K48 字面未变：
+research KT-K48 的 `C1–C12` 是知识编译位置枚举，不能自然容纳 design `author`。PoC 显式采用双平面枚举，不谎称原 KT-K48 字面未变：
 
-- **知识平面**：沿用实际映射到的 research 位置，**封闭枚举以运行 manifest 为唯一真源**（首版固定为 `C1/C2/C5/C6/C10`，不发明 `C13`；新增映射须先改 manifest 并同步改写本枚举，不得以「等」开放）；Router、规则求值、`assess()`、状态投影与 GatePolicy 禁 LLM。
+- **知识平面**：沿用实际映射到的 research 位置，**封闭枚举以运行 manifest 为唯一真源**（首版固定为 `C1/C2/C5/C6/C10`，不发明 `C13`；新增映射须先改 manifest 并同步改写本枚举，不得以「等」开放）；Router、规则求值、`assess()`、状态KT 视图投影与 GatePolicy 禁 LLM。
 - **设计平面**：新增显式登记的 `D-SPEC`（L1 specifier）、`D-EVAL`（L3 evaluator）、`D-AUTH`（L5 author）三类正式候选模型角色；`D-WORLD-PROPOSE` 只允许在决策四规定的**层外 hypothesis side channel**运行，不属于正式残差层角色。它们继承 K48 的纪律——枚举白名单、调用可审计、角色读集隔离、输出只进候选；模型 patch 禁止写 `CHOICE.status`、`CHOICE.chosen`、`ADR.status`、`ADR.approved_by` 以及 `verified/resolved_by/grade/world_tier`。上述审批与状态字段全部由决策六的确定性物化器按角色边界写入，映射关系与 prompt 版本在运行 manifest 中固定。
 
 ### 四、未审核模型提议的分支级隔离
@@ -92,7 +92,7 @@ research K48 的 `C1–C12` 是知识编译位置枚举，不能自然容纳 des
 1. 跨域连接的唯一主载体是 sidecar `KnowledgeConstraintBundle`（冻结输入）与 `DesignGroundingReport`（确定性求值回执，禁模型编写）。PoC **不向 design 图注入 `EXT/DRIVER`**，避免图哈希扰动、模型不可见、`non_negotiable` 误升级和双源分歧。
 2. 新建目录 `poc/unified-layer-stack/`：包含 `unified_layer_poc/`（编排、层、Store、assess、bridge、gate、适配器、UL 谓词实现）、`schema/`、`prompts/`、`config/`、`fixtures/`、`tests/` 与唯一入口 `run_poc.py`。
    - 本目录是对 ADR-011 目录清单的**有界实验根补充**：不放宽 `compiler/` 与 `workflow-transformer/` 的任何禁令，不修改二者现有代码职责，不允许生产消费者直接依赖 PoC 内部模块。
-   - 单实现纪律同样适用于 `poc/`：禁止复制或重写 I0–I14、G1/G2/S7、KG0–KG5 及 design/knowledge 投影；新增覆盖 `poc/**/*.py` 的 AST/导入守卫。
+   - 单实现纪律同样适用于 `poc/`：禁止复制或重写 I0–I14、E2E-G1/E2E-G2/S7、KG0–KG5 及 design/knowledge artifact 投影；新增覆盖 `poc/**/*.py` 的 AST/导入守卫。
 3. 调用既有域逻辑采用**一域一个独立子进程适配器**：包装原 CLI/脚本为纯 JSON stdin/stdout，设超时、输出大小上限与退出码分类，设 `PYTHONDONTWRITEBYTECODE=1` 并隔离 cwd/`sys.path`，禁止同进程直接 import 两个域的同名 `validate/project` 模块。
 4. PoC prompt 包放在 `poc/unified-layer-stack/prompts/`，走底层显式钉版本 API 链：`load_manifest` + `validate_lockfile` + `resolve_scenario_for_call(path, scenario_id, version=<显式非 retired 版本>)` + `render_prompt`（显式钉到 `retired` 版本会被 `resolve_scenario_for_call` 拒载）；**不使用** `load_runtime_manifest` 或 `kernel.runner.run` 的 `compiler/domains/` 域发现路径。
 5. 所有**持久运行产物**只落已 gitignore 的 `compiler/runs/unified-layer-poc/<run_id>/`，不在 `poc/` 下产生未忽略的 run 目录；草稿投影用的短命沙箱由 ADR-004 放在 run 外临时目录并在退出时销毁。
