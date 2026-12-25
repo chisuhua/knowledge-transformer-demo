@@ -5,13 +5,15 @@
 （实测 6 处），且无任何机器判据拦截。同时，ADR 自身 `Status` 与其「关联 change」
 的实际归档状态也会互相矛盾（ADR 写「已立项」，change 其实早已归档）。
 
-**本守卫覆盖三条**（全部只读 `docs/adr/*.md` 与磁盘，不改任何内容）：
+**本守卫覆盖四条**（全部只读 `docs/adr/*.md` 与 `docs/**`，不改任何内容）：
 
   1. **死链**：ADR 中出现的每个 `openspec/changes/...` 路径必须在磁盘上存在。
   2. **状态说谎**：ADR 的「关联 change」字段若写着 change 名，则该 change 必须
      确实存在（已归档目录也算）——防止指向从未存在过的 change。
-  3. **ADR 必备结构**：`Status` / `关联 change` / `选项对比表` / `Verification`
-     四项元数据必须在场——防止新增 ADR 漏掉必备章节而无人发现。
+  3. **ADR 必备结构**：`Status` / `关联 change` / `选项对比表` / `Verification` /
+     `后果 / 代价` 五项元数据必须在场——防止新增 ADR 漏掉必备章节而无人发现。
+  4. **`Status` ↔ 下游权威引用一致性**：`Status=Draft` 的 ADR 被他文以「权威定义 /
+     权威真源 / 唯一权威 / 权威归属 / 以…为准」引用 ⇒ 判红（口径见下方常量注释）。
 
 第 3 条是本守卫相对既有守卫（`test_predicate_source.py` 管谓词定义式、
 `test_landing_order.py` 管落地顺序）的补充：**前者管内容不重复，后者管时序，
@@ -54,6 +56,89 @@ _IMPROVEMENT_DIR = ROOT / ".rddf" / "improvements"
 
 def _adr_files():
     return sorted(ADR_DIR.glob("ADR-*.md"))
+
+
+def _missing_required_sections(text: str) -> list[str]:
+    """ADR 缺失的必备章节/元数据名（空列表 = 齐全）。
+
+    纯函数：不读磁盘，供真实仓库断言与合成反例自检共用（同一判据，不写两份）。
+    """
+    missing: list[str] = []
+    if not re.search(r"^\|\s*Status\s*\|", text, re.MULTILINE):
+        missing.append("Status")
+    if not _ASSOC_LINE_RE.search(text):
+        missing.append("关联 change")
+    if "## 选项对比表" not in text:
+        missing.append("选项对比表")
+    if not re.search(r"^##\s+Verification", text, re.MULTILINE):
+        missing.append("Verification")
+    if not re.search(r"^##\s+后果\s*/\s*代价", text, re.MULTILINE):
+        missing.append("后果 / 代价")
+    return missing
+
+
+# ── 第 4 条判据：`Status` ↔ 下游权威引用一致性（#11） ─────────────────────
+# 口径（实施前定，写入本注释）：
+#   * 「权威引用」= 触发短语命中，且**同一行**该 ADR 的 id 落在触发短语左右
+#     `_AUTHORITY_CITATION_WINDOW` 字符窗内（相邻共现才算引用；长行里别处的
+#     触发短语不算）。
+#   * 触发短语词表 = `权威定义` / `权威真源` / `唯一权威` / `权威归属` / `以…为准`
+#     （regex `以[^\n。]{0,24}为准`）。
+#   * **有意不收**「唯一通道」「唯一真源」：前者指 research→决策的转写通道
+#     （`docs/research/README.md` 对 ADR-knowledge-002～005 的措辞），后者在本仓
+#     指机制文档（`docs/architecture/...`），均非「把该 ADR 的内容当判定依据」。
+#     ⇒ 不算权威引用、不判红（2026-12-25 口径）。
+#   * `Status` 解析只取元数据表 `Status` 行**首个状态 token**（不在全文搜索）。
+#   * 合法中间态：`Proposed` 被引不判红（objective §9.1 容错口径）。
+_STATUS_ROW_RE = re.compile(r"^\|\s*Status\s*\|(?P<body>.*)\|\s*$", re.MULTILINE)
+_STATUS_TOKEN_RE = re.compile(r"\b(Accepted|Proposed|Draft|Rejected|Superseded|Deprecated)\b")
+_AUTHORITY_CITATION_RE = re.compile(r"权威定义|权威真源|唯一权威|权威归属|以[^\n。]{0,24}为准")
+_ADR_ID_RE = re.compile(r"ADR-[a-z]+-\d{3}")
+_AUTHORITY_CITATION_WINDOW = 24
+
+
+def _adr_id_of(filename: str) -> str | None:
+    m = _ADR_ID_RE.search(filename)
+    return m.group(0) if m else None
+
+
+def _status_token(text: str) -> str | None:
+    m = _STATUS_ROW_RE.search(text)
+    if not m:
+        return None
+    tok = _STATUS_TOKEN_RE.search(m.group("body"))
+    return tok.group(1) if tok else None
+
+
+def _authority_citation_lines(adr_id: str, docs: list[tuple[str, str]]) -> list[tuple[str, int]]:
+    """他文里把该 ADR 当权威引用的行（`(相对路径, 行号)`）。"""
+    ref = re.compile(re.escape(adr_id) + r"(?![0-9A-Za-z-])")
+    hits = []
+    for rel, text in docs:
+        for i, line in enumerate(text.splitlines(), 1):
+            for trig in _AUTHORITY_CITATION_RE.finditer(line):
+                lo = max(0, trig.start() - _AUTHORITY_CITATION_WINDOW)
+                hi = min(len(line), trig.end() + _AUTHORITY_CITATION_WINDOW)
+                if ref.search(line[lo:hi]):
+                    hits.append((rel, i))
+                    break
+    return hits
+
+
+def _draft_authority_violations(
+    adrs: list[tuple[str, str]], docs: list[tuple[str, str]]
+) -> list[str]:
+    """`Status=Draft` 却被以权威措辞引用的 ADR（空列表 = 一致）。"""
+    bad = []
+    for name, text in adrs:
+        if _status_token(text) != "Draft":
+            continue
+        adr_id = _adr_id_of(name)
+        if not adr_id:
+            continue
+        for rel, lineno in _authority_citation_lines(adr_id, docs):
+            bad.append(f"{name}: 自身 `Status=Draft` 但 {rel}:{lineno} 以权威措辞引用 `{adr_id}`")
+    return bad
 
 
 class AdrMetadataConsistencyTest(unittest.TestCase):
@@ -131,20 +216,66 @@ class AdrMetadataConsistencyTest(unittest.TestCase):
         )
 
     def test_required_sections_present(self):
-        """每篇 ADR 必须具备 Status / 关联 change / 选项对比表 / Verification 四项。"""
+        """每篇 ADR 必须具备 Status / 关联 change / 选项对比表 / Verification / 后果 / 代价。"""
         problems = []
         for adr in _adr_files():
             text = adr.read_text(encoding="utf-8")
             rel = str(adr.relative_to(ROOT))
-            if not re.search(r"^\|\s*Status\s*\|", text, re.MULTILINE):
-                problems.append(f"{rel}: 缺 Status")
-            if not _ASSOC_LINE_RE.search(text):
-                problems.append(f"{rel}: 缺「关联 change」")
-            if "## 选项对比表" not in text:
-                problems.append(f"{rel}: 缺「选项对比表」")
-            if not re.search(r"^##\s+Verification", text, re.MULTILINE):
-                problems.append(f"{rel}: 缺「Verification」")
+            for missing in _missing_required_sections(text):
+                problems.append(f"{rel}: 缺「{missing}」")
         self.assertEqual([], problems, "ADR 必备元数据缺失：\n  " + "\n  ".join(problems))
+
+    def test_required_sections_guard_has_teeth(self):
+        """反例自检：缺 `## 后果 / 代价` 的合成 ADR ⇒ 该判据必须判红。"""
+        sample = (
+            "| Status | **Draft** |\n"
+            "| 关联 change | `demo-change` |\n"
+            "## 选项对比表\n\n## Verification\n"
+        )
+        self.assertEqual(["后果 / 代价"], _missing_required_sections(sample))
+
+
+    def test_draft_status_not_cited_as_authority(self):
+        """`Status=Draft` 的 ADR 被其它文档以「权威」措辞引用 ⇒ 判红。"""
+        adrs = [(p.name, p.read_text(encoding="utf-8")) for p in _adr_files()]
+        docs = [
+            (str(p.relative_to(ROOT)), p.read_text(encoding="utf-8"))
+            for p in sorted((ROOT / "docs").rglob("*.md"))
+        ]
+        violations = _draft_authority_violations(adrs, docs)
+        self.assertEqual(
+            [], violations,
+            "`Status=Draft` 的 ADR 被他文引为权威（要么转正，要么改述引用）：\n  " + "\n  ".join(violations),
+        )
+        # 空集断言（防恒绿）：全库必须至少有 1 条「权威引用」命中，否则判据退化
+        cited = [
+            name for name, text in adrs
+            if _authority_citation_lines(_adr_id_of(name), docs)
+        ]
+        self.assertGreater(len(cited), 0, "扫描集为空 ⇒ 本判据退化为恒真")
+
+    def test_status_authority_guard_has_teeth(self):
+        """正例 / 负例自检（合成样本，不依赖磁盘）。"""
+        draft = ("ADR-design-999-demo.md", "| Status | **`Draft`** |\n")
+        accepted = ("ADR-design-998-demo.md", "| Status | **`Accepted`** |\n")
+        cited = [("docs/architecture/x.md", "本节的**权威定义**是 `ADR-design-999` 决策二的条件 6。\n")]
+        # 正例：Draft 被引为权威定义 ⇒ 判红
+        self.assertEqual(
+            [("docs/architecture/x.md", 1)],
+            _authority_citation_lines("ADR-design-999", cited),
+        )
+        self.assertEqual(
+            ["ADR-design-999-demo.md: 自身 `Status=Draft` 但 docs/architecture/x.md:1 以权威措辞引用 `ADR-design-999`"],
+            _draft_authority_violations([draft], cited),
+        )
+        # 负例 1：Accepted 被引 ⇒ 不判
+        self.assertEqual([], _draft_authority_violations([accepted], cited))
+        # 负例 2：提及但无触发短语 ⇒ 不判
+        plain = [("docs/architecture/x.md", "见 `ADR-design-999` 的说明。\n")]
+        self.assertEqual([], _draft_authority_violations([draft], plain))
+        # 负例 3：触发短语与 ADR id 距离超过窗口（同行但无语义关联）⇒ 不判
+        far = [("docs/architecture/x.md", "权威定义见别处；" + "甲" * 40 + " `ADR-design-999`\n")]
+        self.assertEqual([], _draft_authority_violations([draft], far))
 
 
 if __name__ == "__main__":
