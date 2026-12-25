@@ -31,13 +31,25 @@ _CHANGE_PATH_RE = re.compile(r"openspec/changes/[A-Za-z0-9._/-]*")
 _ASSOC_LINE_RE = re.compile(r"^\|\s*关联 change\s*\|(?P<body>.*)\|\s*$", re.MULTILINE)
 # 「关联 change」行里形如 `some-change-name` 的裸名（排除路径片段与常见非 change 词）
 _BARE_NAME_RE = re.compile(r"`([a-z0-9][a-z0-9-]{4,})`")
+# 反引号内带 `backlog: ` 前缀的形态：`` `backlog: some-change-name` ``
+# ⚠️ 历史上守卫只匹配"反引号内纯名字"，而文档实际写作 `backlog: name` ⇒ **盲区**：
+#    声称"尚未立项"的 change 一旦已归档，守卫完全看不到（2026-12-25 批次 A 实测）。
+#    故此处必须能同时解析两种形态。
+_BACKLOG_NAME_RE = re.compile(r"`backlog:\s*([a-z0-9][a-z0-9-]{4,})`")
+# 字段中"声称尚未立项"的措辞（与归档事实冲突即判红）
+_NOT_YET_RAISED_RE = re.compile(r"尚未立项|未立项")
 # 非 change 名的反引号 token（improvement 文件名 / ADR 名 / 状态词 / commit hash 等）
+# ⚠️ 排除表必须覆盖**improvement 名**（如 `design-e2e-flow`、`unified-layer-stack-poc`
+#    同时也是 improvement 名与 change 名，须按"是否真有同名 change 目录"判定，
+#    不能靠字符串排除表一刀切，否则真实 change 会被误杀）。
 _NOT_A_CHANGE = re.compile(
     r"^(?:ADR-[a-z0-9-]+|backlog|已立项|已实施并归档|已归档|已转正|"
     r"awaiting[- ][a-z-]+|rdd-[a-z-]+|"
     r"[0-9a-f]{7,40}|blocked|proposal|harness|"
     r"[a-z0-9_-]*\.[a-z0-9]+)$"
 )
+# improvement 名 → 对应 improvement 文件是否存在；存在则该 token 不是 change 名
+_IMPROVEMENT_DIR = ROOT / ".rddf" / "improvements"
 
 
 def _adr_files():
@@ -75,13 +87,48 @@ class AdrMetadataConsistencyTest(unittest.TestCase):
             m = _ASSOC_LINE_RE.search(text)
             if not m:
                 continue
-            for name in sorted(set(_BARE_NAME_RE.findall(m.group("body")))):
+            body = m.group("body")
+            # 两种形态都要解析：`name` 与 `` `backlog: name` ``
+            names = set(_BARE_NAME_RE.findall(body)) | set(_BACKLOG_NAME_RE.findall(body))
+            for name in sorted(names):
                 if _NOT_A_CHANGE.match(name):
                     continue
                 if list(archive.glob(f"*-{name}")) or list(live.glob(name)):
                     continue
+                # 同名 improvement 文件存在 ⇒ 该 token 是 improvement 名而非 change 名
+                if (_IMPROVEMENT_DIR / f"{name}.md").exists():
+                    continue
                 missing.append(f"{adr.relative_to(ROOT)}: `{name}`")
         self.assertEqual([], missing, "「关联 change」指向了不存在的 change：\n  " + "\n  ".join(missing))
+
+    def test_not_yet_raised_claim_contradicts_archive(self):
+        """「关联 change」声称尚未立项，但该 change 实际已归档 ⇒ 判红。
+
+        **归档事实优先**：磁盘上的归档目录是客观事实，文档措辞若与之矛盾，
+        以事实为准并要求修正文档。本判据独立于路径存在性检查——它捕获的是
+        "措辞说谎"，而非"链接失效"，两类缺陷需要不同修法。
+        """
+        archive = ROOT / "openspec" / "changes" / "archive"
+        contradictions = []
+        for adr in _adr_files():
+            text = adr.read_text(encoding="utf-8")
+            m = _ASSOC_LINE_RE.search(text)
+            if not m:
+                continue
+            body = m.group("body")
+            if not _NOT_YET_RAISED_RE.search(body):
+                continue  # 未声称"尚未立项" ⇒ 不属本判据
+            for name in sorted(set(_BACKLOG_NAME_RE.findall(body))):
+                if list(archive.glob(f"*-{name}")):
+                    contradictions.append(
+                        f"{adr.relative_to(ROOT)}: 声称「尚未立项」但 `{name}` 已归档于 "
+                        f"{[d.name for d in archive.glob(f'*-{name}')][0]}"
+                    )
+        self.assertEqual(
+            [], contradictions,
+            "「关联 change」声称尚未立项，但归档目录中已存在该 change（归档事实优先）：\n  "
+            + "\n  ".join(contradictions),
+        )
 
     def test_required_sections_present(self):
         """每篇 ADR 必须具备 Status / 关联 change / 选项对比表 / Verification 四项。"""

@@ -126,6 +126,28 @@ S5 之后**从更新后的图重新投影**，不得手工覆盖 S4 的 JSON。
 
 > ⚠️ 2026-12-22 转正注：上表为起草时点期望（change A 实施期成立）；载体落地（2026-12-14）后 `Positive.test_all_cases_pipeline` 已翻转为成功 —— 见 AC7′ 与 change `design-adr010-carrier` 的 AC-C0-7。
 
+## 后果 / 代价
+
+**正面**
+
+- 五处兜底（P1 读 `note`、P2 缺 `assesses` 填 `neutral` / 冲突取 `hit[0]`、P3 `alive[0]` 推荐、P4 `datetime.now()`、P5 读首个 ADR 负面后果 + 套话）一次性收敛为 fail-closed 判据：结构绿灯不再被误读为决策正确。
+- 阶段能力矩阵把「共用纯 builder」与「缺数据就放宽」分开：五通道各自声明阶段校验 / 允许缺失节点 / 强制字段 / 可发布性；`stage_view` 必填且发布检查按「检出该标记即拒」判。
+- `check_artifacts.py` 的矩阵覆盖与候选归属从源图独立计算，不再用投影产物自证（AC9 的「推荐 A、用户选 B」反例）。
+
+**负面（代价）**
+
+- 时钟强制 ⇒ 所有投影调用点必须注入时间（`run_all.sh` 以 `PROJECT_CLOCK` 默认注入、`tests/test_regression.py` 显式注入）；未注入即 `MISSING_CLOCK` 失败 —— fail-closed 换可复现，属有意代价。
+- ADR-010 载体未落地期间，五案例 `DecisionMatrix` 投影是**预期阻塞红**（`MISSING_ARCH_RECOMMENDATION`、整次中止、零 artifact 写出）⇒ 须分 `design-projection-hardening` 与 `design-adr010-carrier` 两个 change（均 2026-12-15 归档）才翻转（AC7′）。
+- 新增 `project_stage` / `project_diagnose` 两条通道、`stage_view` 必填字段与 `diagnostics/<stage>/` 第三类落点；两条通道须复用同一纯 builder（不得另写投影逻辑）。
+- 本文的落地依赖下游决策：载体表示归 `ADR-design-010`，时钟规范化与 `created_at` 哈希域归 `ADR-design-004`，G2 闸门强度归 `ADR-design-009` ⇒ AC4 在 ADR-004 落地前只能部分验证。
+
+**风险与缓解**
+
+- 共用 builder 被做成「缺数据就放宽」后门 ⇒ 能力矩阵 + `stage_view` 必填 + 发布检查（AC6）；诊断通道的放宽集只限 `recommendation`（AC8）。
+- 失败前已写出的 artifact 留在 `artifacts/` ⇒ 判据要求整次投影中止、零 artifact 写出（AC3 / AC7）。
+- 阶段视图与终态 artifact 同处 `artifacts/` 时的文件名冲突（互相覆盖导致发布检查误拒或 `check_artifacts` 误判）⇒ **未定项**，交主题文档 `design-e2e-projections.md` 收口（§5 注）。
+- 「把 `a`/`b` 改写成看起来像 `O-001`」等绕法代行 ADR-010 的决策 ⇒ §2 红线：不授权改五份 `graph.json` 夹具，也不授权自行设计载体。
+
 ## Verification（前瞻判据）
 
 > ⚠️ 2026-12-22 转正注：`AC7（当前可验收）` 的「当前」指 change A 实施期；`AC7′（被 ADR-010 阻塞）` 的「被 ADR-010 阻塞」为起草时点标记，该阻塞已于 2026-12-14 解除并翻转。以下判据文本与复选框保持不变。
@@ -149,12 +171,12 @@ S5 之后**从更新后的图重新投影**，不得手工覆盖 S4 的 JSON。
 
 ## 各 AC 的前置依赖与当前可验收性
 
-> ⚠️ 2026-12-22 转正注：下表为起草时点评估（唯一已变化项：AC7′ 前置已解除，见行内注）。
+> 2026-12-25 对账：下表按已落地实现重写（起草时点的三态评估已被取代）。落地 change：`design-projection-hardening`（2026-12-15 归档）、`design-adr010-carrier`（2026-12-15 归档）、`design-created-at-normalization`（ADR-004，2026-12-22 归档）。本表只判「可验收性」；Verification 复选框的勾选状态以该章为准（现均未勾选）。
 
 | AC | 前置依赖 | 当前可否验收 |
 |---|---|---|
-| AC1 / AC2 / AC5 / AC6 / AC8 / AC9 | 无 | **可**（实现后即可） |
-| AC3 | 载体表示（AC3 的「推荐源缺失」分支可先验；「合法推荐值」分支需 010） | 部分 |
-| AC4 | `run_clock` 事件载体（patch-protocol §4）；**「同图重放逐字节一致」另需 ADR-design-004** | 可验「同注入串⇒同字节」与「未注入⇒失败」；**不可**宣称重放逐字节 |
-| AC7 | 无 | **可** |
-| AC7′ | ~~**ADR-design-010**~~（已解除，2026-12-14） | **可**（已翻转；见 AC7′ 与 AC-C0-7） |
+| AC1 / AC2 / AC5 / AC6 / AC8 / AC9 | 无 | **已落地，可验**（断言见 `workflow-transformer/design/tests/test_projection.py`） |
+| AC3 | ~~载体表示（ADR-design-010）~~ 已解除（ADR-010 `Accepted` 2026-12-14；载体随 `design-adr010-carrier` 落地） | **已落地，可验**（「推荐源缺失」与「合法推荐值」两分支均可验） |
+| AC4 | ~~`run_clock` 事件载体；ADR-design-004~~ 已解除（ADR-004 `Accepted`，`design-created-at-normalization` 2026-12-22 归档） | **已落地，可验**（`resolve_clock` / `is_canonical_clock`、`run_clock` 校验与 `created_at` 移出哈希域；逐字节重放口径见 ADR-004） |
+| AC7 | 无 | **已落地，可验**（`design-projection-hardening`；`Positive.test_all_cases_pipeline` 已随 AC7′ 翻转） |
+| AC7′ | ~~ADR-design-010~~ 已解除（2026-12-14） | **已落地，可验**（已翻转；见 AC7′ 与 `design-adr010-carrier` 的 AC-C0-7） |

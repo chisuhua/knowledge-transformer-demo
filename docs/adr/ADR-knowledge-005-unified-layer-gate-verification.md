@@ -8,7 +8,7 @@
 | Date | 2026-12-24 |
 | Author | architect session |
 | Parent | `ADR-knowledge-002-unified-layer-poc-architecture`（Draft）、`ADR-knowledge-003-unified-layer-certificate-assess`（Draft）、`ADR-knowledge-004-unified-layer-store-lifecycle`（Draft） |
-| 关联 change | `backlog: unified-layer-stack-poc`（尚未立项） |
+| 关联 change | `unified-layer-stack-poc`（**已实施并归档** 2026-12-24；归档目录 `openspec/changes/archive/2026-12-24-unified-layer-stack-poc/`；**单 change 不拆分**，见 improvement `.rddf/improvements/unified-layer-stack-poc.md` D7） |
 | AC 映射 | 待 planner 立项后回填 change AC 编号 |
 | 审稿报告 | 第 1 轮：`.rddf/reviews/ADR-knowledge-005-unified-layer-gate-verification.md`；**修订轮：`.rddf/reviews/ADR-knowledge-005-unified-layer-gate-verification-revision-review.md`**（oracle 3 轮，含 1 轮极窄闭合确认 + critic 1 轮；修订轮 BLOCKER 已逐条闭合并经 oracle 复审确认闭合；当前保持 Draft 待用户决定转 Proposed） |
 | 关联谓词真源 | `docs/architecture/unified-layer-poc-predicates.md`（草案，唯一判定式真源） |

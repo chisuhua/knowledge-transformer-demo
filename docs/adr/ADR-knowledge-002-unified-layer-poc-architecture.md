@@ -8,7 +8,7 @@
 | Date | 2026-12-24 |
 | Author | architect session |
 | Parent | `ADR-design-011`（目录边界与单实现，Accepted；本文仅 Extends 其 §1 目录清单以补充 PoC 实验根，不放宽原目录禁令）、`ADR-knowledge-001`（knowledge QA 接地边界，Proposed；关系见决策二） |
-| 关联 change | `backlog: unified-layer-stack-poc`（尚未立项） |
+| 关联 change | `unified-layer-stack-poc`（**已实施并归档** 2026-12-24；归档目录 `openspec/changes/archive/2026-12-24-unified-layer-stack-poc/`；**单 change 不拆分**，见 improvement `.rddf/improvements/unified-layer-stack-poc.md` D7） |
 | AC 映射 | 待 planner 立项后回填 change AC 编号 |
 | 审稿报告 | 第 1 轮：`.rddf/reviews/ADR-knowledge-002-unified-layer-poc-architecture.md`；**修订轮：`.rddf/reviews/ADR-knowledge-002-unified-layer-poc-architecture-revision-review.md`**（oracle 3 轮，含 1 轮极窄闭合确认 + critic 1 轮；修订轮 BLOCKER 已逐条闭合并经 oracle 复审确认闭合；当前保持 Draft 待用户决定转 Proposed） |
 | 用户裁决 | 2026-12-24：批准把 `poc/unified-layer-stack/` 作为**有界实验根**按本决策五第 2 条登记（沿用本仓「用户裁决」留痕机制，见 `ADR-design-011` 元数据）。**`ADR-design-011` §1 目录唯一清单本轮不修改**（该 ADR 为 Accepted 且审稿预算已尽），扩展留痕落在本行与决策五第 2 条，并以「已知残留」形式记于后果章。**不放宽** `ADR-design-011` 的任何目录禁令、单实现纪律或 `compiler/` / `workflow-transformer/` 职责边界 |

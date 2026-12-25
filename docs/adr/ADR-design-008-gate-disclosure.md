@@ -168,14 +168,38 @@ D9（条件 6 是新增要求）归属仍为 **ADR-009**，本文不接管。
 | D. 维持现状（自由 hash） | 否决 | 不可校验 |
 | E. 披露写进 CHOICE 节点 | 否决（**理由修正**） | 真实理由不是「要改 schema」（010 对 schema 增量持开放态度），而是：①「用户看到过什么」进事实源即自报字段；② 期望集与披露同树同源 ⇒ **I14 自证**，双路径原则当场失效 |
 
+## 后果 / 代价
+
+**正面**
+
+- 「用户看到过什么」从自由字符串 `info_snapshot_hash` 变为可校验的台账披露记录：绑定（`snapshot_hash`）、`covers[]` 一致性、期望集双向相等（I14）与文本逐字保真各有判据；append-only 台账免费提供不可变性。
+- 披露全量导出 + `verdict` first-match 分级 ⇒ 不再因按 `strength` / EXT 支撑过滤而把「应当披露」变成「禁止披露」；`blocked_disclose` 必现且不得被确认引用，阻断路径可达。
+- 谓词真源单点引用（`docs/architecture/design-e2e-predicates.md` 的 P1 / P2 / P3 / P10，本文不保留副本）。
+
+**负面（代价）**
+
+- `gate_decision` 事件增六个必填字段（`snapshot_hash` / `covers[]` / `disclosed[]` / `unselectable[]` / `expected_hash` / `rev`；存在 `render_ref` 时另加 `render_hash` 必填）；`CHOICE.info_snapshot_hash` 须登记为内核可写字段（同步 ADR-001 约束 3 与 patch-protocol §3）。
+- **快照重建义务**：S7 复跑 I14 与重算 `expected_hash` 须仅凭 `events.jsonl` + `raw/` 重建任意历史快照图（`workflow-transformer/design/snapshot.py` 落地）；重建义务生效前 I14 只能记 `skipped`。
+- 判据面扩大：I14 逐题求值六条子句、`--stage` 取值扩到 `G1/G2/S7`、渲染缓存落 `compiler/runs/<run_id>/diagnostics/renders/`（`render_hash` 不符只令缓存作废）；值层题题面字段判据扩到全部 CHOICE，而 `proxy_note` 的 id 引用子句不推广（既有 6 条值层题 `proxy_note` 不含 id）⇒ 作用域**不对称**。
+- 6 处同批原子同步（`ADR-design-001` / `009` / `010` / `011`、`design-e2e-patch-protocol`、`design-e2e-stage-validation`，见 §9）；漏一处即出现两套口径。
+- 产物双轨：判定只读台账 + 图（从不读 Markdown），但展示面另需词汇中立渲染器 + 声明式布局（`compiler/kernel/render.py` / `domains/design/render_layout.json`）⇒ 两份产物的同步维护成本。
+
+**风险与缓解**
+
+- 把「全 `pass`」读成「用户看到的一切可判」⇒ 明确不覆盖面：`goal` / `top3_guess_risks` / `superseded` 为 `advisory`，值层题题面字段的语义正确性亦不判（§4.1 / §已知限制）。
+- 快照重建失败被静默 `skipped` 吞掉 ⇒ 逐题求值阶段 ① ② 与事件级重建失败一律 FAIL（不得降级）；只有「台账文件不存在 / 不可读」整体 `skipped`（不可判定 ≠ 通过）。
+- 真实台账缺失使 AC3/AC4/AC6 仅由合成夹具覆盖 ⇒ 不得把「真实台账轨迹已验证」计入任何结论（见「已知限制」）。
+- 实现落后于判据（AC12 文件缺失分支实现更严；§1 B2-重指 / §5 `snapshot_reanchored` 缺生产编排入口）⇒ 以 Verification 章勾选口径与「已知限制」为准，不因合成覆盖而勾选。
+- 披露写进 CHOICE 节点会造成同树同源的 I14 自证 ⇒ 选项对比表 E 行已否决该形态，载体固定为 append-only 台账。
+
 ## Verification（可勾选验收判据）
 
 > **勾选口径（2026-12-23 同步批次）**：`[x]` = 该判据的**当前实现满足**且**有持久断言载体**（合成夹具的正例 / 反例矩阵亦计入）；`[ ]` = **尚未同时证明「全部子句的实现满足」与「持久断言载体」**（逐条注明缺哪一句）。**真实台账轨迹（`events.jsonl`）缺失是跨 AC 的共同残留**，在各条内单列 ⇒ **合成覆盖 ≠ 真实台账取证**。逐条证据（提交 / 测试名 / 回归数）见 `.rddf/reviews/ADR-design-008-verification-sync.md`。
 
 - [x] **AC1** 每条 `gate_decision` 必含 `snapshot_hash`、`covers[]`、`disclosed[]`、`unselectable[]`、`expected_hash`、`rev`，且 `render_hash` 在存在 `render_ref` 时必填；缺任一 ⇒ 闸门不得判通过。✓ 2026-12-23 落地：`_gate_decision_field_violations` 六字段强校验 + `render_ref` ⇒ `render_hash` 必填 ⇒ `I14_EVENT_FIELDS`（反例 2 条：缺 `rev` / 缺 `render_hash`）。
 - [ ] **AC2** I14 双向（**去重集合**口径）：漏披露、多披露各 FAIL；`covers[]` 与 `info_snapshot_hash` 指向不一致 ⇒ FAIL（v2 无此判据，绑定形同虚设）。⚠ **部分**：I14 集合双向相等已实现（`I14_DISCLOSURE_MISMATCH`），**漏披露**与 **`covers[]` 不一致**已直测；**「多披露 / 未知 choice」仍无直测**（实现为集合相等、结构上可判，缺持久断言载体）⇒ 不勾。
-- [x] **AC3** 软 REQ 冲突必须披露且 `verdict=soft_disclose`。✓ 2026-12-23 合成夹具覆盖 **verdict 判定路径的完整闭环**（软 REQ + **已选**选项 undermine ⇒ `soft_disclose` + I14 / I13 通过）。⚠ **残留**：五份主夹具仍无「已选选项削弱软 REQ」正例；**台账侧仍无真实 `events.jsonl` 轨迹**（合成覆盖 ≠ 真实台账取证）。
-- [x] **AC4** EXT 支撑冲突必须披露、`verdict=blocked_disclose`、且被确认引用时 I13 FAIL。✓ 2026-12-23 合成夹具覆盖（EXT 支撑 ⇒ `blocked_disclose` + I14 通过 + I13 `I13_BASIS_REJECTED`）。⚠ **残留**：五份主夹具仍无该正例；**台账侧仍无真实 `events.jsonl` 轨迹**。
+- [x] **AC3** 软 REQ 冲突必须披露且 `verdict=soft_disclose`。✓ 2026-12-23 合成夹具覆盖 **verdict 判定路径的完整闭环**（软 REQ + **已选**选项 undermine ⇒ `soft_disclose` + I14 / I13 通过）。⚠ **残留**：五份主夹具仍无「已选选项削弱软 REQ」正例；**台账侧仍无含 `gate_decision` 事件的真实 `events.jsonl` 轨迹**（合成覆盖 ≠ 真实台账取证）。
+- [x] **AC4** EXT 支撑冲突必须披露、`verdict=blocked_disclose`、且被确认引用时 I13 FAIL。✓ 2026-12-23 合成夹具覆盖（EXT 支撑 ⇒ `blocked_disclose` + I14 通过 + I13 `I13_BASIS_REJECTED`）。⚠ **残留**：五份主夹具仍无该正例；**台账侧仍无含 `gate_decision` 事件的真实 `events.jsonl` 轨迹**。
 - [x] **AC5** 价值层题：`disclosed[]` 文本逐字等于图内 **`option_id == chosen` 的那个 option** 的同名字段（取法见真源 **P1**「取选项的方式」行；⚠️ **不是**数组下标 —— `chosen` 是选项 id 字符串；改一个字 ⇒ FAIL）；架构选型题的派生校验归 010 AC5，不由 I14 判。✓ 2026-12-23 落地：I14 内对**价值层题**逐字比对 `label` / `difference` / `consequence` ⇒ `I14_TEXT_MISMATCH`（含反例）。
 - [ ] **AC6** `case` 的 C-002（GATE1 已决、削弱 hard R-002）由 G1 事件满足 I14；G2 事件不含它 ⇒ 不判漏披露。**图侧已可验**；⚠ **部分**：跨闸绑定机制（CHOICE 的 `info_snapshot_hash` 指向 G1 事件 ⇒ G2 事件不含它不判漏披露）已由**合成台账夹具**覆盖（G1 事件承担 C-002；反例把 C-002 指到 G2 事件 ⇒ 判漏披露）；但**判据指定的 `case` C-002／`GATE1` 结构未取证**（合成夹具未装载 `case/graph.json`，其合成 C-002 不带 `deadline_stage="GATE1"`），**真实 `events.jsonl` 轨迹亦缺** ⇒ 不勾。
 - [ ] **AC7** 失效锚（**可证伪的两次求值**）：设 `G0` / `G1` 为纯 S5 的前后图、`Gs` 为原 G2 事件快照图 ⇒ 断言 `h(E_disclose 在 G0 时点图上的取值 ∪ E_unselect(Gs)) == h(E_disclose 在 G1 时点图上的取值 ∪ E_unselect(Gs))`（`E_disclose` 的求值时点见真源 **P1「求值时点」行**——按该时点当前图；P10 的求值图行只覆盖 reopen 签发新事件时；`E_unselect` 恒按事件快照图 `Gs`）。**反例**：把 `E_unselect` 误用 `G1`（当前图）必须红 ⇒ 证明快照锚定生效；改一条 `impact.effect`（被选选项的 `undermine` 集合、或 P10 所管字段发生变化）⇒ `rev` 递增且**仅 `Invalidated(c)`（P10）**需重确认；改**未选选项**或 `support ↔ neutral` 不得触发 `rev`。⚠️ 「只是新增节点」的旧前件在真实 S5 恒不适用（S5 必同时新增边）⇒ 空判据（BL-11）。⚠ **部分**：§5 的两条路径已接线并直测（仅 `graph_hash` 变 ⇒ 只重锚、不重确认；`expected_hash` 变 ⇒ `rev` 递增且**只重指 `Invalidated(c)`**，重指后 I14 端到端通过）；**「两次求值主等式」与「改未选选项 / `support ↔ neutral` 不得触发 `rev`」仍无直测** ⇒ 不勾。
@@ -201,7 +225,7 @@ D9（条件 6 是新增要求）归属仍为 **ADR-009**，本文不接管。
 
 ## 已知限制
 
-- **AC3/AC4/AC6 的台账侧仍无真实轨迹**（2026-12-23 同步批次口径）：全库仍不存在真实 `events.jsonl` 台账 ⇒ 这三条**只由合成夹具覆盖**（合成覆盖 ≠ 真实台账取证；**AC6 的判据指定对象 `case` C-002／`GATE1` 本身亦未取证**，故 AC6 未勾选）；五份主夹具亦仍无「已选选项削弱软 REQ / EXT 支撑 REQ」的正例。**真实台账夹具补齐前，不得把「真实台账轨迹已验证」计入任何结论**（「已通过」的现行口径见 Verification 章勾选口径；v1/v2 都曾把它们当可验项列出，属超额宣称）。
+- **AC3/AC4/AC6 的台账侧仍无真实轨迹**（2026-12-23 同步批次口径；2026-12-25 措辞精确化）：全库**不存在含 `gate_decision` 事件的真实 `events.jsonl` 台账** —— `git ls-files` 中的 `events.jsonl` 仅 3 份，均在 `examples/design-e2e/evidence/vertical-slice-20261220/` 下（该目录共 54 个已入库文件），且每份的 `gate_decision` 事件数为 0 ⇒ 这三条**只由合成夹具覆盖**（合成覆盖 ≠ 真实台账取证；**AC6 的判据指定对象 `case` C-002／`GATE1` 本身亦未取证**，故 AC6 未勾选）；五份主夹具亦仍无「已选选项削弱软 REQ / EXT 支撑 REQ」的正例。**真实台账夹具补齐前，不得把「真实台账轨迹已验证」计入任何结论**（「已通过」的现行口径见 Verification 章勾选口径；v1/v2 都曾把它们当可验项列出，属超额宣称）。
 - **转正清单的实现状态（2026-12-23 同步批次）**：转正报告所列未落实现**除 §1 B2-重指 / §5 `snapshot_reanchored` 的生产编排接线外，本仓可落地实现与合成夹具已补齐** —— I14② `chosen` 唯一命中、AC5 价值层题披露文本逐字保真、§4.1 / AC13 值层题 C 类字段判据、AC10 披露渲染器、AC11 `verdict` 消费、`gate_decision` 字段完整性强校验（含 `render_hash` 必填）、`unselectable[]` 在 I14 路径核验、AC12 合成反例矩阵、AC3/AC4/AC6 合成夹具（逐条证据见 `.rddf/reviews/ADR-design-008-verification-sync.md`）⇒ **判据覆盖状态以 Verification 章为准**（本批勾选 8/13）。⚠️ **B2 / `snapshot_reanchored` 只到「签发方契约面 + 内核签发面」**：本仓**无生产 `gate_decision` 签发 / 编排入口**（`GateMachine.decide(payload=…)` 是内核签发面），已交付 `snapshot_change_plan` / `record_snapshot_change`（给 rev / covers / repoint_writes）与 `GateMachine.record_snapshot_reanchored`；**调用方接入（runner / 签发编排）仍缺** ⇒ 该路径**无端到端生产取证**。
 - **仍未闭合的五条判据**（Verification 章不勾选者）：**AC2** 的「多披露 / 未知 choice」；**AC6** 的「`case` C-002／`GATE1` 专项断言」（跨闸绑定机制已由合成夹具测，判据指定对象未取证）；**AC7** 的「两次求值主等式」与「改未选选项 / `support ↔ neutral` 不得触发 `rev`」；**AC8** 的「reopen 完整轨迹（被取代候选退出不可选清单、不因历史累积 FAIL）」；**AC12** 的「台账文件不存在 / 不可读 ⇒ I14 记 `skipped`」文件入口子句 —— 实现侧除该文件入口外已满足，缺持久断言载体（AC12 另见下一条的判据 / 实现差异）。
 - **AC12 文件入口子句与当前实现存在差异**（2026-12-23 同步批次**实测**）：判据写「台账文件不存在 / 不可读 ⇒ I14 整体记 `skipped`（发布链按 blocker 处理）」；实测（`validate_stage`，台账文件 **缺失 / 为空 / 截断** 三态 × **G1 / G2 / S7**）—— **文件缺失**：G1 / G2 抛 `FileNotFoundError`（**不落** I14 `skipped`）、S7 返回结构化 FAIL `EVENTS_FILE_MISSING`（`releasable=false`，**符合「不可判定 ≠ 通过」**）；**文件存在但为空 / 截断**：解析为「无事件」（截断行只产 warning）⇒ I14 记 `skipped`（`no_events_ledger`，**与判据一致**）；谓词级「`events=None` / `[]` ⇒ `skipped`」已直测。⇒ **仅「文件缺失」分支未对齐（实现更严）**，口径统一另立批次处理，本批只记录不裁决。
