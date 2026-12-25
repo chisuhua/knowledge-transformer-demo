@@ -4,7 +4,7 @@ priority: P2
 phase: phase-1
 category: governance
 type: feature
-状态: pending
+状态: "✅ **已批准（2026-12-25）**；待 rdd-builder P0 生成 openspec proposal · 原记录：pending"
 主题: design-e2e
 依赖: ADR-design-001, ADR-design-011, ADR-knowledge-002
 来源: 2026-12-25 文档审查（docs/architecture + docs/adr + docs/research 全量审查）的"结构性建议"条目
@@ -18,10 +18,11 @@ roadmap_ref:
 
 **主题**: design-e2e
 
-> **状态**：待批准（2026-12-25）。
+> **状态**：已批准（2026-12-25，planner Gate G1）；待 rdd-builder P0 生成 openspec proposal。
 > 本提案处理**文档层级与术语边界**的结构性问题，**不触碰任何已裁定技术决策**，
 > 与 `adr-governance-debt`（元数据层）互补但**不重叠**。
-> 2026-12-25 已先行完成的部分（research 索引 + 术语对照 + 快照完整性守卫）见 §What Changes。
+> 已先行完成的部分（research 索引 + 术语对照 + 快照完整性守卫）见 §What Changes 的 ✅ 标注。
+> **G3 / G4 前置裁决已出**（architect，commit `67585f8`，报告 `.rddf/reviews/doc-layer-g3-g4-ruling.md`；oracle 3 轮 REJECT → REJECT → APPROVE）：受管术语 10 组 + 限定写法 / 裸写与跨层引用点机检口径 / 豁免规则定稿；确认限定前缀不改决策语义；**ADR 正文改动拆两批**（批 1 = `adr-governance-debt` #7 迁入机制文档；批 2 = 本提案 #7 纯前缀）。
 
 ## 架构依据
 
@@ -75,16 +76,18 @@ roadmap_ref:
 | 1 | `docs/research/README.md`：research 定位声明、19 份文件分层索引、与 ADR/architecture 的关系图、已知漂移 R1–R5、跨体系术语对照表、使用纪律、后续演进入口 | `docs/research/` | ✅ **已完成**（commit `49efd93`） |
 | 2 | research 快照纳入版本控制 + 补齐 `specs/SHA256SUMS.txt` + 修正主文档失配指纹表 | `docs/research/` | ✅ **已完成**（commit `49efd93`） |
 | 3 | `compiler/tests/test_research_snapshot_integrity.py`：快照字节完整性 + 主文档指纹表与 `SHA256SUMS.txt` 逐条一致 | `compiler/tests/` | ✅ **已完成**（commit `49efd93`） |
-| 4 | **三层的官方地位声明**（新增 `docs/README.md` 或在根 `README.md` 增设一节）：每层的职责、权威性、冲突裁决顺序、允许的引用方向 | `docs/README.md` | ⬜ **待办** |
-| 5 | **跨层引用规则** + **编号映射台账**：`research` 结论 → 已被哪篇 ADR 吸收（含 PoC 特化声明）；未吸收项显式登记为开放项 | `docs/README.md` 或 `docs/research/README.md` 增节 | ⬜ **待办** |
-| 6 | **术语对照表升格为受管文档**（现暂置于 `docs/research/README.md` §4）：升为 `docs/architecture/doc-terminology.md`，纳入 `docs/architecture/`（受 `arch_paths` 管辖），并被引用方以链接而非复述方式引用 | `docs/architecture/` | ⬜ **待办** |
-| 7 | **跨层术语的限定前缀约定**：`KT-Gate` / `E2E-G2` / `KT-K1`（不变量）vs `Prompt-K1`（分层块）/ `KG0` / `UL1`；在术语对照表落地后，对**跨层文档**中裸用的 `Gate`/`G1`/`G2`/`K1-K3` 做一次性收敛 | `docs/architecture/` + `docs/adr/` + `docs/research/` | ⬜ **待办** |
-| 8 | **守卫扩展**：新增「跨层术语限定前缀」判据（跨层文档裸用受管术语 ⇒ 判红），与既有守卫并列 | `compiler/tests/` | ⬜ **待办**（依赖 #6/#7 先落定） |
-| 9 | **research 开放项台账**：多租户 base/overlay、checkpoint/恢复、MRI 检索、结构化/代码摄入、本体 A/B/C 路线 —— 逐项登记当前状态与"是否值得吸收"的待决口径 | `docs/research/README.md` 或独立台账 | ⬜ **待办** |
+| 4 | **三层的官方地位声明**：新建 `docs/README.md`（**唯一落点**，不再写「或根 README」）：每层的职责、权威性与**冲突裁决顺序（唯一）**、允许的引用方向；与 `docs/research/README.md` §2 逐条无矛盾 | `docs/README.md` | ⬜ **待办** |
+| 5 | **跨层引用规则** + **编号映射台账**（**单一副本**在 `docs/research/README.md`，`docs/README.md` 只链接不复制）：`research` 结论 → 已被哪篇 ADR 吸收（含 PoC 特化声明）；未吸收项显式登记为开放项 | `docs/research/README.md`（导航层） | ⬜ **待办** |
+| 6 | **术语对照表升格为受管文档**：升为 `docs/architecture/doc-terminology.md`（受 `arch_paths` 管辖），`docs/research/README.md` §4 改为**链接**（不留副本）；G3.2 豁免描述同步（术语对照豁免落 `doc-terminology.md`，README 仅剩编号映射台账章节） | `docs/architecture/` + `docs/research/README.md` | ⬜ **待办** |
+| 7 | **跨层术语的限定前缀收敛**（**批 2，纯前缀**，按 G3.1 全词表 + G3.2 算法）：`KT-Gate` / `PoC-Gate` / `E2E-G1`·`E2E-G2` / `KT-test-G1`·`G2` / `Prompt-K1`–`K3` / `KT-K<n>` / 中文限定形（`artifact 投影` 等）/ `created_at` 散文限定；**不扫 `docs/research/**`**（快照不改） | `docs/adr/` + `docs/architecture/` | ⬜ **待办**（G3/G4 已裁决；待批 1 之后） |
+| 8 | **守卫扩展**：新增「跨层术语限定前缀」判据（按 G3.2 算法：先豁免、再逐字剔白名单限定形、再搜裸写；knowledge 族 `G1`/`G2` 无条件专项规则；**幂等自测** + 正例/负例/空集断言），与既有守卫并列 | `compiler/tests/` | ⬜ **待办**（依赖 #6/#7 先落定） |
+| 9 | **research 开放项台账**：多租户 base/overlay、checkpoint/恢复、MRI 检索、结构化/代码摄入、本体 A/B/C 路线 —— 逐项登记**当前状态**与**待决口径**（只登记未决，不代做吸收决策；「值得吸收」判定须走 ADR） | `docs/research/README.md`（导航层） | ⬜ **待办** |
+| 10 | 修正 `docs/research/README.md` §3 的 R1 / R4 现状表述（补「已修」注：`specs/SHA256SUMS.txt` 已补齐、research 已纳入版本控制 —— 与 #2 已完成自洽） | `docs/research/README.md` | ⬜ **待办** |
 
-**顺序约束**：#4 → #5 → #6 → #7 → #8；#9 独立可并行。#8 依赖 #6/#7 的最终词表。
+**顺序约束**：#4 → #5 → #6 → #7 → #8；#9 / #10 独立可并行。#8 依赖 #6/#7 的最终词表。**批序（G4 裁决）**：`adr-governance-debt` #7（批 1，迁入机制文档）→ 本提案 #7（批 2，纯前缀）；**不得**再要求两提案的 ADR 正文改动合并同批。
 
-**关键前置裁决（不可跳过）**：#7 的前缀约定会**改动既有 ADR 正文措辞**。这触及 ADR 文字，需先确认"术语加限定前缀"是否算"技术决策变更"。本提案的立场是：**限定前缀不改变任何判定式或条件，只消除指代歧义**，属文档治理；但由于会改 ADR 正文，须经 architect 确认并留审稿痕迹（与 `adr-governance-debt` #7 的偏离表拆分同属"动 ADR 正文但不动决策"的动作，建议**两提案的 ADR 正文改动合并到同一批**执行，避免两次扰动）。
+**G3 / G4 前置裁决（✅ 已出，commit `67585f8`，`.rddf/reviews/doc-layer-g3-g4-ruling.md`）**：受管术语 10 组 + 限定写法（含 `PoC-Gate`、中文限定形、`created_at` 散文限定）；「裸写」判定算法（先豁免 → 逐字剔白名单限定形 → 搜裸写，须幂等自测）；「跨层引用点」按文档分层判他层指针，knowledge 族 `G1`/`G2` 为唯一例外；豁免区（围栏 / 行内代码 / 枚举 / 规范串 / 文件名 / 豁免文件章节 / 删除线）；确认**限定前缀不改决策语义**；ADR 正文改动拆两批；`docs/README.md` 写者归 builder（不在 `arch_paths`）；台账落点对齐 objective §3（`docs/research/README.md` 导航层，不写进快照）；research 快照字节守卫仅覆盖 `specs/*.md` 12 份 + 主文档指纹表。
+**冲突裁决顺序（唯一，写入 #4）**：决策层 `docs/adr` > 机制真源 `docs/architecture` > 调研参考 `docs/research`；下游不得反向覆盖上游（机制文档与 ADR 冲突 ⇒ 视为机制文档漂移，须修机制文档或走 ADR 修订）；research 永不作为实时约束，须经 ADR 吸收方生效。
 
 ## Capabilities
 
@@ -111,27 +114,38 @@ roadmap_ref:
 
 ## Acceptance
 
-- [ ] `docs/README.md`（或根 README 增设节）声明三层地位：每层职责、权威性、冲突裁决顺序、允许的引用方向，且与 `docs/research/README.md` §2 无矛盾。
-- [ ] 跨层引用规则成文，且含"research 结论 → ADR"编号映射台账（至少覆盖 `ADR-knowledge-002`–`005` 吸收的 research 条款）。
-- [ ] 术语对照表升格为 `docs/architecture/doc-terminology.md`，受 `arch_paths` 管辖；`docs/research/README.md` §4 改为链接该文档而非维护副本（避免两处副本再次漂移）。
-- [ ] 术语对照表覆盖且**显式消解**：`Gate`（KT 七维门控 vs E2E 闸门）、`G1`/`G2`（E2E 闸门 vs ADR-knowledge-003 测试组编号）、`K1`/`K2`/`K3`（Prompt 分层块 vs research K1–K94 不变量）、`KG0`–`KG5`、`UL1`–`UL6`、投影（三义）、证书（K68 支持证书 vs PoC 双叶证书）、`created_at` 哈希域。
-- [ ] 跨层文档中裸用的受管术语已按限定前缀收敛（`KT-Gate` / `E2E-G2` / `Prompt-K1` 等），且**判定式与条件一字未改**（以 diff 自检确认）。
-- [ ] `compiler/tests/` 新增「跨层术语限定」守卫：跨层文档裸用受管术语 ⇒ 判红；且守卫带反例自检（构造一处裸用即判红）。
-- [ ] research 开放项台账登记完毕（多租户 / checkpoint / MRI / 结构化+代码摄入 / 本体 A·B·C 路线），每项含"当前状态 + 是否值得吸收的待决口径"。
-- [ ] 既有全部守卫与回归仍全绿：`compiler/tests`、`design/knowledge/plan/exec/tests`、`poc/unified-layer-stack/tests`、`sha256sum -c`（fixtures + research 快照）。
-- [ ] `docs/research/` 快照字节未变（由 `test_research_snapshot_integrity.py` 保证）；若 #5/#9 的台账需增补，写在 `docs/research/README.md`（导航层）而非快照正文。
-- [ ] 本提案每条 AC 在 `.rddf/reviews/` 留工具证据。
+> AC 复选框沿用本仓惯例保持 `[ ]`；每条 AC 的完成证据落 `.rddf/reviews/` 并绑 commit。
+
+- [ ] `docs/README.md`（**唯一落点**）声明三层地位：每层职责、权威性、**冲突裁决顺序唯一**（`docs/adr` > `docs/architecture` > `docs/research`）、允许的引用方向，且与 `docs/research/README.md` §2 逐条无矛盾。
+- [ ] 跨层引用规则成文，且含"research 结论 → ADR"编号映射台账（**单一副本**在 `docs/research/README.md`，`docs/README.md` 只链接），至少覆盖 `ADR-knowledge-002`–`005` 吸收的 research 条款。
+- [ ] 术语对照表升格为 `docs/architecture/doc-terminology.md`（受 `arch_paths` 管辖，过既有守卫：`iter_doc_files` 扫描 / 表格列数一致 / 不含谓词定义式）；`docs/research/README.md` §4 改为链接该文档而非维护副本；G3.2 豁免描述同步。
+- [ ] 术语对照表覆盖且**显式消解**（按 G3.1 全 10 组 + 限定写法）：`Gate`（KT 七维门控 / PoC 业务门 / E2E 闸门）、`G1`/`G2`（E2E 闸门 vs `ADR-knowledge-003` 测试组编号）、`K1`–`K3`（Prompt 分层块 vs research K1–K94 不变量）、`KG0`–`KG5`、`UL1`–`UL6`、投影（三义）、证书（KT 支持证书 vs PoC 双叶证书）、`created_at`（散文限定，不写点号路径）。
+- [ ] 跨层文档中裸用的受管术语已按 G3.1/G3.2 收敛（`KT-Gate` / `PoC-Gate` / `E2E-G1`·`E2E-G2` / `KT-test-G1`·`G2` / `Prompt-K1`–`K3` / `KT-K<n>` / 中文限定形 / `created_at` 散文限定）；`docs/research/**` 未改；**G4 批 2 自证可机判**：`docs/adr/*.md` + `docs/architecture/*.md` 的 diff 剥去白名单限定前缀后与改前**字节相等**，且代码 / 夹具 / `graph.schema.json` 零 diff。
+- [ ] `compiler/tests/` 新增「跨层术语限定」守卫（**G3.2 算法**：先豁免 → 逐字剔白名单限定形 → 搜裸写；knowledge 族 `G1`/`G2` 无条件专项规则；范围仅 `docs/adr/*.md` + `docs/architecture/*.md`），带**正例 / 负例 / 幂等（对已限定文本复跑命中 0）/ 空集（扫描集非空）**四类自检，且**不得**扩为通用文档风格检查器。
+- [ ] research 开放项台账登记完毕（多租户 base/overlay、checkpoint/恢复、MRI 检索、结构化+代码摄入、本体 A/B/C 路线），每项含「当前状态 + 待决口径」字段（只登记未决，不代做吸收决策）。
+- [ ] `docs/research/README.md` §3 的 R1 / R4 现状表述已补「已修」注（与 #2 已完成自洽）。
+- [ ] 既有全部守卫与回归仍全绿：`compiler/tests`、`design/knowledge/plan/exec/tests`、`poc/unified-layer-stack/tests`、两处 `sha256sum -c`（`compiler/fixtures/SHA256SUMS` 7 份；research 侧仅 `docs/research/specs/*.md` 12 份 + 主文档指纹表与 `SHA256SUMS.txt`）。
+- [ ] `docs/research/` 快照字节未变 —— **限定**：`specs/*.md` 12 份 + 主文档指纹表受 `test_research_snapshot_integrity.py` 字节守卫；**主文档正文与其余 6 份 `.md` 无字节守卫**（G3.4 已明示，不得称"全快照由机器锁死"）；#5/#9/#10 的增补只写 `docs/research/README.md`（导航层）不写进快照正文。
+- [ ] 本提案每条 AC 在 `.rddf/reviews/` 留工具证据，并逐条绑定 AC ↔ 报告 ↔ commit 三元组。
 
 ## metis 结论
 
-> 本提案起草时未经独立 metis 复审（metis 属 planner 侧固定审查者，尚未在本仓启用）。下列为**起草者自检**：
-> - **隐藏意图**：真实目标不是"写一份好看的文档规范"，而是**让跨层误读在机器层不可发生**。⇒ 任何把交付物写成"一份 Markdown 规范"而不带守卫的方案都应被拒。
-> - **歧义**：术语限定前缀是否算"技术决策变更"（影响是否须 architect 裁决）；research 冻结是否永久（是否留解冻通道）；编号映射台账放在 `docs/README.md` 还是 `docs/research/README.md`（后者更贴近，但会改动已提交的 research 导航层）。
-> - **AI slop 风险**：写一份没人读的 `docs/README.md` 规范（无守卫配套）；造通用"文档 lint 框架"（本仓已有 3 个守卫族，再造第 4 个通用框架是过度抽象）；把术语对照表写成两处副本（本次审查刚修完 research 指纹表的双副本漂移，不应重犯）。
-> - **缺失的验收标准**："受管术语"的确切词表边界；跨层文档的判定口径（哪些目录算"跨层"）；限定前缀的字面风格（连字符 vs 点号）；收敛 diff 的可接受范围。
-> - **边界情况**：ADR 正文里描述他篇 ADR 时引用的术语（如 `ADR-design-008` 提"Gate"）是否也要收敛（可能造成大范围 diff）⇒ 须明确"收敛只针对跨层引用点，不改叙述性用法"，否则爆炸。
-> - **建议修改**：P0 ① 明确"跨层引用点"的可判定口径（建议：出现在"引用他层条款"的语句中，而非叙述性描述）；P0 ② 术语表单一副本 + 链接引用，禁止副本；P0 ③ 守卫范围锁定为单一判据，禁止扩成风格检查器；P1 ④ 与 `adr-governance-debt` #7 合并执行 ADR 正文改动批次。
+> metis 独立复审（2026-12-25，planner Gate G1 前，1 轮，session `ses_d52bf6779ffehIpZTSYka9WcIc`，覆盖本轮两份 improvement：`adr-governance-debt` / `doc-layer-semantics`）。逐条处置见「复审处置」段。
+
+- **隐藏意图**：真实目标不是写一份文档规范，而是让**跨层误读在机器层不可发生**（受管术语限定由守卫锁死，三层边界 / 引用方向有唯一书面裁决）；术语表**单一副本 + 链接**（不重演 research 指纹表双副本漂移）；`docs/research/` 快照字节冻结、不搬 research 结论进主线、不改 schema 既有枚举（`GATE1`/`GATE2`）。
+- **歧义**：#7 载体写 `docs/research/` 与 G3.4「不参与批量收敛 / 快照不改」冲突；#7 未引用 G3.2 跨层引用点算法（字面读成全库替换）；#4 落点「`docs/README.md` 或根 README」未钉死；#5 台账落点与 G3.3 单一副本冲突；**「冲突裁决顺序唯一」未说明 ADR 与机制文档谁优先**（现有 README 写作「ADR + 机制文档」并列）；#9「是否值得吸收」隐含判断权未说明；#6「受 `arch_paths` 管辖」缺验证判据。
+- **AI slop 风险**：无守卫配套的 `docs/README.md` 规范 / 第 4 个通用文档 lint 框架；术语表写两处副本；前缀扩散到同层叙述、代码枚举、`GATE1`/`GATE2` 阶段名或借机重写句式（G4 要求剥前缀后字节相等）；借 #9 把 research 开放项搬进主线或代 architect 做吸收决策。
+- **缺失的验收标准**：#1–#3 已完成但 AC 未体现；**`docs/research/README.md` §3 的 R1 / R4 仍写成现状**（与 #2 已完成矛盾）；#4 缺冲突裁决唯一表；#5 缺单一副本落点与「被吸收」登记粒度；#6 缺 `doc-terminology.md` 过既有守卫；#7 缺 G4 批 2 自证可执行判据 + G3.1 全词表（漏 `PoC-Gate` / `created_at` 散文形 / 中文限定形）+ knowledge `G1`/`G2` 专项规则 + `docs/research` 排除；#8 缺 G3.2 算法 / 豁免 / 幂等 / 空集 / 不得扩通用检查器；#9 缺字段结构与「只登记未决」；AC 的 research 快照表述超额宣称。
+- **边界情况**：G3.2 豁免区（围栏 / 行内代码 / 枚举 / 规范串 / 文件名 / 删除线）与 knowledge `G1`/`G2` 唯一例外；`GATE1`/`GATE2` 阶段名不得改；本层标识（design 文档的 `P1`–`P10` / `E2E` / 自文档 ADR 编号）不算他层指针，同层叙述不判；#6 搬迁后 `docs/research/README.md` 的「术语对照豁免」描述须同步；#5/#9 台账只能写导航层；新建两份文档会被 `iter_doc_files` / 表格列数守卫扫描；#8 的自检样本不得被扫成违规。
+- **建议修改**：P0-1 独立复审取代自检、对齐 G4（删 `docs/research/` 载体、批 1 → 批 2 顺序、引用 G3.1 全词表与 G3.2 算法）；P0-2 #4/#5 落点钉死 + 冲突裁决唯一表；P0-3 AC 第 122 行收窄快照表述、第 118 行改 G4 批 2 自证；P0-4 #8 四类自检 + 不得扩通用检查器、#9 字段结构；P0-5 同步已完成项并修 README R1 / R4 现状表述；P1-6 #6 搬迁后验收；P1-7 AC 绑报告与 commit、`arch_paths` 判据可核验；P2-8 补 objective §11 G3/G4 台账行并按裁决更新 §9.2 / §10。
 
 ## 复审处置（metis → 草稿）
 
-- 待批准后由 planner 侧 metis 复审，回填本节。
+- **P0-1 采纳**：§「metis 结论」已替换为独立复审摘要；头部加 G3/G4 已裁决记录；#7 删 `docs/research/` 载体并引用 G3.1 全词表（含 `PoC-Gate`、`created_at` 散文限定、中文限定形）与 G3.2 算法/豁免/knowledge `G1`/`G2` 唯一例外；删「两提案合并同批」，改为 **批 1 → 批 2** 顺序。
+- **P0-2 采纳**：#4 落点钉死 `docs/README.md`；#5 台账单一副本在 `docs/research/README.md`（`docs/README.md` 只链接）；写入**冲突裁决顺序唯一**：`docs/adr` > `docs/architecture` > `docs/research`（下游不得反向覆盖；机制文档与 ADR 冲突视为机制文档漂移）。
+- **P0-3 采纳**：AC 的 research 快照表述收窄（守卫只锁 `specs/*.md` 12 份 + 主文档指纹表；其余正文无字节守卫）；#7 的 AC 改为 **G4 批 2 自证**（剥前缀后字节相等 + 代码/夹具/schema 零 diff）。
+- **P0-4 采纳**：#8 的 AC 引用 G3.2 算法并要求正例/负例/幂等/空集四类自检 + 不得扩通用风格检查器；#9 定义字段结构（当前状态 + 待决口径，只登记未决）。
+- **P0-5 采纳**：新增 #10（修正 `docs/research/README.md` §3 的 R1/R4 现状表述，补「已修」注）与对应 AC。
+- **P1-6 采纳**：#6 增加搬迁后验收（过既有守卫、§4 仅链接、豁免描述同步）。
+- **P1-7 采纳**：AC 绑定 `.rddf/reviews/` 报告与 commit；#6 的 `arch_paths` 管辖以既有守卫/测试核验。
+- **P2-8 采纳**：本次批准同批补 objective §11 的 G3/G4 台账行，并按裁决更新 §9.2 G4 行与 §10。

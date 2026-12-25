@@ -83,19 +83,22 @@ theme: design-e2e
 | **G5** | 每批次合入前 | 该批涉及的守卫全部全绿（含新守卫的反例自检），且既有回归（`compiler/tests` / 四域 tests / `poc` / 两处 `sha256sum -c`）全绿 | 退回本批次 |
 | **G6** | 本 objective 关闭前 | D1–D8 全满足，且每个 AC 在 `.rddf/reviews/` 有工具证据 | 延长 objective（`status` 保持 `active`，追加 §11 台账行） |
 
+**Gate 当前状态（2026-12-25 planner 更新）**：**G1 Go**（planner 批准两份 improvement）· **G2 Go**（architect 裁决 001/009 转 `Accepted`，`02714a0`）· **G3 Go**（词表边界定稿）· **G4 Go**（走拆批分支：批 1 = `adr-governance-debt` #7 → 批 2 = `doc-layer-semantics` #7 纯前缀，`67585f8`）· G5 每批合入前执行 · G6 未到。
+
 **Decision Gate 的一律口径**：Go/No-Go 由**证据**决定，不由"觉得差不多了"决定；每个 Gate 的判据都可机检或可留审稿痕迹。
 
 ## 10. next_sprint_candidates
 
-- `adr-governance-debt` #6（architect 裁决 `ADR-design-001`/`009` 的 `Status`）—— **依赖 G2**
-- `adr-governance-debt` #7（`ADR-design-001` 偏离表职责收缩，与守卫 D 锚点同批）—— 依赖 G2
-- `adr-governance-debt` #8–#10（ADR-003/008 补后果章 + Verification 时点对账 + 事实陈述修正 + §11 登记 G-k）—— **无 Gate 依赖，可立即开工**
-- `adr-governance-debt` #11（`Status` ↔ 下游引用一致性守卫）—— 依赖 #6 的裁决语义
-- `doc-layer-semantics` #4/#5（层级地位声明 + 跨层引用规则与编号映射台账）—— **可立即开工**
-- `doc-layer-semantics` #6–#8（术语表升格 + 限定前缀收敛 + 守卫）—— 依赖 G3，且需与 #7 合并 ADR 正文改动批次（G4）
-- `doc-layer-semantics` #9（research 开放项台账）—— 可立即开工
+> 2026-12-25 planner 更新（Gate G1 批准后）：已完成项（`adr-governance-debt` #6/#8/#9/#10、`doc-layer-semantics` #1–#3）移出候选；本 objective 已进入 rdd-builder 实施路径。
 
-**排期原则**：无 Gate 依赖的项优先（#8–#10、#4/#5、#9）⇒ 先把"不依赖裁决"的确定收益落袋，把依赖 architect 裁决的部分隔离，避免 objective 被单一裁决卡死。
+- `adr-governance-debt` #7（偏离表职责收缩，**G4 批 1**）—— 需 architect 先钉死机制文档落点；与 `test_predicate_source.py` 的 `D_TABLE` 锚点同批
+- `doc-layer-semantics` #7（限定前缀收敛，**G4 批 2 纯前缀**）—— 在批 1 之后
+- `adr-governance-debt` #11（`Status` ↔ 下游引用一致性守卫）+ #12（必备章断言扩至「后果 / 代价」）—— 无 Gate 依赖（G2 已裁决）
+- `doc-layer-semantics` #4/#5（`docs/README.md` 三层地位 + 冲突裁决顺序唯一 + 编号映射台账）—— 无 Gate 依赖
+- `doc-layer-semantics` #6（术语表升格 `docs/architecture/doc-terminology.md`）—— 无 Gate 依赖；#7/#8 依赖 G3 词表（已定稿）
+- `doc-layer-semantics` #9/#10（research 开放项台账 + `docs/research/README.md` §3 R1/R4 现状修正）—— 无 Gate 依赖
+
+**排期原则**：无 Gate 依赖的项优先（#11/#12、#4/#5/#6/#9/#10）⇒ 先把"不依赖裁决"的确定收益落袋；批 1（#7）的落点待 architect 钉死后先于批 2。
 
 ## 11. 跟踪台账（append-only）
 | Sprint | kind | 内容 | Decision/调整 | 原因 |
@@ -103,3 +106,6 @@ theme: design-e2e
 | sprint-2026-12 | sprint-review | objective 创建 | — | initial |
 | sprint-2026-12 | scope-change | 2026-12-25 全量文档审查出"立刻做 3 项 + 短期做 3 项 + 结构性 3 项"；"立刻做"已落地（commit `49efd93`：死链修复 + `test_adr_metadata.py` + `test_research_snapshot_integrity.py` + research 纳入版本控制 + README 刷新）；"短期做"落 `adr-governance-debt`，"结构性"落 `doc-layer-semantics`，两份均过 brainstorm HARD-GATE 并 attach 到 `design-e2e/phase-1` | 保留 #6/#7 于提案内、由 architect 裁决后开工；objective 承接 D1–D8 判据与 G1–G6 闸口 | 审查结论从"给建议"转为"可跟踪的路径"，需可机检的 done-when 与显式 Gate |
 | sprint-2026-12 | sprint-review | 批次 A 完成并提交（commit `e287eba`）：`ADR-design-003` / `ADR-design-008` 各补独立「后果 / 代价」章；`ADR-design-003`「各 AC 的前置依赖与当前可验收性」表按落地实现重写；`ADR-design-008` 台账表述精确化为「无含 `gate_decision` 事件的真实 `events.jsonl` 台账」；§11 守卫编号 ↔ 代码实现编号双向相等断言落地（`compiler/tests/test_predicate_source.py`）；全量回归全绿（compiler 465 / design 436 / knowledge 64 / plan 21 / exec 16 + poc 119；fixtures SHA 7/7、research SHA 12/12） | —（无 Gate 决策；G1 待 architect 批准两份 improvement） | 批次 A 完成，按 append-only 规则留痕 |
+| sprint-2026-12 | go-decision | Gate G2 go：architect 对 `ADR-design-001` / `ADR-design-009` 分别裁决，两篇均转 `Accepted`（`02714a0`；审稿报告 `.rddf/reviews/ADR-design-001-acceptance-review.md` / `ADR-design-009-acceptance-review.md`；oracle 第 1 轮 REJECT → 修正 → critic APPROVE_WITH_CONDITIONS / mergeable yes / 零 BLOCKER）；`adr-governance-debt` #6 完成 | G2 Go；#11 的语义输入已定（`Status` 可机判）；001 按 5 条签批判据对账（第 3 条按演进口径）、009 以 AC1–AC8 覆盖度 + 硬前置现状（AC 复选框保持 `[ ]`，Accepted = 决策生效 ≠ Verification 全通过） | objective §9.2 G2 判据 = architect 已就 001/009 给出书面裁决口径；两份分别裁决（不得混判 `ADR-design-002` 的 BL-19） |
+| sprint-2026-12 | go-decision | Gate G3 + G4 go：architect 裁决词表边界（受管术语 10 组 + 限定写法、裸写与跨层引用点机检口径、豁免区、knowledge 族 `G1`/`G2` 唯一例外）；确认限定前缀不改决策语义；ADR 正文改动拆两批（批 1 = `adr-governance-debt` #7 迁入机制文档且 D 锚点同批迁；批 2 = `doc-layer-semantics` #7 纯前缀）；oracle 3 轮 REJECT → REJECT → APPROVE（`67585f8`；报告 `.rddf/reviews/doc-layer-g3-g4-ruling.md`） | G3/G4 Go；`doc-layer-semantics` #6–#8 解锁（按 G3 词表与算法实施）；批序 = `adr-governance-debt` #6（已完成）→ 批 1 → 批 2；不再要求两提案合并同批 | objective §9.2 G3/G4 判据；G4 走「拆两批」分支以消除与自证条件的冲突 |
+| sprint-2026-12 | go-decision | Gate G1 go：planner 批准 `adr-governance-debt`（P1）与 `doc-layer-semantics`（P2）；两份均过 brainstorm HARD-GATE（实测 exit 0）并经 metis 1 轮独立复审（批量覆盖两份，session `ses_d52bf6779ffehIpZTSYka9WcIc`），P0 5 项 + P1/P2 结论已折进各自「metis 结论」「复审处置」段；`.rddf/improvement-approved.md` 已记；状态 = 已批准待 rdd-builder P0 | G1 Go；两提案进入 rdd-builder P0（生成 openspec proposal）；`adr-governance-debt` #7（G4 批 1，机制文档落点待 architect 钉死）先于 `doc-layer-semantics` #7（批 2）；无 Gate 依赖项（#11/#12、#4/#5/#9/#10）可先行 | objective §9.2 G1 判据（brainstorm HARD-GATE + planner 批准）；并更正前一条台账「G1 待 architect 批准」的口径误记（G1 批准权在 planner，architect 裁决对应 G2） |

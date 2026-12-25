@@ -4,7 +4,7 @@ priority: P1
 phase: phase-1
 category: governance
 type: feature
-状态: pending
+状态: "✅ **已批准（2026-12-25）**；待 rdd-builder P0 生成 openspec proposal · 原记录：pending"
 主题: design-e2e
 依赖: ADR-design-001, ADR-design-009, ADR-design-003, ADR-design-008
 来源: 2026-12-25 文档审查（docs/architecture + docs/adr 全量审查）的"短期做"条目
@@ -18,11 +18,13 @@ roadmap_ref:
 
 **主题**: design-e2e
 
-> **状态**：待批准（2026-12-25）。
+> **状态**：已批准（2026-12-25，planner Gate G1）；待 rdd-builder P0 生成 openspec proposal。
 > 本提案只处理**决策层元数据与形态一致性**；**不改动任何已裁定的技术决策内容**。
-> 2026-12-25 已先行完成的部分（死链修复 + 两个机械守卫 + README 刷新）见 §What Changes 的"已完成"标注。
+> 已先行完成的部分（死链修复 + 两个机械守卫 + README 刷新 + 批次 A + Gate G2 裁决）见 §What Changes 的 ✅ 标注与 commit。
 
 ## 架构依据
+
+> **审查时点记载（2026-12-25）**：下列 4 条缺陷中，第 1 条已由 Gate G2 裁决（`02714a0`：`ADR-design-001` / `ADR-design-009` 均转 `Accepted`）闭合，第 3、4 条已由批次 A（`e287eba` / `c39d206`）闭合；**仅第 2 条（偏离表超载）仍开放**（见 #7）。下列正文保留审查时点原貌。
 
 本仓 ADR 承担**唯一决策真源**职责，因此其 `Status` 与「关联 change」不是装饰字段，而是下游引用者的信任依据。但 2026-12-25 全量审查发现四类缺陷，全部属于**元数据层**而非决策层：
 
@@ -72,19 +74,34 @@ roadmap_ref:
 | 3 | 新增 `compiler/tests/test_adr_metadata.py`：change 路径死链 / 关联 change 指向不存在 change / ADR 缺必备元数据 | `compiler/tests/` | ✅ **已完成**（commit `49efd93`） |
 | 4 | 新增 `compiler/tests/test_research_snapshot_integrity.py`：快照字节完整性 + 主文档指纹表与 `SHA256SUMS.txt` 逐条一致 | `compiler/tests/` | ✅ **已完成**（commit `49efd93`） |
 | 5 | README：ADR 表补至 19 篇并校正状态、测试基线更新为实测、目录地图补 `docs/research/`、修正两条被推翻的已知边界 | `README.md` | ✅ **已完成**（commit `49efd93`） |
-| 6 | **裁决 `ADR-design-001` / `ADR-design-009` 的 `Status`**：分别对账签批判据与实际证据 → 转 `Accepted` 或在元数据中显式声明"下游可引用性" | `docs/adr/` + 审稿留痕 | ⬜ **待办** |
-| 7 | **`ADR-design-001` 偏离表职责收缩**：D25/D26/D30/D31/D32 等已成型的独立决策拆出为独立 ADR 或机制文档；D 表回归"仅记录偏离" | `docs/adr/` | ⬜ **待办** |
-| 8 | `ADR-design-003` / `ADR-design-008` 补独立「后果 / 代价」章 | `docs/adr/` | ⬜ **待办** |
-| 9 | `ADR-design-003` Verification 章时点对账；`ADR-design-008` §已知限制中"无真实 events.jsonl 台账"陈述修正为"无含 `gate_decision` 的真实台账" | `docs/adr/` | ⬜ **待办** |
-| 10 | `design-e2e-predicates.md` §11 补登记 G-k（闭合 R7） | `docs/architecture/` | ⬜ **待办** |
-| 11 | 扩展 `test_adr_metadata.py`：新增"`Status` 与下游权威引用一致性"判据（`Status=Draft` 却被他文引为权威定义 ⇒ 判红） | `compiler/tests/` | ⬜ **待办**（依赖 #6 先落定语义） |
+| 6 | **裁决 `ADR-design-001` / `ADR-design-009` 的 `Status`**：分别对账签批判据与实际证据 → 两篇均转 `Accepted` | `docs/adr/` + 审稿留痕 | ✅ **已完成**（2026-12-25，Gate G2；commit `02714a0`；审稿报告 `.rddf/reviews/ADR-design-001-acceptance-review.md` / `ADR-design-009-acceptance-review.md`） |
+| 7 | **`ADR-design-001` 偏离表职责收缩**（G4 批 1）：已成型的独立决策**迁入机制文档**（不新建 ADR）；D 表回归"仅记录偏离" | `docs/adr/` + 机制文档 | ⬜ **待办**（规格见下「#7 实施规格」） |
+| 8 | `ADR-design-003` / `ADR-design-008` 补独立「后果 / 代价」章 | `docs/adr/` | ✅ **已完成**（2026-12-25，批次 A，commit `e287eba`） |
+| 9 | `ADR-design-003` Verification 章时点对账；`ADR-design-008` §已知限制中"无真实 events.jsonl 台账"陈述修正为"无含 `gate_decision` 的真实台账" | `docs/adr/` | ✅ **已完成**（2026-12-25，批次 A，commit `e287eba`） |
+| 10 | `design-e2e-predicates.md` §11 补登记 G-k（闭合 R7），并把 §11 编号集合 ↔ 代码实现编号集合的双向相等做成断言 | `docs/architecture/` + `compiler/tests/` | ✅ **已完成**（2026-12-25，`e287eba` + 相等断言 `c39d206`） |
+| 11 | 扩展 `test_adr_metadata.py`：新增"`Status` 与下游权威引用一致性"判据（`Status=Draft` 却被他文引为权威定义 ⇒ 判红） | `compiler/tests/` | ⬜ **待办**（G2 已裁决 `02714a0`，依赖已解除；口径见下「#11 实施规格」） |
+| 12 | 扩展 `test_adr_metadata.py` 的必备章断言：`## 后果 / 代价` 纳入必备章（闭合 objective D3 的机器证据；批次 A 只补了章节，`test_required_sections_present` 现仍只查 4 项） | `compiler/tests/` | ⬜ **待办** |
 
-**顺序约束**：#6 必须先于 #11（否则守卫无从判定"何为状态失配"）；#7 必须在 #6 之后（拆表会改变 ADR-001 的元数据）；#9/#10 彼此独立，可并行。
+**顺序约束**：#11 的判定口径依赖 #6 的裁决结论（✅ 已裁决 `02714a0`）；#7 与 `test_predicate_source.py` 的 `D_TABLE` 锚点迁移**同批**；#12 独立（可随 #11 同批）；#8–#10 已完成。
 
-**#6 的裁决前置**（不可跳过、不可由本提案代决）：
-- `ADR-design-001` 转 `Accepted` 需核对：真实模型垂直切片证据是否满足其自订签批判据（`design-e2e-vertical-slice` 已归档 + 3 例 live 证据在库）。
-- `ADR-design-009` 转 `Accepted` 需核对：其 AC1–AC8 是否被 `design-gate-machine`（已归档，verifier 18/18 pass）满足，及其"被 ADR-010 阻塞"的 AC7 S5 半边现状。
-- **两项裁决权归 architect**（ADR 自述的签批判据写明"真实模型垂直切片是阻塞转 Accepted 的硬前置"，而"是否满足"是 architect 判定），本提案只负责**把证据摆齐并让分歧可见**。
+**#7 实施规格**（对齐 G4 裁决 + metis 复审）：
+
+- **只迁入机制文档**，不新建 ADR、不新造文档层（G4 裁决）；**具体落点文件由 architect 在批 1 开工前按就近主题钉死**（谓词/条件类 → `docs/architecture/design-e2e-predicates.md`；协议/处置类 → `design-e2e-patch-protocol.md`；阶段/流程类 → `design-e2e-stage-validation.md`）—— G4 裁决只定「迁入机制文档」，未定具体文件，planner 不代裁归属。
+- **受管 D 编号判定规则**（可点数）：单行长度 > 500 字符，或承载独立决策推导（非仅记录偏离事实）的 D 行。2026-12-25 实测行宽候选：D31 / D29 / D25 / D32 / D26 / D24 / D30 / D21 / D23 / D18 / D27 / D28 / D11 / D19 / D10 / D17；迁移清单须在实施 change 的 `design.md` 穷举并逐条标去留。
+- **D 编号不重排、不复用**；迁移后原 D 行保留编号并缩为一行指针（指向机制文档落点）。
+- 迁移文本**不得**复制谓词定义式（改用谓词编号指针，G-a…G-l 禁写集全绿）。
+- `compiler/tests/test_predicate_source.py` 的 `D_TABLE` 锚点**同批迁移**；`test_d_table_non_empty` / `test_referenced_d_numbers_are_registered` 全绿。
+- **行宽上限由守卫断言**（新增单行 ≤ 500 字符断言），不靠人工核对。
+
+**#11 实施规格**（对齐 metis 复审）：
+
+- 单一条判据（**不得**扩为通用 ADR 元数据 lint）：`Status` 为 `Draft` 的 ADR 被他文以「权威定义 / 权威真源 / 唯一权威 / 以…为准」等触发短语引用 ⇒ 判红。
+- **Status 解析**：只读 ADR 元数据表 `Status` 行首个状态 token（不全文搜索）。
+- **合法中间态**：`Proposed` 被下游引用不判红（objective §9.1 容错口径）；`ADR-knowledge-002..005` 仍 `Draft` 且被 `docs/research/README.md` 称「唯一通道」是否按权威引用处理须在实施前定口径并写入测试注释。
+- **自检**：正例（构造「被引为权威却仍 `Draft`」⇒ 红）/ 负例（`Accepted` 被引 ⇒ 绿；非触发短语提及 ⇒ 绿）/ 扫描集非空断言（防恒绿）。
+
+**#6 的裁决前置（✅ 已由 architect 于 2026-12-25 裁决，commit `02714a0`）**：
+- `ADR-design-001` / `ADR-design-009` 的签批判据对账与转正结论见上表 #6；审查时点记载保留在上方 §架构依据 引注内。
 
 ## Capabilities
 
@@ -109,27 +126,38 @@ roadmap_ref:
 
 ## Acceptance
 
-- [ ] `ADR-design-001` 的 `Status` 与其签批判据完成对账，处置结论（转 `Accepted` / 显式声明可引用性）写入 ADR 元数据并留审稿痕迹；`ADR-design-009` 同。
-- [ ] `docs/architecture/design-e2e-stage-validation.md` 对 `ADR-design-009` 的"权威定义"引用与该 ADR 的 `Status` 不再矛盾（要么 ADR 转正，要么该引用改述其性质）。
-- [ ] `ADR-design-001` 偏离表中已成型的独立决策已拆出为独立 ADR/机制文档；D 表剩余行均为"偏离事实"且单行长度不再超过可读阈值；`compiler/tests/test_predicate_source.py` 的 D 锚点随之更新且该守卫全绿。
-- [ ] `ADR-design-003` 与 `ADR-design-008` 各有独立「后果 / 代价」章。
-- [ ] `ADR-design-003` 的「各 AC 前置依赖与当前可验收性」表已对账当前实现状态（至少 AC1/AC2 两行不再写"未实现"）。
-- [ ] `ADR-design-008` §已知限制中关于真实台账的陈述已修正为与证据一致的表述。
-- [ ] `docs/architecture/design-e2e-predicates.md` §11 已登记 G-k，且 §11 守卫编号集合与 `compiler/tests/test_predicate_source.py` 实现的编号集合相等（由守卫断言，非人工核对）。
-- [ ] `compiler/tests/test_adr_metadata.py` 新增"`Status` 与下游权威引用一致性"判据，且该判据具备反例自检（构造一个"被引为权威却仍为 Draft"的样例即判红）。
-- [ ] 全部既有守卫与回归仍全绿：`compiler/tests`、`design/knowledge/plan/exec/tests`、`poc/unified-layer-stack/tests`、`sha256sum -c`（fixtures + research 快照）。
-- [ ] 本提案每一条 AC 在 `.rddf/reviews/` 留有工具证据（不以"看起来做完了"为完成判据）。
+> AC 复选框沿用本仓惯例保持 `[ ]`（既有归档提案同样不勾）；每条 AC 的完成证据落 `.rddf/reviews/` 并绑 commit。**已完成**的 AC 以「✅ 已满足」标注。
+
+- [ ] `ADR-design-001` 的 `Status` 与其签批判据完成对账，处置结论写入 ADR 元数据并留审稿痕迹；`ADR-design-009` 同。✅ 已满足（2026-12-25，`02714a0`；`.rddf/reviews/ADR-design-001-acceptance-review.md` / `ADR-design-009-acceptance-review.md`）
+- [ ] `docs/architecture/design-e2e-stage-validation.md` 对 `ADR-design-009` 的"权威定义"引用与该 ADR 的 `Status` 不再矛盾。✅ 已满足（`009` 已转 `Accepted`，`02714a0`）
+- [ ] `ADR-design-001` 偏离表中已成型的独立决策已迁入机制文档（不新建 ADR）；D 表剩余行均为"偏离事实"且**单行 ≤ 500 字符（由守卫断言）**；D 编号不重排；迁移文本不用谓词定义式；`compiler/tests/test_predicate_source.py` 的 D 锚点同批更新且 `test_predicate_source.py` 全绿。
+- [ ] `ADR-design-003` 与 `ADR-design-008` 各有独立「后果 / 代价」章。✅ 已满足（`e287eba`）
+- [ ] `ADR-design-003` 的「各 AC 前置依赖与当前可验收性」表已对账当前实现状态（至少 AC1/AC2 两行不再写"未实现"）。✅ 已满足（`e287eba`）
+- [ ] `ADR-design-008` §已知限制中关于真实台账的陈述已修正为与证据一致的表述。✅ 已满足（`e287eba`）
+- [ ] `docs/architecture/design-e2e-predicates.md` §11 已登记 G-k，且 §11 守卫编号集合与 `compiler/tests/test_predicate_source.py` 实现的编号集合相等（由守卫断言，非人工核对）。✅ 已满足（`e287eba` / `c39d206`）
+- [ ] `compiler/tests/test_adr_metadata.py` 新增"`Status` 与下游权威引用一致性"判据（口径按主体「#11 实施规格」），带反例自检（构造"被引为权威却仍为 Draft"即判红）与扫描集非空断言。
+- [ ] `compiler/tests/test_adr_metadata.py` 的必备章断言已扩展包含 `## 后果 / 代价`（闭合 objective D3 的机器证据），并具备反例自检。
+- [ ] 全部既有守卫与回归仍全绿：`compiler/tests`、`design/knowledge/plan/exec/tests`、`poc/unified-layer-stack/tests`、两处 `sha256sum -c`（`compiler/fixtures/SHA256SUMS` 7 份；research 侧仅覆盖 `docs/research/specs/*.md` 12 份 + 主文档指纹表与 `SHA256SUMS.txt` —— **其余 research 正文无字节守卫**，不得称"全快照由机器锁死"）。
+- [ ] 本提案每一条 AC 在 `.rddf/reviews/` 留有工具证据，并在报告内逐条绑定 AC ↔ 报告 ↔ commit 三元组（不以"看起来做完了"为完成判据）。
 
 ## metis 结论
 
-> 本提案在起草时未经独立 metis 复审（metis 是 planner 侧固定审查者，且其必读输入 `rdd-planner` 流程尚未在本仓启用）。下列条目为**起草者自检**，供批准前参考：
-> - **隐藏意图**：真实目标不是"把 ADR 状态改好看"，而是**让"某 ADR 是否可被引用"成为机器可判的事实**，而非读者推断。⇒ 任何把"批量刷 Status"写成验收项的做法都应被拦下。
-> - **歧义**：`ADR-design-001` 与 `ADR-design-002` 的签批判据相似（都提"真实模型垂直切片"），但一条是泛指、一条专指 A 后端形态。⇒ 混判会让 `ADR-002` 被误转正。**须分别裁决，此为 P0 风险。**
-> - **AI slop 风险**：批量把 `Draft` 改 `Accepted` 以"消除不一致"；给偏离表换一种更长更整齐的排版（不拆内容）；新增泛化文档框架层（"ADR 元数据 schema v2"）—— 三者都应被拒。
-> - **缺失的验收标准**：D 表拆分后的"可读阈值"未定量（建议：单行 ≤ 500 字符，超出即须拆行或拆篇）；`Status` 与"可引用性"二者的关系未在提案内定死（须由 #6 的裁决回填）。
-> - **边界情况**：某 ADR 无「关联 change」（纯否定性决策，如 `ADR-design-005`）⇒ 守卫第 2 条须容错（当前实现已容错：字段缺失不判红，但字段存在却指空须判红）。
-> - **建议修改**：P0 ① 显式写入"#6 分别裁决、不得批量"；P0 ② #7 与守卫锚点改动绑为同一 change；P1 ③ 定量可读阈值；P1 ④ #11 守卫的语义依赖 #6 结论，须写成"回填"而非"并行"。
+> metis 独立复审（2026-12-25，planner Gate G1 前，1 轮，session `ses_d52bf6779ffehIpZTSYka9WcIc`，覆盖本轮两份 improvement：`adr-governance-debt` / `doc-layer-semantics`）。逐条处置见「复审处置」段。
+
+- **隐藏意图**：真实目标不是把 ADR 状态改整齐，而是让「某 ADR 是否生效、可被引用」成为**单一且可机判的事实**（任何批量改 `Status` 的做法都应被拦）；D 表拆分后偏离登记仍是**唯一真源且可追溯**（D 编号不丢、跨文档引用不悬空）；improvement 本身是执行合同，须与仓库现状同步。
+- **歧义**：草稿把 #6/#8/#9/#10 标「待办」与现状冲突（实已完成）；#7 范围写「D25/D26/D30/D31/D32 等」不可判定、载体写「独立 ADR 或机制文档」与 G4 裁决（只迁机制文档）冲突、可读阈值未定量、未指迁入哪份机制文档；#11「下游权威引用」缺触发短语 / 扫描范围 / `Status` 解析 / 合法中间态的可机检定义。
+- **AI slop 风险**：#11 扩张成通用 ADR 元数据 lint（应锁死单一条判据）；#7 退化成重排版 D 表或新造偏离登记文档层；重编号全部 D 行（破坏 D 编号稳定性）；把已完成项再次列为本期工作量。
+- **缺失的验收标准**：缺「状态回填」类 AC；**objective D3 的机器证据无归属**（`test_adr_metadata.py` 必备章断言仍只查 4 项，本提案无条目负责扩到「后果 / 代价」）；#7 缺定量行宽阈值 / 受管 D 穷举清单 / 迁移落点 / D 编号不重排 / 守卫断言；#11 缺触发模式 / Status 解析 / 合法中间态矩阵 / 正·负·空集自检；AC 中 research 快照表述超额（守卫只锁 `specs/*.md` 12 份 + 主文档指纹表）。
+- **边界情况**：#7 迁移文本若含定义式会撞 G-a…G-l 禁写集；`D_TABLE` 正则以表格行形态为正则锚；#11 的 `Status` 行形态多样（带说明语），须锚定元数据表 `Status` 行首个状态 token（`ADR-design-012` / `ADR-knowledge-002` 正文均含 `Status` 字样）；`Proposed` 被引须容错、`ADR-knowledge-002..005` 仍 `Draft` 且被称「唯一通道」有首日误红风险；扫描集需非空断言（防恒绿）。
+- **建议修改**：P0-1 独立复审取代自检、正文改审查时点、已完成项回填；P0-2 #7 对齐 G4 并钉死落点口径；P0-3 #7 定量阈值 + D 编号不重排 + 定义式改指针 + 锚点同批 + 守卫断言；P0-4 新增 AC 扩必备章断言（闭合 D3）；P0-5 #11 先定口径再实施；P1-6 收窄 research 快照表述；P1-7 AC 绑报告与 commit、把「同批」写进顺序约束；P2-8 objective §11 补 G2 台账行并清理 §10 已完成项（planner 侧）。
 
 ## 复审处置（metis → 草稿）
 
-- 待批准后由 planner 侧 metis 复审，回填本节。
+- **P0-1 采纳**：本节已替换为本次独立复审摘要（原「起草者自检」段删除）；§架构依据 加「审查时点记载」注；What Changes #6/#8/#9/#10 标 ✅ 并绑 commit / 审稿报告；AC 复选框按本仓惯例保持 `[ ]`、完成证据落 `.rddf/reviews/`。
+- **P0-2 采纳（部分交 architect）**：#7 删去「或独立 ADR」，写死「只迁入机制文档、不新建 ADR」；「等」改为**判定规则 + 候选穷举**（行宽 > 500 字符或承载独立决策推导；2026-12-25 实测候选 16 行）；**具体落点文件由 architect 在批 1 开工前钉死**（G4 裁决只定「迁入机制文档」，未定具体文件；planner 不代裁归属）。
+- **P0-3 采纳**：#7 写入单行 ≤ 500 字符阈值且**由守卫断言**；D 编号不重排不复用；迁移文本用谓词编号指针替代定义式；`D_TABLE` 锚点同批迁移并保持 `test_predicate_source.py` 全绿。
+- **P0-4 采纳**：新增 #12（扩展 `test_adr_metadata.py` 必备章断言纳入 `## 后果 / 代价`）及对应 AC，闭合 objective D3 的机器证据缺口。
+- **P0-5 采纳**：#11 增「实施规格」（触发短语 / `Status` 行首 token 解析 / 合法中间态矩阵 / 正例·负例·空集自检 / 单判据不扩张），实施前须先定口径。
+- **P1-6 采纳**：AC 中 research 快照表述收窄为「`specs/*.md` 12 份 + 主文档指纹表 / `SHA256SUMS.txt`」，并声明其余正文无字节守卫。
+- **P1-7 采纳**：AC 绑定 `.rddf/reviews/` 报告与 commit；「#7 与 D 锚点同批」写入顺序约束。
+- **P2-8 采纳**：本次批准同批补 objective §11 的 G2 台账行并清理 §10 已完成项。
