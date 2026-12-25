@@ -23,6 +23,7 @@ roadmap_ref:
 > 与 `adr-governance-debt`（元数据层）互补但**不重叠**。
 > 已先行完成的部分（research 索引 + 术语对照 + 快照完整性守卫）见 §What Changes 的 ✅ 标注。
 > **G3 / G4 前置裁决已出**（architect，commit `67585f8`，报告 `.rddf/reviews/doc-layer-g3-g4-ruling.md`；oracle 3 轮 REJECT → REJECT → APPROVE）：受管术语 10 组 + 限定写法 / 裸写与跨层引用点机检口径 / 豁免规则定稿；确认限定前缀不改决策语义；**ADR 正文改动拆两批**（批 1 = `adr-governance-debt` #7 迁入机制文档；批 2 = 本提案 #7 纯前缀）。
+> **2026-12-26 planner 更新**：G4 批 1 已交付并归档（`adr-governance-debt` 实现 `5fdd905` / 归档 `77df60a`）⇒ 本提案 #7/#8 **解锁**；#4/#5/#6/#9/#10 已由 builder 在分支 `openspec/doc-layer-semantics`（`8c9effc`）提交待验收，实施 #7/#8 后同批验收归档。
 
 ## 架构依据
 
@@ -79,8 +80,8 @@ roadmap_ref:
 | 4 | **三层的官方地位声明**：新建 `docs/README.md`（**唯一落点**，不再写「或根 README」）：每层的职责、权威性与**冲突裁决顺序（唯一）**、允许的引用方向；与 `docs/research/README.md` §2 逐条无矛盾 | `docs/README.md` | ⬜ **待办** |
 | 5 | **跨层引用规则** + **编号映射台账**（**单一副本**在 `docs/research/README.md`，`docs/README.md` 只链接不复制）：`research` 结论 → 已被哪篇 ADR 吸收（含 PoC 特化声明）；未吸收项显式登记为开放项 | `docs/research/README.md`（导航层） | ⬜ **待办** |
 | 6 | **术语对照表升格为受管文档**：升为 `docs/architecture/doc-terminology.md`（受 `arch_paths` 管辖），`docs/research/README.md` §4 改为**链接**（不留副本）；G3.2 豁免描述同步（术语对照豁免落 `doc-terminology.md`，README 仅剩编号映射台账章节） | `docs/architecture/` + `docs/research/README.md` | ⬜ **待办** |
-| 7 | **跨层术语的限定前缀收敛**（**批 2，纯前缀**，按 G3.1 全词表 + G3.2 算法）：`KT-Gate` / `PoC-Gate` / `E2E-G1`·`E2E-G2` / `KT-test-G1`·`G2` / `Prompt-K1`–`K3` / `KT-K<n>` / 中文限定形（`artifact 投影` 等）/ `created_at` 散文限定；**不扫 `docs/research/**`**（快照不改） | `docs/adr/` + `docs/architecture/` | ⬜ **待办**（G3/G4 已裁决；待批 1 之后） |
-| 8 | **守卫扩展**：新增「跨层术语限定前缀」判据（按 G3.2 算法：先豁免、再逐字剔白名单限定形、再搜裸写；knowledge 族 `G1`/`G2` 无条件专项规则；**幂等自测** + 正例/负例/空集断言），与既有守卫并列 | `compiler/tests/` | ⬜ **待办**（依赖 #6/#7 先落定） |
+| 7 | **跨层术语的限定前缀收敛**（**批 2，纯前缀**，按 G3.1 全词表 + G3.2 算法）：`KT-Gate` / `PoC-Gate` / `E2E-G1`·`E2E-G2` / `KT-test-G1`·`G2` / `Prompt-K1`–`K3` / `KT-K<n>` / 中文限定形（`artifact 投影` 等）/ `created_at` 散文限定；**不扫 `docs/research/**`**（快照不改） | `docs/adr/` + `docs/architecture/` | ⬜ **待办**（G3/G4 已裁决；批 1 已于 2026-12-26 归档 ⇒ **已解锁**；待 builder 实施） |
+| 8 | **守卫扩展**：新增「跨层术语限定前缀」判据（按 G3.2 算法：先豁免、再逐字剔白名单限定形、再搜裸写；knowledge 族 `G1`/`G2` 无条件专项规则；**幂等自测** + 正例/负例/空集断言），与既有守卫并列 | `compiler/tests/` | ⬜ **待办**（依赖 #6/#7 词表收敛；批 1 已归档 ⇒ 可随 #7 落地） |
 | 9 | **research 开放项台账**：多租户 base/overlay、checkpoint/恢复、MRI 检索、结构化/代码摄入、本体 A/B/C 路线 —— 逐项登记**当前状态**与**待决口径**（只登记未决，不代做吸收决策；「值得吸收」判定须走 ADR） | `docs/research/README.md`（导航层） | ⬜ **待办** |
 | 10 | 修正 `docs/research/README.md` §3 的 R1 / R4 现状表述（补「已修」注：`specs/SHA256SUMS.txt` 已补齐、research 已纳入版本控制 —— 与 #2 已完成自洽） | `docs/research/README.md` | ⬜ **待办** |
 
