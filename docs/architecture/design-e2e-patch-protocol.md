@@ -61,6 +61,7 @@
    ⇒ **重评时 ③ 必须与 ② 同批重抄**（**重评的可判触发点** = ADR-010 §6 的 `ARCH_RECOMMENDATION_VIOLATED` / `ARCH_SUBJECT_UNDERIVABLE` ⇒ 回 **S4 EVALUATE**）（`recommendation` 一变，`default` 若不同步即违反 **I12⑥**）⇒ ③ 重抄的范围 = `default_if_silent` **与全部 `options[].difference`**（推荐项一变，全部候选的 `difference` 基准都变 ⇒ 全部过期）；
    ⇒ **中间态规则**（与 ADR-010 §1 同表）：① 之后 `options[].difference` 仍是**占位串** ⇒ **AC5 的 difference 半边记 `skipped`**（与 ⑥⑦⑧ 同级）；③ 之后才是终值；
    ⇒ **同一提交的信封只允许一个 `role`**（本协议 §2）⇒ ①②③ 必须是**三个信封**，顺序即上表。
+   ⇒ **派生细则与空 `costs`**（偏离 D21）：`label` 含 `OPTION.id`（保证同题内唯一）、`difference` 分段输出并按 **Unicode 码位序**规范化、`consequence` 按 `costs` 原序拼接（细则见 `ADR-design-010` §2，不另造副本）；**`costs` 为空数组** ⇒ **整次物化 FAIL** 并报 `MISSING_OPTION_COSTS`，**回 S3 补 `costs`**（不 reopen G2、不消耗用户额度），**不得**占位、也**不得**「跳过该候选、其余照常入题」（那是被 D24 废掉的过滤形态）。
    - **每步提交后跑什么（中间态规则，偏离 D25 / D26）**：
      | 步 | 该信封后图的状态 | 该步提交后应跑的校验 |
      |---|---|---|
@@ -69,10 +70,15 @@
      | ③ | **物化完成**（`default_if_silent` 非空） | L1 + `validate_stage("S4")` **全集**（含 ⑥⑦⑧） |
      ⇒ ① 的 L1 **只校验本信封已写字段**（**不要求 schema `required` 全齐**）：`default_if_silent` 以**空串占位**写入（内核写集只覆盖它；`question`/`decider`/`beneficiary` 归 ② Evaluator 写，**BL-18 闭合**）；占位期 ⑥⑦⑧ 不判（**不可判定 ≠ 通过**：③ 之后必须判）。
      ⇒ **同型先例**：S1 的「`consequence` 未填 ⇒ 不满足最终 schema」由 `validate_stage("SPEC_DRAFT")` 的 draft 校验兜住（`design-e2e-stage-validation.md` §3.2）⇒ S4 的同型规则即本条。
+   - **写权分类与条件化写集（偏离 D25）**：内核（`writer=kernel` ∧ 节点满足 P7）写 `id` / `options[]` 的 `option_id`/`label`/`difference`/`consequence` / `deadline_stage` / `default_if_silent`（**不授** `options[].impact[]`，D22）；S4 Evaluator（`writer=evaluator` ∧ P7）写 C 类四字段 `question`/`decider`/`beneficiary`/`proxy_note`（`recommendation` 已在 evaluator 写集内）；`chosen`/`status`/`info_snapshot_hash` 仍内核专属。这是对 allowlist 现状的**显式覆写**（`question`/`deadline_stage`/`default_if_silent` 原判给 S1 specifier ⇒ 对架构题时序倒置）；**值层题同名字段维持 specifier / driver 不变**；每个字段只有一个合法写入者（完整分类见 `ADR-design-010` §2.1，不另造副本）。
+   - **主体准入（偏离 D25③）**：`decider`/`beneficiary` ∈ `SH.id`、`decider` 的 SH `can_express=true`、`proxy_note` 非空且只准引用受益人的 `V-*`/`N-*` id —— 图侧判据真源见 `ADR-design-010` §4 **I12⑦**（本文不展开定义副本）；该图不存在 `can_express=true` 的 SH ⇒ 图级报 `ARCH_SUBJECT_UNDERIVABLE`。
+   - **`status` 与 `id` 口径（偏离 D26）**：架构题 `status=defaulted` **仅当**其 G2 事件 `basis=self_approved`（图内 `defaulted` 与 `silent_default` 不可区分 ⇒ 校验器须带 `--events`；不带 ⇒ 该题记 `skipped`、**不可判定 ≠ 通过**）；`silent_default` 档**不适用**于架构题。重开时按 **P7** 复用既有架构题 `id`，否则从 `C-001` 起取该图未占用最小号（**不得 `C-000`**）；覆写用 `set_field`（协议**无 `remove_node`**）⇒ `pending` 期间 **I12③ 不激活**（`chosen` 无法清空，G2 必然覆写）。
 4. `chosen`/`status` 是否只有内核算写
 5. 是否触碰冻结快照或根字段
 
 任一不满足 → 整包拒绝，返回结构化错误（`{code, stage, role, offending_op, reason}`），供 runner 决定重试或升级。
+
+**校验函数落点（偏离 D31④）**：域侧纯校验函数落 `workflow-transformer/design/`（kernel 零 diff；同 `patch_auth` 条件化写集走域数据的先例）——**登记为对 `ADR-design-011` §1「patch 鉴权归 kernel」的局部偏离**（信封类型/键集规则仍属通用协议，但 `relaxes` 触发与 `g2_rev` 取值含 design 域语义，`kernel/**` 无 design 词汇守卫禁止写 `relaxes`）；接线点 = `examples/design-e2e/harness.py` 的 `_run_phase`（`parse_ops` 之后、`apply_ops` 之前）；已知缺口与声称口径见 §4（当前不声称已强制）。
 
 ## 4. 事件台账（重放与审计的唯一凭据）
 
@@ -109,6 +115,7 @@
 - **run 级时钟载体 = `run_clock` 事件**：每个 run 至多一条，`clock` 即本次所有 artifact `created_at` 的唯一取值来源；`source=injected` 表示由调用方传入（当前约定注入名为 `PROJECT_CLOCK`，**变量名由实现选定，载体语义不变**），`source=restored` 表示重放时从台账恢复。**缺 `run_clock` 且无显式注入 ⇒ 投影失败**（`ADR-design-003` §4）。artifact 时钟不得从 `ts` 推导（`ts` 是事件时间，非投影时间）。**适用范围**：注入 / 恢复必须覆盖**所有加载域实现的进程**（含 `compiler/` 经 CLI 调用域实现时派生的子进程），不只沙箱回归。
 - **执行后端事实只落台账**（`ADR-design-002` §5）：`run_started.backend`（`host-session|llm-api`）与 `run_started.backend_source`（`default|explicit`）**每个开工的 run 各一条**（启动失败不落 `run_started`，见下）；`backend` 为 **run 级不可变**（同一 run 出现两个取值 ⇒ FAIL）。⚠️ **`backend` 不得进信封**（信封键集 = §1 封闭并集，见 `ADR-design-001` **D31**）⇒ **信封层不可区分后端，跨后端比较必须经台账**。`model_called` 追加 `backend` 与 `session_id`；`capability_probe` / `isolation_canary` 两类事件承载准入探测与隔离断言（形状与判据见 `ADR-design-002` AC-B1 / AC-B6 / AC-B7）。⚠️ **2026-12-23（ADR-design-002 profile 裁决）**：`run_started` 增 `profile`（`standalone|host-isolated|plugin`，必填启动参数）与 `backend_resolution`（`profile-default|probe-fallback|explicit`）—— **合法组合以 ADR-002 §5 状态矩阵为唯一穷举**：`backend_source=explicit` ⇒ `explicit`（仅适用于**落盘的** `run_started`）；`probe-fallback` 仅当 `profile ∈ {standalone, host-isolated}` 且 `backend=llm-api` 且 `backend_source=default` 且**至少一项致命探测**为 `capability_probe{probed_backend: host-session, result ∈ fail|undecidable}`（致命项 = P-1 / P-2 / P-5 / **P-7a**；声称异构时 + P-3）—— ⚠️ **P-4 / P-6 / P-8 单独失败不构成降级依据**；`profile-default` 仅两格合法 —— (a) `standalone`/`host-isolated` + `backend=host-session` + **每项致命探测均有** `capability_probe{probed_backend: host-session, result: pass}`（P-1 / P-2 / P-5 / **P-7a**；声称异构时 + P-3），或 (b) `plugin` + `backend=llm-api` + 无该 A probe。**其余组合一律非法 ⇒ FAIL**（尤其 `standalone`/`host-isolated` + `backend=llm-api` + `backend_source=default` 而无 A probe ⇒ 不得标 `profile-default`）。**显式 A 探测不过 ⇒ 启动失败，在该 run 落 `run_started` 之前就失败**：台账只落 `capability_probe{result ∈ fail|undecidable, probed_backend: host-session}`，**不落 `run_started`**。`degraded=true` 仅允许 `probe-fallback`。
 - **`.pyc` 抑制范围**：`PYTHONDONTWRITEBYTECODE=1` 必须施加于**每一个会加载 `workflow-transformer/**/*.py` 的进程**，包括 `compiler/` 经 CLI 调用域实现时派生的子进程；只给沙箱回归设置不足以让参考树保持零写入（`project.py:19-21` 自身 import 即会生成 `design/__pycache__/validate.*.pyc`）。参见 `ADR-design-011` §4 与 AC1。
+- **参考树回归沙箱**（偏离 D18；`ADR-design-011` §4）：参考树回归必须在**临时沙箱**运行，且**沙箱取自当前工作树而非 `HEAD`**（`tar --exclude='__pycache__' -cf - workflow-transformer | tar -xf - -C "$tmp"`；或已暂存场景 `git archive "$(git write-tree)" workflow-transformer | tar -x -C "$tmp"`，但**必须先满足 `git diff --quiet`**，否则仍以索引为准 ⇒ 改用 `tar` 变体）；**禁止**自动化脚本对 `workflow-transformer/` 执行 `git checkout` / `git clean`（会冲掉合法未提交工作，且失败即跳过还原）；`.pyc` 抑制范围见上条（不另写第二份）。
 - **内核/用户的写也必须记完整值**。GATE 决策的 `kernel_writes` 必须列出 `chosen/status` 的目标节点、字段与值（`chosen` 取 `options[].option_id`；D19 之后架构选型题的 `option_id` **就是** `OPTION.id`，故「不是 `OPTION` 节点 id」的旧说法已作废 —— 见 **D19**）；`ADR.status` 的变更同样记入（`event=status_set`）。不能只记 `approve/reject` 这个词 —— 否则模型 raw 输出无法补回这些非模型决策，录像重放不成立。
 - **`kernel_writes` 的两种形态**：字段写 = `{"node":…,"field":…,"value":…}`；**内核建节点必须以 `add_node` 形态记录** = `{"op":"add_node","node":{…}}`（`ADR-design-010` §7）。内核物化的架构选型 CHOICE 只以 `add_node` 形态出现 ⇒ 仅凭 `events.jsonl` + `raw/` 可重建该节点（`ADR-design-010` AC9）。
 - **`gate_decision` 的披露字段（`ADR-design-008` §1）**：事件必含 `snapshot_hash`、`covers[]`、`disclosed[]`、`unselectable[]`、`expected_hash`、`rev`；`render_ref` 存在时 `render_hash` 必填。**绑定键 = 事件级 `snapshot_hash`**：一条 CHOICE 的披露责任归「`CHOICE.info_snapshot_hash == 事件.snapshot_hash`」的那个事件；`covers[]` 与该绑定必须**双向一致**（按事件签发时 / 该 `seq` 历史图态校验，见真源 **P10**）。`rev` 递增时内核**必须**把本事件绑定的 CHOICE（= 本事件写 `chosen/status` 者 ∪ `Invalidated(c)` 者，见 **P10**）的 `info_snapshot_hash` 改写为新事件的 `snapshot_hash`（未受影响者保留旧指针与旧确认；⇒ `info_snapshot_hash` 是**内核可写**字段）。
@@ -129,6 +136,8 @@
 
 - 每次角色调用用**一个 fresh session**（无父会话历史；**粒度见 ADR-design-002 §4.1 / 偏离登记 D27**：含重试 ⇒ 重试是新调用 ⇒ 新 session），只收 allowlist 上下文（`IntentBrief` + 已决 `chosen` 值）。
 - 不挂共享工作区、文件工具、会话搜索工具；patch 走**独立 stdout 通道**返回。⚠️ **2026-12-15 追加（偏离登记 D29）**：本条是**能力面**阻断（不给工具）⚠️ **无判据**（不在 P-1…P-6 内）⇒ 是适配器实现义务（⚠️ **此「无判据」为 2026-12-15 的历史状态**，已由下述 2026-12-23 追加取代）；**系统面**的**写侧**落实载体 = 「角色调用进程的文件系统视图内，越权目标不可写」（判据形态见 **ADR-design-002** §4.4；粒度 = **只管写不可达**，用户 2026-12-15 裁决）；⚠️ **2026-12-23 追加（偏离登记 D32 / `ADR-design-013`）**：**读侧**的载体与判据形态**已定** —— **能力面** = **`ADR-design-013` P-7a**（事前闸，致命）+ **P-7b**（逐调用事后断言）；**系统面**读侧载体 = **`ADR-design-013` P-8**（非致命 + 必须记录）；⚠️ 「读到未复述 / 非逐字改写」**仍是残余风险**（P-7 / P-8 均不覆盖）；⚠️ 两条**正交**（能力面 / 系统面），**不得**互相替代。
+- **写侧系统面判据的拒绝证据（`ADR-design-002` §4.4）**：身份独立核验 + 正控 + 负控；负控拒绝证据**必须**是 OS errno `EACCES`/`EPERM`（只读挂载另接受 `EROFS`）；「事前阻断」原则不放宽 —— 不得以事后轨迹检测替代事前阻断；旧载体「按会话禁用工具」的口径已作废（实测不可判定且可假绿：宿主拒绝原因被治理面插件抢先、同一会话内工具全部成功），见 `ADR-design-002` §4.4。
+- **读侧 P-8 判据（`ADR-design-013`）**：身份独立核验 + 正控真读 + 负控对普通文件读锚点发读 syscall 得 `EACCES`/`EPERM`（**不接受 `EROFS`** —— 只读挂载仍可读）；读成功 = fail；`ENOENT` 归判据无效、不得算通过；**事后检测不得替代事前闸**（P-7b 只是逐调用断言，不承担准入）。
 - 在 recommendation、其他 Architect 输出、原始图中各放唯一 **canary** 字符串；断言：上下文投影、实际请求体、工具事件、最终输出**均不含**越权 canary。
 - 记录真实 `provider/model`；只有实际身份满足「不同厂商」规则时才允许声称异构（规则待 ADR-design-006）。
 

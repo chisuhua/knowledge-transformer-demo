@@ -225,8 +225,24 @@ def p7_has_min_two_options(func_node) -> bool:
 
 
 # 偏离登记表（偏离编号的唯一登记处）
+# 锚点路径不变：受管 D 行缩为指针行后仍以 `| D<n> |` 开头，D_ROW_RE 仍匹配 D1–D32
+# （落点裁决 `.rddf/reviews/ADR-design-001-d-table-split-ruling.md` §2.4）。
 D_TABLE = ADR_DIR / "ADR-design-001-e2e-flow.md"
 D_ROW_RE = re.compile(r"^\|\s*(?:\*\*)?D(\d+)(?:\*\*)?\s*\|", re.M)
+D_TABLE_WIDTH_LIMIT = 500
+
+
+def d_row_width_violations(text: str, limit: int = D_TABLE_WIDTH_LIMIT):
+    """偏离表超宽 D 数据行：[(1-based 行号, Unicode 字符数)]。
+
+    只取 `D_ROW_RE` 匹配的 D 行（元数据表行 / 普通长行不在受检范围）；
+    单位 = `len(line)` 字符数（非 UTF-8 字节）。超限行应先迁入机制文档、原行留指针行。
+    """
+    out = []
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if D_ROW_RE.match(line) and len(line) > limit:
+            out.append((lineno, len(line)))
+    return out
 
 
 def iter_doc_files():
@@ -447,6 +463,27 @@ class PredicateTruthSourceTest(unittest.TestCase):
 
     def test_d_table_non_empty(self):
         self.assertTrue(registered_d_numbers(), "偏离表解析为空 ⇒ 引用完整性检查会平凡通过")
+
+    def test_d_table_rows_within_width_limit(self):
+        """偏离表每行 D 数据行 ≤ 500 字符（超限须迁入机制文档并只留指针行）。"""
+        text = D_TABLE.read_text(encoding="utf-8")
+        rows = [line for line in text.splitlines() if D_ROW_RE.match(line)]
+        self.assertTrue(rows, "偏离表无 D 数据行 ⇒ 行宽判据是空判据")
+        self.assertEqual(
+            [], d_row_width_violations(text),
+            "偏离表 D 数据行超过 500 字符限制（应迁入机制文档、原行缩为指针行）",
+        )
+
+    def test_d_row_width_guard_has_teeth(self):
+        """反例自检：501 字符 D 行判红、500 字符判绿；非 D 行不计入。"""
+        def row(d, width):
+            base = f"| D{d} | 源 | 取舍 | 理由 | 归属 |"
+            return base[:-1] + " " * (width - len(base)) + "|"
+
+        self.assertEqual([], d_row_width_violations(row(1, 500)))
+        self.assertEqual([(1, 501)], d_row_width_violations(row(2, 501)))
+        long_meta = "| 关联 change | " + "x" * 600 + " |"
+        self.assertEqual([], d_row_width_violations(long_meta))
 
     def test_doc_tables_column_consistent(self):
         self.assertEqual([], table_column_mismatches())

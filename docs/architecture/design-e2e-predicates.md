@@ -87,6 +87,7 @@ E_unselect(G) = { (o, d) | assesses(d→o).impact = violated ∧ d.kind = constr
 | **与 P2c 的关系** | **两者不得共用定义**（求值图与子句都不同）：P2c 按**当前图**求值且**不含** `¬rejected_in` 子句，专供 010 **I12⑤** 判「被违反的候选不得被推荐 / 选中」——该义务必须在 `rejected_in` 出现**之后依然成立**（reopen 后换选到 violated 候选也要拦），故不能复用带 `¬rejected_in` 的 P2 |
 | 与 ADR-010 §1 的关系 | **010 §1 不再用本谓词过滤 `options[]`**：架构选型题的 `options[]` = `OPTION` 全集（偏离 **D24**，理由见该条）；本谓词只服务**披露 / 确认 / 归属**三处 |
 | 与 P1 的关系 | **不同维度，互不替代**：P1 = 值层（CHOICE × REQ 削弱）；P2 = 评估层（OPTION × 硬 DRIVER 违反）。ADR-009 决策二「条件 4 与条件 6 的优先级」即建立在此区分上 |
+| 出处 | `ADR-design-008` §6；求值图参数化与「全候选入题」口径见偏离 **D24**（`ADR-design-001` 偏离表）与 `ADR-design-010` §1 |
 
 > ⚠️ **不得**在引用方把 P2 写成「`assesses(d→o).impact = violated ∧ d.kind = constraint`」的**简写**而丢掉「o 未被 `rejected_in`」与「该 `assesses` 边在 `G` 中」两个子句——那两个子句正是 reopen 后「被取代的旧候选退出集合」的实现依据（ADR-008 §5 第三行）。
 > ⚠️ 同样**不得**在引用方**省略求值图参数**或自行规定 `G` 的取值。旧写法 `E_unselect = {…}`（无 `G`）自偏离 **D24** 起作废，在引用方出现即按缺参副本判红（守卫 **G-b**）。
@@ -306,6 +307,7 @@ structural_difference(o₁, o₂) ⇔
 | 形状 | **析取**（任一维度不同即成立）⇒ 增维**不收紧**条件 1，只把原本不可见的差异变为可见 |
 | 空值 | `data_ownership` 为**必填非空** ⇒ 不存在「省略 ⇒ 维度整体失效」的静默路径 |
 | 引用方 | `ADR-design-009` 决策二条件 1、`docs/architecture/design-e2e-stage-validation.md` §4 条件 1 —— **两处均只引用编号，不保留表达式副本** |
+| 出处 | 偏离 **D23**（`ADR-design-001` 偏离表）；载体裁决见 `ADR-design-012` |
 
 ---
 
@@ -332,6 +334,7 @@ Invalidated(c) ⇔ c.status ≠ pending ∧ (
 | B2-一致性时点 | 按「事件签发时 / 该 `seq` 历史图态」校验，不用终态图反查旧事件 `covers` |
 | `chosen` 新命中 `V_cur` | 由 I12⑤ 与条件 4 优先级硬阻断换选（P2c），不属「确认沿用」问题 |
 | 不触发重确认 | `graph_hash` 变而 `expected_hash` 不变 ⇒ 仅 `snapshot_reanchored`（ADR-008 §5 第 1 行） |
+| I13 的当前有效 `g2_rev` 定位 | 按 `c.info_snapshot_hash` 定位当前有效 `gate_decision` 事件（G1 或 G2，不按图内状态推断）—— 口径见 `docs/architecture/design-e2e-patch-protocol.md` §4 |
 | 出处 | 偏离 **D30**；引用方 = ADR-009 决策三/AC4、ADR-008 §1/§3/§5、ADR-010 §4/AC4、patch-protocol §4、stage-validation §2 |
 
 ---
