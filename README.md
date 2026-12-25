@@ -46,11 +46,11 @@ sha256sum -c compiler/fixtures/SHA256SUMS
 | `workflow-transformer/knowledge/tests` | 64 tests · OK |
 | `workflow-transformer/plan/tests` | 21 tests · OK |
 | `workflow-transformer/exec/tests` | 16 tests · OK |
-| `compiler/tests` | 462 tests · OK |
+| `compiler/tests` | 465 tests · OK |
 | `compiler/fixtures/SHA256SUMS` | 7/7 OK |
 | `docs/research/specs/SHA256SUMS` | 12/12 OK |
 
-合计 **999 项测试**，全绿。
+合计 **1002 项测试**，全绿。
 
 > 守卫覆盖：`compiler/tests/test_adr_metadata.py`（ADR 元数据：change 路径死链 /
 > 「关联 change」指向不存在的 change / ADR 缺必备元数据）、

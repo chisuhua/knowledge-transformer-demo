@@ -349,6 +349,36 @@ def find_i12_stale():
     return hits
 
 
+# ── §11 守卫编号集合 ↔ 代码实现编号集合（双向相等） ──────────────────────
+# ⚠️ 为什么需要它：§11 表是守卫台账；若某个编号只写在表里（空头承诺）或只
+#   实现在代码里（悬空编号，R7 的 G-k 即此形态）⇒ 台账与实现各说各话，读者
+#   无法判断「表里的守卫是否真的存在」。双向集合相等断言把这件事变成可机判。
+SECTION_11_GUARD_ROW_RE = re.compile(r"^\|\s*\**?(G-[a-z])\**?\s*\|", re.MULTILINE)
+
+
+def parse_section_11_guard_ids(text: str) -> set:
+    """从真源 §11 守卫表解析编号集合（只认表行，不认正文提及）。"""
+    m = re.search(r"^##\s*11\. [^\n]*$", text, re.MULTILINE)
+    if not m:
+        return set()
+    rest = text[m.end():]
+    nxt = re.search(r"^##\s", rest, re.MULTILINE)
+    section = rest[:nxt.start()] if nxt else rest
+    return set(SECTION_11_GUARD_ROW_RE.findall(section))
+
+
+def implemented_guard_ids() -> set:
+    """代码侧实际实现的守卫编号（由实现所用的具名构件推导，不手抄编号清单）。"""
+    ids = set(GUARDED_FORMS)
+    if I12_HEAD and I12_TAIL and I12_SITE_REQUIRE:
+        ids.add("G-i")
+    if INDEX_STYLE_FORMS:
+        ids.add("G-j")
+    if P7_SET_CALLS and P7_SINGLE_IMPL and P7_SINGLE_IMPL_FUNC:
+        ids.add("G-k")
+    return ids
+
+
 ALLOWLIST = ROOT / "compiler" / "domains" / "design" / "role_write_allowlist.json"
 
 
@@ -604,6 +634,26 @@ class PredicateTruthSourceTest(unittest.TestCase):
         """
         sites = [(r, (ROOT / r).read_text(encoding="utf-8")) for r in I12_SITE_REQUIRE]
         self.assertEqual([], i12_activation_violations(sites, find_i12_stale()))
+
+    # ── §11 守卫编号集合 ↔ 代码实现编号集合（双向相等） ──────────────────
+    def test_section_11_guard_ids_equal_implemented_ids(self):
+        """§11 表编号集合 == 代码实现编号集合（双向；闭合「台账悬空 / 空头承诺」漂移）。"""
+        doc_ids = parse_section_11_guard_ids(TRUTH.read_text(encoding="utf-8"))
+        impl_ids = implemented_guard_ids()
+        self.assertTrue(doc_ids, "§11 守卫表解析为空 ⇒ 集合相等断言是空判据")
+        self.assertTrue(impl_ids, "代码实现编号集合为空 ⇒ 集合相等断言是空判据")
+        self.assertEqual(
+            doc_ids, impl_ids,
+            "§11 表与代码实现编号集合不相等：只在表里=%s；只在代码里=%s"
+            % (sorted(doc_ids - impl_ids), sorted(impl_ids - doc_ids)))
+
+    def test_selfcheck_guard_id_diff_is_detected(self):
+        """反例自检：表里多一个未实现编号 ⇒ 必与实现集合不等。"""
+        synthetic = ("## 11. 机械守卫\n\n| # | 守卫 | 红的样子 |\n|---|---|---|\n"
+                     "| **G-z** | 未实现的合成守卫 | 样例 |\n\n## 12. 变更纪律\n")
+        self.assertEqual({"G-z"}, parse_section_11_guard_ids(synthetic),
+                         "解析器未识别合成表行 ⇒ 相等断言无判别力")
+        self.assertNotEqual(set(implemented_guard_ids()), parse_section_11_guard_ids(synthetic))
 
     # ── 反例自检（防空集恒真）──────────────────────────────────────────────
     def test_selfcheck_copy_is_detected(self):
