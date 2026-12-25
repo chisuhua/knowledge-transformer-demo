@@ -178,7 +178,7 @@ ADR（决策 + 签批判据）
 - **`compiler/tests/live_e2e_test.py`** 里的 live 用例需真实 LLM 凭据（`E2E_LLM_API_KEY` 等），默认不进 `unittest discover`。
 - **调研快照 `docs/research/` 与主线是两个对象**：research 讲 KT 知识编译系统，主线讲编译器运行时与门禁协议，
   唯一交点是 Unified Layer Stack PoC。research **不是决策真源**，且有同名异义术语（`Gate` / `G1`/`G2` / `K1`/`K2`/`K3`）——
-  跨体系引用前先读 `docs/research/README.md` §4 术语对照表。
+  跨体系引用前先读 `docs/architecture/doc-terminology.md`（术语对照表；三层定位见 `docs/README.md`）。
 - 领域案例（`sample` / `case`–`case4`）是为压测约束形态而构造的合成需求，不是真实用户数据。
 
 ---

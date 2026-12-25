@@ -6,7 +6,7 @@
 > 关系说明与使用纪律，不改写快照内容。
 >
 > **定位**：本目录是**参考调研文档**，供后续项目演进查证"当初为什么这样设计"，**不是决策真源**。
-> 决策真源是 `docs/adr/`（决策）+ `docs/architecture/`（机制真源）；三者冲突时以 ADR + 机制文档为准。
+> 冲突裁决顺序（唯一）：`docs/adr`（决策）> `docs/architecture`（机制真源）> `docs/research`（调研参考，非权威）；总纲见 [`docs/README.md`](../README.md)。
 
 ---
 
@@ -72,27 +72,18 @@ docs/research/  ──语义来源──▶  ADR-knowledge-002..005（PoC 合同
 
 | # | 现象 | 证据 | 影响 |
 |---|---|---|---|
-| R1 | **规格 SHA-256 指纹表 12/12 全部失配**，且其声明的 `specs/SHA256SUMS.txt` **不存在** | `knowledge_transformer_architecture_v3.md:1778–1794` 的指纹表 vs 磁盘实际哈希；`ls docs/research/specs/SHA256SUMS.txt` → 无此文件 | research 声明的完整性机制**从未生效**。规格内容可被无声改动而不被发现 |
+| R1 | **规格 SHA-256 指纹表 12/12 全部失配**，且其声明的 `specs/SHA256SUMS.txt` **不存在** | `knowledge_transformer_architecture_v3.md:1778–1794` 的指纹表 vs 磁盘实际哈希；`ls docs/research/specs/SHA256SUMS.txt` → 无此文件 | research 声明的完整性机制**从未生效**。规格内容可被无声改动而不被发现。⚠️ **2026-12-25 已修**（commit `49efd93`）：`docs/research/specs/SHA256SUMS.txt` 已补齐、主文档指纹表已校正，并由 `compiler/tests/test_research_snapshot_integrity.py` 守卫（锁 `specs/*.md` 12 份 + 主文档指纹表；主文档正文与其余 6 份 `.md` **无**字节守卫） |
 | R2 | **规格版本线与总纲不一致**：总纲 v3.15 声明"所有附属规格 core_version 对齐 v3.15"，但 `code_intake_spec` = v3.16.0-draft、`structured_intake_spec` = v3.16.4-draft；总纲正文又说"统一摄入为 v3.15.0-draft" | `knowledge_transformer_architecture_v3.md:1733` vs 各 spec 头部"当前版本"行 vs `specs/structured_intake_spec.md:5` | 引用规格时**不能凭版本号判断新旧**，须按文件名 + 头部版本行逐份读 |
 | R3 | **总纲缺 v3.14**（"从 v3.13 直接整合 v3.14.0-draft，未单独发布主文档 v3.14"） | `knowledge_transformer_architecture_v3.md:5` | 找 v3.14 主文档会落空 |
-| R4 | **本目录整体未纳入版本控制**（`git ls-files docs/research` 返回空；`git status` 显示为未跟踪） | 版本控制状态观测（2026-12-25） | 入库时应同时处理 R1，否则等于把一个**无完整性守护**的快照写进主干 |
+| R4 | **本目录整体未纳入版本控制**（`git ls-files docs/research` 返回空；`git status` 显示为未跟踪） | 版本控制状态观测（2026-12-25） | 入库时应同时处理 R1，否则等于把一个**无完整性守护**的快照写进主干。⚠️ **2026-12-25 已修**（commit `49efd93`）：`docs/research/` 已纳入版本控制，R1 同批处理 |
 | R5 | **同名异义术语跨体系并存** | 见 §4 | 跨文档引用时极易误读 |
 
 ---
 
-## 4. 术语对照（跨体系同名异义，误读高发区）
+## 4. 术语对照（跨体系同名异义）
 
-| 词 | 在 research（KT） | 在本仓主线 / PoC | 备注 |
-|---|---|---|---|
-| **Gate** | 七维处理深度门控向量（数值 0–1，L0 恒 1.0、L1 ≥ 0.3） | — | `ADR-knowledge-002` §一沿用此义 |
-| **G1 / G2** | 快照中**不出现** G1/G2 | ① design-e2e 的**人工审批闸门**（`ADR-design-009`）；② `ADR-knowledge-003` 的**纯函数测试组编号** G1–G8 | ⚠️ 同族 ADR 内即有两种含义：`ADR-knowledge-005` 的 G1/G2 指 design 闸门，`ADR-knowledge-003` 的 G1/G2 指测试组 |
-| **K1 / K2 / K3** | — | prompt 制品层的**分层块**（协议块 / 上下文块 / 重试反馈块） | ⚠️ 与 research 的 **K1–K94 不变量编号**同号不同义。`knowledge-e2e-*` 已声明 KG\* 与 K1/K2/K3 无关，但**没有**任何文档声明 prompt K1/K2/K3 与 research K1–K94 无关 |
-| **K48 / K68 / K72** | 不变量编号（LLM 调用治理 / 答案级证据 / 世界冲突） | — | `ADR-knowledge-002/003` 引用时用全名（"research K48"），可追溯 |
-| **KG0–KG5** | — | knowledge 域接地性谓词 | 与 research 无关 |
-| **UL1–UL6** | — | PoC 跨域机判谓词 | 判定式唯一真源 `docs/architecture/unified-layer-poc-predicates.md` |
-| **证书** | K68「selected support certificate」（论证支持证明） | `ADR-knowledge-003`「双叶 SupportCertificate」（PoC 特化） | 两者**不是**同一对象，见 §2 |
-| **投影** | 视图投影 / MRI 物理投影索引 | ① artifact 投影器（`ADR-design-003`）② prompt K2 上下文投影器 | 三种"投影"，对象不同 |
-| **GatePolicy** | — | PoC 分级发布门禁（纯函数） | research 无此物 |
+术语对照表已升格为受管文档：[`docs/architecture/doc-terminology.md`](../architecture/doc-terminology.md)
+（**唯一副本**，含受管术语 10 组、跨层引用点的限定写法、裸写判定口径与豁免区）。本文件不再维护副本。
 
 ---
 
@@ -119,4 +110,32 @@ docs/research/  ──语义来源──▶  ADR-knowledge-002..005（PoC 合同
 
 ---
 
-*说明层版本：2026-12-25 初版。research 快照内容本身未被本文件修改。*
+## 7. 编号映射台账（research 条款 → 已吸收它的 ADR）
+
+> **单一副本**在本节（`docs/README.md` 只链接）。吸收定义：research 条款被某条 ADR 决策显式吸收，并注明是否发生 PoC 特化。
+
+| research 条款 | 吸收它的 ADR / 决策 | 吸收方式 | 状态 |
+|---|---|---|---|
+| K68 支持证书（`certificate_leaves`） | `ADR-knowledge-003` §一 | PoC 特化：双叶 sum type，按叶类型分派 | 已吸收 |
+| `world_conflict` 强度派生 | `ADR-knowledge-003` §二 | PoC 内不实现；冲突只做 run 内治理登记 | 已吸收 |
+| K48（C1–C12 归类） | `ADR-knowledge-002` §三 | PoC 特化：双平面枚举（知识平面 C1/C2/C5/C6/C10 + 设计平面 D-SPEC/D-EVAL/D-AUTH） | 已吸收 |
+| K1–K94 不变量 / L0–L6 层栈 / 七维 Gate | `ADR-knowledge-002`～`005`（Unified Layer Stack PoC 合同） | 语义来源；PoC 内按 `UL1–UL6` 落地 | 已吸收（PoC 范围） |
+| 其余 research 结论（多租户 / 恢复 / MRI / 摄入 / 本体轴） | — | 未吸收 | 见 §8 |
+
+---
+
+## 8. 开放项台账（未被 ADR 吸收的 research 结论）
+
+> 本台账只登记**未决**；「是否值得吸收」由 architect 立 ADR 决定（走 research → ADR 通道），此处不代做决策。
+
+| 开放项 | 当前状态 | 待决口径 |
+|---|---|---|
+| 多租户 base/overlay | 仅规格（`specs/multi_tenant_spec.md`），无 ADR、无实现 | 是否吸收由 architect 立 ADR 决定（research → ADR 通道） |
+| checkpoint / 恢复 | 仅草案规格（`specs/checkpoint_recovery_spec.md`） | 同上 |
+| MRI 多维检索 | 仅草案规格（`specs/dag_retrieval_spec.md`） | 同上 |
+| 结构化 / 代码摄入 | 仅草案规格（`specs/structured_intake_spec.md`、`specs/code_intake_spec.md`） | 同上 |
+| 本体 / KG 扩展轴（A/B/C 路线） | 讨论稿（`KT_ontology_KG_design_space.md`），未采纳为决策 | 同上 |
+
+---
+
+*说明层版本：2026-12-25 初版；2026-12-25 补 §7 / §8、§3 的 R1·R4 已修注、§4 改链接（`doc-layer-semantics` #5/#6/#9/#10）。research 快照内容本身未被本文件修改。*
