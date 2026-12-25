@@ -4,13 +4,14 @@
 
 | 项 | 值 |
 |---|---|
-| Status | Draft |
+| Status | **`Accepted`**（2026-12-25 转正批次：本文 5 条签批判据逐项对账后判定满足（第 3 条按演进口径判定，见下方口径注；真实模型垂直切片已由 `design-e2e-vertical-slice` 完成并归档，2026-12-20）；转正审稿（oracle → critic）见 `.rddf/reviews/ADR-design-001-acceptance-review.md`。**Accepted = 决策生效，不等于 Verification AC1–AC10 已勾选**） |
 | Date | 2026-12-11 |
 | Author | architect session（本仓库） |
 | Parent | 无 |
-| 关联 change | **已实施并全部归档**（原 `backlog: design-e2e-flow` 的 6 个拆分 change 已于 2026-12-15～2026-12-22 陆续归档）：`design-adr012-data-ownership`、`design-projection-hardening`、`design-adr010-carrier`、`design-e2e-runtime`、`design-gate-machine`、`design-doc-projection`、`design-e2e-vertical-slice`（归档目录见 `openspec/changes/archive/`）；源 improvement `.rddf/improvements/design-e2e-flow.md` |
-| AC 映射 | 本文 Verification 章 AC1–AC10；立项后映射到 change AC |
-| 审稿报告 | `.rddf/reviews/ADR-design-001-e2e-flow.md` |
+| 关联 change | **已实施并全部归档**（原 `backlog: design-e2e-flow` 的拆分 change 已于 2026-12-15～2026-12-22 陆续归档）：`design-adr012-data-ownership`、`design-projection-hardening`、`design-adr010-carrier`、`design-e2e-runtime`、`design-gate-machine`、`design-s7-release-gate`、`design-doc-projection`、`design-e2e-vertical-slice`（归档目录见 `openspec/changes/archive/`；同族另有 `design-e2e-runtime-p2` / `design-e2e-p2-carrier` / `design-p7-single-impl` / `design-created-at-normalization` 等已归档项）；源 improvement `.rddf/improvements/design-e2e-flow.md` |
+| AC 映射 | 本文 Verification 章 AC1–AC10 ↔ 已归档 change 的 AC（**非一一对应**；AC1–AC10 的落地分布在 `design-e2e-runtime` / `design-gate-machine` / `design-s7-release-gate` / `design-doc-projection` / `design-e2e-vertical-slice` 等）；逐 AC 覆盖与未覆盖子句见 `.rddf/reviews/ADR-design-001-acceptance-review.md` |
+| 审稿报告 | 起草：`.rddf/reviews/ADR-design-001-e2e-flow.md`；转正：`.rddf/reviews/ADR-design-001-acceptance-review.md` |
+| 验收证据 | 已归档 change 的验收报告（`design-e2e-runtime-verify.md` / `design-gate-machine-verify.md` / `design-s7-release-gate-verify.md` / `design-doc-projection-verify.md` 等）+ `examples/design-e2e/evidence/vertical-slice-20261220/`（54 个已入库文件）；逐 AC 覆盖与缺口见转正审稿报告 |
 
 ## 背景与问题
 
@@ -32,10 +33,10 @@
 - ADR-design-006：异构可判定规则（**Architect 内部 + Evaluator 与 Architect 跨角色**，源方案 §6.3 要求 Evaluator 与 Architect 不同厂商）
 - ADR-design-007：产物命名空间与落盘布局（生成物落在 `docs/architecture` / `docs/adr` 会与治理序列重叠，多项目只剩 slug 区分）
 - ADR-design-008：G1 展示面是否含推荐（源方案 §7.2/§9.3 要求含推荐，但推荐由 S4 生成）
-- ADR-design-009：G2 闸门强度（已起草 Draft：源方案 §7.3 条件 6「十二条不变量通过」改为**逐子句激活 + 七条条件**，见 `docs/adr/ADR-design-009-g2-gate.md`）
+- ADR-design-009：G2 闸门强度（**已 `Accepted` 2026-12-25**：源方案 §7.3 条件 6「十二条不变量通过」改为**逐子句激活 + 七条条件**，见 `docs/adr/ADR-design-009-g2-gate.md`）
 - ADR-design-010：**选择与确认的机判载体**。裁决结果（第 5 版，含本表 **D24** 的反转）：① 绑定不用加边/加根字段，改由**内核在 S4 物化「架构选型 CHOICE」**、其 `options[].option_id` 直接取 `OPTION.id`；② 架构推荐载体 = 该题的 `recommendation.option`；③ `relaxes` 的确认引用**不入图**，由校验器经 `--events` 直读台账（I13）；④ 条件 4/6 优先级的图上表达**已由 I12⑤ 承接**（I12⑤ 按 **P2c** 当前图口径判 `recommendation`/`chosen`，**不再**把被违反候选滤出题外 —— 见 **D24**）。**不含**「数据归属」维度载体（D11）——它需要给 OPTION 增领域字段，属 schema 增量演进 ⇒ 另立 **ADR-design-012**
 - ADR-design-012：**「数据归属」维度的载体与 G2 条件 1 的判据形状**（D11 的归属对象）。裁决结果：在 **`OPTION` 层新增 `data_ownership` 字段**（必填、`minItems ≥ 1`），G2 条件 1 升为**三维析取**（`decomposition` ∨ `mechanisms` ∨ `data_ownership`，真源 **P9**）。源方案在该维度上**无载体定义**（条件 1 写成 OPTION 层判据，但 OPTION/DESIGN 两处节点定义都没有对应字段，性质同 **D3**）⇒ 本仓**选定载体并登记为 D23**；**D11 由此闭合**。其落地 change 的排序约束见 ADR-012 §5（**必须排在 change 0 之前**）。
-- **010 仍是 ADR-003 与 009 的硬前置**（ADR-012 不改变该依赖关系）。
+- `ADR-design-010` **曾是** ADR-003 与 009 的硬前置（已 `Accepted` 2026-12-14 并落地；`design-adr010-carrier` 2026-12-15 归档；ADR-012 不改变该依赖关系）。
 
 ## 对源方案的偏离登记
 
@@ -163,6 +164,8 @@ raw_requirement → [内核] VOICE/SH → [RoleExecutor] 语义 patch
 
 ### 各 AC 的前置依赖与当前可验收性
 
+> ⚠️ 2026-12-25 转正注：下表为起草时点评估（AC 状态未刷新，不构成转正判据）；各 AC 的实际落地与验收见已归档 change 的验收报告，逐 AC 覆盖与未覆盖子句见 `.rddf/reviews/ADR-design-001-acceptance-review.md`（含未覆盖的 AC8 语义哨兵、AC10 六类对抗等子句）。
+
 | AC | 前置依赖 | 当前可否验收 |
 |---|---|---|
 | AC1 | runner + 真实模型切片（fixture 外新需求） | **否** —— 未实现 runner |
@@ -176,16 +179,19 @@ raw_requirement → [内核] VOICE/SH → [RoleExecutor] 语义 patch
 | AC9 | 推荐一致 → **ADR-design-010** 的同空间载体；选择一致 → **ADR-design-010** 的候选绑定（003 明确**禁止**投影器读 `CHOICE.recommendation.option` 冒充架构推荐） | **否** |
 | AC10 | `check_e2e` | **否** |
 
-**本文档自身的签批判据**（与上面 AC 不同，是「这份 ADR 是否可被采纳」的判据）：
+**本文档自身的签批判据**（与上面 AC 不同，是「这份 ADR 是否可被采纳」的判据；2026-12-25 转正批次逐项对账，证据见 `.rddf/reviews/ADR-design-001-acceptance-review.md`）：
 
-- [ ] 偏离登记表覆盖全部与源方案的冲突，且每条有归属；
-- [ ] 每个延后校验项都有回退去向（阻断→回退→复算→用户确认）；
-- [ ] GATE 条件全部可由「图字段 + 边」判定，不引用投影产物；
-- [ ] oracle 与 critic 的 BLOCKER 全部闭合；
-- [ ] 真实模型垂直切片完成（**阻塞转 Accepted 的硬前置**）。
+- [x] 偏离登记表覆盖全部与源方案的冲突，且每条有归属；
+- [x] 每个延后校验项都有回退去向（阻断→回退→复算→用户确认）；
+  - 复算与重新确认规则见 `docs/architecture/design-e2e-patch-protocol.md` §4（`expected_hash` 变 ⇒ `rev` 递增 + 仅 `Invalidated(c)`（P10）的 CHOICE 确认作废并重确认、未受影响者保留旧确认）；回退去向逐阶段列于 `docs/architecture/design-e2e-stage-validation.md` §2「失败回退到」列。
+- [x] GATE 条件全部可由「图字段 + 边」判定，不引用投影产物；
+  - 判定口径（**非原字面满足**，按本文偏离登记 D8/D9/D26 与后续 `Accepted` ADR 的演进口径判定）：`ADR-design-008` / `010` 之后，条件 4 的期望集与条件 5 的 `basis` 已超出「仅图字段 + 边」字面；判定对象为图字段 / 边 + 台账事件，**期望集独立源自图 / 台账、不由投影自证**（条件 4 的判定方是从图遍历得到的期望集，被判定方是 GATE 内渲染出的展示面（走投影路径）——两者走不同路径）。字面措辞为 `ADR-design-008` / `009` / `010` 之前的写法（起草审稿 critic 第 3 轮建议 5 已记 backlog；判据字面修改须另案）。
+- [x] oracle 与 critic 的 BLOCKER 全部闭合；
+  - **起草审稿**：oracle 4 轮（末轮 `APPROVE`）、critic 3 轮（末轮 `APPROVE_WITH_CONDITIONS` / `mergeable: yes`），无未闭合 BLOCKER；**本转正批次**的 oracle → critic 见转正审稿报告。
+- [x] 真实模型垂直切片完成（**阻塞转 Accepted 的硬前置**）。
 
 ## 已知限制
 
-- 无真实模型执行记录；状态保持 Draft。真实模型垂直切片是**阻塞转 Accepted 的硬前置**，不是「Accepted 后的首关」。
-- AC1–AC10 中除 AC6 可按近似验收外，其余当前均不可验收（见上表）。
+- ~~无真实模型执行记录；状态保持 Draft。~~（**2026-12-25 转正注**：真实模型垂直切片已由 change `design-e2e-vertical-slice` 完成并归档（2026-12-20；归档目录 `openspec/changes/archive/2026-12-20-design-e2e-vertical-slice/`；3 例 live 证据在 `examples/design-e2e/evidence/vertical-slice-20261220/`，54 个已入库文件）⇒ 阻塞转 `Accepted` 的硬前置已满足，Status 已转 `Accepted`。真实模型垂直切片是**阻塞转 Accepted 的硬前置**，不是「Accepted 后的首关」——该原则不变。）
+- ~~AC1–AC10 中除 AC6 可按近似验收外，其余当前均不可验收（见上表）。~~（**2026-12-25 转正注**：该条与上表均为起草时点状态，未在转正时改写；各 AC 的实际落地与未覆盖子句见 `.rddf/reviews/ADR-design-001-acceptance-review.md`。）
 - 原未决项 ADR-design-003 ～ ADR-design-007 **均已起草/裁决**：**004**（`created_at` 规范化）/ **005**（`handoff` / J1–J7 不并入 S7）/ **007**（落盘命名空间）已于 2026-12-21 裁决；**ADR-design-002（执行后端）已起草**（`docs/adr/ADR-design-002-execution-backend.md`，2026-12-14；裁决：默认 = **宿主 OpenCode 会话**；**2026-12-23 修订：profile-scoped 默认** —— `standalone`/`host-isolated` 默认 A；`plugin` 无可验证隔离执行器时默认 B，见 ADR-002 §1）；**ADR-design-003**（投影器）、**ADR-design-008**（闸门披露）、**ADR-design-010**（选择载体）、**ADR-design-012**（数据归属载体）**均已起草**；其中 008 与 010 分别是条件 6 的 (b) 半边与 S5 侧引用闭环的前置，012 已补齐数据归属维度（D11 闭合 / D23 登记）。

@@ -4,15 +4,16 @@
 
 | 项 | 值 |
 |---|---|
-| Status | Draft |
+| Status | **`Accepted`**（2026-12-25 转正批次：转正判据 = Verification AC1–AC8 的落地证据对账 + 硬前置现状（本文无独立「签批判据」小节）。**Accepted = 决策生效，不等于 Verification AC1–AC8 已勾选** —— 复选框保持 `[ ]`；逐 AC 覆盖与**未覆盖子句**见 `.rddf/reviews/ADR-design-009-acceptance-review.md`；转正审稿（oracle → critic）同该报告） |
 | Date | 2026-12-12 |
 | Author | architect session（本仓库） |
 | Parent | `ADR-design-001`（偏离登记 D2/D8/D9/D10/D23 指向本文；**D11 由 ADR-design-012 闭合**） |
-| 关联 change | `design-gate-machine`（**已实施并归档** 2026-12-21；归档目录 `openspec/changes/archive/2026-12-21-design-gate-machine/`；源 improvement `.rddf/improvements/design-e2e-flow.md`） |
-| 硬前置 | `ADR-design-010` — 仅阻塞 **S5 侧 `relaxes`→确认记录的引用闭环**（闭环判据在 **S7** 执行，见 P5.2）。G2 侧条件 6 的 **(a) 记录载体**已在 `gate_decision.confirmed_conflicts[]` 落地、不被 010 阻塞；**(b) 冲突披露列表的内容契约**由 `ADR-design-008`（**已 `Accepted`**，2026-12-23）定义 ⇒ (b) 半边不再缺落点；⚠️ **2026-12-23 同步**：条件 6 的 (b) 半边**已按正式口径落地**（`disclosed[]` 四元组与**事件快照图**上的 `E_disclose` 期望集相等 ⇒ `G2_COND6_B`；降级口径只验 `info_snapshot_hash` 非空且等于 `snapshot_hash` 的形态已被替换） |
+| 关联 change | `design-gate-machine`（**已实施并归档** 2026-12-21；归档目录 `openspec/changes/archive/2026-12-21-design-gate-machine/`）+ `design-s7-release-gate`（**已实施并归档** 2026-12-21；归档目录 `openspec/changes/archive/2026-12-21-design-s7-release-gate/`）；源 improvement `.rddf/improvements/design-e2e-flow.md` |
+| 硬前置 | `ADR-design-010`（**已 `Accepted` 2026-12-14**，`design-adr010-carrier` 2026-12-15 归档）— **原阻塞**：**S5 侧 `relaxes`→确认记录的引用闭环**（闭环判据在 **S7** 执行，见 P5.2）；**2026-12-25 转正时已解除**（机制 / I13 / S7 / D31 已随 `design-s7-release-gate` 2026-12-21 归档落地；正例仅合成台账、真实通路无 G1/G2 未取证）。G2 侧条件 6 的 **(a) 记录载体**已在 `gate_decision.confirmed_conflicts[]` 落地、不被 010 阻塞；**(b) 冲突披露列表的内容契约**由 `ADR-design-008`（**已 `Accepted`**，2026-12-23）定义 ⇒ (b) 半边不再缺落点；⚠️ **2026-12-23 同步**：条件 6 的 (b) 半边**已按正式口径落地**（`disclosed[]` 四元组与**事件快照图**上的 `E_disclose` 期望集相等 ⇒ `G2_COND6_B`；降级口径只验 `info_snapshot_hash` 非空且等于 `snapshot_hash` 的形态已被替换） |
 | 谓词真源 | `docs/architecture/design-e2e-predicates.md` — 本文涉及的判定式（`E_disclose` / `E_unselect` / `verdict` / `basis` 白名单 / 阶段激活表 / `stale` / 定义 D / 条件 1 判据形状）**一律只引用编号 P1–P10，不重述定义式** |
-| AC 映射 | 本文 Verification 章 AC1–AC8 |
-| 审稿报告 | `.rddf/reviews/ADR-design-009-g2-gate.md` |
+| AC 映射 | 本文 Verification 章 AC1–AC8 ↔ 已归档 change（`design-gate-machine` 18/18 pass、`design-s7-release-gate` 11/11 pass）的 AC；**非一一对应**，逐 AC 覆盖与未覆盖子句见 `.rddf/reviews/ADR-design-009-acceptance-review.md` |
+| 审稿报告 | 起草：`.rddf/reviews/ADR-design-009-g2-gate.md`；转正：`.rddf/reviews/ADR-design-009-acceptance-review.md` |
+| 验收证据 | `.rddf/reviews/design-gate-machine-verify.md`（18/18 pass）、`.rddf/reviews/design-s7-release-gate-verify.md`（11/11 pass）、`.rddf/reviews/adr-008-cond6b-rawdir-verify.md`（条件 6(b) 正式口径）、`.rddf/reviews/design-adr010-carrier-verify.md`；逐 AC 覆盖与未覆盖子句见转正审稿报告 |
 
 ## 背景与问题
 
@@ -114,6 +115,8 @@
 
 ## Verification（前瞻判据）
 
+> ⚠️ 2026-12-25 转正注：以下 AC 复选框保持未勾（Accepted = 决策生效）；落地验证见 `design-gate-machine` / `design-s7-release-gate` 的验收报告与 `.rddf/reviews/ADR-design-009-acceptance-review.md`（逐 AC 覆盖与未覆盖子句见该报告）。
+
 - [ ] **AC1** 最小完整合法 G2 图（含 VOICE/SH/NEED/REQ/ASSUME/CHOICE 及 DRIVER 的来源边，仅缺 ADR/DESIGN/ELEM）通过 G2；且按 **P6** 的 stale 定义计算，OPTION 集合**不**为 stale（防恒红判定实验）。
 - [ ] **AC2** 「无 DRIVER」图被条件 2 阻断；缺 `assesses`、重复冲突边、空白 `note`、空白 `disposition`、`chosen` 未命中 option_id 各有一个反例。
 - [ ] **AC3** 条件 6 的正反例：**只有确认记录 (a) 而无冲突披露列表 (b)** ⇒ 阻断；(a)+(b) 齐备 ⇒ 通过。
@@ -125,7 +128,7 @@
 
 ## 已知限制
 
-- **被 ADR-010 阻塞**：S5 侧 `relaxes`→确认记录的引用闭环（对应 AC7 的 S5 半边、以及 ADR-001 AC9 的跨空间「选择一致」）。G2 侧条件 6（AC3）**不被阻塞**。
+- ~~**被 ADR-010 阻塞**：S5 侧 `relaxes`→确认记录的引用闭环（**I13**；旧称「AC7 的 S5 半边」、以及 ADR-001 AC9 的跨空间「选择一致」）。~~（**2026-12-25 转正注**：`ADR-design-010` 于 2026-12-14 转 `Accepted`，载体随 `design-adr010-carrier`（2026-12-15 归档）落地；机制 / I13 / S7 / D31 已随 `design-s7-release-gate`（2026-12-21 归档，11/11 pass）落地 ⇒ 硬前置已解除；**口径限定**：正例仅合成台账，真实通路无 G1/G2 阶段未取证（`design-s7-release-gate-verify.md` 备注））G2 侧条件 6（AC3）**不被阻塞**。
 - 条件 1 的**维度近似已消除**（三维析取，真源 **P9**）；残余近似有两处且**均不归本文**：① 第三维**取值词表未收紧**（ADR-012 §已知限制 明示不裁决）；② 第三维为自由文本 ⇒ **归属声明的真实性不可机判**（与既有两维同质）。
 - **本文不裁决**「G1/G2 展示面的具体形态」（`ADR-design-008`）与投影器实现（`ADR-design-003`）。条件 6 的 **(b) 冲突披露列表内容契约由 ADR-008 定义**，而 **008 已 `Accepted`**（2026-12-23；`docs/adr/ADR-design-008-gate-disclosure.md`）⇒ (b) 半边不再缺落点；⚠️ **2026-12-23 同步**：实现**已按正式口径**判 (b)（`disclosed[]` 与事件快照图上的 `E_disclose` 期望集相等），不再是「`(a) + info_snapshot_hash` 一致」的降级形态。
 - **`ADR-design-010` 只拥有「条件 4/6 优先级在图上的表示」**；本文决策二已确定的闸门执行顺序（`I8 > 条件4 > 条件6`）**现在就可验收**，AC8 不被 010 阻塞。
