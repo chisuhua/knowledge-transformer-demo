@@ -35,6 +35,7 @@
 ### #8 守卫落点
 
 - 新文件 `compiler/tests/test_doc_terminology.py`：纯函数 `bare_terms` / `has_cross_layer_pointer` / `line_violations` / `doc_terminology_violations` + 全量断言（扫描集非空 + 白名单形命中非空）+ 正例/负例/幂等/豁免自检；knowledge 层 `G1`/`G2` 为唯一无条件例外；不扩为通用文档风格检查器。
+- 判定口径：受管术语先剔围栏/行内代码、删除线、代码形态 ASCII 段（枚举 / 规范串 / 文件名）；他层指针取同行原文（行内代码中的 `ADR-design-*` 等仍算跨层引用点）；剥白名单限定形后搜裸写。自证：改前 8 文件 28 处旧行 28/28 判红，当前全量 0 违规。
 
 ## 2. 口径（与 G3/G4 一致）
 
@@ -55,7 +56,7 @@
 
 - 前置：G4 批 1（`adr-governance-debt`）已实施 `5fdd905` / 归档 `77df60a`（planner 同步 `5af3272`）。
 - **#7**：按 `doc-layer-g3-g4-ruling.md` §G3.1 全词表 + §G3.2 算法，对 `docs/adr/ADR-knowledge-001..005` 与 `docs/architecture/{knowledge-e2e-patch-protocol,knowledge-e2e-projections,unified-layer-poc-predicates}.md` 的跨层引用点插入白名单限定前缀；`docs/research/**`、`doc-terminology.md` 未改；规范形式仍以 `doc-terminology.md` 为单一副本。
-- **#8**：`compiler/tests/test_doc_terminology.py` 实现 G3.2 判据（先豁免围栏/行内代码/删除线/豁免文件 → 逐字剥白名单限定形 → 搜裸写；同行非代码文本出现非本层指针才判，knowledge 层 `G1`/`G2` 为唯一例外）+ 幂等/正例/负例/空集自检。
+- **#8**：`compiler/tests/test_doc_terminology.py` 实现 G3.2 判据（先豁免围栏/行内代码/删除线/代码形态 token/豁免文件 → 逐字剥白名单限定形 → 搜裸写；非代码文本里受管术语裸写且同行出现非本层指针才判，指针可在行内代码中；knowledge 层 `G1`/`G2` 为唯一例外）+ 幂等/正例/负例/空集自检。
 
 ## 5. 验证（对应提案 AC）
 
