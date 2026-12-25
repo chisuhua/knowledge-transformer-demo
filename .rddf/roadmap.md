@@ -169,5 +169,5 @@ design-adr012-data-ownership  →  design-projection-hardening  →  design-adr0
 - `feat-design-e2e-runtime` — design-e2e-runtime (refs: phase-1)
 
 ### Objectives
-- _(none)_
+- `objective-doc-governance-path` — design-e2e (status: active, priority: P2)
 
