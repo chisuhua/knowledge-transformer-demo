@@ -8,7 +8,7 @@
 | Date | 2026-12-14（**2026-12-23 profile 修订**） |
 | Author | architect session（本仓） |
 | Parent | `ADR-design-001-e2e-flow.md`（决策边界：执行后端选型正交后移 002；选项 E「确定性 runner + 可插拔 RoleExecutor」已定，**本篇不改其形态**；隔离契约见 `:105`、信封字段集见 `:104`） |
-| 关联 change | `openspec/changes/design-e2e-runtime/`（**已立项**；原 R7 的真实宿主 run 已拆出为独立取证项 **BL-19**，不挂在该 change 的 AC 上） |
+| 关联 change | `openspec/changes/archive/2026-12-15-design-e2e-runtime/`（**已实施并归档** 2026-12-15；原 R7 的真实宿主 run 已拆出为独立取证项 **BL-19**，不挂在该 change 的 AC 上） |
 | AC 映射 | 本篇 Verification 章 AC-B1 … AC-B13 ⇒ 除 AC-B2 的「真实宿主 run」证据为**独立取证项**（roadmap **BL-19**，用户 2026-12-15 裁决拆出）外，归 change `design-e2e-runtime` 的 AC（见其 `proposal.md`） |
 | 审稿报告 | `.rddf/reviews/ADR-design-002-execution-backend.md`（起草审稿）；`.rddf/reviews/ADR-design-002-plugin-profile-revision.md`（2026-12-23 profile 修订） |
 | 用户裁决 | 2026-12-14：**默认执行后端 = 宿主 OpenCode 会话**；本项目可演化成 **OpenCode 插件 + 技能包**形态，后期作为 HydraForge / AgentForge 的生态部件。<br>**2026-12-23**：接受 oracle 建议 **②+③** —— `plugin` profile 在当前宿主无可验证隔离执行器时**默认 B（llm-api）**、`standalone` / `host-isolated` 仍默认 A（③ 说明 A 的适用域）；**暂不翻转全局默认 A**（见 §1 执行 profile） |

@@ -8,7 +8,7 @@
 | Date | 2026-12-13（**2026-12-22 BL-7 文本同步**：§5 第 5 步 / §后果风险 / §已知限制 与 `ADR-design-011` AC8 第 2 / 6 条对齐） |
 | Author | architect session（本仓库） |
 | Parent | `ADR-design-001`（**D11** 的归属对象；本文新增登记 **D23**）、`ADR-design-009`（决策二条件 1）、`ADR-design-010`（`difference` 派生规则、定义 D） |
-| 关联 change | `design-adr012-data-ownership`（`openspec/changes/design-adr012-data-ownership/proposal.md`） |
+| 关联 change | `design-adr012-data-ownership`（`openspec/changes/archive/2026-12-15-design-adr012-data-ownership/proposal.md`；**已实施并归档** 2026-12-15） |
 | AC 映射 | 本文 Verification 章 AC1–AC7 |
 | 审稿报告 | `.rddf/reviews/ADR-design-012-data-ownership.md`（oracle 第 1 轮 `REJECT` + critic 第 1 轮 `REJECT` + critic **复审** `APPROVE_WITH_CONDITIONS` / `mergeable: yes` / 零 BLOCKER） |
 | 谓词真源 | `docs/architecture/design-e2e-predicates.md` — 条件 1 的判据形状提升为 **P9** `structural_difference`；本文与 009 / stage-validation 只引用编号，不重述定义式 |

@@ -9,7 +9,7 @@
 | Author | architect session（本仓库） |
 | Parent | `ADR-compiler-001`（Prompt 制品层与其 go-live 前置）、`ADR-design-011` AC2(iv)（数据驱动逃逸口封堵） |
 | 与既有决策的关系 | **不取代**既有决策；把 `ADR-compiler-001` §5 的「go-live 前置」判定从**单域硬编码**扩为**按域参数化**。与 `ADR-knowledge-001` 决策四配套 |
-| 关联 change | `compiler-gate-domain-param`（**已立项** 2026-12-19；change 目录 `openspec/changes/compiler-gate-domain-param/` 由 **rdd-builder P0** 生成）。⚠️ 配套 change `knowledge-qa-e2e`（`ADR-knowledge-001`）**须后于**本 change 落地 ⇒ 本 change 的参数表须先就位 |
+| 关联 change | `compiler-gate-domain-param`（**已实施并归档** 2026-12-19；归档目录 `openspec/changes/archive/2026-12-19-compiler-gate-domain-param/`）。⚠️ 配套 change `knowledge-qa-e2e`（`ADR-knowledge-001`）**须后于**本 change 落地 ⇒ 本 change 的参数表须先就位 |
 | AC 映射 | 本文 Verification 章 **AC1–AC7** ⇒ change `compiler-gate-domain-param` 的验收项：**AC1→G1**、**AC2→G2**、**AC4→G2**（逆序回退必被报出）、**AC5→G4**、**AC6→G3**、**AC7→G5**；**AC3**（knowledge 只登记 `manifest`）由配套 change `knowledge-qa-e2e` 的 **V7** 覆盖；**G6** 覆盖两处写死域集合测试改造与 lockfile 历史守卫 |
 | 审稿报告 | `.rddf/reviews/ADR-compiler-002-domain-parametrized-golive-gate.md` |
 | 审查域 | 其他审查（本文是**项目内**架构文档，不属 `~/.config/opencode/` 治理面） |

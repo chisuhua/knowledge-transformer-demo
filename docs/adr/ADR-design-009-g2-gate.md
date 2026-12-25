@@ -8,7 +8,7 @@
 | Date | 2026-12-12 |
 | Author | architect session（本仓库） |
 | Parent | `ADR-design-001`（偏离登记 D2/D8/D9/D10/D23 指向本文；**D11 由 ADR-design-012 闭合**） |
-| 关联 change | backlog: design-e2e-flow |
+| 关联 change | `design-gate-machine`（**已实施并归档** 2026-12-21；归档目录 `openspec/changes/archive/2026-12-21-design-gate-machine/`；源 improvement `.rddf/improvements/design-e2e-flow.md`） |
 | 硬前置 | `ADR-design-010` — 仅阻塞 **S5 侧 `relaxes`→确认记录的引用闭环**（闭环判据在 **S7** 执行，见 P5.2）。G2 侧条件 6 的 **(a) 记录载体**已在 `gate_decision.confirmed_conflicts[]` 落地、不被 010 阻塞；**(b) 冲突披露列表的内容契约**由 `ADR-design-008`（**已 `Accepted`**，2026-12-23）定义 ⇒ (b) 半边不再缺落点；⚠️ **2026-12-23 同步**：条件 6 的 (b) 半边**已按正式口径落地**（`disclosed[]` 四元组与**事件快照图**上的 `E_disclose` 期望集相等 ⇒ `G2_COND6_B`；降级口径只验 `info_snapshot_hash` 非空且等于 `snapshot_hash` 的形态已被替换） |
 | 谓词真源 | `docs/architecture/design-e2e-predicates.md` — 本文涉及的判定式（`E_disclose` / `E_unselect` / `verdict` / `basis` 白名单 / 阶段激活表 / `stale` / 定义 D / 条件 1 判据形状）**一律只引用编号 P1–P10，不重述定义式** |
 | AC 映射 | 本文 Verification 章 AC1–AC8 |

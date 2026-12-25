@@ -139,7 +139,7 @@ docs/adr/ docs/architecture/ openspec/ .rddf/    治理与规划层（生成文�
 | `.gitignore`（仓库根，**已存在** — 2026-12-13 commit `5fd5b3a`） | 新增 `__pycache__/`、`*.pyc`、`compiler/runs/`。**注意**：该文件一旦落地，`--untracked-files=all` 就看不到 `.pyc`，因此 AC1 的差分必须带 `--ignored=traditional`；该文件创建属 builder 动作 | builder |
 | `.rddf/improvements/design-e2e-flow.md` | Change A 范围、A2/A13/A16/A22、Capabilities、Impact 的落点表述；**全文裸 `runs/<…>` 统一加 `compiler/` 前缀（含 A1 的 `runs/<id>/raw/*.txt`）**；**A22 的实施基线集合由「三份 ADR」更新为四份（含 ADR-design-011，且仅在其 `Accepted` 后计入）**，并补登本批 ADR-001/003 修订的「实现影响评估」条目；`:97` 的 capability 归类需与 §1 边界表一致（投影能力矩阵属 design 声明数据，不得归入维度无关 seam） | planner |
 | `.rddf/roadmap.md` | `design-projection-hardening` → `blocked`（直到本清单完成） | planner |
-| `openspec/changes/design-projection-hardening/proposal.md` | 「可立即开工」改为依赖本清单；文件落点与 Out of Scope 更新 | planner |
+| `openspec/changes/archive/2026-12-15-design-projection-hardening/proposal.md` | 「可立即开工」改为依赖本清单；文件落点与 Out of Scope 更新 | planner |
 
 **同步未完成前，`design-projection-hardening` 视为 `blocked`**，不得按旧 proposal 改参考树，也不得按旧 ADR-011 建外部 gate 兜底。
 

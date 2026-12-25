@@ -9,7 +9,7 @@
 | Author | architect session（本仓库） |
 | Parent | `ADR-design-011`（目录边界与单实现铁律）、`ADR-compiler-001`（Prompt 制品层）、`docs/architecture/prompt-artifact-layer.md`（机制真源） |
 | 与既有决策的关系 | **不取代**既有决策；由 `ADR-design-011` §1 的目录边界**推导**而来，并复用 `ADR-design-003` 的固定时钟裁决 |
-| 关联 change | `knowledge-qa-e2e`（**已立项** 2026-12-19；change 目录 `openspec/changes/knowledge-qa-e2e/` 由 **rdd-builder P0** 生成。⚠️ 本 ADR 的门禁侧配套 change = `compiler-gate-domain-param`（`ADR-compiler-002`），**须先于**本 change 落地） |
+| 关联 change | `knowledge-qa-e2e`（**已实施并归档** 2026-12-19；归档目录 `openspec/changes/archive/2026-12-19-knowledge-qa-e2e/`）。⚠️ 本 ADR 的门禁侧配套 change = `compiler-gate-domain-param`（`ADR-compiler-002`），**已先于**本 change 落地（2026-12-19）⇒ 顺序约束已满足 |
 | AC 映射 | 本文 Verification 章 **AC1–AC6** ⇒ change `knowledge-qa-e2e` 的验收项：**AC1→V1**、**AC2→V2a+V2b+V2c**、**AC3→V3**、**AC4→V4a+V4b**、**AC5→V5**、**AC6→V6**；另 **V7** 覆盖 `ADR-compiler-002` AC3/AC5，**V8–V15** 为本轮 metis 复审补入的审计面 |
 | 审稿报告 | `.rddf/reviews/knowledge-domain-architecture.md`（本批 2 篇 ADR + 4 篇机制文档**一并审**，报告合一） |
 | 审查域 | 其他审查（本文是**项目内**架构文档，不属 `~/.config/opencode/` 治理面） |

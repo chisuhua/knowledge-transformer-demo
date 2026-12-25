@@ -8,7 +8,7 @@
 | Date | 2026-12-11 |
 | Author | architect session（本仓库） |
 | Parent | 无 |
-| 关联 change | backlog: design-e2e-flow（尚未立项；planner 阶段补 openspec change 后回填） |
+| 关联 change | **已实施并全部归档**（原 `backlog: design-e2e-flow` 的 6 个拆分 change 已于 2026-12-15～2026-12-22 陆续归档）：`design-adr012-data-ownership`、`design-projection-hardening`、`design-adr010-carrier`、`design-e2e-runtime`、`design-gate-machine`、`design-doc-projection`、`design-e2e-vertical-slice`（归档目录见 `openspec/changes/archive/`）；源 improvement `.rddf/improvements/design-e2e-flow.md` |
 | AC 映射 | 本文 Verification 章 AC1–AC10；立项后映射到 change AC |
 | 审稿报告 | `.rddf/reviews/ADR-design-001-e2e-flow.md` |
 

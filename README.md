@@ -38,17 +38,24 @@ python3 -m unittest discover -s compiler/tests
 sha256sum -c compiler/fixtures/SHA256SUMS
 ```
 
-实测（2026-12-18，本机 Python 3.12）：
+实测（2026-12-25，本机 Python 3.12）：
 
 | 套件 | 结果 |
 |---|---|
-| `workflow-transformer/design/tests` | 164 tests · OK |
+| `workflow-transformer/design/tests` | 436 tests · OK |
+| `workflow-transformer/knowledge/tests` | 64 tests · OK |
 | `workflow-transformer/plan/tests` | 21 tests · OK |
 | `workflow-transformer/exec/tests` | 16 tests · OK |
-| `compiler/tests` | 272 tests · OK |
-| `compiler/fixtures/SHA256SUMS` | 6/6 OK |
+| `compiler/tests` | 462 tests · OK |
+| `compiler/fixtures/SHA256SUMS` | 7/7 OK |
+| `docs/research/specs/SHA256SUMS` | 12/12 OK |
 
-合计 **473 项测试**，全绿。
+合计 **999 项测试**，全绿。
+
+> 守卫覆盖：`compiler/tests/test_adr_metadata.py`（ADR 元数据：change 路径死链 /
+> 「关联 change」指向不存在的 change / ADR 缺必备元数据）、
+> `compiler/tests/test_research_snapshot_integrity.py`（调研快照字节完整性 + 主文档
+> 指纹表与 `SHA256SUMS.txt` 逐条一致）。两者均自带反例自检（注入违规即判红）。
 
 ---
 
@@ -62,8 +69,10 @@ knowledge-transformer-demo/
 │   ├── exec/                  ③ 执行域：WorkOrder → Submission → Verdict → 归档
 │   └── *.md                   三层各自的架构方案与接口契约
 ├── compiler/                  ④ 维度无关的 E2E 运行时（kernel + 域包）
-├── docs/adr/                  ⑤ 架构决策记录（ADR，9 篇）
+├── docs/adr/                  ⑤ 架构决策记录（ADR，19 篇）
 ├── docs/architecture/         ⑥ 架构主题文档（谓词真源 / patch 协议 / 投影 / 制品层）
+├── docs/research/             ⑥' 调研参考库（KT 架构总纲 + 12 份附属规格 + 候选基线）
+│                              —— 冻结快照，**非决策真源**；索引见 docs/research/README.md
 ├── openspec/changes/          ⑦ 变更提案与归档（proposal / design / tasks）
 ├── .rddf/                     ⑧ 工程治理台账（roadmap / improvements / reviews / plans）
 └── AGENTS.md                  ⑨ agent 协作规约（rdd-workflow 协议块）
@@ -113,15 +122,31 @@ compiler/tests/           e2e 编排测试 + 落点边界断言（AST）+ 谓词
 
 | ADR | 主题 | 状态 |
 |---|---|---|
+| [ADR-design-003](docs/adr/ADR-design-003-projector.md) | 投影器处置：最小修正 + 显式阶段能力矩阵 | **Accepted** |
+| [ADR-design-004](docs/adr/ADR-design-004-created-at-normalization.md) | `created_at` 规范化与哈希域边界 | **Accepted** |
+| [ADR-design-005](docs/adr/ADR-design-005-handoff-s7-gate.md) | `handoff` 与 J1–J7 是否并入 S7 | **Accepted** |
+| [ADR-design-007](docs/adr/ADR-design-007-doc-output-namespace.md) | 生成文档的落盘命名空间、编号与漂移锚 | **Accepted** |
+| [ADR-design-008](docs/adr/ADR-design-008-gate-disclosure.md) | 闸门披露：载体在台账，绑定按 CHOICE | **Accepted** |
 | [ADR-design-010](docs/adr/ADR-design-010-selection-carrier.md) | 选择与确认的机判载体：内核物化的「架构选型 CHOICE」 | **Accepted** |
 | [ADR-design-011](docs/adr/ADR-design-011-project-layout.md) | 目录边界：E2E 运行时另立 `compiler/` | **Accepted** |
 | [ADR-design-012](docs/adr/ADR-design-012-data-ownership.md) | 「数据归属」维度载体：`OPTION` 层新增 `data_ownership` | Proposed |
 | [ADR-design-002](docs/adr/ADR-design-002-execution-backend.md) | 默认执行后端：宿主 OpenCode 会话 | Proposed |
+| [ADR-design-013](docs/adr/ADR-design-013-read-isolation.md) | 读侧隔离：能力面闸门化 + 系统面载体与残余风险指名 | Proposed |
 | [ADR-compiler-001](docs/adr/ADR-compiler-001-prompt-artifact-layer.md) | Prompt 统一制品层：域声明式分层模板 + 内核确定性渲染 + 版本锚定 | Proposed |
+| [ADR-compiler-002](docs/adr/ADR-compiler-002-domain-parametrized-golive-gate.md) | go-live 门禁的域登记改为按域参数化 | Proposed |
+| [ADR-knowledge-001](docs/adr/ADR-knowledge-001-deterministic-grounding.md) | knowledge 域的形态与接地判定边界 | Proposed |
 | [ADR-design-001](docs/adr/ADR-design-001-e2e-flow.md) | design E2E 执行架构：确定性 runner + 可插拔 RoleExecutor | Draft |
-| [ADR-design-003](docs/adr/ADR-design-003-projector.md) | 投影器处置：最小修正 + 显式阶段能力矩阵 | Draft |
-| [ADR-design-008](docs/adr/ADR-design-008-gate-disclosure.md) | 闸门披露：载体在台账，绑定按 CHOICE | Draft |
 | [ADR-design-009](docs/adr/ADR-design-009-g2-gate.md) | G2 闸门强度：逐子句激活表 + 有界回退状态机 | Draft |
+| [ADR-knowledge-002](docs/adr/ADR-knowledge-002-unified-layer-poc-architecture.md) | Unified Layer Stack PoC 的融合拓扑与边界 | Draft |
+| [ADR-knowledge-003](docs/adr/ADR-knowledge-003-unified-layer-certificate-assess.md) | Unified Layer PoC 支持证书与确定性评估合同 | Draft |
+| [ADR-knowledge-004](docs/adr/ADR-knowledge-004-unified-layer-store-lifecycle.md) | Unified Layer PoC 最小 Store、跨域桥接与工件生命周期 | Draft |
+| [ADR-knowledge-005](docs/adr/ADR-knowledge-005-unified-layer-gate-verification.md) | Unified Layer PoC 分级 Gate、UL 谓词与验证矩阵 | Draft |
+
+> ADR 状态与「关联 change」由机器守卫校验（`compiler/tests/test_adr_metadata.py`）：
+> change 路径死链、「关联 change」指向不存在的 change、ADR 缺必备元数据 ⇒ 判红。
+> **注意**：`ADR-design-001`/`009` 仍为 `Draft`，但其「关联 change」已全部归档落地 —— 下游
+> `design-e2e-stage-validation.md` 已把 `ADR-design-009` 决策二当作**权威定义**引用，
+> 状态与实际权威性脱节，处置见 `.rddf/improvements/adr-governance-debt.md`。
 
 ---
 
@@ -143,10 +168,17 @@ ADR（决策 + 签批判据）
 
 ## 6. 已知边界（别当成熟产品用）
 
-- **真实后端垂直切片未完成**：ADR-001 / ADR-002 仍为 Draft / Proposed，转 `Accepted` 的硬前置是「真实模型跑通一次完整 E2E」，该证据尚未取得。
-- **G1/G2 闸门状态机**部分仍在推进中，`compiler/kernel/gate_machine.py` 尚未落地。
+- **A 后端（宿主会话）真实 run 未取证**：ADR-001 / ADR-002 仍为 Draft / Proposed。
+  llm-api 后端的真实模型垂直切片已有 3 例 live 证据（`examples/design-e2e/evidence/vertical-slice-20261220/`，
+  provider=`commandcode` / model=`deepseek/deepseek-v4.1-flash`），但 ADR-002 转 `Accepted` 的硬前置是
+  **`backend == "host-session"`** 形态的合规取证（BL-19），该证据尚未取得，且本机无隔离执行启动器 ⇒ 不可伪造。
+- **G1/G2 闸门状态机已落地**（`compiler/kernel/gate_machine.py`，`design-gate-machine` 已归档 2026-12-21），
+  但其**生产编排接线**（runner / 签发入口）仍缺，`snapshot_reanchored` 无端到端生产取证。
 - **`compiler/runs/`** 是运行产物目录，已 gitignore；仓内只有只读夹具与字节守卫基线。
 - **`compiler/tests/live_e2e_test.py`** 里的 live 用例需真实 LLM 凭据（`E2E_LLM_API_KEY` 等），默认不进 `unittest discover`。
+- **调研快照 `docs/research/` 与主线是两个对象**：research 讲 KT 知识编译系统，主线讲编译器运行时与门禁协议，
+  唯一交点是 Unified Layer Stack PoC。research **不是决策真源**，且有同名异义术语（`Gate` / `G1`/`G2` / `K1`/`K2`/`K3`）——
+  跨体系引用前先读 `docs/research/README.md` §4 术语对照表。
 - 领域案例（`sample` / `case`–`case4`）是为压测约束形态而构造的合成需求，不是真实用户数据。
 
 ---
