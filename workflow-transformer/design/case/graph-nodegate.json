@@ -10,6 +10,13 @@
   "raw_requirement": "我想知道我每个月的钱都花哪了。现在都是微信支付宝，账单能导出来，但一堆流水看着头疼。我想它能自动归类，比如吃饭、交通、买东西，月底给我看一下就行。别让我手动记账，我坚持不了。数据别传出去，我自己看着不舒服。哦对，能不能顺便提醒我哪类花超了？",
   "nodes": [
     {
+      "id": "SH-001",
+      "type": "SH",
+      "role": "单一使用者",
+      "can_express": true,
+      "is_beneficiary": true
+    },
+    {
       "id": "V-001",
       "type": "VOICE",
       "text": "我想知道我每个月的钱都花哪了。",
@@ -17,57 +24,63 @@
         0,
         15
       ],
-      "source": "user#1"
+      "source": "user#1",
+      "attributed_to": "SH-001"
     },
     {
       "id": "V-002",
       "type": "VOICE",
       "text": "现在都是微信支付宝，账单能导出来，但一堆流水看着头疼。",
       "span": [
-        16,
-        44
+        15,
+        42
       ],
-      "source": "user#1"
+      "source": "user#1",
+      "attributed_to": "SH-001"
     },
     {
       "id": "V-003",
       "type": "VOICE",
       "text": "我想它能自动归类，比如吃饭、交通、买东西，月底给我看一下就行。",
       "span": [
-        45,
-        77
+        42,
+        73
       ],
-      "source": "user#1"
+      "source": "user#1",
+      "attributed_to": "SH-001"
     },
     {
       "id": "V-004",
       "type": "VOICE",
       "text": "别让我手动记账，我坚持不了。",
       "span": [
-        78,
-        93
+        73,
+        87
       ],
-      "source": "user#1"
+      "source": "user#1",
+      "attributed_to": "SH-001"
     },
     {
       "id": "V-005",
       "type": "VOICE",
       "text": "数据别传出去，我自己看着不舒服。",
       "span": [
-        94,
-        110
+        87,
+        103
       ],
-      "source": "user#1"
+      "source": "user#1",
+      "attributed_to": "SH-001"
     },
     {
       "id": "V-006",
       "type": "VOICE",
       "text": "哦对，能不能顺便提醒我哪类花超了？",
       "span": [
-        111,
-        131
+        103,
+        120
       ],
-      "source": "user#1"
+      "source": "user#1",
+      "attributed_to": "SH-001"
     },
     {
       "id": "N-001",
@@ -75,7 +88,9 @@
       "statement": "月底要看到按类别汇总的支出结构，而不是一屏流水",
       "inference_basis": "V-001 问「花哪了」+ V-003 要「月底看一下」，关注点是结构而非明细",
       "confidence": "high",
-      "falsifier": "如果用户其实想查某一笔具体支出，那需要的是检索而不是汇总"
+      "falsifier": "如果用户其实想查某一笔具体支出，那需要的是检索而不是汇总",
+      "subject": "SH-001",
+      "origin": "stated"
     },
     {
       "id": "N-002",
@@ -83,7 +98,9 @@
       "statement": "从导出的账单自动完成归类，不需要逐笔录入",
       "inference_basis": "V-002 说「看着头疼」+ V-003 要「自动归类」",
       "confidence": "high",
-      "falsifier": "如果用户导出的账单本身已带分类字段，就不需要推断"
+      "falsifier": "如果用户导出的账单本身已带分类字段，就不需要推断",
+      "subject": "SH-001",
+      "origin": "stated"
     },
     {
       "id": "N-003",
@@ -91,7 +108,9 @@
       "statement": "纠正分类错误的成本极低，否则会放弃使用",
       "inference_basis": "V-004「别让我手动记账，我坚持不了」，说明放弃的阈值很低",
       "confidence": "medium",
-      "falsifier": "如果用户愿意每月花十分钟集中核对，这条可以放松"
+      "falsifier": "如果用户愿意每月花十分钟集中核对，这条可以放松",
+      "subject": "SH-001",
+      "origin": "stated"
     },
     {
       "id": "N-004",
@@ -99,7 +118,9 @@
       "statement": "账单数据全程留在本机",
       "inference_basis": "V-005 明确拒绝外传",
       "confidence": "high",
-      "falsifier": "如果用户其实接受大厂云服务处理，这条不成立"
+      "falsifier": "如果用户其实接受大厂云服务处理，这条不成立",
+      "subject": "SH-001",
+      "origin": "stated"
     },
     {
       "id": "R-001",
@@ -110,7 +131,8 @@
         "输出按类别汇总的月度报表",
         "类别固定：餐饮/交通/购物/居住/医疗/娱乐/人情/其他",
         "每类给出金额与占比"
-      ]
+      ],
+      "strength": "hard"
     },
     {
       "id": "R-002",
@@ -121,7 +143,8 @@
         "导入 CSV 后无需手工录入即可完成归类",
         "覆盖微信与支付宝两种导出格式",
         "单文件 2000 行以内 30 秒内完成"
-      ]
+      ],
+      "strength": "hard"
     },
     {
       "id": "R-003",
@@ -131,7 +154,8 @@
       "acceptance": [
         "单条纠正操作一次点击完成",
         "纠正后同一商户后续记录自动沿用"
-      ]
+      ],
+      "strength": "soft"
     },
     {
       "id": "R-004",
@@ -141,7 +165,8 @@
       "acceptance": [
         "运行期零出站连接（可用 strace 验证）",
         "账单与结果均存于本地目录"
-      ]
+      ],
+      "strength": "hard"
     },
     {
       "id": "A-001",
@@ -176,13 +201,27 @@
           "option_id": "a",
           "label": "固定 8 类",
           "difference": "少一步配置，但可能有一类装不下",
-          "consequence": "开箱即用；代价是某些支出会被塞进「其他」"
+          "consequence": "开箱即用；代价是某些支出会被塞进「其他」",
+          "impact": [
+            {
+              "req_id": "R-001",
+              "effect": "support",
+              "why": "固定类别直接决定月报口径"
+            }
+          ]
         },
         {
           "option_id": "b",
           "label": "自己定义",
           "difference": "贴合你的花法，但要多花几分钟设置",
-          "consequence": "更准；代价是首次使用要先想清楚分类"
+          "consequence": "更准；代价是首次使用要先想清楚分类",
+          "impact": [
+            {
+              "req_id": "R-001",
+              "effect": "support",
+              "why": "固定类别直接决定月报口径"
+            }
+          ]
         }
       ],
       "deadline_stage": "GATE1",
@@ -194,7 +233,10 @@
         "reason": "符合「别让我手动」的偏好，且 8 类够覆盖个人开支",
         "flip_condition": "如果你有明确的记账习惯（比如已有自己的科目表），我改推 b"
       },
-      "info_snapshot_hash": "sha256:aa01"
+      "info_snapshot_hash": "sha256:aa01",
+      "decider": "SH-001",
+      "beneficiary": "SH-001",
+      "proxy_note": ""
     },
     {
       "id": "C-002",
@@ -205,13 +247,37 @@
           "option_id": "a",
           "label": "月底集中核对一次",
           "difference": "只在看报表时改，一次改一批",
-          "consequence": "平时零打扰；代价是月底要花十分钟集中看"
+          "consequence": "平时零打扰；代价是月底要花十分钟集中看",
+          "impact": [
+            {
+              "req_id": "R-002",
+              "effect": "support",
+              "why": "导入后不打断，自动完成归类"
+            },
+            {
+              "req_id": "R-003",
+              "effect": "neutral",
+              "why": "仍是逐条改，只是集中到月底"
+            }
+          ]
         },
         {
           "option_id": "b",
           "label": "每条记录当场确认",
           "difference": "分错立刻发现，但每次导入都要过一遍",
-          "consequence": "准确率高；代价是每次导入多出几十次点击"
+          "consequence": "准确率高；代价是每次导入多出几十次点击",
+          "impact": [
+            {
+              "req_id": "R-002",
+              "effect": "undermine",
+              "why": "当场确认等于把一部分录入负担还给用户，与「无需手工录入」直接冲突"
+            },
+            {
+              "req_id": "R-003",
+              "effect": "support",
+              "why": "分错立刻发现，纠错成本最低"
+            }
+          ]
         }
       ],
       "deadline_stage": "GATE1",
@@ -223,7 +289,10 @@
         "reason": "与「别让我手动记账」冲突最小",
         "flip_condition": "如果你每次导入的流水很少（<50 条），b 的打扰可以接受"
       },
-      "info_snapshot_hash": "sha256:bb02"
+      "info_snapshot_hash": "sha256:bb02",
+      "decider": "SH-001",
+      "beneficiary": "SH-001",
+      "proxy_note": ""
     },
     {
       "id": "C-003",
@@ -252,7 +321,51 @@
         "reason": "「花超」依赖预算定义，而需求里没有预算，属于新增范围",
         "flip_condition": "如果你已经有一份每类预算表，那 a 的成本会低很多"
       },
-      "info_snapshot_hash": "sha256:cc03"
+      "info_snapshot_hash": "sha256:cc03",
+      "decider": "SH-001",
+      "beneficiary": "SH-001",
+      "proxy_note": ""
+    },
+    {
+      "id": "C-004",
+      "type": "CHOICE",
+      "question": "架构选型：支出分类的实现方式选 O-001、O-002 还是 O-003？",
+      "options": [
+        {
+          "option_id": "O-001",
+          "label": "O-001 · arch-a · 纯规则引擎（商户关键词映射表 + 纠正记忆）",
+          "difference": "基准项(推荐)",
+          "consequence": "代价: 长尾商户识别差; 规则表需要人工维护",
+          "impact": []
+        },
+        {
+          "option_id": "O-002",
+          "label": "O-002 · arch-b · 本地量化小模型分类",
+          "difference": "Δdecomposition: +[local-model] -[rule-classifier]; Δmechanisms: +[离线推理, 词向量 + 小分类头] -[关键词加权匹配, 商户名归一化, 纠正条目回写规则表]",
+          "consequence": "代价: 安装包增大约 40MB; 首次加载慢",
+          "impact": []
+        },
+        {
+          "option_id": "O-003",
+          "label": "O-003 · arch-c · 云 API 分类",
+          "difference": "Δdecomposition: +[cloud-api] -[correction, rule-classifier]; Δmechanisms: +[批量上传 + 返回标签] -[关键词加权匹配, 商户名归一化, 纠正条目回写规则表]",
+          "consequence": "代价: 违反零出站; 按月调用计费",
+          "impact": []
+        }
+      ],
+      "deadline_stage": "GATE2",
+      "default_if_silent": "O-001",
+      "status": "user_chosen",
+      "chosen": "O-001",
+      "recommendation": {
+        "option": "O-001",
+        "reason": "只有 O-001 不违反 D-002（运行期出站连接数 = 0），O-002 要多装约 40MB 模型权重，O-003 必然出站",
+        "flip_condition": "若 SH-001 接受安装包增大与首次加载延迟，改推 O-002"
+      },
+      "info_snapshot_hash": "sha256:aa01",
+      "decider": "SH-001",
+      "beneficiary": "SH-001",
+      "proxy_note": ""
     },
     {
       "id": "D-001",
@@ -261,7 +374,12 @@
       "metric": "分类准确率（人工抽检 200 条）",
       "target": "≥ 85%",
       "weight": 0.3,
-      "source_ref": "R-002"
+      "source_ref": "R-002",
+      "measurement": {
+        "method": "分类准确率（人工抽检 200 条） 实测",
+        "verifiable": true,
+        "proxy": ""
+      }
     },
     {
       "id": "D-002",
@@ -270,7 +388,12 @@
       "metric": "运行期出站连接数",
       "target": "= 0",
       "weight": 0.3,
-      "source_ref": "R-004"
+      "source_ref": "R-004",
+      "measurement": {
+        "method": "运行期出站连接数 实测",
+        "verifiable": true,
+        "proxy": ""
+      }
     },
     {
       "id": "D-003",
@@ -279,7 +402,12 @@
       "metric": "单月 2000 条处理耗时",
       "target": "≤ 30s",
       "weight": 0.15,
-      "source_ref": "R-002"
+      "source_ref": "R-002",
+      "measurement": {
+        "method": "单月 2000 条处理耗时 实测",
+        "verifiable": true,
+        "proxy": ""
+      }
     },
     {
       "id": "D-004",
@@ -288,7 +416,12 @@
       "metric": "单条纠正所需点击次数",
       "target": "≤ 2",
       "weight": 0.15,
-      "source_ref": "R-003"
+      "source_ref": "R-003",
+      "measurement": {
+        "method": "单条纠正所需点击次数 实测",
+        "verifiable": true,
+        "proxy": ""
+      }
     },
     {
       "id": "D-005",
@@ -297,7 +430,12 @@
       "metric": "首次生成月报的配置步骤",
       "target": "≤ 3 步",
       "weight": 0.1,
-      "source_ref": "R-001"
+      "source_ref": "R-001",
+      "measurement": {
+        "method": "首次生成月报的配置步骤 实测",
+        "verifiable": true,
+        "proxy": ""
+      }
     },
     {
       "id": "T-001",
@@ -383,7 +521,7 @@
       "type": "ADR",
       "status": "accepted",
       "context": "个人账单工具；要求零出站、单月 2000 条以内、纠正成本极低；用户已确认固定 8 类、逐条纠正、本期不做超支提醒",
-      "decision": "采用纯规则引擎（O-001），准确率不足部分由逐条纠正 + 商户记忆补齐",
+      "decision": "采用纯规则引擎（O-001），准确率不足由逐条纠正补齐；并接受逐条当场确认会部分削弱 R-002 的免录入要求，以「导入不打断、仅在 review 子命令中确认」作为补偿",
       "consequences": {
         "positive": [
           "完全离线，满足 R-004",
@@ -661,6 +799,10 @@
         {
           "consequence": "规则表需要持续维护",
           "how": "规则表为纯文本可版本控制；未命中的流水落入 unknown 队列，按月批量补规则"
+        },
+        {
+          "consequence": "逐条纠正与「别让我手动」存在张力",
+          "how": "纠正只在用户主动执行 review 子命令时发生，导入流程不强制打断"
         }
       ],
       "rejected_structures": [
@@ -808,91 +950,106 @@
       "from": "D-001",
       "to": "O-001",
       "type": "assesses",
-      "impact": "neutral"
+      "impact": "neutral",
+      "note": "D-001（分类准确率（人工抽检 200 条），目标 ≥ 85%）在 O-001 上中性：O-001 的实现不直接改变该指标"
     },
     {
       "from": "D-002",
       "to": "O-001",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-002（运行期出站连接数，目标 = 0）在 O-001 上满足"
     },
     {
       "from": "D-003",
       "to": "O-001",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-003（单月 2000 条处理耗时，目标 ≤ 30s）在 O-001 上满足"
     },
     {
       "from": "D-004",
       "to": "O-001",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-004（单条纠正所需点击次数，目标 ≤ 2）在 O-001 上满足"
     },
     {
       "from": "D-005",
       "to": "O-001",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-005（首次生成月报的配置步骤，目标 ≤ 3 步）在 O-001 上满足"
     },
     {
       "from": "D-001",
       "to": "O-002",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-001（分类准确率（人工抽检 200 条），目标 ≥ 85%）在 O-002 上满足"
     },
     {
       "from": "D-002",
       "to": "O-002",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-002（运行期出站连接数，目标 = 0）在 O-002 上满足"
     },
     {
       "from": "D-003",
       "to": "O-002",
       "type": "assesses",
-      "impact": "neutral"
+      "impact": "neutral",
+      "note": "D-003（单月 2000 条处理耗时，目标 ≤ 30s）在 O-002 上中性：O-002 的实现不直接改变该指标"
     },
     {
       "from": "D-004",
       "to": "O-002",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-004（单条纠正所需点击次数，目标 ≤ 2）在 O-002 上满足"
     },
     {
       "from": "D-005",
       "to": "O-002",
       "type": "assesses",
-      "impact": "neutral"
+      "impact": "neutral",
+      "note": "D-005（首次生成月报的配置步骤，目标 ≤ 3 步）在 O-002 上中性：O-002 的实现不直接改变该指标"
     },
     {
       "from": "D-001",
       "to": "O-003",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-001（分类准确率（人工抽检 200 条），目标 ≥ 85%）在 O-003 上满足"
     },
     {
       "from": "D-002",
       "to": "O-003",
       "type": "assesses",
-      "impact": "violated"
+      "impact": "violated",
+      "note": "D-002（运行期出站连接数，目标 = 0）在 O-003 上被违反：云 API 分类必须上传流水，账单数据必然出站"
     },
     {
       "from": "D-003",
       "to": "O-003",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-003（单月 2000 条处理耗时，目标 ≤ 30s）在 O-003 上满足"
     },
     {
       "from": "D-004",
       "to": "O-003",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-004（单条纠正所需点击次数，目标 ≤ 2）在 O-003 上满足"
     },
     {
       "from": "D-005",
       "to": "O-003",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-005（首次生成月报的配置步骤，目标 ≤ 3 步）在 O-003 上满足"
     },
     {
       "from": "O-001",
@@ -960,41 +1117,6 @@
       "from": "E-006",
       "to": "E-007",
       "type": "consumes"
-    },
-    {
-      "from": "E-005",
-      "to": "R-001",
-      "type": "realizes"
-    },
-    {
-      "from": "E-003",
-      "to": "R-001",
-      "type": "realizes"
-    },
-    {
-      "from": "E-002",
-      "to": "R-002",
-      "type": "realizes"
-    },
-    {
-      "from": "E-003",
-      "to": "R-002",
-      "type": "realizes"
-    },
-    {
-      "from": "E-006",
-      "to": "R-003",
-      "type": "realizes"
-    },
-    {
-      "from": "E-003",
-      "to": "R-003",
-      "type": "realizes"
-    },
-    {
-      "from": "E-001",
-      "to": "R-004",
-      "type": "realizes"
     },
     {
       "from": "S-001",
@@ -1080,6 +1202,123 @@
       "from": "DSN-001",
       "to": "E-007",
       "type": "justifies"
+    },
+    {
+      "from": "O-001",
+      "to": "N-001",
+      "type": "serves",
+      "how": "按固定 8 类汇总，直接产出可读月报"
+    },
+    {
+      "from": "O-001",
+      "to": "N-002",
+      "type": "serves",
+      "how": "导入 CSV 后规则自动打类，无需录入"
+    },
+    {
+      "from": "O-001",
+      "to": "N-003",
+      "type": "serves",
+      "how": "纠正一次即写入商户记忆，同商户自动沿用"
+    },
+    {
+      "from": "O-001",
+      "to": "N-004",
+      "type": "serves",
+      "how": "纯本地运行，无任何外部调用"
+    },
+    {
+      "from": "O-002",
+      "to": "N-001",
+      "type": "serves",
+      "how": "分类结果同样汇总为月报"
+    },
+    {
+      "from": "O-002",
+      "to": "N-002",
+      "type": "serves",
+      "how": "模型自动打类，准确率高于规则"
+    },
+    {
+      "from": "O-002",
+      "to": "N-003",
+      "type": "serves",
+      "how": "模型给概率但不给理由，用户难以判断错在哪"
+    },
+    {
+      "from": "O-002",
+      "to": "N-004",
+      "type": "serves",
+      "how": "模型在本地推理，数据不出机"
+    },
+    {
+      "from": "O-003",
+      "to": "N-001",
+      "type": "serves",
+      "how": "汇总由本地完成"
+    },
+    {
+      "from": "O-003",
+      "to": "N-002",
+      "type": "serves",
+      "how": "云 API 归类，准确率最高"
+    },
+    {
+      "from": "O-003",
+      "to": "N-004",
+      "type": "serves",
+      "how": "流水需上传第三方"
+    },
+    {
+      "from": "E-001",
+      "to": "R-002",
+      "type": "realizes"
+    },
+    {
+      "from": "E-001",
+      "to": "R-004",
+      "type": "realizes"
+    },
+    {
+      "from": "E-002",
+      "to": "R-002",
+      "type": "realizes"
+    },
+    {
+      "from": "E-003",
+      "to": "R-001",
+      "type": "realizes"
+    },
+    {
+      "from": "E-003",
+      "to": "R-002",
+      "type": "realizes"
+    },
+    {
+      "from": "E-004",
+      "to": "R-003",
+      "type": "realizes"
+    },
+    {
+      "from": "E-005",
+      "to": "R-001",
+      "type": "realizes"
+    },
+    {
+      "from": "E-006",
+      "to": "R-003",
+      "type": "realizes"
+    },
+    {
+      "from": "E-007",
+      "to": "R-002",
+      "type": "realizes"
+    },
+    {
+      "from": "E-007",
+      "to": "R-003",
+      "type": "realizes"
     }
-  ]
+  ],
+  "schema_version": "1.7"
 }

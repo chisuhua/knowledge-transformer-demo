@@ -4,34 +4,44 @@
   "raw_requirement": "我想做一个个人笔记工具，打开就能记，不要联网，别太重，我自己维护。最好手机上也能看。",
   "nodes": [
     {
+      "id": "SH-001",
+      "type": "SH",
+      "role": "单一使用者",
+      "can_express": true,
+      "is_beneficiary": true
+    },
+    {
       "id": "V-001",
       "type": "VOICE",
       "text": "我想做一个个人笔记工具，打开就能记",
       "span": [
         0,
-        18
+        17
       ],
-      "source": "user#turn1"
+      "source": "user#turn1",
+      "attributed_to": "SH-001"
     },
     {
       "id": "V-002",
       "type": "VOICE",
       "text": "不要联网",
       "span": [
-        19,
-        23
+        18,
+        22
       ],
-      "source": "user#turn1"
+      "source": "user#turn1",
+      "attributed_to": "SH-001"
     },
     {
       "id": "V-003",
       "type": "VOICE",
       "text": "别太重，我自己维护",
       "span": [
-        24,
+        23,
         32
       ],
-      "source": "user#turn1"
+      "source": "user#turn1",
+      "attributed_to": "SH-001"
     },
     {
       "id": "V-004",
@@ -41,15 +51,18 @@
         33,
         41
       ],
-      "source": "user#turn1"
+      "source": "user#turn1",
+      "attributed_to": "SH-001"
     },
     {
       "id": "N-001",
       "type": "NEED",
       "statement": "想法出现时能在两秒内记录下来，不被启动流程打断",
       "inference_basis": "V-001 强调「打开就能记」，关注点是记录动作本身而非编辑功能",
-      "confidence": "low",
-      "falsifier": "如果用户其实主要是在电脑前整段写作，低启动延迟就不是核心诉求"
+      "confidence": "high",
+      "falsifier": "如果用户其实主要是在电脑前整段写作，低启动延迟就不是核心诉求",
+      "subject": "SH-001",
+      "origin": "stated"
     },
     {
       "id": "N-002",
@@ -57,7 +70,9 @@
       "statement": "数据不离开本机，无需信任任何第三方",
       "inference_basis": "V-002 明确拒绝联网，且上下文是个人笔记",
       "confidence": "high",
-      "falsifier": "如果用户实际希望多设备自动同步，这条不成立，需要重新分类为 CHOICE"
+      "falsifier": "如果用户实际希望多设备自动同步，这条不成立，需要重新分类为 CHOICE",
+      "subject": "SH-001",
+      "origin": "stated"
     },
     {
       "id": "N-003",
@@ -65,7 +80,9 @@
       "statement": "部署与维护成本接近零，不需要长期运维投入",
       "inference_basis": "V-003「别太重，我自己维护」",
       "confidence": "high",
-      "falsifier": "如果用户身边有现成的服务器和运维能力，可以接受一个常驻服务"
+      "falsifier": "如果用户身边有现成的服务器和运维能力，可以接受一个常驻服务",
+      "subject": "SH-001",
+      "origin": "stated"
     },
     {
       "id": "N-004",
@@ -73,7 +90,9 @@
       "statement": "离开电脑时也能查看已有笔记",
       "inference_basis": "V-004「最好手机上也能看」，注意是「看」不是「写」",
       "confidence": "medium",
-      "falsifier": "如果用户其实想在通勤路上随手记，那就不是只读，需要一并支持写入"
+      "falsifier": "如果用户其实想在通勤路上随手记，那就不是只读，需要一并支持写入",
+      "subject": "SH-001",
+      "origin": "stated"
     },
     {
       "id": "R-001",
@@ -83,7 +102,8 @@
       "acceptance": [
         "冷启动 P95 < 1s",
         "输入框自动获得焦点，无需额外点击"
-      ]
+      ],
+      "strength": "soft"
     },
     {
       "id": "R-002",
@@ -93,7 +113,8 @@
       "acceptance": [
         "运行时无出站连接（可用 strace 验证）",
         "数据目录可整目录离线迁移"
-      ]
+      ],
+      "strength": "hard"
     },
     {
       "id": "R-003",
@@ -103,7 +124,8 @@
       "acceptance": [
         "解压即用，无需安装步骤",
         "不监听任何端口"
-      ]
+      ],
+      "strength": "hard"
     },
     {
       "id": "R-004",
@@ -113,7 +135,8 @@
       "acceptance": [
         "任意编辑器可直接打开笔记文件",
         "可一次性导出为单文件 HTML 供手机查看"
-      ]
+      ],
+      "strength": "soft"
     },
     {
       "id": "A-001",
@@ -139,28 +162,56 @@
         {
           "option_id": "a",
           "label": "手动导出一份 HTML 放到手机",
-          "consequence": "不引入任何服务端，与「不联网」「别太重」完全一致；代价是每次要看最新内容得手动导一次，约十秒"
+          "consequence": "不引入任何服务端，与「不联网」「别太重」完全一致；代价是每次要看最新内容得手动导一次，约十秒",
+          "difference": "不引入任何常驻进程",
+          "impact": [
+            {
+              "req_id": "R-002",
+              "effect": "support",
+              "why": "该选项与本条需求同向"
+            }
+          ]
         },
         {
           "option_id": "b",
           "label": "电脑上跑一个只读小服务，手机浏览器访问",
-          "consequence": "手机端总能自动看到最新内容；但需要在局域网常驻一个进程，违背「别太重」，且与「不联网」需要重新界定边界"
+          "consequence": "手机端总能自动看到最新内容；但需要在局域网常驻一个进程，违背「别太重」，且与「不联网」需要重新界定边界",
+          "difference": "用一个常驻进程换自动更新",
+          "impact": [
+            {
+              "req_id": "R-002",
+              "effect": "support",
+              "why": "该选项与本条需求同向"
+            }
+          ]
         },
         {
           "option_id": "c",
           "label": "不做手机端",
-          "consequence": "成本最低；但 V-004 这条诉求就没有着落，需要你明确接受"
+          "consequence": "成本最低；但 V-004 这条诉求就没有着落，需要你明确接受",
+          "difference": "直接放弃手机端这条诉求",
+          "impact": [
+            {
+              "req_id": "R-002",
+              "effect": "support",
+              "why": "该选项与本条需求同向"
+            }
+          ]
         }
       ],
       "deadline_stage": "GATE1",
       "default_if_silent": "a",
-      "status": "pending",
+      "status": "user_chosen",
+      "chosen": "a",
       "recommendation": {
         "option": "a",
         "reason": "只有 a 同时满足 R-002（无出站连接）和 R-003（无外部服务），且实现成本最低",
         "flip_condition": "如果手机端必须自动看到最新内容，那要改推 b，同时 R-002 的验收判据必须改写为「仅限局域网」"
       },
-      "info_snapshot_hash": "sha256:9c1f4e2a7b30"
+      "info_snapshot_hash": "sha256:9c1f4e2a7b30",
+      "decider": "SH-001",
+      "beneficiary": "SH-001",
+      "proxy_note": ""
     },
     {
       "id": "D-001",
@@ -169,7 +220,12 @@
       "metric": "冷启动到可输入的 P95 延迟",
       "target": "< 1s",
       "weight": 0.35,
-      "source_ref": "R-001"
+      "source_ref": "R-001",
+      "measurement": {
+        "method": "冷启动到可输入的 P95 延迟 实测",
+        "verifiable": false,
+        "proxy": ""
+      }
     },
     {
       "id": "D-002",
@@ -178,7 +234,12 @@
       "metric": "运行期出站连接数",
       "target": "= 0",
       "weight": 0.3,
-      "source_ref": "R-002"
+      "source_ref": "R-002",
+      "measurement": {
+        "method": "运行期出站连接数 实测",
+        "verifiable": true,
+        "proxy": ""
+      }
     },
     {
       "id": "D-003",
@@ -187,7 +248,12 @@
       "metric": "外部服务依赖数量",
       "target": "= 0",
       "weight": 0.2,
-      "source_ref": "R-003"
+      "source_ref": "R-003",
+      "measurement": {
+        "method": "外部服务依赖数量 实测",
+        "verifiable": true,
+        "proxy": ""
+      }
     },
     {
       "id": "D-004",
@@ -196,7 +262,12 @@
       "metric": "未来多设备同步的可能性",
       "target": "低（当前假设）",
       "weight": 0.15,
-      "source_ref": "R-004"
+      "source_ref": "R-004",
+      "measurement": {
+        "method": "未来多设备同步的可能性 实测",
+        "verifiable": true,
+        "proxy": ""
+      }
     },
     {
       "id": "T-001",
@@ -204,7 +275,7 @@
       "a": "D-002",
       "b": "D-004",
       "nature": "零出站连接 与 未来多设备同步 直接对立",
-      "disposition": ""
+      "disposition": "本版放弃自动同步，仅保证导出格式稳定，未来若要同步走 Supersede 重开决策"
     },
     {
       "id": "O-001",
@@ -422,6 +493,191 @@
         "R-004"
       ],
       "exit_criteria": "解压即用，导出的 HTML 在手机上可正常阅读"
+    },
+    {
+      "id": "C-002",
+      "type": "CHOICE",
+      "question": "全文搜索是现在就做，还是先上线以后再补？",
+      "options": [
+        {
+          "option_id": "a",
+          "label": "现在就做",
+          "difference": "多一周工期，换立刻可用的检索",
+          "consequence": "上线晚约一周；但几千条以内检索体验明显更好",
+          "impact": [
+            {
+              "req_id": "R-003",
+              "effect": "support",
+              "why": "该选项与本条需求同向"
+            }
+          ]
+        },
+        {
+          "option_id": "b",
+          "label": "先上线，搜索以后补",
+          "difference": "先拿到可用版本，把成本推到以后",
+          "consequence": "前几个月只能靠文件名或 grep 找；后期补做需要改存储层",
+          "impact": [
+            {
+              "req_id": "R-003",
+              "effect": "support",
+              "why": "该选项与本条需求同向"
+            }
+          ]
+        }
+      ],
+      "deadline_stage": "GATE2",
+      "default_if_silent": "b",
+      "status": "defaulted",
+      "chosen": "b",
+      "recommendation": {
+        "option": "b",
+        "reason": "对 R-001 的启动延迟影响最小，且不改变存储结构",
+        "flip_condition": "如果你每天要检索的历史笔记超过几百条，我改推 a"
+      },
+      "info_snapshot_hash": "sha256:2f7e0b93d1ac",
+      "decider": "SH-001",
+      "beneficiary": "SH-001",
+      "proxy_note": ""
+    },
+    {
+      "id": "C-003",
+      "type": "CHOICE",
+      "question": "架构选型：笔记的存储与访问方式选 O-001、O-002 还是 O-003？",
+      "options": [
+        {
+          "option_id": "O-001",
+          "label": "O-001 · arch-a · 单进程 CLI + 纯文件存储",
+          "difference": "基准项(推荐)",
+          "consequence": "代价: 无索引，量大后搜索变慢",
+          "impact": []
+        },
+        {
+          "option_id": "O-002",
+          "label": "O-002 · arch-b · 本地 SQLite + TUI",
+          "difference": "Δdecomposition: +[db, repo, tui] -[capture-ui, export, store]; Δmechanisms: +[SQLite FTS, 事务写入] -[markdown 文件一笔记一文件, mmap 追加写]",
+          "consequence": "代价: 冷启动需打开数据库; 文件不再是可直接读写的纯文本",
+          "impact": []
+        },
+        {
+          "option_id": "O-003",
+          "label": "O-003 · arch-c · 文件存储 + 只读 HTTP 镜像",
+          "difference": "Δdecomposition: +[cli, mirror] -[capture-ui, export]; Δmechanisms: +[增量导出, 本地静态服务] -[markdown 文件一笔记一文件, mmap 追加写]",
+          "consequence": "代价: 常驻进程; 监听端口，与零出站连接需重新界定",
+          "impact": []
+        }
+      ],
+      "deadline_stage": "GATE2",
+      "default_if_silent": "O-001",
+      "status": "user_chosen",
+      "chosen": "O-001",
+      "recommendation": {
+        "option": "O-001",
+        "reason": "O-001 同时满足 D-002（运行期出站连接数 = 0）与 D-003（外部服务依赖数量 = 0），且没有 O-002 的数据库冷启动代价",
+        "flip_condition": "若 SH-001 接受冷启动变慢以换取全文检索能力，改推 O-002"
+      },
+      "info_snapshot_hash": "sha256:2f7e0b93d1ac",
+      "decider": "SH-001",
+      "beneficiary": "SH-001",
+      "proxy_note": ""
+    },
+    {
+      "id": "DSN-001",
+      "type": "DESIGN",
+      "adr_ref": "ADR-001",
+      "approach": "单进程 CLI：capture 即时落盘，store 以一笔记一文件读写，export 读 store 打包单文件 HTML。无服务、无索引。",
+      "decomposition": [
+        {
+          "element_id": "E-001",
+          "name": "note-cli",
+          "kind": "container",
+          "responsibility": "入口与子命令分发",
+          "rationale": "单入口才可能打开即记，多步进入会打断记录冲动"
+        },
+        {
+          "element_id": "E-002",
+          "name": "capture-ui",
+          "kind": "component",
+          "responsibility": "捕获输入并即时写盘",
+          "rationale": "记录动作必须独立于查看动作，否则启动要加载全库"
+        },
+        {
+          "element_id": "E-003",
+          "name": "store",
+          "kind": "component",
+          "responsibility": "一笔记一文件的读写",
+          "rationale": "纯文件才能被任意编辑器打开，这是可迁移性的根"
+        },
+        {
+          "element_id": "E-004",
+          "name": "note-file",
+          "kind": "data",
+          "responsibility": "markdown 加最小 frontmatter",
+          "rationale": "格式必须可被人手读写，否则数据被工具绑死"
+        },
+        {
+          "element_id": "E-005",
+          "name": "read-api",
+          "kind": "interface",
+          "responsibility": "对内暴露读取与遍历",
+          "rationale": "export 与 capture 都要读库，统一入口避免解析写两遍"
+        },
+        {
+          "element_id": "E-006",
+          "name": "export",
+          "kind": "component",
+          "responsibility": "打包为单文件 HTML",
+          "rationale": "手机端只读，导出与存储解耦才不动原始文件"
+        }
+      ],
+      "interfaces": [
+        {
+          "id": "E-005",
+          "provider": "E-003",
+          "consumer": "E-006",
+          "purpose": "遍历与读取笔记",
+          "operations": [
+            {
+              "name": "list",
+              "input": "filter",
+              "output": "note_refs[]"
+            },
+            {
+              "name": "read",
+              "input": "note_ref",
+              "output": "markdown"
+            }
+          ]
+        }
+      ],
+      "data_flow": [
+        {
+          "from": "E-006",
+          "to": "E-005",
+          "payload": "读取请求",
+          "mode": "只读"
+        }
+      ],
+      "design_invariants": [
+        "原始文件永不被 export 修改",
+        "运行期不产生任何出站连接"
+      ],
+      "mitigations": [
+        {
+          "consequence": "无倒排索引，量大后搜索慢",
+          "how": "按文件名与首行建轻量清单，超阈值提示分库"
+        },
+        {
+          "consequence": "手机端需手动导出",
+          "how": "export 输出单文件并打印路径，一步完成"
+        }
+      ],
+      "rejected_structures": [
+        {
+          "shape": "用 SQLite 存笔记正文",
+          "reason": "破坏任意编辑器可打开这条纯文件要求"
+        }
+      ]
     }
   ],
   "edges": [
@@ -461,6 +717,11 @@
       "type": "refines"
     },
     {
+      "from": "N-004",
+      "to": "R-004",
+      "type": "refines"
+    },
+    {
       "from": "R-001",
       "to": "D-001",
       "type": "derives"
@@ -473,6 +734,11 @@
     {
       "from": "R-003",
       "to": "D-003",
+      "type": "derives"
+    },
+    {
+      "from": "R-004",
+      "to": "D-004",
       "type": "derives"
     },
     {
@@ -527,73 +793,85 @@
       "from": "D-001",
       "to": "O-001",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-001（冷启动到可输入的 P95 延迟，目标 < 1s）在 O-001 上满足"
     },
     {
       "from": "D-002",
       "to": "O-001",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-002（运行期出站连接数，目标 = 0）在 O-001 上满足"
     },
     {
       "from": "D-003",
       "to": "O-001",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-003（外部服务依赖数量，目标 = 0）在 O-001 上满足"
     },
     {
       "from": "D-004",
       "to": "O-001",
       "type": "assesses",
-      "impact": "neutral"
+      "impact": "neutral",
+      "note": "D-004（未来多设备同步的可能性，目标 低（当前假设））在 O-001 上中性：O-001 的实现不直接改变该指标"
     },
     {
       "from": "D-001",
       "to": "O-002",
       "type": "assesses",
-      "impact": "neutral"
+      "impact": "neutral",
+      "note": "D-001（冷启动到可输入的 P95 延迟，目标 < 1s）在 O-002 上中性：O-002 的实现不直接改变该指标"
     },
     {
       "from": "D-002",
       "to": "O-002",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-002（运行期出站连接数，目标 = 0）在 O-002 上满足"
     },
     {
       "from": "D-003",
       "to": "O-002",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-003（外部服务依赖数量，目标 = 0）在 O-002 上满足"
     },
     {
       "from": "D-004",
       "to": "O-002",
       "type": "assesses",
-      "impact": "neutral"
+      "impact": "neutral",
+      "note": "D-004（未来多设备同步的可能性，目标 低（当前假设））在 O-002 上中性：O-002 的实现不直接改变该指标"
     },
     {
       "from": "D-001",
       "to": "O-003",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-001（冷启动到可输入的 P95 延迟，目标 < 1s）在 O-003 上满足"
     },
     {
       "from": "D-002",
       "to": "O-003",
       "type": "assesses",
-      "impact": "violated"
+      "impact": "violated",
+      "note": "D-002（运行期出站连接数，目标 = 0）在 O-003 上被违反：只读 HTTP 镜像要监听端口，零出站连接须重新界定"
     },
     {
       "from": "D-003",
       "to": "O-003",
       "type": "assesses",
-      "impact": "violated"
+      "impact": "violated",
+      "note": "D-003（外部服务依赖数量，目标 = 0）在 O-003 上被违反：镜像服务引入常驻进程与本地静态服务依赖"
     },
     {
       "from": "D-004",
       "to": "O-003",
       "type": "assesses",
-      "impact": "satisfied"
+      "impact": "satisfied",
+      "note": "D-004（未来多设备同步的可能性，目标 低（当前假设））在 O-003 上满足"
     },
     {
       "from": "O-001",
@@ -607,29 +885,10 @@
       "note": "冷启动需打开数据库，且破坏纯文本可迁移性"
     },
     {
-      "from": "ADR-001",
-      "to": "E-001",
-      "type": "justifies"
-    },
-    {
-      "from": "ADR-001",
-      "to": "E-002",
-      "type": "justifies"
-    },
-    {
-      "from": "ADR-001",
-      "to": "E-003",
-      "type": "justifies"
-    },
-    {
-      "from": "ADR-001",
-      "to": "E-005",
-      "type": "justifies"
-    },
-    {
-      "from": "ADR-001",
-      "to": "E-006",
-      "type": "justifies"
+      "from": "O-003",
+      "to": "ADR-001",
+      "type": "rejected_in",
+      "note": "常驻进程与监听端口违反 D-002/D-003"
     },
     {
       "from": "E-001",
@@ -662,49 +921,14 @@
       "type": "exposes"
     },
     {
+      "from": "E-006",
+      "to": "E-005",
+      "type": "consumes"
+    },
+    {
       "from": "E-002",
       "to": "E-004",
       "type": "depends_on"
-    },
-    {
-      "from": "E-001",
-      "to": "R-001",
-      "type": "realizes"
-    },
-    {
-      "from": "E-002",
-      "to": "R-001",
-      "type": "realizes"
-    },
-    {
-      "from": "E-003",
-      "to": "R-002",
-      "type": "realizes"
-    },
-    {
-      "from": "E-001",
-      "to": "R-003",
-      "type": "realizes"
-    },
-    {
-      "from": "E-003",
-      "to": "R-004",
-      "type": "realizes"
-    },
-    {
-      "from": "E-004",
-      "to": "R-004",
-      "type": "realizes"
-    },
-    {
-      "from": "E-005",
-      "to": "R-004",
-      "type": "realizes"
-    },
-    {
-      "from": "E-006",
-      "to": "R-004",
-      "type": "realizes"
     },
     {
       "from": "S-001",
@@ -747,14 +971,155 @@
       "type": "verifies"
     },
     {
-      "from": "E-003",
-      "to": "E-002",
-      "type": "depends_on"
+      "from": "M-002",
+      "to": "R-003",
+      "type": "verifies"
     },
     {
-      "from": "X-999",
+      "from": "M-002",
+      "to": "R-004",
+      "type": "verifies"
+    },
+    {
+      "from": "C-002",
+      "to": "D-001",
+      "type": "constrains"
+    },
+    {
+      "from": "ADR-001",
+      "to": "DSN-001",
+      "type": "specifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-001",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-002",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-003",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-004",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-005",
+      "type": "justifies"
+    },
+    {
+      "from": "DSN-001",
+      "to": "E-006",
+      "type": "justifies"
+    },
+    {
+      "from": "O-001",
+      "to": "N-001",
+      "type": "serves",
+      "how": "由该方案的核心机制直接支撑"
+    },
+    {
+      "from": "O-001",
+      "to": "N-002",
+      "type": "serves",
+      "how": "由该方案的核心机制直接支撑"
+    },
+    {
+      "from": "O-001",
+      "to": "N-003",
+      "type": "serves",
+      "how": "由该方案的核心机制直接支撑"
+    },
+    {
+      "from": "O-001",
+      "to": "N-004",
+      "type": "serves",
+      "how": "由该方案的核心机制直接支撑"
+    },
+    {
+      "from": "O-002",
+      "to": "N-001",
+      "type": "serves",
+      "how": "由该方案的核心机制直接支撑"
+    },
+    {
+      "from": "O-002",
+      "to": "N-002",
+      "type": "serves",
+      "how": "由该方案的核心机制直接支撑"
+    },
+    {
+      "from": "O-002",
+      "to": "N-003",
+      "type": "serves",
+      "how": "由该方案的核心机制直接支撑"
+    },
+    {
+      "from": "O-003",
+      "to": "N-004",
+      "type": "serves",
+      "how": "由该方案的核心机制直接支撑"
+    },
+    {
+      "from": "O-003",
+      "to": "N-002",
+      "type": "serves",
+      "how": "由该方案的核心机制直接支撑"
+    },
+    {
+      "from": "E-001",
       "to": "R-001",
       "type": "realizes"
+    },
+    {
+      "from": "E-001",
+      "to": "R-003",
+      "type": "realizes"
+    },
+    {
+      "from": "E-002",
+      "to": "R-001",
+      "type": "realizes"
+    },
+    {
+      "from": "E-003",
+      "to": "R-002",
+      "type": "realizes"
+    },
+    {
+      "from": "E-003",
+      "to": "R-004",
+      "type": "realizes"
+    },
+    {
+      "from": "E-004",
+      "to": "R-004",
+      "type": "realizes"
+    },
+    {
+      "from": "E-005",
+      "to": "R-004",
+      "type": "realizes"
+    },
+    {
+      "from": "E-006",
+      "to": "R-004",
+      "type": "realizes"
     }
-  ]
+  ],
+  "goal": "在两秒内把一个想法记下来，数据始终留在本机，零运维。",
+  "out_of_scope": [
+    "多人协作与权限",
+    "自动云同步（见 T-001 的处置）",
+    "富文本编辑器"
+  ],
+  "schema_version": "1.7"
 }
