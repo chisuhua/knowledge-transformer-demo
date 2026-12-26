@@ -1,0 +1,8 @@
+{
+  "verify_commands": [
+    ["sha256sum", "-c", "compiler/fixtures/SHA256SUMS"],
+    ["env", "PYTHONDONTWRITEBYTECODE=1", "python3", "-m", "pytest", "compiler/tests", "--ignore=compiler/tests/live_e2e_test.py", "-q"],
+    ["env", "PYTHONDONTWRITEBYTECODE=1", "python3", "-m", "pytest", "workflow-transformer/design/tests", "workflow-transformer/knowledge/tests", "workflow-transformer/plan/tests", "workflow-transformer/exec/tests", "poc/unified-layer-stack/tests", "-q"]
+  ],
+  "timeout_ms": 1800000
+}
