@@ -25,6 +25,7 @@
 |---|---|---|
 | [adr-governance-debt](improvements/adr-governance-debt.md) | P1 | 2026-12-26 |
 | [doc-layer-semantics](improvements/doc-layer-semantics.md) | P2 | 2026-12-26 |
+| [landing-order-f5ede24-exemption](improvements/landing-order-f5ede24-exemption.md) | P1 | 2026-12-23（实现提交 `14ed1c8`；2026-12-24 记录收敛） |
 | [unified-layer-stack-poc](improvements/unified-layer-stack-poc.md) | P1 | 2026-12-24（归档后审计修复，第 3 轮重验通过） |
 | [design-created-at-normalization](improvements/design-created-at-normalization.md) | P1 | 2026-12-22 |
 | [design-doc-projection](improvements/design-doc-projection.md) | P1 | 2026-12-22 |

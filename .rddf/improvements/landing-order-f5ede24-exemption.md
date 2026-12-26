@@ -4,7 +4,7 @@ priority: P1
 phase: phase-1
 category: core-impl
 type: feature
-状态: pending
+状态: "✅ **已实施并闭合**（2026-12-23 实现提交 `14ed1c8`；本次 2026-12-24 收敛记录） · 原记录：pending"
 优先级: P1
 主题: design-e2e
 依赖: ADR-design-004, ADR-design-011
