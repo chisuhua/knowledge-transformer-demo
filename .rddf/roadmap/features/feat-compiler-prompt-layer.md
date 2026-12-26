@@ -1,7 +1,7 @@
 ---
 id: feat-compiler-prompt-layer
 kind: feature
-status: active
+status: done
 phase_refs: [phase-1]
 主题: compiler-prompt-layer
 ---

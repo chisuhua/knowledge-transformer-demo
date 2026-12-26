@@ -12,7 +12,6 @@ phase_refs: []
 
 ## 状态
 
-- 已归档 change：`design-adr012-data-ownership`、`design-projection-hardening`、`design-adr010-carrier`、`design-e2e-runtime`
-- 待立项 change：`compiler-prompt-layer`（improvement 已获批，awaiting rdd-builder P0）
-- backlog change：`compiler-prompt-domain-rollout`（依赖 `compiler-prompt-layer`）、`design-gate-machine`、`design-doc-projection`、`design-e2e-vertical-slice`
-- 外部待决：ADR-compiler-001（`Proposed`）、ADR-design-002（`Proposed`，取证项 BL-19；2026-12-23 profile 修订）、ADR-design-012（`Proposed`）；ADR-design-003 / 008 已 `Accepted`（2026-12-22 / 23 转正）；ADR-design-004 / 005 / 007 已 `Accepted`（2026-12-22 转正）；ADR-design-010 / 011 已 `Accepted`
+- change：全部已归档（22 个，列表见 `.rddf/roadmap.md` §Change 表 与 `openspec/changes/archive/`）；`design-e2e-flow` umbrella 提案已于 2026-12-26 收口
+- 残留 / backlog：`BL-5`（三份反例图判别力）、`BL-19`（ADR-design-002 转正取证）、`BL-20` 剩余（`ADR-design-013` 读侧隔离未立项）—— 见 `.rddf/roadmap.md` §backlog
+- 外部待决（ADR 未 `Accepted`）：`ADR-compiler-001` / `ADR-compiler-002` / `ADR-design-002` / `ADR-design-012` / `ADR-design-013` / `ADR-knowledge-001`（`Proposed`）；`ADR-knowledge-002`–`005`（`Draft`）；其余 `Accepted`

@@ -1,6 +1,6 @@
 ---
 name: design-e2e-flow
-状态: proposed
+状态: "✅ **已完成并归档**（2026-12-26 planner 收口：7 个 change 全归档） · 原记录：proposed"
 主题: design-e2e
 来源: 用户要求「构建 design 维度真正可跑的 E2E，含 LLM 调用」
 创建: 2026-12-12
@@ -10,12 +10,14 @@ name: design-e2e-flow
 
 | 项 | 值 |
 |---|---|
-| 状态 | proposed |
+| 状态 | 已完成（2026-12-26 planner 收口；7 个 change 全归档） |
 | 创建 | 2026-12-12 |
 | 来源 | 用户要求「构建 design 维度真正可跑的 E2E，含 LLM 调用」 |
-| 架构依据（实施基线 hash） | `docs/adr/ADR-design-001-e2e-flow.md`、`ADR-design-003-projector.md`、`ADR-design-009-g2-gate.md`，均 `APPROVE_WITH_CONDITIONS`；Status：`ADR-design-003` 已 `Accepted`（2026-12-22 转正，commit `b19827a`；审稿 `.rddf/reviews/ADR-design-003-acceptance-review.md`），`ADR-design-001` / `ADR-design-009` 仍 `Draft` |
+| 架构依据（实施基线 hash） | `docs/adr/ADR-design-001-e2e-flow.md`、`ADR-design-003-projector.md`、`ADR-design-009-g2-gate.md`，均 `APPROVE_WITH_CONDITIONS`；Status：`ADR-design-003` 已 `Accepted`（2026-12-22 转正，commit `b19827a`；审稿 `.rddf/reviews/ADR-design-003-acceptance-review.md`），`ADR-design-001` / `ADR-design-009` 已 `Accepted`（2026-12-26 转正，commit `02714a0`；审稿 `.rddf/reviews/ADR-design-001-acceptance-review.md` / `.rddf/reviews/ADR-design-009-acceptance-review.md`） |
 | 机制依据 | `docs/architecture/design-e2e-stage-validation.md`、`design-e2e-patch-protocol.md`、`design-e2e-projections.md` |
-| 拆分结论 | **本 improvement 覆盖 6 个 change**（见「Change 拆分」节），不合成单一 change |
+| 拆分结论 | **本 improvement 覆盖 7 个 change**（0-前置 + 0/A/B/C/D/E，见 What Changes 表），不合成单一 change |
+
+> **收口（2026-12-26，planner）**：`What Changes` 表全部 change 已归档 —— `design-adr012-data-ownership`（0-前置）、`design-projection-hardening`（A）、`design-adr010-carrier`（0）、`design-e2e-runtime`（B）、`design-gate-machine`（C）、`design-doc-projection`（D）、`design-e2e-vertical-slice`（E）；逐条状态见 `.rddf/roadmap.md` Change 表，验收报告在 `.rddf/reviews/*-verify.md`。**残留项不在本提案**：`BL-5`（三份反例图判别力，ADR-012 D7 判红）、`BL-19`（ADR-002 转 `Accepted` 的 host-session 取证）、`BL-20` 剩余（`ADR-design-013` 读侧隔离未立项）—— 均登记在 `.rddf/roadmap.md` §backlog。本提案**关闭**，不再作为待实施栈位。
 
 ## Why
 
@@ -48,8 +50,8 @@ name: design-e2e-flow
 | 顺序 | change | 范围 | 进入条件 |
 |---|---|---|---|
 | **0-前置** | `design-adr012-data-ownership` | ADR-012 落地：`OPTION` 增必填 `data_ownership`（schema 增量）+ **8 份图 / 24 个 OPTION** 补该字段 + **首次建立** `compiler/fixtures/SHA256SUMS` + 同批重算 2 份 plan 夹具的 `design_hash` | **已实施**（commit `66befd0`；⚠️ D7 判红 = 三份反例图自始 schema 拦截的既存缺陷 ⇒ 修复见 roadmap **BL-5**） |
-| 0 | `design-adr010-carrier` | ADR-010 落地：内核物化架构选型 CHOICE + 五案例夹具补该 CHOICE 与 `assesses.note` + 同批重算 2 份 plan 夹具的 `design_hash` | architect 裁决 010（**已起草**）；**必须在 `design-projection-hardening` 之后**（ADR-003 AC7：投影器 fail-closed 先落地时，夹具必须还没有载体） |
-| A | `design-projection-hardening` | `validate.py` 按不变量拆分；P1/P2/P3/P5 fail-closed；强制时钟；`project_stage`/`project_diagnose` + 能力矩阵 + `stage_view`；`check_artifacts` 拆两条判定 | **待 `ADR-011` 转 `Accepted`**（其 §6 清单 **10 项已全部完成** ⇒ 只差 Status 转换） |
+| 0 | `design-adr010-carrier` | ADR-010 落地：内核物化架构选型 CHOICE + 五案例夹具补该 CHOICE 与 `assesses.note` + 同批重算 2 份 plan 夹具的 `design_hash` | **已归档**（2026-12-15）；原口径：architect 010 已 `Accepted`（2026-12-14）；**必须在 `design-projection-hardening` 之后**（ADR-003 AC7：投影器 fail-closed 先落地时，夹具必须还没有载体） |
+| A | `design-projection-hardening` | `validate.py` 按不变量拆分；P1/P2/P3/P5 fail-closed；强制时钟；`project_stage`/`project_diagnose` + 能力矩阵 + `stage_view`；`check_artifacts` 拆两条判定 | **已归档**（2026-12-15）；原进入条件「待 `ADR-011` 转 `Accepted`」已满足（`ADR-011` 2026-12-13 转 `Accepted`） |
 | B | `design-e2e-runtime` | 确定性 runner、`RoleExecutor` 适配器（先用 Fake）、`RolePatchEnvelope`、`apply_patch` 字段级鉴权、`events.jsonl` 台账与重放 | A；真后端待 002 |
 | C | `design-gate-machine` | G1/G2 状态机与快照、逐子句激活判定、七条 G2 条件、有界回退、`BLOCKED` 终态、stale 计算与清零 | A、B |
 | D | `design-doc-projection` | 架构文档与 ADR Markdown 投影、漂移检测、输出根可配置、编号分配 | A；**ADR-design-007 已 `Accepted`**（2026-12-22 转正；落点 `docs/generated/<project_key>/<category>/…`）；本 change **已归档**（2026-12-22） |

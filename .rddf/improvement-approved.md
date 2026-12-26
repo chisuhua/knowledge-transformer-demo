@@ -23,6 +23,7 @@
 
 | 提案 | 优先级 | 完成时间 |
 |---|---|---|
+| [design-e2e-flow](improvements/design-e2e-flow.md) | P1 | 2026-12-26（umbrella 收口：7 个 change 全归档，见 `.rddf/roadmap.md` Change 表） |
 | [adr-governance-debt](improvements/adr-governance-debt.md) | P1 | 2026-12-26 |
 | [doc-layer-semantics](improvements/doc-layer-semantics.md) | P2 | 2026-12-26 |
 | [landing-order-f5ede24-exemption](improvements/landing-order-f5ede24-exemption.md) | P1 | 2026-12-23（实现提交 `14ed1c8`；2026-12-24 记录收敛） |
@@ -40,3 +41,5 @@
 | [live-e2e-evidence-hardening](improvements/live-e2e-evidence-hardening.md) | P1 | 2026-12-20 |
 | [design-e2e-runtime](improvements/design-e2e-runtime.md) | P1 | 2026-12-15 |
 | [design-e2e-vertical-slice](improvements/design-e2e-vertical-slice.md) | P1 | 2026-12-20 |
+
+> 2026-12-26 planner 收口：`design-e2e-flow`（umbrella 提案，2026-12-12 创建）—— 其 What Changes 表的 7 个 change（0-前置 / 0 / A / B / C / D / E）全部归档，移入「已实施」。⚠ 该提案**无单列批准记录**（早于本台账的批准流程）；子提案各自有批准记录。残留（BL-5 / BL-19 / BL-20）登记在 `.rddf/roadmap.md` §backlog，不在本提案内。
