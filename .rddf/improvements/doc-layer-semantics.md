@@ -4,7 +4,7 @@ priority: P2
 phase: phase-1
 category: governance
 type: feature
-状态: "✅ **已批准（2026-12-25）**；待 rdd-builder P0 生成 openspec proposal · 原记录：pending"
+状态: "✅ **已完成并归档**（2026-12-26 归档） · 原记录：✅ **已批准（2026-12-25）**；待 rdd-builder P0 生成 openspec proposal · 原记录：pending"
 主题: design-e2e
 依赖: ADR-design-001, ADR-design-011, ADR-knowledge-002
 来源: 2026-12-25 文档审查（docs/architecture + docs/adr + docs/research 全量审查）的"结构性建议"条目
