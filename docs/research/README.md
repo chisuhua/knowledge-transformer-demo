@@ -38,6 +38,7 @@ KT（Knowledge Transformer）**知识编译系统**的架构总纲、附属规�
 | 概念 / 对比 | `three_layer_cognitive_framework.md` | 边界 / 路径 / 源 三层认知视角 | **1.1-draft**（2026-12-18，2026-12-23 修订） |
 | | `KT_ontology_KG_design_space.md` | 引入本体论 / KG 的四条正交扩展轴与 A/B/C 路线 | 讨论建议，**未采纳为决策** |
 | | `KT_vs_Ontology_KG_research.md` | 与本体论 / KG 的深度对比、可借鉴清单 | 调研报告（2026-12-18），非决策 |
+| 笔记 / 开放提问 | `learning_from_knowledge.md` | 新知识习得：新知识入库后是否需 FFN 层训练才能被「掌握」 | 单行提问笔记（2026-12-25）；**无规格、无决策** |
 
 **依赖方向（单向）**：
 `ontology/KG 对比 → 设计空间 → 候选基线 CB → MVP 协议 → 问题集`；
@@ -135,7 +136,8 @@ docs/research/  ──语义来源──▶  ADR-knowledge-002..005（PoC 合同
 | MRI 多维检索 | 仅草案规格（`specs/dag_retrieval_spec.md`） | 同上 |
 | 结构化 / 代码摄入 | 仅草案规格（`specs/structured_intake_spec.md`、`specs/code_intake_spec.md`） | 同上 |
 | 本体 / KG 扩展轴（A/B/C 路线） | 讨论稿（`KT_ontology_KG_design_space.md`），未采纳为决策 | 同上 |
+| 新知识习得 / FFN 再训练 | 仅提问笔记（`learning_from_knowledge.md`，2026-12-25），无规格、无决策 | 同上 |
 
 ---
 
-*说明层版本：2026-12-25 初版；2026-12-25 补 §7 / §8、§3 的 R1·R4 已修注、§4 改链接（`doc-layer-semantics` #5/#6/#9/#10）。research 快照内容本身未被本文件修改。*
+*说明层版本：2026-12-25 初版；2026-12-25 补 §7 / §8、§3 的 R1·R4 已修注、§4 改链接（`doc-layer-semantics` #5/#6/#9/#10）；2026-12-26 登记 `learning_from_knowledge.md`（§1 表 + §8 开放项台账）。research 快照内容本身未被本文件修改。*
