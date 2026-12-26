@@ -6,7 +6,6 @@
 
 | 提案 | 优先级 | 来源 | 日期 |
 |---|---|---|---|
-| [doc-layer-semantics](improvements/doc-layer-semantics.md) | P2 | 2026-12-25 文档审查（含 `docs/research`）的"结构性建议"条目：三文档层级边界未定义、跨层同名异义术语撞车、research 快照完整性承诺形同虚设 | 2026-12-25 |
 
 > 2026-12-25 批准：`adr-governance-debt`（P1）+ `doc-layer-semantics`（P2）—— 依据 `objective-doc-governance-path` Gate G1（planner 批准 + brainstorm HARD-GATE + metis 独立复审）。两份草稿均过 `pre_create_brainstorm_check.sh` HARD-GATE（实测 exit 0）；metis 1 轮独立复审（session `ses_d52bf6779ffehIpZTSYka9WcIc`，**逐份**结论已折进各自「metis 结论」「复审处置」段：P0 5 项 + P1/P2 已处置）。前置裁决已出：Gate G2（architect 裁决 `ADR-design-001` / `ADR-design-009` 均转 `Accepted`，`02714a0`）；Gate G3/G4（词表边界 + 限定前缀不改决策语义 + ADR 正文改动**拆两批**，`67585f8`）。实施顺序：`doc-layer-semantics` #4/#5/#9/#10 与 `adr-governance-debt` #8/#9/#10 已完成 → 批次按 `adr-governance-debt` #7（G4 批 1，需 architect 先钉死机制文档落点）→ `doc-layer-semantics` #7（G4 批 2 纯前缀）→ 其余守卫项（#11/#12 与 #6–#8）；每批过 G5 回归（含新守卫反例自检）。
 > 2026-12-24 批准：`unified-layer-stack-poc` —— 依据用户 2026-12-24 指令「切planner继续推进」。设计草稿（7 段 + 固定输入 D1–D8 + Acceptance AC-1～AC-15 + 35 条 ADR AC-MAP 映射表）经用户逐项确认（change 粒度选**方案 A：单 change**；整体设计批准）并过 `pre_create_brainstorm_check.sh` HARD-GATE；metis 1 轮 gap 分析的 6 节结论已折进草稿「metis 结论」「复审处置」段（P0 6 项 + P1 5 项 + P2 1 项；其中 metis 的「不新建 feature fragment」建议**推翻了 planner 初判**，改挂既有 `design-e2e/phase-1`，见草稿 D6）。依赖 `ADR-knowledge-002`～`005`（均 `Draft`，修订轮 oracle 3 轮 + critic 1 轮闭合）、`ADR-design-011`（`Accepted`，**不修改**，窄扩展留痕落 `ADR-knowledge-002` 元数据 + 后果章已知残留）、`ADR-knowledge-001`（`Proposed`，legacy 边界保留、不得作废）。
@@ -25,6 +24,7 @@
 | 提案 | 优先级 | 完成时间 |
 |---|---|---|
 | [adr-governance-debt](improvements/adr-governance-debt.md) | P1 | 2026-12-26 |
+| [doc-layer-semantics](improvements/doc-layer-semantics.md) | P2 | 2026-12-26 |
 | [unified-layer-stack-poc](improvements/unified-layer-stack-poc.md) | P1 | 2026-12-24（归档后审计修复，第 3 轮重验通过） |
 | [design-created-at-normalization](improvements/design-created-at-normalization.md) | P1 | 2026-12-22 |
 | [design-doc-projection](improvements/design-doc-projection.md) | P1 | 2026-12-22 |
