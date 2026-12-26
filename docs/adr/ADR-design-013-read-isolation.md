@@ -8,8 +8,8 @@
 | Date | 2026-12-23 |
 | Author | architect session（本仓库） |
 | Parent | `ADR-design-001`（约束 4「隔离必须可验证」+ 偏离登记 **D29**）、`ADR-design-002`（§4 探测表 / §4.2 探测方法 / §4.4 三段式 / §4.6 三态 / §5 状态矩阵 / §已知限制）、`ADR-design-008`（台账事件形态先例） |
-| 关联 change | **backlog: design-e2e-read-isolation**（**尚未立项**；载体实现属 runtime 交付物，**不由本文承担**） |
-| AC 映射 | 本文 Verification **AC-R1–AC-R8**（**前瞻判据形态**，非 change 级验收）；⚠️ 与 `ADR-design-002` **AC-B3 / AC-B7** 的关系 = **同源不同严**：二者的 canary 断言面（patch 协议 §5 的四处置）被同步为同一口径，本文另加**事前能力闸（P-7a）**与**逐调用失败分流（P-7b）** |
+| 关联 change | `openspec/changes/archive/2026-12-26-design-e2e-read-isolation/`（**已实施并归档** 2026-12-26；impl `222d64f` / verify `187315f` / archive `cd6a6ee`；验收 8/8 pass，报告 `.rddf/reviews/design-e2e-read-isolation-verify.md`） |
+| AC 映射 | 本文 Verification **AC-R1–AC-R8**（**前瞻判据形态**，非 change 级验收）↔ change `design-e2e-read-isolation` **AC-R1–AC-R8 1:1 对应**（已逐条取证，见归档 proposal + verify 报告）；⚠️ 与 `ADR-design-002` **AC-B3 / AC-B7** 的关系 = **同源不同严**：二者的 canary 断言面（patch 协议 §5 的四处置）被同步为同一口径，本文另加**事前能力闸（P-7a）**与**逐调用失败分流（P-7b）** |
 | 审稿报告 | `.rddf/reviews/ADR-design-013-read-isolation.md` |
 | 开放项结案 | `ADR-design-001` 偏离 **D29** ②「读侧隔离的落实载体与判据形态**待另立**」⇒ **由本文结案**（载体与判据形态见 §2 / §3），并新登记偏离 **D32**（见 §5） |
 | 证据来源 | `compiler/kernel/canary.py`（`SentinelDetector` / `detect_forbidden`，**已存在**）、`compiler/domains/design/role_read_allowlist.json`（**上下文**读集真源，**不是**工具能力清单）、`docs/architecture/design-e2e-patch-protocol.md` §5（隔离契约与 canary 四处置的真源）；⚠️ **BL-19 诊断只覆盖写侧**（`.rddf/reviews/ADR-design-002-bl19-evidence.md`）⇒ 对本文的 P-8 载体形态与成本**不构成实测结论** |
@@ -144,10 +144,10 @@
 - **残余风险不可消除**：「读到未复述」与「非逐字改写」不可检测；且 **P-8 非致命** ⇒ run 级残余风险仍在（用户 2026-12-15 裁决的粒度不变；已登记于 `ADR-design-002` §已知限制 ⓪③ 与 `ADR-design-001` D29）。
 - **P-8 将长期 `undecidable`**（多数宿主无视图隔离能力）⇒ 非致命 + 强制记录是**代价**，**不是**缓解。
 - **P-8 的载体形态与成本未实测**：视图隔离（只读挂载 / bind mount / mount namespace）的可实现性与实现成本**无实测数据**（BL-19 诊断只覆盖**写侧**）⇒ 本篇对 P-8 的可行性判断属**设计推断**，实现批次须先行验证。
-- **本文只定判据形态与后果，不定实现**：载体构造（视图 / 轨迹采集 / 检测器接线）属 runtime 交付物；未立项为 change（`backlog: design-e2e-read-isolation`）。
-- **实现侧尚未同步**：`compiler/kernel/probe.py::FATAL_PROBES` 仍是 `P-1 / P-2 / P-5`；P-7 / P-8 的探测与判定**尚未存在** ⇒ 落地批次须同步扩致命集合并实现（本文 AC-R1–AC-R8 即其取证判据）。
+- **本文只定判据形态与后果，不定实现**：载体构造（视图 / 轨迹采集 / 检测器接线）属 runtime 交付物（由 `openspec/changes/archive/2026-12-26-design-e2e-read-isolation/` 承接并归档）。
+- **实现侧已同步（2026-12-26）**：`compiler/kernel/probe.py::FATAL_PROBES` 已含 `P-7a`（含 `P-1 / P-2 / P-5`），`NON_FATAL_PROBES` 已含 `P-8`；P-7b 四观察面逐调用断言已落地（`compiler/kernel/runner.py` / `canary.py` / `backends/*`）。验收 8/8 pass（`.rddf/reviews/design-e2e-read-isolation-verify.md`）。⚠️ **残余风险结论保留**：P-7a / P-7b / P-8 **全 pass 仍不等于「读侧已隔离」**（不覆盖「读到未复述 / 非逐字改写」）；P-8 非致命 ⇒ run 级残余风险仍在；P-7b 域侧 canary 串来源**仍待后续接线**（`RunOptions.canary_tokens` 载体已在位）。
 - **本文不动写侧**：P-2 的写不可达判据、`ADR-design-002` §4.4 三段式（写侧）与 D29 ① 的载体变更**均不变**。
 
 ## 关联 change
 
-**backlog: design-e2e-read-isolation**（尚未立项）。立项后须回填本文「关联 change」与 Verification 的 AC 映射；实现批次的取证责任在 builder / verifier，本文**不**代判。
+`openspec/changes/archive/2026-12-26-design-e2e-read-isolation/`（**已实施并归档** 2026-12-26；impl `222d64f` / verify `187315f` / archive `cd6a6ee`；验收 8/8 pass，见 `.rddf/reviews/design-e2e-read-isolation-verify.md`）。本文「关联 change」与 AC 映射已回填；实现侧验收责任已由 builder / verifier 完成（本节不代判）。
