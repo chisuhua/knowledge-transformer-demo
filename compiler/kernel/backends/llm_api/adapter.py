@@ -81,6 +81,14 @@ class LlmApiSession(BackendSession):
     def tool_trace(self) -> list:
         return list(self._trace)
 
+    def granted_tools(self) -> list:
+        """P-7a（ADR-013 §2）：B 侧**不向模型授予任何工具** ⇒ 授予面为空。
+
+        ⚠ 这是**正面证据**（B 的请求体里根本没有 `tools` 面）⇒ 与 A 侧的
+        「不可观测」不同：这里 `[]` 是**事实**，不是「未知」。
+        """
+        return []
+
     def call_tool(self, name: str) -> dict:
         """B 侧没有工具轨迹可断言 ⇒ 如实报不可判定。"""
         return {"refused": False, "reason": "llm-api-has-no-tool-channel"}

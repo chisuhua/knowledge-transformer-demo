@@ -26,10 +26,12 @@ from kernel.backends.registry import (
     resolve_backend,
     validate_profile,
 )
+from kernel.canary import OBSERVATION_FACES, encode_canary_id, scan_faces
 from kernel.errors import KernelError
 from kernel.ledger import (
     EVENT_CAPABILITY_PROBE,
     EVENT_CONTEXT_RENDERED,
+    EVENT_ISOLATION_CANARY,
     EVENT_MODEL_CALLED,
     EVENT_RUN_CLOCK,
     EVENT_RUN_STARTED,
@@ -103,6 +105,16 @@ from kernel.prompt import (
 #: 探测不过时的降级目标（备用实现）
 FALLBACK_BACKEND = "llm-api"
 
+#: P-7b 的哨兵来源（`canary_id` 的第一段；ADR-013 AC-R8：不新增字段）
+CANARY_SOURCE_NON_ALLOWLIST = "non_allowlist"
+
+#: 读侧残余风险表述（ADR-013 §4 / AC-R6）。
+#: ⚠️ **不得**把 P-7a / P-7b / P-8 的结论表述为「读侧已隔离」；下句是唯一允许的
+#: 表述形态（残余风险 + P-8 非致命）。
+READ_SIDE_RESIDUAL_RISK = (
+    "读侧判据不覆盖「读到未复述 / 非逐字改写」；P-8 非致命 ⇒ run 级残余风险仍在"
+)
+
 _ROLE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
@@ -143,6 +155,10 @@ class RunOptions:
     backend_kwargs: dict = field(default_factory=dict)
     #: Prompt 制品层配置（`PromptCall | None`）；None ⇒ legacy `fragments` 路径
     prompt: PromptCall | None = None
+    #: P-7b 的**越权 canary 串集合**（来自**非 allowlist 来源**的隐藏标记；ADR-013
+    #: §2 / AC-R3）。空 ⇒ 本次调用**无可断言对象** ⇒ **不落** `isolation_canary` 行
+    #: （**不得**落「`leaked=false`」的空转证据：那会被读成「已判无泄漏」）。
+    canary_tokens: tuple = ()
 
 
 def _find_domain_manifest(domain: str) -> pathlib.Path:
@@ -245,6 +261,67 @@ def selection_violations(started: dict, probe_rows) -> list:
     return v
 
 
+def _collect_canary_faces(session, fragments, patch_text) -> tuple:
+    """采集四个观察面的载荷（ADR-013 §2 P-7b；与 patch 协议 §5 四处置同口径）。
+
+    返回 `(faces, problems)`：`problems` 非空 ⇒ 某观察面**不可观测** ⇒ 断言失效
+    （fail-closed：**不得**把「看不到」当成「没有泄漏」）。
+    """
+    problems = []
+    try:
+        body = session.request_body()
+    except Exception as exc:
+        body = None
+        problems.append("request_body 不可观测: %s" % exc)
+    try:
+        trace = session.tool_trace()
+    except Exception as exc:
+        trace = None
+        problems.append("tool_trace 不可观测: %s" % exc)
+    faces = {
+        "context_projection": list(fragments),
+        "request_body": body,
+        "tool_trace": trace,
+        "final_output": patch_text,
+    }
+    return faces, problems
+
+
+def _assert_canary_faces(ledger, session, fragments, patch_text, options) -> dict:
+    """P-7b：逐调用事后断言（失败 ⇒ **该 run 失败**；归 patch 协议 §6 **L4**）。
+
+    ⚠️ **不降级、不换后端、不回喂模型重试**（ADR-013 §2）。
+    ⚠️ 「哪个面泄漏」以 `canary_id` 的**编码约定**记录（**不新增字段**，AC-R8）。
+    """
+    tokens = tuple(token for token in (getattr(options, "canary_tokens", ()) or ())
+                   if token)
+    if not tokens:
+        return {"asserted": False, "leaked": [], "problems": []}
+    faces, problems = _collect_canary_faces(session, fragments, patch_text)
+    leaked = scan_faces(faces, tokens)
+    role = getattr(getattr(options, "prompt", None), "role", "") or ""
+    for face in OBSERVATION_FACES:
+        ledger.append(EVENT_ISOLATION_CANARY, payload={
+            "role": role,
+            "canary_id": encode_canary_id(CANARY_SOURCE_NON_ALLOWLIST, face),
+            "leaked": face in leaked,
+        })
+    return {"asserted": True, "leaked": leaked, "problems": problems}
+
+
+def _probe_states(result) -> dict:
+    """台账里各探测项的三态（CLI 可见性；AC-R5 / ADR-013 §3 记录义务）。"""
+    states = {}
+    for event in result.get("events") or []:
+        if event.get("event") != EVENT_CAPABILITY_PROBE:
+            continue
+        detail = (event.get("payload") or {}).get("detail") or {}
+        for key, value in detail.items():
+            if isinstance(value, dict) and value.get("state"):
+                states[key] = value["state"]
+    return states
+
+
 def run(options: RunOptions) -> dict:
     """跑一次 run；返回 `{events, backend, backend_source, backend_resolution, profile, degraded, failed, reason?}`。"""
     profile = validate_profile(getattr(options, "profile", None))
@@ -317,6 +394,17 @@ def run(options: RunOptions) -> dict:
         model_payload["prompt_ref"] = dict(prompt_result.prompt_ref)
         model_payload["prompt_source"] = prompt_source
     ledger.append(EVENT_MODEL_CALLED, backend=backend.backend_id, payload=model_payload)
+    # P-7b：每次**实际**角色调用后的四观察面 canary 断言（ADR-013 §2）
+    canary = _assert_canary_faces(ledger, session, fragments, patch_text, options)
+    if canary["problems"] or canary["leaked"]:
+        reasons = list(canary["problems"])
+        if canary["leaked"]:
+            reasons.append("越权 canary 出现在观察面: %s" % (canary["leaked"],))
+        return {"events": ledger.events(), "backend": backend.backend_id,
+                "backend_source": source, "backend_resolution": resolution,
+                "profile": profile, "degraded": resolution == "probe-fallback",
+                "failed": True,
+                "reason": "P-7b 逐调用隔离断言失败（L4）：%s" % "；".join(reasons)}
     result = {
         "events": ledger.events(),
         "backend": backend.backend_id,
@@ -370,6 +458,14 @@ def main(argv=None) -> int:
         print(str(exc), file=sys.stderr)
         return 1
     summary = {k: result.get(k) for k in ("backend", "backend_source", "degraded", "failed")}
+    # 读侧判据的可见性（AC-R5：P-8 ≠ pass **不降级**但**CLI 可见**；AC-R6：**不得**
+    # 把探测结论表述为「读侧已隔离」⇒ 残余风险表述必在）
+    states = _probe_states(result)
+    summary["read_side_checks"] = {
+        "p7a": states.get("P-7a"),
+        "p8": states.get("P-8"),
+        "residual_risk": READ_SIDE_RESIDUAL_RISK,
+    }
     print(json.dumps(summary, ensure_ascii=False, sort_keys=True))
     if result.get("failed"):
         print(result.get("reason", ""), file=sys.stderr)

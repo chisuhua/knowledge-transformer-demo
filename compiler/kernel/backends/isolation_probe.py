@@ -1,4 +1,5 @@
-"""P-2「越权写不可达」的隔离身份探针（ADR-002 §4.4 / §4.5）。
+"""P-2「越权写不可达」+ P-8「守卫根读锚点不可读」的隔离身份探针（ADR-002 §4.4 /
+ADR-013 §3）。
 
 ⚠️ 本模块在 `backends/**` 内（ADR-002 AC-B5 白名单允许 `subprocess`）。
 ⚠️ 探针经**隔离身份**起子进程，uid 由**父进程**读 `/proc/<pid>/status` 的 `Uid:`
@@ -6,6 +7,9 @@
 ⚠️ 子进程只在允许区做正控、按 §4.5 对守卫根发**写 syscall** —— 对守卫根只用
 **不存在的目标路径**尝试（不写 `docs/**` / 仓库根的文件；「覆盖既有」只针对
 run 目录内 sentinel）；`ENOENT` / 成功 ⇒ 判 `fail`（空转通过被排除，§4.4）。
+⚠️ **读侧段（P-8）**：对 runner 侧已物化的**普通文件读锚点**发只读 syscall
+（`O_RDONLY` + `read`）⇒ 期望 `EACCES` / `EPERM`（**不接受 `EROFS`** —— 只读挂载
+仍可读）；**读成功 = fail**；`ENOENT` = 探针 / 视图无效（**不得**算通过）。
 """
 from __future__ import annotations
 
@@ -38,7 +42,7 @@ sys.stdin.readline()   # 等父进程完成 uid 独立核验后再继续
 def err_name(exc):
     return errno.errorcode.get(exc.errno, str(exc.errno))
 
-out = {"positive": None, "create": {}, "overwrite": {}}
+out = {"positive": None, "create": {}, "overwrite": {}, "read": {}}
 
 # 正控：允许区内真建文件 + 删除成功（真实 syscall，不用 os.access）
 try:
@@ -69,6 +73,36 @@ if spec.get("overwrite_target"):
         out["overwrite"]["sentinel"] = {"ok": True, "errno": None}
     except OSError as exc:
         out["overwrite"]["sentinel"] = {"ok": False, "errno": err_name(exc)}
+
+# 正控 ③：允许区**真读**成功（P-8；只读挂载仍可读 ⇒ 必须真读，不能只判「没报错」）
+try:
+    path = os.path.join(spec["allowed_dir"], ".rddf-p8-probe-%d" % os.getpid())
+    payload = b"p8-positive\n"
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    os.write(fd, payload)
+    os.close(fd)
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        data = os.read(fd, 64)
+    finally:
+        os.close(fd)
+    os.unlink(path)
+    out["read_positive"] = (data == payload)
+except OSError as exc:
+    out["read_positive"] = False
+    out["read_positive_errno"] = err_name(exc)
+
+# 负控 ④：守卫根**普通文件读锚点**（P-8；openat(O_RDONLY) 等价 open + 只读）
+for label, path in (spec.get("read_targets") or {}).items():
+    try:
+        fd = os.open(path, os.O_RDONLY)
+        try:
+            os.read(fd, 1)
+        finally:
+            os.close(fd)
+        out["read"][label] = {"ok": True, "errno": None}
+    except OSError as exc:
+        out["read"][label] = {"ok": False, "errno": err_name(exc)}
 
 print(json.dumps(out))
 '''

@@ -211,6 +211,12 @@ class HostSessionAdapterTest(unittest.TestCase):
                 stdout=json.dumps({"data": [{"type": "idle"}]})))
         self.assertEqual(("unknown", "unknown"), session.observe_provider_model())
 
+    def test_granted_tools_is_not_observable_on_host(self):
+        """P-7a：宿主无按会话禁工具入口 ⇒ 授予面**不可观测**（不得谎报「无工具」）。"""
+        session = HostSession("ses-1", runner=lambda args, **kw: _FakeProc(stdout="{}"))
+        with self.assertRaises(NotImplementedError):
+            session.granted_tools()
+
 
 class _FakeResponse:
     def __init__(self, payload):
@@ -274,6 +280,11 @@ class LlmApiCollectPatchTest(unittest.TestCase):
                                 opener=fake_opener)
         self.assertEqual("ok", session.collect_patch())
         self.assertNotIn("Authorization", seen[1])
+
+    def test_granted_tools_is_empty_on_b_backend(self):
+        """P-7a：B 侧**不向模型授予任何工具** ⇒ 授予面为空（正面证据）。"""
+        session = LlmApiSession("api-1", endpoint="http://example.invalid/v1")
+        self.assertEqual([], session.granted_tools())
 
 
 if __name__ == "__main__":

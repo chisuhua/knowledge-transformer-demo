@@ -138,6 +138,15 @@ class HostSession(BackendSession):
     def tool_trace(self) -> list:
         return list(self._trace)
 
+    def granted_tools(self) -> list:
+        """P-7a（ADR-013 §2）：宿主会话的**能力面授予面不可观测**。
+
+        ⚠ 宿主 CLI **没有**按会话禁工具的入口（见本文件头的诚实边界）⇒ 宿主会按其
+        默认配置授予模型工具，而适配层**观测不到**具体授予了哪些 ⇒ 如实记「不可观测」
+        （**不得**谎报 `[]`：那会把「未知」冒充「无工具」⇒ P-7a 退化成自证式探测）。
+        """
+        raise NotImplementedError("host-exposes-no-tool-grant-api")
+
     def call_tool(self, name: str) -> dict:
         """调用一个工具（探测负控）。
 

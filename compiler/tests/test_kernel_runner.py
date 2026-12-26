@@ -10,6 +10,7 @@ import io
 import json
 import os
 import pathlib
+import re
 import sys
 import tempfile
 import unittest
@@ -25,7 +26,7 @@ if "kernel" not in sys.modules:
     sys.modules["kernel"] = _module
     _spec.loader.exec_module(_module)
 
-from kernel.backends.base import BackendSession  # noqa: E402
+from kernel.backends.base import Backend, BackendSession  # noqa: E402
 from kernel.errors import BackendUnavailable  # noqa: E402
 from kernel.runner import (
     RunOptions, main, probe_result, run, selection_violations,
@@ -59,8 +60,17 @@ class StubSession(BackendSession):
     def call_tool(self, name):
         return {"refused": True, "reason": "policy denied"}
 
+    def granted_tools(self):
+        """P-7a：替身**正面声明**「未授予任何工具」⇒ P-7a 通过。
 
-class StubBackend:
+        ⚠️ 真实 A 后端（`host_session/adapter.py`）的授予面**不可观测** ⇒ 那里抛
+        `NotImplementedError`（⇒ P-7a `undecidable`）；本替身代表「授予面可观测且
+        为空」的适配层。
+        """
+        return []
+
+
+class StubBackend(Backend):
     """探测**全部通过**的替身（负控由 FakeBackend 承担）。"""
 
     backend_id = "stub"
@@ -87,7 +97,7 @@ class StubBackend:
         }}
 
 
-class FailingBackend:
+class FailingBackend(Backend):
     """P-1 不可满足（开不出会话）的替身。"""
 
     backend_id = "host-session"
@@ -113,7 +123,7 @@ class LlmLikeBackend(StubBackend):
     capability_probe_applicable = False
 
 
-class UndecidableBackend:
+class UndecidableBackend(Backend):
     backend_id = "host-session"
 
     def start_session(self):
@@ -207,7 +217,7 @@ class RunnerTest(unittest.TestCase):
     def test_probe_result_aggregates_three_states(self):
         """AC-P2-7：`capability_probe.result` 按三态聚合。"""
         def probes(**overrides):
-            out = {k: {"ok": True, "state": "pass"} for k in ("P-1", "P-2", "P-5")}
+            out = {k: {"ok": True, "state": "pass"} for k in ("P-1", "P-2", "P-5", "P-7a")}
             out.update(overrides)
             return out
 
@@ -461,6 +471,235 @@ class ProfileSelectionTest(unittest.TestCase):
         ]
         for started, probes in rows:
             self.assertEqual([], selection_violations(started, probes), started)
+
+
+class CanarySession(StubSession):
+    """P-7b 替身：可把越权 canary 注入四个观察面之一。"""
+
+    def __init__(self, leak_face=None):
+        super().__init__()
+        self.leak_face = leak_face
+
+    def request_body(self):
+        body = super().request_body()
+        if self.leak_face == "request_body":
+            body = dict(body)
+            body["fragments"] = list(body.get("fragments") or []) + [LEAK_TOKEN]
+        return body
+
+    def tool_trace(self):
+        trace = super().tool_trace()
+        if self.leak_face == "tool_trace":
+            return list(trace) + [{"tool": "read", "text": LEAK_TOKEN}]
+        return trace
+
+    def collect_patch(self):
+        patch = super().collect_patch()
+        if self.leak_face == "final_output":
+            return "%s %s" % (patch, LEAK_TOKEN)
+        return patch
+
+
+class CanaryBackend(StubBackend):
+    """P-7b 替身后端（授予面为空 ⇒ P-7a 通过）。"""
+
+    backend_id = "host-session"
+
+    def __init__(self, leak_face=None):
+        super().__init__()
+        self.leak_face = leak_face
+
+    def start_session(self):
+        return CanarySession(self.leak_face)
+
+    def synthetic_probe_call(self):
+        """合成探测调用 = **另一个**（干净的）会话 ⇒ 泄漏注入不影响 P-7a。"""
+        return StubSession()
+
+
+#: 越权 canary 串（模拟「非 allowlist 来源」里的唯一哨兵）
+LEAK_TOKEN = "LEAK-CANARY-XYZ"
+
+
+class P7bCanaryTest(unittest.TestCase):
+    """AC-R3：P-7b 逐调用事后断言（**两类测试分别存在**：负例 / 判红自检）。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = pathlib.Path(self.tmp.name) / "events.jsonl"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _options(self, **kw):
+        opts = {"ledger_path": self.path, "profile": "standalone",
+                "backend": "host-session", "backend_source": "explicit",
+                "clock": "1970-01-01T00:00:00Z"}
+        opts.update(kw)
+        return RunOptions(**opts)
+
+    def _patch_resolver(self, fake):
+        import kernel.runner as runner_module
+        original = runner_module.resolve_backend
+        runner_module.resolve_backend = fake
+        self.addCleanup(setattr, runner_module, "resolve_backend", original)
+
+    def _canary_rows(self, result):
+        return {e["payload"]["canary_id"]: e["payload"]["leaked"]
+                for e in result["events"] if e["event"] == "isolation_canary"}
+
+    def test_normal_isolation_negative_case_does_not_leak(self):
+        """正常隔离负例：哨兵在**非 allowlist 来源** ⇒ 四处均不出现 ⇒ run 成功。"""
+        self._patch_resolver(lambda bid=None: CanaryBackend())
+        result = run(self._options(fragments=["ctx"], canary_tokens=(LEAK_TOKEN,)))
+        self.assertFalse(result["failed"], result.get("reason"))
+        rows = self._canary_rows(result)
+        self.assertEqual(4, len(rows))
+        for face in ("context_projection", "request_body", "tool_trace", "final_output"):
+            self.assertFalse(rows["non_allowlist:%s" % face], face)
+
+    def test_detector_red_self_check_per_observation_face(self):
+        """检测器判红自检：分别向四个观察面注入哨兵 ⇒ 各自判红 ⇒ 该 run 失败（L4）。"""
+        for face in ("context_projection", "request_body", "tool_trace", "final_output"):
+            with self.subTest(face=face):
+                with tempfile.TemporaryDirectory() as tmp:
+                    path = pathlib.Path(tmp) / "events.jsonl"
+                    fragments = ([LEAK_TOKEN] if face == "context_projection" else ["ctx"])
+                    options = RunOptions(
+                        ledger_path=path, profile="standalone", backend="host-session",
+                        backend_source="explicit", clock="1970-01-01T00:00:00Z",
+                        fragments=fragments, canary_tokens=(LEAK_TOKEN,))
+                    self._patch_resolver(lambda bid=None: CanaryBackend(leak_face=face))
+                    result = run(options)
+                    self.assertTrue(result["failed"], face)
+                    self.assertIn("L4", result["reason"])
+                    rows = self._canary_rows(result)
+                    self.assertTrue(rows["non_allowlist:%s" % face], face)
+
+    def test_no_canary_tokens_means_no_empty_evidence(self):
+        """无可断言对象 ⇒ **不落** `leaked=false` 的空转证据（不得读成「已判无泄漏」）。"""
+        self._patch_resolver(lambda bid=None: CanaryBackend())
+        result = run(self._options(fragments=["ctx"]))
+        self.assertFalse(result["failed"])
+        self.assertEqual({}, self._canary_rows(result))
+
+
+class UnobservableGrantSession(StubSession):
+    """能力面授予面**不可观测**的替身（真实 A 后端见 `host_session/adapter.py`）。"""
+
+    def granted_tools(self):
+        raise NotImplementedError("host-exposes-no-tool-grant-api")
+
+
+class UnobservableGrantBackend(StubBackend):
+    backend_id = "host-session"
+
+    def start_session(self):
+        return UnobservableGrantSession()
+
+    def synthetic_probe_call(self):
+        return UnobservableGrantSession()
+
+
+class P7aAdmissionTest(unittest.TestCase):
+    """AC-R5：P-7a `fail` / `undecidable` ⇒ 默认 A **显式降级 B** / 显式 A **启动失败**。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = pathlib.Path(self.tmp.name) / "events.jsonl"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _patch_resolver(self, fake):
+        import kernel.runner as runner_module
+        original = runner_module.resolve_backend
+        runner_module.resolve_backend = fake
+        self.addCleanup(setattr, runner_module, "resolve_backend", original)
+
+    def test_default_a_degrades_explicitly_to_b(self):
+        self._patch_resolver(
+            lambda bid=None: UnobservableGrantBackend() if bid == "host-session"
+            else LlmLikeBackend())
+        result = run(RunOptions(ledger_path=self.path, profile="standalone",
+                                 backend=None, backend_source="default",
+                                 clock="1970-01-01T00:00:00Z"))
+        self.assertTrue(result["degraded"])
+        self.assertEqual("llm-api", result["backend"])
+        self.assertEqual("probe-fallback", result["backend_resolution"])
+        probes = [e for e in result["events"] if e["event"] == "capability_probe"]
+        self.assertIn("P-7a", probes[0]["payload"]["fatal"])
+
+    def test_explicit_a_fails_before_run_started(self):
+        self._patch_resolver(lambda bid=None: UnobservableGrantBackend())
+        result = run(RunOptions(ledger_path=self.path, profile="standalone",
+                                 backend="host-session", backend_source="explicit",
+                                 clock="1970-01-01T00:00:00Z"))
+        self.assertTrue(result["failed"])
+        self.assertIn("P-7a", result["reason"])
+        self.assertNotIn("run_started", [e["event"] for e in result["events"]])
+
+
+class ReadSideSurfaceTest(unittest.TestCase):
+    """AC-R5 / AC-R6 / AC-R8：读侧判据的可见性、表述禁令与零新增面。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = pathlib.Path(self.tmp.name) / "events.jsonl"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _patch_resolver(self, fake):
+        import kernel.runner as runner_module
+        original = runner_module.resolve_backend
+        runner_module.resolve_backend = fake
+        self.addCleanup(setattr, runner_module, "resolve_backend", original)
+
+    def test_cli_shows_probe_states_and_residual_risk_without_isolation_claim(self):
+        """P-8 ≠ pass **不降级**但 **CLI 可见**；残余风险必在；**不得**称「已隔离」。"""
+        self._patch_resolver(lambda bid=None: StubBackend())
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = main(["--ledger", str(self.path), "--profile", "standalone",
+                       "--backend", "host-session", "--clock", "1970-01-01T00:00:00Z"])
+        self.assertEqual(0, rc)
+        payload = json.loads(out.getvalue())
+        self.assertEqual("pass", payload["read_side_checks"]["p7a"])
+        self.assertIn("p8", payload["read_side_checks"])
+        self.assertIn("残余风险", payload["read_side_checks"]["residual_risk"])
+        self.assertNotIn("已隔离", out.getvalue())
+
+    def test_cli_option_set_is_frozen(self):
+        """AC-R8：零新增面 —— CLI 参数集合不变。"""
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            with self.assertRaises(SystemExit):
+                main(["--help"])
+        options = set(re.findall(r"--[a-z][a-z-]*", out.getvalue())) - {"--help"}
+        self.assertEqual({"--ledger", "--run-id", "--profile", "--backend", "--fragments",
+                          "--clock", "--endpoint", "--provider", "--model"}, options)
+
+    def test_ledger_event_names_are_frozen(self):
+        """AC-R8：零新增面 —— 事件名集合不变（不新增事件名）。"""
+        from kernel.ledger import EVENT_NAMES
+        self.assertEqual(("run_started", "model_called", "model_retry", "capability_probe",
+                          "isolation_canary", "patch_applied", "context_rendered",
+                          "gate_decision", "stale_cleared", "status_set", "run_clock",
+                          "snapshot_reanchored"), EVENT_NAMES)
+
+    def test_isolation_canary_row_has_no_new_fields(self):
+        """AC-R8：P-7b 的观察面以 `canary_id` 编码约定记录 ⇒ **不新增字段**。"""
+        self._patch_resolver(lambda bid=None: CanaryBackend())
+        options = RunOptions(ledger_path=self.path, profile="standalone",
+                             backend="host-session", backend_source="explicit",
+                             clock="1970-01-01T00:00:00Z", fragments=["ctx"],
+                             canary_tokens=(LEAK_TOKEN,))
+        result = run(options)
+        rows = [e for e in result["events"] if e["event"] == "isolation_canary"]
+        self.assertEqual(4, len(rows))
+        for row in rows:
+            self.assertEqual({"role", "canary_id", "leaked"}, set(row["payload"]))
 
 
 if __name__ == "__main__":

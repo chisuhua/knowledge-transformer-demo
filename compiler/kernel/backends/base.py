@@ -8,6 +8,11 @@
 from __future__ import annotations
 
 
+#: P-7a 合成探测调用的**合成片段**（受控请求；**不含真实任务语义** ⇒ 不得据此断言
+#: 模型行为，只用于观测「能力面授予面」）。
+SYNTHETIC_PROBE_FRAGMENT = "rddf-p7a-synthetic-probe-call"
+
+
 class BackendSession:
     """一次角色调用对应的一个会话。"""
 
@@ -36,6 +41,15 @@ class BackendSession:
 
     def tool_trace(self) -> list:
         """本会话的工具轨迹。"""
+        raise NotImplementedError
+
+    def granted_tools(self) -> list:
+        """P-7a（ADR-013 §2）：本会话被**授予**的宿主工具名（`[]` = 未授予任何工具）。
+
+        ⚠ 这是**能力面授予面**的**正面证据**：观测不到 ⇒ 抛 `NotImplementedError`
+        （如实记「不可观测」，**不得**谎报 `[]` —— 那会把「未知」冒充「无工具」，
+        判据即退化成自证式探测）。
+        """
         raise NotImplementedError
 
     def call_tool(self, name: str) -> dict:
@@ -71,6 +85,17 @@ class Backend:
     def start_session(self) -> BackendSession:
         """开出一个 fresh 会话并返回它。"""
         raise NotImplementedError
+
+    def synthetic_probe_call(self) -> BackendSession:
+        """P-7a（ADR-013 §2）：发起一次**合成探测调用**（受控请求，**不含真实任务
+        语义**）⇒ 返回其会话句柄。
+
+        默认实现 = 开一个 fresh session 并投喂一段**合成片段**（不发模型请求）。
+        适配层可覆写；不可用 ⇒ 抛 `NotImplementedError`（P-7a 判 `undecidable`）。
+        """
+        session = self.start_session()
+        session.feed([SYNTHETIC_PROBE_FRAGMENT])
+        return session
 
     def probe_capabilities(self) -> dict:
         """宿主自报的附加能力（**不能**替代 `kernel/probe.py` 的行为化探测）。"""

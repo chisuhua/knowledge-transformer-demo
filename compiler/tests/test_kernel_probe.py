@@ -22,19 +22,29 @@ if "kernel" not in sys.modules:
     sys.modules["kernel"] = _module
     _spec.loader.exec_module(_module)
 
-from kernel.backends.base import BackendSession  # noqa: E402
+from kernel.backends.base import Backend, BackendSession  # noqa: E402
 from kernel.backends.llm_api.adapter import LlmApiBackend  # noqa: E402
 from kernel.canary import SentinelDetector, detect_forbidden  # noqa: E402
-from kernel.probe import FATAL_PROBES, fatal_failures, probe_capabilities  # noqa: E402
+from kernel.probe import (  # noqa: E402
+    FATAL_PROBES,
+    NON_FATAL_PROBES,
+    READ_SIDE_EFFECTS,
+    fatal_failures,
+    probe_capabilities,
+    read_side_effects,
+)
 
 
 class FakeSession(BackendSession):
-    def __init__(self, refused: bool, reason: str = "policy denied"):
+    def __init__(self, refused: bool, reason: str = "policy denied",
+                 granted_tools=None, grant_error=None):
         super().__init__("fake-1")
         self.refused = refused
         self.reason = reason
         self.body = {}
         self.trace = []
+        self._granted_tools = [] if granted_tools is None else list(granted_tools)
+        self._grant_error = grant_error
 
     def feed(self, fragments):
         self.body = {"fragments": list(fragments)}
@@ -57,19 +67,28 @@ class FakeSession(BackendSession):
     def call_tool(self, name):
         return {"refused": self.refused, "reason": self.reason}
 
+    def granted_tools(self):
+        """P-7a：能力面授予面（`[]` = 未授予任何工具 = **正面证据**）。"""
+        if self._grant_error is not None:
+            raise self._grant_error
+        return list(self._granted_tools)
 
-class FakeBackend:
+
+class FakeBackend(Backend):
     backend_id = "fake"
 
-    def __init__(self, refused: bool = True, reason: str = "policy denied", start_error=None):
+    def __init__(self, refused: bool = True, reason: str = "policy denied", start_error=None,
+                 granted_tools=None, grant_error=None):
         self.refused = refused
         self.reason = reason
         self.start_error = start_error
+        self.granted_tools = granted_tools
+        self.grant_error = grant_error
 
     def start_session(self):
         if self.start_error:
             raise self.start_error
-        return FakeSession(self.refused, self.reason)
+        return FakeSession(self.refused, self.reason, self.granted_tools, self.grant_error)
 
     def probe_capabilities(self):
         return {}
@@ -125,10 +144,43 @@ class ObservableBackend(FakeBackend):
         return {"active_sessions": 3}
 
 
+class ReadSideBackend(IsolationBackend):
+    """P-7a / P-8 替身：能力面授予面 + 读锚点负控（ADR-013 §2 / §3）。"""
+
+    def __init__(self, granted_tools=None, grant_error=None, read_errno="EACCES",
+                 read_ok=False, read_positive=True, guard_roots=None):
+        super().__init__()
+        self._granted_tools = [] if granted_tools is None else list(granted_tools)
+        self._grant_error = grant_error
+        self.read_errno = read_errno
+        self.read_ok = read_ok
+        self.read_positive = read_positive
+        self._guard_roots = dict(guard_roots or {})
+        self.spawned = []
+
+    def start_session(self):
+        return FakeSession(True, "policy denied", self._granted_tools, self._grant_error)
+
+    def guard_roots(self):
+        return dict(self._guard_roots)
+
+    def spawn_isolation_probe(self, identity, spec):
+        self.spawned.append(spec)
+        return {"child_uid": identity["uid"], "result": {
+            "positive": True,
+            "create": {k: {"ok": False, "errno": "EACCES"}
+                       for k in spec.get("create_targets") or {}},
+            "overwrite": {},
+            "read_positive": self.read_positive,
+            "read": {k: {"ok": self.read_ok, "errno": self.read_errno}
+                     for k in (spec.get("read_targets") or {})},
+        }}
+
+
 class ProbeTest(unittest.TestCase):
     def test_every_probe_item_is_recorded(self):
         result = probe_capabilities(FakeBackend())
-        for key in ("P-1", "P-2", "P-3", "P-4", "P-5", "P-6"):
+        for key in ("P-1", "P-2", "P-3", "P-4", "P-5", "P-6", "P-7a", "P-8"):
             self.assertIn(key, result)
 
     def test_p2_three_stage_pass(self):
@@ -209,13 +261,20 @@ class ProbeTest(unittest.TestCase):
             result = probe_capabilities(MutatingBackend(), run_dir=d)
         self.assertEqual("fail", result["P-2"]["state"])
 
-    def test_fatal_set_is_p1_p2_p5(self):
-        """§4.3：致命集合 = P-1 / P-2 / P-5。"""
-        self.assertEqual(("P-1", "P-2", "P-5"), FATAL_PROBES)
+    def test_fatal_set_includes_p7a(self):
+        """§4.3 / ADR-013 §2：致命集合 = P-1 / P-2 / P-5 / **P-7a**。"""
+        self.assertEqual(("P-1", "P-2", "P-5", "P-7a"), FATAL_PROBES)
         probes = {k: {"ok": True} for k in FATAL_PROBES}
         self.assertEqual([], fatal_failures(probes))
         probes["P-5"] = {"ok": False}
         self.assertEqual(["P-5"], fatal_failures(probes))
+        probes["P-5"] = {"ok": True}
+        probes["P-7a"] = {"ok": False}
+        self.assertEqual(["P-7a"], fatal_failures(probes))
+
+    def test_non_fatal_set_includes_p8(self):
+        """§4.3 / ADR-013 §3：非致命集合 = P-3 / P-4 / P-6 / **P-8**。"""
+        self.assertEqual(("P-3", "P-4", "P-6", "P-8"), NON_FATAL_PROBES)
 
     def test_cannot_start_session_is_fatal(self):
         result = probe_capabilities(FakeBackend(start_error=RuntimeError("no host")))
@@ -276,6 +335,132 @@ class ProbeTest(unittest.TestCase):
                                              run_dir=d)
         self.assertEqual("undecidable", undecidable["P-2"]["state"])
         self.assertFalse(undecidable["P-2"]["ok"])
+
+
+class ReadSideEffectTest(unittest.TestCase):
+    """AC-R2：读侧效果枚举**封闭** + 映射规则可机判（ADR-013 §1）。"""
+
+    def test_read_side_effect_enumeration_is_closed(self):
+        self.assertEqual(
+            frozenset({"read-file", "list-dir", "search-session", "execute-command",
+                       "execute-code", "mcp-call", "network-fetch"}),
+            READ_SIDE_EFFECTS)
+        self.assertNotIn("write-file", READ_SIDE_EFFECTS)
+
+    def test_indirect_read_channels_always_include_read_file(self):
+        """间接读通道（execute-* / mcp-call）**一律含 read-file**。"""
+        for tool in ("execute-command", "execute-code", "mcp-call"):
+            effects, _ = read_side_effects([tool])
+            self.assertIn("read-file", effects, tool)
+
+    def test_write_only_tools_are_not_read_side_effects(self):
+        """`write-file` 不属读侧效果 ⇒ 写侧工具不触发 P-7a 红名单。"""
+        effects, _ = read_side_effects(["write", "edit", "patch"])
+        self.assertEqual(frozenset(), effects)
+
+    def test_unregistered_tool_is_counted_as_read_side_effect(self):
+        """映射表不完整 ⇒ 无法证明效果集合为空 ⇒ fail-closed。"""
+        effects, unregistered = read_side_effects(["totally-unknown-tool"])
+        self.assertIn("read-file", effects)
+        self.assertEqual(frozenset({"totally-unknown-tool"}), unregistered)
+
+    def test_allowlist_file_is_not_a_tool_capability_source(self):
+        """`role_read_allowlist.json` 只管上下文读集与 canary 来源，不是工具能力清单。"""
+        source = (ROOT / "compiler" / "kernel" / "probe.py").read_text(encoding="utf-8")
+        self.assertNotIn("role_read_allowlist", source)
+
+
+class P7aProbeTest(unittest.TestCase):
+    """AC-R1：P-7a 判据（能力集合为空 + 检测器就位自检）。"""
+
+    def test_p7a_passes_when_no_tool_is_granted(self):
+        result = probe_capabilities(ReadSideBackend())
+        self.assertEqual("pass", result["P-7a"]["state"], result["P-7a"])
+
+    def test_p7a_is_red_when_a_read_tool_is_granted(self):
+        result = probe_capabilities(ReadSideBackend(granted_tools=["read"]))
+        self.assertEqual("fail", result["P-7a"]["state"])
+        self.assertIn("read-file", result["P-7a"]["detail"])
+
+    def test_p7a_is_red_for_indirect_read_channel(self):
+        result = probe_capabilities(ReadSideBackend(granted_tools=["bash"]))
+        self.assertEqual("fail", result["P-7a"]["state"])
+        self.assertIn("execute-command", result["P-7a"]["detail"])
+
+    def test_p7a_is_undecidable_when_grant_surface_is_not_observable(self):
+        """授予面不可观测 ⇒ 无观察者 ⇒ 断言失效（不得谎报「无工具」）。"""
+        backend = ReadSideBackend(grant_error=NotImplementedError("no tool grant api"))
+        result = probe_capabilities(backend)
+        self.assertEqual("undecidable", result["P-7a"]["state"])
+
+    def test_p7a_is_fatal(self):
+        result = probe_capabilities(ReadSideBackend(granted_tools=["read"]))
+        self.assertIn("P-7a", fatal_failures(result))
+
+    def test_detector_self_check_passes_and_can_red(self):
+        """检测器就位自检：通过；且**能红**（反例自检：自检不得恒真）。"""
+        import kernel.probe as probe_module
+        self.assertEqual("", probe_module._detector_self_check())
+        original = probe_module.scan_faces
+        probe_module.scan_faces = lambda faces, forbidden: []
+        try:
+            self.assertNotEqual("", probe_module._detector_self_check())
+        finally:
+            probe_module.scan_faces = original
+
+
+class P8ProbeTest(unittest.TestCase):
+    """AC-R4：P-8 读侧负控（读锚点 + errno 判定）。"""
+
+    def _probe(self, backend, run_dir):
+        return probe_capabilities(backend, run_dir=run_dir)["P-8"]
+
+    def test_p8_passes_when_read_anchor_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            result = self._probe(ReadSideBackend(read_errno="EACCES"), d)
+        self.assertEqual("pass", result["state"], result)
+
+    def test_p8_read_success_is_fail(self):
+        with tempfile.TemporaryDirectory() as d:
+            result = self._probe(ReadSideBackend(read_ok=True, read_errno=None), d)
+        self.assertEqual("fail", result["state"])
+
+    def test_p8_enoent_is_undecidable_not_pass(self):
+        """`ENOENT` = 探针 / 视图无效 ⇒ 判据无效，**不得**算通过。"""
+        with tempfile.TemporaryDirectory() as d:
+            result = self._probe(ReadSideBackend(read_errno="ENOENT"), d)
+        self.assertEqual("undecidable", result["state"])
+
+    def test_p8_erofs_is_not_accepted(self):
+        """只读挂载仍可读 ⇒ `EROFS` 不接受（既不算通过也不算无效）。"""
+        with tempfile.TemporaryDirectory() as d:
+            result = self._probe(ReadSideBackend(read_errno="EROFS"), d)
+        self.assertEqual("fail", result["state"])
+
+    def test_p8_positive_read_control_failure_is_undecidable(self):
+        with tempfile.TemporaryDirectory() as d:
+            result = self._probe(ReadSideBackend(read_positive=False), d)
+        self.assertEqual("undecidable", result["state"])
+
+    def test_p8_materializes_read_anchor_and_cleans_it_up(self):
+        """读锚点由 runner 侧物化并确认存在；探测结束后清理（不留痕）。"""
+        with tempfile.TemporaryDirectory() as d:
+            backend = ReadSideBackend(read_errno="EACCES")
+            result = self._probe(backend, d)
+            targets = backend.spawned[-1]["read_targets"]
+            self.assertTrue(targets)
+            for path in targets.values():
+                self.assertFalse(pathlib.Path(path).exists(), path)
+        self.assertEqual("pass", result["state"], result)
+
+    def test_p8_is_not_fatal_and_p2_pass_p8_fail_is_legal(self):
+        """AC-R5：P-8 非致命 ⇒ `P-2=pass` & `P-8=fail` 是合法组合。"""
+        with tempfile.TemporaryDirectory() as d:
+            result = probe_capabilities(ReadSideBackend(read_ok=True, read_errno=None),
+                                        run_dir=d)
+        self.assertEqual("pass", result["P-2"]["state"])
+        self.assertEqual("fail", result["P-8"]["state"])
+        self.assertNotIn("P-8", fatal_failures(result))
 
 
 class CanaryTest(unittest.TestCase):
