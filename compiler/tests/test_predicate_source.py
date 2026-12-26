@@ -254,23 +254,28 @@ def rel(p: pathlib.Path) -> str:
     return p.relative_to(ROOT).as_posix()
 
 
+def copy_hits_in_text(text, forms):
+    """一段文本命中的禁写集成员 → [(lineno, form)]。
+
+    ⚠️ **代码围栏不豁免**（roadmap BL-10）：定义式被抄进 fenced block 同样是漂移源
+    （读者照抄即传播）。实测全仓围栏内对禁写集零命中 ⇒ 无假红。
+    """
+    hits = []
+    for i, line in enumerate(text.split("\n"), 1):
+        for f in forms:
+            if f in line:
+                hits.append((i, f))
+    return hits
+
+
 def find_copies(forms):
     """返回 [(relpath, lineno, form)]：禁写集的定义式出现在真源之外的位置。"""
     hits = []
     for p in iter_doc_files():
         if rel(p) == TRUTH_REL:
             continue
-        lines = p.read_text(encoding="utf-8").split("\n")
-        in_fence = False
-        for i, line in enumerate(lines, 1):
-            if line.strip().startswith("```"):
-                in_fence = not in_fence
-                continue
-            if in_fence:
-                continue
-            for f in forms:
-                if f in line:
-                    hits.append((rel(p), i, f))
+        for i, f in copy_hits_in_text(p.read_text(encoding="utf-8"), forms):
+            hits.append((rel(p), i, f))
     return hits
 
 
@@ -702,6 +707,15 @@ class PredicateTruthSourceTest(unittest.TestCase):
         sample2 = "structural_difference(o₁, o₂) ⇔ a ≠ b\n"
         self.assertTrue(any(f in sample2 for f in GUARDED_FORMS["G-g"]),
                         "G-g 的匹配规则未能命中合成副本")
+
+    def test_selfcheck_fenced_copy_is_detected(self):
+        """反例自检（BL-10）：副本落进代码围栏也必须命中（围栏不再豁免）。"""
+        fenced = "示例：\n\n```\nE_unselect(G) = { (o, d) | ... }\n```\n"
+        self.assertEqual(
+            [(4, "E_unselect(G) =")],
+            copy_hits_in_text(fenced, GUARDED_FORMS["G-b"]),
+            "围栏内的定义式副本未被 copy_hits_in_text 报出",
+        )
 
     def test_selfcheck_activation_drift_is_detected(self):
         """反例自检：只改一侧 / 残留旧写法 / 阶段矩阵回落 / 后半句漂移，都必须被抓出来。"""
