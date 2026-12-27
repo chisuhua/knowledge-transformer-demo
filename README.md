@@ -131,12 +131,12 @@ compiler/tests/           e2e 编排测试 + 落点边界断言（AST）+ 谓词
 | [ADR-design-011](docs/adr/ADR-design-011-project-layout.md) | 目录边界：E2E 运行时另立 `compiler/` | **Accepted** |
 | [ADR-design-012](docs/adr/ADR-design-012-data-ownership.md) | 「数据归属」维度载体：`OPTION` 层新增 `data_ownership` | Proposed |
 | [ADR-design-002](docs/adr/ADR-design-002-execution-backend.md) | 默认执行后端：宿主 OpenCode 会话 | Proposed |
-| [ADR-design-013](docs/adr/ADR-design-013-read-isolation.md) | 读侧隔离：能力面闸门化 + 系统面载体与残余风险指名 | Proposed |
+| [ADR-design-013](docs/adr/ADR-design-013-read-isolation.md) | 读侧隔离：能力面闸门化 + 系统面载体与残余风险指名 | **Accepted** |
 | [ADR-compiler-001](docs/adr/ADR-compiler-001-prompt-artifact-layer.md) | Prompt 统一制品层：域声明式分层模板 + 内核确定性渲染 + 版本锚定 | Proposed |
 | [ADR-compiler-002](docs/adr/ADR-compiler-002-domain-parametrized-golive-gate.md) | go-live 门禁的域登记改为按域参数化 | Proposed |
 | [ADR-knowledge-001](docs/adr/ADR-knowledge-001-deterministic-grounding.md) | knowledge 域的形态与接地判定边界 | Proposed |
-| [ADR-design-001](docs/adr/ADR-design-001-e2e-flow.md) | design E2E 执行架构：确定性 runner + 可插拔 RoleExecutor | Draft |
-| [ADR-design-009](docs/adr/ADR-design-009-g2-gate.md) | G2 闸门强度：逐子句激活表 + 有界回退状态机 | Draft |
+| [ADR-design-001](docs/adr/ADR-design-001-e2e-flow.md) | design E2E 执行架构：确定性 runner + 可插拔 RoleExecutor | **Accepted** |
+| [ADR-design-009](docs/adr/ADR-design-009-g2-gate.md) | G2 闸门强度：逐子句激活表 + 有界回退状态机 | **Accepted** |
 | [ADR-knowledge-002](docs/adr/ADR-knowledge-002-unified-layer-poc-architecture.md) | Unified Layer Stack PoC 的融合拓扑与边界 | Draft |
 | [ADR-knowledge-003](docs/adr/ADR-knowledge-003-unified-layer-certificate-assess.md) | Unified Layer PoC 支持证书与确定性评估合同 | Draft |
 | [ADR-knowledge-004](docs/adr/ADR-knowledge-004-unified-layer-store-lifecycle.md) | Unified Layer PoC 最小 Store、跨域桥接与工件生命周期 | Draft |
@@ -144,9 +144,9 @@ compiler/tests/           e2e 编排测试 + 落点边界断言（AST）+ 谓词
 
 > ADR 状态与「关联 change」由机器守卫校验（`compiler/tests/test_adr_metadata.py`）：
 > change 路径死链、「关联 change」指向不存在的 change、ADR 缺必备元数据 ⇒ 判红。
-> **注意**：`ADR-design-001`/`009` 仍为 `Draft`，但其「关联 change」已全部归档落地 —— 下游
-> `design-e2e-stage-validation.md` 已把 `ADR-design-009` 决策二当作**权威定义**引用，
-> 状态与实际权威性脱节，处置见 `.rddf/improvements/adr-governance-debt.md`。
+> `ADR-design-001` / `ADR-design-009` 已于 2026-12-25 转 `Accepted`（commit `02714a0`）；
+> 原「状态与权威性脱节」已由 `adr-governance-debt` 闭合（`test_adr_metadata.py` 增 `Status`
+> ↔ 下游权威引用一致性判据）。
 
 ---
 
@@ -168,7 +168,7 @@ ADR（决策 + 签批判据）
 
 ## 6. 已知边界（别当成熟产品用）
 
-- **A 后端（宿主会话）真实 run 未取证**：ADR-001 / ADR-002 仍为 Draft / Proposed。
+- **A 后端（宿主会话）真实 run 未取证**：ADR-002 仍为 `Proposed`（ADR-001 已于 2026-12-25 转 `Accepted`）。
   llm-api 后端的真实模型垂直切片已有 3 例 live 证据（`examples/design-e2e/evidence/vertical-slice-20261220/`，
   provider=`commandcode` / model=`deepseek/deepseek-v4.1-flash`），但 ADR-002 转 `Accepted` 的硬前置是
   **`backend == "host-session"`** 形态的合规取证（BL-19），该证据尚未取得，且本机无隔离执行启动器 ⇒ 不可伪造。
