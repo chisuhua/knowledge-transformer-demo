@@ -4,14 +4,15 @@
 
 | 项 | 值 |
 |---|---|
-| Status | **Proposed**（2026-12-19；oracle 1 轮（`REJECT` → 全部处置）+ critic 4 轮（第 1 轮 `REJECT` / 4 BLOCKER → 第 2 轮确认 B1–B4 闭合 / 第 3 轮确认 B5 闭合 / 第 4 轮 `APPROVE`、`mergeable: yes`、**零 BLOCKER**）⇒ BLOCKER 全闭且经复审确认闭合） |
-| Date | 2026-12-19 |
+| Status | **`Accepted`**（2026-12-28 转正批次；起草审稿闭合 —— oracle 1 轮（`REJECT` → 全部处置）+ critic 4 轮（第 1 轮 `REJECT`（4 BLOCKER）→ 第 2 轮 B1–B4 闭合 / 新 B5 `REJECT` → 第 3 轮 B5 闭合 / 新 B6 `REJECT`（第 3、4 轮经用户逐轮批准）→ 第 4 轮 B6 闭合、`APPROVE` / `mergeable: yes` / 零 BLOCKER）⇒ BLOCKER 全闭且经复审确认闭合；关联 change `knowledge-qa-e2e` 已实施并归档（2026-12-19），门禁侧配套 `compiler-gate-domain-param` 已先于本 change 落地。**Verification 复选框（AC1–AC6）均保持未勾选；change 级验收 ≠ 本文 Verification 全通过（Accepted = 决策生效）**；转正审稿见 `.rddf/reviews/ADR-compiler-002-knowledge-001-acceptance-review.md`） |
+| Date | 2026-12-19；2026-12-28 转正批次 |
 | Author | architect session（本仓库） |
 | Parent | `ADR-design-011`（目录边界与单实现铁律）、`ADR-compiler-001`（Prompt 制品层）、`docs/architecture/prompt-artifact-layer.md`（机制真源） |
 | 与既有决策的关系 | **不取代**既有决策；由 `ADR-design-011` §1 的目录边界**推导**而来，并复用 `ADR-design-003` 的固定时钟裁决 |
-| 关联 change | `knowledge-qa-e2e`（**已实施并归档** 2026-12-19；归档目录 `openspec/changes/archive/2026-12-19-knowledge-qa-e2e/`）。⚠️ 本 ADR 的门禁侧配套 change = `compiler-gate-domain-param`（`ADR-compiler-002`），**已先于**本 change 落地（2026-12-19）⇒ 顺序约束已满足 |
-| AC 映射 | 本文 Verification 章 **AC1–AC6** ⇒ change `knowledge-qa-e2e` 的验收项：**AC1→V1**、**AC2→V2a+V2b+V2c**、**AC3→V3**、**AC4→V4a+V4b**、**AC5→V5**、**AC6→V6**；另 **V7** 覆盖 `ADR-compiler-002` AC3/AC5，**V8–V15** 为本轮 metis 复审补入的审计面 |
-| 审稿报告 | `.rddf/reviews/knowledge-domain-architecture.md`（本批 2 篇 ADR + 4 篇机制文档**一并审**，报告合一） |
+| 关联 change | `knowledge-qa-e2e`（**已实施并归档** 2026-12-19；归档目录 `openspec/changes/archive/2026-12-19-knowledge-qa-e2e/`；impl `a01f4af` / `ef071b7`（分支内 master 同步 merge `4f502c0`、分支 deferral 提交 `4959f37`）；主干验收任务勾选 `e0e64ae`；archive `6106521`；verify `.rddf/reviews/knowledge-qa-e2e-verify.md`（报告入库 commit `5f2aa31`，系事后补提交归档时遗漏的报告、非验收执行提交；第 2 轮离线复验 HEAD `4959f37` 通过）；先后顺序经 `BASE = 50a04f4`（门禁 change archive 提交）印证）。⚠️ 本 ADR 的门禁侧配套 change = `compiler-gate-domain-param`（`ADR-compiler-002`），**已先于**本 change 落地（2026-12-19）⇒ 顺序约束已满足 |
+| AC 映射 | 本文 Verification 章 **AC1–AC6** ⇒ change `knowledge-qa-e2e` 的验收项：**AC1→V1**、**AC2→V2a+V2b+V2c**、**AC3→V3**、**AC4→V4a+V4b**、**AC5→V5**、**AC6→V6**；另 **V7** 覆盖 `ADR-compiler-002` AC3/AC5，**V8–V15** 为本轮 metis 复审补入的审计面（change 级：`knowledge-qa-e2e` V1–V15 通过；**change 级 ≠ 本文 Verification 全通过**；本文复选框保持 `[ ]`；逐项证据/边界见转正报告） |
+| 审稿报告 | `.rddf/reviews/knowledge-domain-architecture.md`（本批 2 篇 ADR + 4 篇机制文档**一并审**，报告合一）；转正（2026-12-28）：`.rddf/reviews/ADR-compiler-002-knowledge-001-acceptance-review.md` |
+| 验收证据 | `knowledge-qa-e2e`：verify `.rddf/reviews/knowledge-qa-e2e-verify.md`（报告入库 commit `5f2aa31`，系事后补提交归档时遗漏的报告、非验收执行提交；**V1–V15 通过（离线口径）**，第 2 轮离线复验 HEAD `4959f37`、已用轮次 2/3；§8 另记 `rdd-verifier` 20 AC pass，报告记 `codebase_commit=94f85ce`）；`compiler-gate-domain-param`：verify `.rddf/reviews/compiler-gate-domain-param-verify.md`（报告提交 `1a1a2ce`；**`G1–G7` 全 pass**） |
 | 审查域 | 其他审查（本文是**项目内**架构文档，不属 `~/.config/opencode/` 治理面） |
 
 ## 背景与问题
@@ -144,6 +145,8 @@ go-live 门禁的域登记从 design 硬编码改为**按域参数化**，横跨
 
 > 前瞻判据：每条都可在实施后**实测**，不是已跑完的日志。
 
+> ⚠️ 2026-12-28 转正注：以下判据文本与复选框保持不变（AC1–AC6 均未勾）；`Accepted` = 决策生效，change 级验收（V1–V15 通过）≠ 本文 Verification 全通过；逐 AC 的支撑证据与未覆盖边界见 `.rddf/reviews/ADR-compiler-002-knowledge-001-acceptance-review.md`。AC1 子条括号内「EVENT_NAMES 无此名」为历史前提（见已知限制时点注），AC2 的 KG4/KG3 反例旧归因差已在真源裁定并见转正报告矩阵；均不改判据原文与勾选状态。
+
 - [ ] **AC1（内核零改动 + design 零改动）**：`git diff --name-only -- compiler/kernel/**` 为空；`workflow-transformer/design/**`、`compiler/domains/design/**` 的 diff 为空；knowledge 侧**只新增目录**（`workflow-transformer/knowledge/`、`compiler/domains/knowledge/`、`examples/knowledge-e2e/`）与文档。⇒ 这是「内核维度无关」在本域的**可证伪**判据。
   - ⚠️ **已登记偏离**：`run_clock` 台账事件**写不进**既有内核（`ledger.py` 的 `EVENT_NAMES` 无此名且未知事件抛错）⇒ 本域以 `PROJECT_CLOCK` 注入 + `run.json` 记录时钟（见 `knowledge-e2e-projections.md` §3.1）。该偏离**不违反** AC1（AC1 冻结的是 kernel **改动**，不是「kernel 现有能力」）⇒ 但**不得**声称本域满足通用协议 §4 的 `run_clock` 条款。
 - [ ] **AC2（每条谓词有正例与定向反例）**：KG0–KG5 各有 ≥1 条正例（基线图上谓词为真）与 ≥1 条定向反例（一处变异使其为假）；其中 **KG4 必须有一条「外部文档的逐字原文被塞进 `quote`、但 `passage_id` 指向输入集内另一片段」的反例且必红**。⇒ 若该反例通过，说明 KG4 实现成了文本包含判定。
@@ -159,9 +162,9 @@ go-live 门禁的域登记从 design 硬编码改为**按域参数化**，横跨
 ## 已知限制
 
 - 本文不裁决切片 1 / 切片 2 的范围切分、文件改动清单、测试写法与 fixture 内容——这些属 `openspec/changes/` 的 `proposal.md` / `design.md` / `tasks.md`。
-- 本文不裁决 `ADR-design-004` 归属的时间戳规范化（沿用其未决状态），因此 knowledge 域**不得**声称「同图重放逐字节一致」。（⚠️ `ADR-design-004` **尚未落盘**，`docs/adr/` 下无该文件 ⇒ 按「未裁决」处理。）
-- **偏离登记（内核接缝）**：`run_clock` 台账事件写不进既有内核（`ledger.py` 的 `EVENT_NAMES` 无此名 + 未知事件抛错）⇒ 本域以 `PROJECT_CLOCK` 注入 + `run.json` 记录时钟（`knowledge-e2e-projections.md` §3.1）；代价是「仅凭 `events.jsonl` 重放」不足以恢复时钟。**不在本切片内修**（修它要动 `compiler/kernel/**`，与 AC1 冲突）。
+- 本文不裁决 `ADR-design-004` 归属的时间戳规范化（沿用其未决状态），因此 knowledge 域**不得**声称「同图重放逐字节一致」。（⚠️ `ADR-design-004` **尚未落盘**，`docs/adr/` 下无该文件 ⇒ 按「未裁决」处理。⚠️ 2026-12-28 时点注：`ADR-design-004` 已落盘并于 2026-12-22 `Accepted`（`cbf72d4`；`docs/adr/ADR-design-004-created-at-normalization.md`），其落地 change `design-created-at-normalization` 亦已实施并归档（AC1–AC9 pass，含 AC7 knowledge 项，见 `.rddf/reviews/design-created-at-normalization-verify.md`）：knowledge 的 `project.py` / `harness.py` **已纳入**同一时钟规范化与 `created_at` 哈希域规则（`workflow-transformer/knowledge/project.py:38-41,85-86`、`examples/knowledge-e2e/harness.py:186-188`；`docs/architecture/knowledge-e2e-projections.md:42`），上句「尚未落盘 / 未裁决」的时点前提已过时；现行重放承诺口径以 `knowledge-e2e-projections.md:42,63` 为准（同图 + 同一规范时钟串 ⇒ 逐字节一致，含旧 run 边界，不扩及语义支持或误拒盲区）；本条原文保留不改写。）
+- **偏离登记（内核接缝）**：`run_clock` 台账事件写不进既有内核（`ledger.py` 的 `EVENT_NAMES` 无此名 + 未知事件抛错）⇒ 本域以 `PROJECT_CLOCK` 注入 + `run.json` 记录时钟（`knowledge-e2e-projections.md` §3.1）；代价是「仅凭 `events.jsonl` 重放」不足以恢复时钟。**不在本切片内修**（修它要动 `compiler/kernel/**`，与 AC1 冲突）。⚠️ 2026-12-28 时点注：上句「`ledger.py` 的 `EVENT_NAMES` 无此名 / 写不进既有内核」为切片前历史前提；内核 `EVENT_NAMES` 自 `design-created-at-normalization`（2026-12-22）起**已含** `run_clock`（`compiler/kernel/ledger.py:28,43`），**剩余偏离仅是 knowledge 示例未接线**（`examples/knowledge-e2e/harness.py:528,536` 仍写 `run.json` 与 `run_finished.clock`，不写 `run_clock` 台账事件），故「仅凭 `events.jsonl` 重放恢复时钟须并读 `run.json`」的代价仍成立（`knowledge-e2e-projections.md:44-57` 已登记该偏离及「本 ADR 文本同步为范围外后续项」，本注即履行该文本同步）；原文保留不改写。
 - **偏离登记（鉴权执行点）**：内核的 `patch_auth.py` 默认 allowlist 路径硬编码 design、`arch_choice` 必传、且只消费 `fields` 不消费 `edges` ⇒ knowledge 的写集校验**全部由域实现承担**，**不走**内核 `apply_patch` 鉴权路径（`knowledge-e2e-patch-protocol.md` §4.4）。⇒ 本域的写集保证是「域内自证 + 契约测试」，不是内核强制。
 - **已知且接受的代价（误拒不可见）**：召回不足时模型改口拒答 ⇒ 全部 `KG*` 全绿 ⇒ 系统**无信号**（真源 §10 盲区 2 / 3 / 4）。⇒ 本域**没有**「召回不足不会静默损失」这个保证，不得在任何文档、报告或对外表述中声称有。
-- **守卫覆盖面缺口（另案登记，不属本轮）**：既有的 `compiler/tests/test_predicate_source.py` 只对 **design 域的谓词编号**（`P*`）与 **D 编号**做「定义式唯一 / 只引不改」的机械守卫 ⇒ 本批 4 个 BLOCKER（含「KG5 求值范围出现第二份定义式」「KG1 与 KG2 蕴含关系写错」）**全部漏网**于该守卫。⇒ 「把 `KG*` 纳入「定义式唯一」守卫」登记为**后续改进项**（与「每条 `KG*` 的反例夹具」一并落 change 的 tasks），本轮**不**改 `compiler/tests/`（超出本 ADR 的范围，且属 builder 动作）。
-- 本文**未**声明 knowledge 域进入 go-live 范围。域登记与门禁参数化见 `ADR-compiler-002`；在 knowledge 域具备域artifact 投影器、读集 allowlist、结构化失败项接口与端到端证据之前，其场景保持 `draft`、门禁矩阵记 `N/A`。
+- **守卫覆盖面缺口（另案登记，不属本轮）**：既有的 `compiler/tests/test_predicate_source.py` 只对 **design 域的谓词编号**（`P*`）与 **D 编号**做「定义式唯一 / 只引不改」的机械守卫 ⇒ 本批 4 个 BLOCKER（含「KG5 求值范围出现第二份定义式」「KG1 与 KG2 蕴含关系写错」）**全部漏网**于该守卫。⇒ 「把 `KG*` 纳入「定义式唯一」守卫」登记为**后续改进项**（与「每条 `KG*` 的反例夹具」一并落 change 的 tasks），本轮**不**改 `compiler/tests/`（超出本 ADR 的范围，且属 builder 动作）。⚠️ 2026-12-28 时点注：`test_predicate_source.py` 本身仍只守 design `P*`/D 编号（字面仍成立），但「KG* 定义式唯一机械守卫」后续项①**已落地**——由 `knowledge-qa-e2e` V13 以独立文件 `compiler/tests/test_knowledge_predicate_source.py` 交付并通过（定义标题副本扫描 + 实现侧 KG 编号集合 == 真源 + 反向自检）；该守卫管「定义式不复制/编号对齐」，不判公式内容等价（如蕴含方向）；原文保留不改写。
+- 本文**未**声明 knowledge 域进入 go-live 范围。域登记与门禁参数化见 `ADR-compiler-002`；在 knowledge 域具备域artifact 投影器、读集 allowlist、结构化失败项接口与端到端证据之前，其场景保持 `draft`、门禁矩阵记 `N/A`。⚠️ 2026-12-28 时点注：`knowledge-qa-e2e`（2026-12-19 已归档）已交付域实现 / artifact 投影 / allowlist / 失败项与端到端示例并通过验收（V1–V15），但 **go-live 仍未声明** —— 门禁登记仍只含 `manifest` 一项、场景保持 `draft`（`test_prompt_rollout_gate.py::test_knowledge_active_scenario_is_rejected`）；原文保留不改写。

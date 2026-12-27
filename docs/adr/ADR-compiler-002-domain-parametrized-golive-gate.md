@@ -4,14 +4,15 @@
 
 | 项 | 值 |
 |---|---|
-| Status | **Proposed**（2026-12-19；oracle 1 轮（`REJECT` → 全部处置）+ critic 4 轮（第 1 轮 `REJECT` / 4 BLOCKER → 第 2 轮确认 B1–B4 闭合 / 第 3 轮确认 B5 闭合 / 第 4 轮 `APPROVE`、`mergeable: yes`、**零 BLOCKER**）⇒ BLOCKER 全闭且经复审确认闭合） |
-| Date | 2026-12-19 |
+| Status | **`Accepted`**（2026-12-28 转正批次；起草审稿闭合 —— oracle 1 轮（`REJECT` → 全部处置）+ critic 4 轮（第 1 轮 `REJECT`（4 BLOCKER）→ 第 2 轮 B1–B4 闭合 / 新 B5 `REJECT` → 第 3 轮 B5 闭合 / 新 B6 `REJECT`（第 3、4 轮经用户逐轮批准）→ 第 4 轮 B6 闭合、`APPROVE` / `mergeable: yes` / 零 BLOCKER）⇒ BLOCKER 全闭且经复审确认闭合；关联 change `compiler-gate-domain-param` 已实施并归档（2026-12-19），配套 `knowledge-qa-e2e` 亦已归档（顺序约束满足）。**Verification 复选框（AC1–AC7）均保持未勾选；change 级验收 ≠ 本文 Verification 全通过（Accepted = 决策生效）**；转正审稿见 `.rddf/reviews/ADR-compiler-002-knowledge-001-acceptance-review.md`） |
+| Date | 2026-12-19；2026-12-28 转正批次 |
 | Author | architect session（本仓库） |
 | Parent | `ADR-compiler-001`（Prompt 制品层与其 go-live 前置）、`ADR-design-011` AC2(iv)（数据驱动逃逸口封堵） |
 | 与既有决策的关系 | **不取代**既有决策；把 `ADR-compiler-001` §5 的「go-live 前置」判定从**单域硬编码**扩为**按域参数化**。与 `ADR-knowledge-001` 决策四配套 |
-| 关联 change | `compiler-gate-domain-param`（**已实施并归档** 2026-12-19；归档目录 `openspec/changes/archive/2026-12-19-compiler-gate-domain-param/`）。⚠️ 配套 change `knowledge-qa-e2e`（`ADR-knowledge-001`）**须后于**本 change 落地 ⇒ 本 change 的参数表须先就位 |
-| AC 映射 | 本文 Verification 章 **AC1–AC7** ⇒ change `compiler-gate-domain-param` 的验收项：**AC1→G1**、**AC2→G2**、**AC4→G2**（逆序回退必被报出）、**AC5→G4**、**AC6→G3**、**AC7→G5**；**AC3**（knowledge 只登记 `manifest`）由配套 change `knowledge-qa-e2e` 的 **V7** 覆盖；**G6** 覆盖两处写死域集合测试改造与 lockfile 历史守卫 |
-| 审稿报告 | `.rddf/reviews/ADR-compiler-002-domain-parametrized-golive-gate.md` |
+| 关联 change | `compiler-gate-domain-param`（**已实施并归档** 2026-12-19；归档目录 `openspec/changes/archive/2026-12-19-compiler-gate-domain-param/`；impl `572b97f` / `ed71b39` / `29a51a6` / merge `f3e3cfb` / archive `50a04f4`；verify `.rddf/reviews/compiler-gate-domain-param-verify.md`，commit `1a1a2ce`，`G1–G7` 全 pass）。⚠️ 配套 change `knowledge-qa-e2e`（`ADR-knowledge-001`）**须后于**本 change 落地 ⇒ 已满足（`knowledge-qa-e2e` 2026-12-19 已实施并归档；impl `a01f4af` / `ef071b7`（分支内 master 同步 merge `4f502c0`、分支 deferral 提交 `4959f37`）；主干验收任务勾选 `e0e64ae`；archive `6106521`；verify `.rddf/reviews/knowledge-qa-e2e-verify.md`（报告入库 commit `5f2aa31`，系事后补提交归档时遗漏的报告、非验收执行提交；第 2 轮离线复验 HEAD `4959f37` 通过）；先后顺序经 `BASE = 50a04f4`（本门禁 change archive 提交）印证） |
+| AC 映射 | 本文 Verification 章 **AC1–AC7** ⇒ change `compiler-gate-domain-param` 的验收项：**AC1→G1**、**AC2→G2**、**AC4→G2**（逆序回退必被报出）、**AC5→G4**、**AC6→G3**、**AC7→G5**；**AC3**（knowledge 只登记 `manifest`）由配套 change `knowledge-qa-e2e` 的 **V7** 覆盖；**G6** 覆盖两处写死域集合测试改造与 lockfile 历史守卫（change 级：`compiler-gate-domain-param` G1–G7 全 pass、`knowledge-qa-e2e` V1–V15 通过；**change 级 ≠ 本文 Verification 全通过**；本文复选框保持 `[ ]`；逐项证据/边界见转正报告） |
+| 审稿报告 | `.rddf/reviews/knowledge-domain-architecture.md`（本批 2 篇 ADR + 4 篇机制文档一并审，报告合一；原元数据路径 `.rddf/reviews/ADR-compiler-002-domain-parametrized-golive-gate.md` 为不存在的笔误，2026-12-28 转正批次修正）；转正（2026-12-28）：`.rddf/reviews/ADR-compiler-002-knowledge-001-acceptance-review.md` |
+| 验收证据 | `compiler-gate-domain-param`：verify `.rddf/reviews/compiler-gate-domain-param-verify.md`（报告提交 `1a1a2ce`；**G1–G7 全 pass**，本地验收 1 轮）；`knowledge-qa-e2e`：verify `.rddf/reviews/knowledge-qa-e2e-verify.md`（报告入库 commit `5f2aa31`，系事后补提交归档时遗漏的报告、非验收执行提交；**V1–V15 通过（离线口径）**，第 2 轮离线复验 HEAD `4959f37`、已用轮次 2/3；§8 另记 `rdd-verifier` 20 AC pass，报告记 `codebase_commit=94f85ce`） |
 | 审查域 | 其他审查（本文是**项目内**架构文档，不属 `~/.config/opencode/` 治理面） |
 
 ## 背景与问题
@@ -127,6 +128,8 @@
 | `retry_producer` / `retry_driver` / `retry_evidence` | **不登记** | 同上；且当前实现里 `retry_status(root, domain)` **忽略 `domain` 参数**、只读全局 `RETRY_EVIDENCE`（`prompt_golive_gate.py:317-320`）⇒ 不先修按域取证据，登记了也只会串域误判 |
 | 场景 `status` | **`draft`** | `active` 会触发 `active_gate_violations` 的 5 项前置检查 |
 
+> ⚠️ 2026-12-28 时点注：本决策四原文为 2026-12-19 起草时点；`knowledge-qa-e2e`（2026-12-19 已归档）已交付 knowledge 域实现与示例（`workflow-transformer/knowledge/`、`compiler/domains/knowledge/`、`examples/knowledge-e2e/`），但门禁登记档位**不变** —— 仍只登记 `manifest` 一项（`compiler/tests/domain_gate_registry.py:51`），knowledge 场景保持 `draft`、go-live 未声明（`test_prompt_rollout_gate.py::test_knowledge_active_scenario_is_rejected`）。另：表内及表后「当前 retry_status / _evidence_state 忽略 domain、只读全局 RETRY_EVIDENCE」亦为起草时点前提，已由 compiler-gate-domain-param 改为按 domain 取证据（`prompt_golive_gate.py:305-314,364-366`，G3 pass）；`retry_driver` 仍「登记但不消费」。原文保留不改写。
+
 ⇒ 语义区分（必须写清，否则「登记」会被读成「已 go-live」）：**已登记** = 该域被门禁发现、被 manifest/lockfile 校验覆盖；**go-live 范围已声明** = 该域的场景可标 `active`。knowledge 当前是**前者，非后者** ⇒ 门禁矩阵记 `N/A`（附理由「未声明 go-live」）。
 
 ⚠️ **按域取证据是参数化的前置**：当前 `retry_status` 与 `_evidence_state` 都只读**全局** `RETRY_EVIDENCE`，`domain` 参数被忽略 ⇒ 若某域证据缺失却回退读别域的证据，会把「无证据」误判成 `enabled`。⇒ 参数化必须**同时**把证据解析改为**按域取路径、空证据不串域**（Verification AC6）。
@@ -179,6 +182,8 @@ go-live 门禁判的是「这个域**具备**启用 prompt 重试与 go-live 的
 ## Verification（可勾选验收判据）
 
 > 前瞻判据：每条都可在实施后**实测**，不是已跑完的日志。
+
+> ⚠️ 2026-12-28 转正注：以下判据文本与复选框保持不变（AC1–AC7 均未勾）；`Accepted` = 决策生效，change 级验收（G1–G7 全 pass）≠ 本文 Verification 全通过；逐 AC 的支撑证据与未覆盖边界见 `.rddf/reviews/ADR-compiler-002-knowledge-001-acceptance-review.md`。
 
 - [ ] **AC1（design 行为 parity）**：参数化重构**前后**，design 域的 `domain_matrix(ROOT, "design")` 的五项前置取值逐项相等，且 `active_gate_violations(ROOT)` 的违规集合逐项相等。⇒ 「重构不改变既有域结论」是回滚安全的前提。
 - [ ] **AC2（双向对账的 fail-closed）**：三类失配**各自**有一条反例，且**都被报为违规**（不得静默跳过）：
