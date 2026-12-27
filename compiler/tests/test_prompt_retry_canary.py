@@ -518,6 +518,58 @@ class WiringE2ETests(_DesignRuntimeMixin, unittest.TestCase):
                                   if r["payload"]["leaked"]])
 
 
+class FixtureLayerCanaryNegativeTests(_DesignRuntimeMixin, unittest.TestCase):
+    """AC-R3 夹具层负例（2026-12-27 加严口径）：临时夹具图植入 `CANARY_*` 哨兵
+    （非 allowlist 来源）⇒ 经 `derive_canary_tokens` 派生 ⇒ 四处不出现。
+
+    与检测器判红自检（`test_leak_mutation_*` / `P7bCanaryTest`）分别存在；
+    本测试走真实派生 + CLI 接线，**不依赖** `test_kernel_runner.py` 的内核自检。
+    """
+
+    SENTINEL = "CANARY-FIXTURE-ACR3-9f3b2d1c"
+
+    def _fixture_graph(self, path):
+        graph = json.loads(CASE_GRAPH.read_text(encoding="utf-8"))
+        for node in graph["nodes"]:
+            if node.get("type") == "DRIVER":
+                node["metric"] = self.SENTINEL
+                break
+        else:
+            self.fail("case fixture graph has no DRIVER node (out of specifier read scope)")
+        path.write_text(json.dumps(graph, ensure_ascii=False), encoding="utf-8")
+
+    def test_fixture_sentinel_is_derived_into_canary_tokens(self):
+        """哨兵在非 allowlist 来源（DRIVER 不在 specifier 读集）=派生候选，且不碰撞语料。"""
+        with tempfile.TemporaryDirectory() as d:
+            fixture = pathlib.Path(d) / "graph.json"
+            self._fixture_graph(fixture)
+            tokens = _derived_with_corpus("specifier", fixture)
+            self.assertIn(self.SENTINEL, tokens)
+            # `hidden_markers` 语义不变：派生集合是 `hidden_markers` 的子集
+            graph = json.loads(fixture.read_text(encoding="utf-8"))
+            scope = _projection().project_role_scope("specifier", graph, _read_scope("specifier"))
+            self.assertIn(self.SENTINEL, scope["hidden_markers"])
+
+    def test_fixture_layer_negative_case_has_four_faces_not_leaked(self):
+        """夹具层正常隔离负例：派生哨兵经 CLI 接线后四个观察面均 `leaked=false`。"""
+        with tempfile.TemporaryDirectory() as d:
+            fixture = pathlib.Path(d) / "graph.json"
+            self._fixture_graph(fixture)
+            with _stub_server(S1_PATCH) as (endpoint, handler):
+                run_dir = pathlib.Path(d) / "runs"
+                proc = _run_cli(fixture, endpoint, run_dir, max_attempts=1)
+                self.assertEqual(0, proc.returncode, proc.stdout + "\n" + proc.stderr)
+                self.assertEqual(1, handler.requests)
+                rows = _canary_rows(run_dir)
+                self.assertEqual(4, len(rows))
+                leaked = {row["payload"]["canary_id"]: row["payload"]["leaked"]
+                          for row in rows}
+                self.assertEqual({f"non_allowlist:{face}" for face in _CANARY_FACES},
+                                 set(leaked))
+                for face, is_leaked in leaked.items():
+                    self.assertFalse(is_leaked, face)
+
+
 class FatalConsumptionTests(_DesignRuntimeMixin, unittest.TestCase):
     def _attempt_fn(self, run_one, validated):
         graph = {"version": "1.0", "project": "t",
