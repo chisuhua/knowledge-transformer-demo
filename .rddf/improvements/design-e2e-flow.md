@@ -17,7 +17,7 @@ name: design-e2e-flow
 | 机制依据 | `docs/architecture/design-e2e-stage-validation.md`、`design-e2e-patch-protocol.md`、`design-e2e-projections.md` |
 | 拆分结论 | **本 improvement 覆盖 7 个 change**（0-前置 + 0/A/B/C/D/E，见 What Changes 表），不合成单一 change |
 
-> **收口（2026-12-26，planner）**：`What Changes` 表全部 change 已归档 —— `design-adr012-data-ownership`（0-前置）、`design-projection-hardening`（A）、`design-adr010-carrier`（0）、`design-e2e-runtime`（B）、`design-gate-machine`（C）、`design-doc-projection`（D）、`design-e2e-vertical-slice`（E）；逐条状态见 `.rddf/roadmap.md` Change 表，验收报告在 `.rddf/reviews/*-verify.md`。**残留项不在本提案**：`BL-5`（三份反例图判别力，ADR-012 D7 判红）、`BL-19`（ADR-002 转 `Accepted` 的 host-session 取证）、`BL-20` 剩余（`ADR-design-013` 读侧隔离未立项）—— 均登记在 `.rddf/roadmap.md` §backlog。本提案**关闭**，不再作为待实施栈位。
+> **收口（2026-12-26，planner）**：`What Changes` 表全部 change 已归档 —— `design-adr012-data-ownership`（0-前置）、`design-projection-hardening`（A）、`design-adr010-carrier`（0）、`design-e2e-runtime`（B）、`design-gate-machine`（C）、`design-doc-projection`（D）、`design-e2e-vertical-slice`（E）；逐条状态见 `.rddf/roadmap.md` Change 表，验收报告在 `.rddf/reviews/*-verify.md`。**残留项不在本提案**：`BL-5`（三份反例图判别力，ADR-012 D7 判红）、`BL-19`（ADR-002 转 `Accepted` 的 host-session 取证）、~~`BL-20` 剩余（`ADR-design-013` 读侧隔离未立项）~~ ✅ 已闭合（2026-12-27：`ADR-design-013` 读侧隔离两个 change 已实施并归档；ADR 已 `Accepted` `ff00a30`）—— 均登记在 `.rddf/roadmap.md` §backlog。本提案**关闭**，不再作为待实施栈位。
 
 ## Why
 

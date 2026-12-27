@@ -13,5 +13,5 @@ phase_refs: []
 ## 状态
 
 - change：全部已归档（22 个，列表见 `.rddf/roadmap.md` §Change 表 与 `openspec/changes/archive/`）；`design-e2e-flow` umbrella 提案已于 2026-12-26 收口
-- 残留 / backlog：`BL-5`（三份反例图判别力）、`BL-19`（ADR-design-002 转正取证）、`BL-20` 剩余（`ADR-design-013` 读侧隔离未立项）—— 见 `.rddf/roadmap.md` §backlog
-- 外部待决（ADR 未 `Accepted`）：`ADR-compiler-001` / `ADR-compiler-002` / `ADR-design-002` / `ADR-design-012` / `ADR-design-013` / `ADR-knowledge-001`（`Proposed`）；`ADR-knowledge-002`–`005`（`Draft`）；其余 `Accepted`
+- 残留 / backlog：`BL-5`（三份反例图判别力）、`BL-19`（ADR-design-002 转正取证）、`BL-20`（已闭合 2026-12-27：`ADR-design-013` 读侧隔离两个 change 已实施并归档，ADR 已 `Accepted` `ff00a30`）—— 见 `.rddf/roadmap.md` §backlog
+- 外部待决（ADR 未 `Accepted`）：`ADR-compiler-001` / `ADR-compiler-002` / `ADR-design-002` / `ADR-design-012` / `ADR-knowledge-001`（`Proposed`）；`ADR-knowledge-002`–`005`（`Draft`）；其余 `Accepted`
