@@ -53,8 +53,8 @@ theme: design-e2e
 
 | 依据 | 状态 | 对本 objective 的约束 |
 |---|---|---|
-| `ADR-design-001`（design E2E 执行架构：确定性 runner + 可插拔 RoleExecutor；偏离登记真源；§本文档自身的签批判据） | `Draft`（其偏离表 D1–D32 是全仓唯一偏离登记真源） | 偏离表拆分必须与其 D 编号锚点同批改（`test_predicate_source.py` 锚定 `ADR-design-001`）⇒ D2 不得与守卫改动分离 |
-| `ADR-design-009`（G2 闸门强度：逐子句激活 + 有界回退；条件 1/4/6 的**权威定义**所在） | `Draft`（但 `docs/architecture/design-e2e-stage-validation.md` §3.6/§4 已称其为"权威定义"） | D1 的裁决**不得**与 `ADR-design-002` 混判：009 的自订签批判据是"真实模型垂直切片"，002 的是"A 后端 `host-session` 形态合规取证"（roadmap BL-19，未闭合）⇒ 两条前置分别裁决 |
+| `ADR-design-001`（design E2E 执行架构：确定性 runner + 可插拔 RoleExecutor；偏离登记真源；§本文档自身的签批判据） | `Accepted`（2026-12-25 转正，commit `02714a0`；原记录为 `Draft`；其偏离表 D1–D32 是全仓唯一偏离登记真源） | 偏离表拆分必须与其 D 编号锚点同批改（`test_predicate_source.py` 锚定 `ADR-design-001`）⇒ D2 不得与守卫改动分离 |
+| `ADR-design-009`（G2 闸门强度：逐子句激活 + 有界回退；条件 1/4/6 的**权威定义**所在） | `Accepted`（2026-12-25 转正，commit `02714a0`；原记录为 `Draft`；`docs/architecture/design-e2e-stage-validation.md` §3.6/§4 称其为"权威定义"） | D1 的裁决**不得**与 `ADR-design-002` 混判：009 的自订签批判据是"真实模型垂直切片"，002 的是"A 后端 `host-session` 形态合规取证"（roadmap BL-19，未闭合）⇒ 两条前置分别裁决 |
 | `ADR-design-011`（目录边界；§6 同步清单的登记落点规则） | `Accepted` | 新增 `docs/architecture/doc-terminology.md` 落在 `arch_paths` 内，符合既有目录边界，无需新决策 |
 | `ADR-knowledge-002`（Unified Layer PoC 拓扑与边界；**唯一**把 research 吸收进决策的通道；§背景记载 `docs/research` 冻结不改 U3=A） | `Draft` | 跨层引用的合法通道只有 002–005 这一族 ⇒ D5/D6 的映射台账以该族为起点；research 内容冻结 ⇒ 台账写在导航层（`docs/research/README.md`），不写进快照 |
 | `ADR-design-008`（闸门披露；§已知限制曾称"全库无真实 `events.jsonl` 台账"） | `Accepted` | D3 附带的"事实陈述修正"须与该 ADR 的已知限制一并核正（真实台账存在但无 `gate_decision` 事件） |
