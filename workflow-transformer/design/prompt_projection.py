@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 K2_OPEN = "<<<CONTEXT_DATA>>>"
 K2_CLOSE = "<<<END_CONTEXT_DATA>>>"
@@ -35,6 +36,15 @@ _MIN_ID_MARKER_LEN = 4
 #: 结构字段：其值不作为隐藏标记（区分度低，且易与正常文本重合，如 status="open"）
 _STRUCTURAL_KEYS = ("type", "id", "status", "variant", "kind", "label")
 
+#: P-7b canary 串 · 公开 id 模式（资格规则①）。与 `schema/common.schema.json#/$defs/id.pattern`
+#: 同值（schema 为真源，测试锁定两者一致）；编号可枚举 ⇒ 既非秘密指纹、又是假阳性源。
+_CANARY_ID_PATTERN = r"^(ADR|DSN|EXT|SH|V|N|R|A|C|D|T|O|E|S|M|F)-[0-9]{3}$"
+_CANARY_ID_RE = re.compile(_CANARY_ID_PATTERN)
+#: P-7b canary 串 · 内容长度门槛（资格规则③；**起步值 12，只许上调、不得下调**）
+_CANARY_MIN_LEN = 12
+#: 写集字段规格里的列表索引通配（`options[]` ⇒ 任一 int 下标）
+_ANY_INDEX = object()
+
 
 def _canon(obj) -> str:
     return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
@@ -52,20 +62,39 @@ def _leaf_strings(value, out: list) -> None:
             _leaf_strings(v, out)
 
 
-def _strip(value, hidden: list):
-    """递归剥离 `_STRIPPED_KEYS`；被剥离的字符串叶子记入 hidden。"""
+def _leaf_entries(value, path: tuple, out: list) -> None:
+    """收集 value 内全部字符串叶子并记录**来源路径**（供 canary 写集按来源排除）。
+
+    路径段 = dict 键名（str）或 list/tuple 下标（int），相对节点根。
+    """
+    if isinstance(value, str):
+        out.append((path, value))
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            _leaf_entries(v, path + (k,), out)
+    elif isinstance(value, (list, tuple)):
+        for i, v in enumerate(value):
+            _leaf_entries(v, path + (i,), out)
+
+
+def _strip(value, hidden: list, *, path: tuple = (), entries: list | None = None):
+    """递归剥离 `_STRIPPED_KEYS`；被剥离的字符串叶子记入 hidden（及来源 entries）。"""
     if isinstance(value, dict):
         out = {}
         for k, v in value.items():
             if k in _STRIPPED_KEYS:
                 _leaf_strings(v, hidden)
+                if entries is not None:
+                    _leaf_entries(v, path + (k,), entries)
                 continue
-            out[k] = _strip(v, hidden)
+            out[k] = _strip(v, hidden, path=path + (k,), entries=entries)
         return out
     if isinstance(value, list):
-        return [_strip(v, hidden) for v in value]
+        return [_strip(v, hidden, path=path + (i,), entries=entries)
+                for i, v in enumerate(value)]
     if isinstance(value, tuple):
-        return tuple(_strip(v, hidden) for v in value)
+        return tuple(_strip(v, hidden, path=path + (i,), entries=entries)
+                     for i, v in enumerate(value))
     return value
 
 
@@ -79,7 +108,17 @@ def _payload_strings(node: dict) -> list:
     return out
 
 
-def _project_choice(node: dict, *, full: bool) -> tuple[dict, list]:
+def _payload_entries(node: dict) -> list:
+    """节点载荷的字符串叶子 + 来源路径（与 `_payload_strings` 同遍历口径）。"""
+    out: list = []
+    for k, v in node.items():
+        if k in _STRUCTURAL_KEYS:
+            continue
+        _leaf_entries(v, (k,), out)
+    return out
+
+
+def _project_choice(node: dict, *, full: bool, entries: list | None = None) -> tuple[dict, list]:
     """投影 CHOICE 节点；返回 (投影节点, 该节点贡献的隐藏标记候选)。"""
     if full:
         # 源方案 §6.3：Evaluator 可见 CHOICE 全字段
@@ -91,36 +130,33 @@ def _project_choice(node: dict, *, full: bool) -> tuple[dict, list]:
     for k in _STRIPPED_KEYS:
         if k in node:
             _leaf_strings(node[k], hidden)
+            if entries is not None:
+                _leaf_entries(node[k], (k,), entries)
     return out, hidden
 
 
-def _project_node(node: dict, *, full_choice: bool) -> tuple[dict, list]:
+def _project_node(node: dict, *, full_choice: bool,
+                  entries: list | None = None) -> tuple[dict, list]:
     """投影单个节点；返回 (投影节点, 隐藏标记候选)。"""
     if node.get("type") == "CHOICE":
-        return _project_choice(node, full=full_choice)
+        return _project_choice(node, full=full_choice, entries=entries)
     hidden: list = []
     out = {}
     for k, v in node.items():
         if k in _STRIPPED_KEYS:
             _leaf_strings(v, hidden)
+            if entries is not None:
+                _leaf_entries(v, (k,), entries)
             continue
-        out[k] = _strip(v, hidden)
+        out[k] = _strip(v, hidden, path=(k,), entries=entries)
     return out, hidden
 
 
-def project_role_scope(role: str, graph: dict, allowlist: list, *,
-                       selected_choices: dict | None = None) -> dict:
-    """一次投影产出该角色的可见范围（K2 权威 + K3 同范围）。
-
-    - `allowlist`：该角色的节点类型粗筛（D2 真源）
-    - `selected_choices`：可选 `{choice_id: chosen}`；提供时**只投影映射内的 CHOICE**
-      （已决口径），未提供则不做已决收窄（未决 CHOICE 的 id/status 仍会进 K2，
-      但不含 recommendation/options）。
-    - `full_choice`：字段级策略按角色（源方案 §6.3：Evaluator = CHOICE 全字段；
-      其余角色只见 id/type/chosen/status）。
-
-    返回：`{"k2": str, "visible_targets": tuple[str, ...], "hidden_markers": tuple[str, ...]}`
-    """
+def _project_scope_with_entries(role: str, graph: dict, allowlist: list, *,
+                                selected_choices: dict | None = None) -> tuple[dict, list]:
+    """一次投影产出 `(scope, entries)`：`scope` 形状同 `project_role_scope`；
+    `entries` = 隐藏候选来源 `(node_type, path, value)`（范围外节点 id + 载荷叶子 +
+    被剥离字段叶子）—— `hidden_markers` 与 `derive_canary_tokens` **同源**于本函数。"""
     allowed = {t for t in (allowlist or []) if isinstance(t, str)}
     full_choice = role in _FULL_CHOICE_ROLES
     nodes = graph.get("nodes") if isinstance(graph, dict) else None
@@ -129,6 +165,7 @@ def project_role_scope(role: str, graph: dict, allowlist: list, *,
     projected: list = []
     hidden_content: list = []
     hidden_ids: list = []
+    entries: list = []
     for node in nodes:
         if not isinstance(node, dict):
             continue
@@ -138,17 +175,25 @@ def project_role_scope(role: str, graph: dict, allowlist: list, *,
             # 范围外节点：其 id 与载荷内容都不可见
             if len(nid) >= _MIN_ID_MARKER_LEN:
                 hidden_ids.append(nid)
-            hidden_content.extend(_payload_strings(node))
+                entries.append((ntype, ("id",), nid))
+            payload = _payload_entries(node)
+            hidden_content.extend(v for _, v in payload)
+            entries.extend((ntype, p, v) for p, v in payload)
             continue
         if ntype == "CHOICE" and selected_choices is not None and nid not in selected_choices:
             # 未在已决映射内 ⇒ 该 CHOICE 不进本角色视野
             if len(nid) >= _MIN_ID_MARKER_LEN:
                 hidden_ids.append(nid)
-            hidden_content.extend(_payload_strings(node))
+                entries.append((ntype, ("id",), nid))
+            payload = _payload_entries(node)
+            hidden_content.extend(v for _, v in payload)
+            entries.extend((ntype, p, v) for p, v in payload)
             continue
-        pnode, phidden = _project_node(node, full_choice=full_choice)
+        node_entries: list = []
+        pnode, phidden = _project_node(node, full_choice=full_choice, entries=node_entries)
         projected.append(pnode)
         hidden_content.extend(phidden)
+        entries.extend((ntype, p, v) for p, v in node_entries)
     # 稳定排序：按 (type,id)；缺失值排后
     projected.sort(key=lambda n: (str(n.get("type", "")), str(n.get("id", ""))))
     # 可见 target 与 K2 投影同序（同一次投影的产物 ⇒ K2/K3 同范围）
@@ -166,8 +211,27 @@ def project_role_scope(role: str, graph: dict, allowlist: list, *,
         if len(value) < _MIN_CONTENT_MARKER_LEN or value in visible_set:
             continue
         markers.add(value)
-    return {"k2": out, "visible_targets": tuple(visible_targets),
-            "hidden_markers": tuple(sorted(markers))}
+    scope = {"k2": out, "visible_targets": tuple(visible_targets),
+             "hidden_markers": tuple(sorted(markers))}
+    return scope, entries
+
+
+def project_role_scope(role: str, graph: dict, allowlist: list, *,
+                       selected_choices: dict | None = None) -> dict:
+    """一次投影产出该角色的可见范围（K2 权威 + K3 同范围）。
+
+    - `allowlist`：该角色的节点类型粗筛（D2 真源）
+    - `selected_choices`：可选 `{choice_id: chosen}`；提供时**只投影映射内的 CHOICE**
+      （已决口径），未提供则不做已决收窄（未决 CHOICE 的 id/status 仍会进 K2，
+      但不含 recommendation/options）。
+    - `full_choice`：字段级策略按角色（源方案 §6.3：Evaluator = CHOICE 全字段；
+      其余角色只见 id/type/chosen/status）。
+
+    返回：`{"k2": str, "visible_targets": tuple[str, ...], "hidden_markers": tuple[str, ...]}`
+    """
+    scope, _entries = _project_scope_with_entries(
+        role, graph, allowlist, selected_choices=selected_choices)
+    return scope
 
 
 def project_prompt_context(role: str, graph: dict, allowlist: list, *,
@@ -231,3 +295,115 @@ def filter_failure_items(items, *, visible_targets=(), written_targets=(),
             continue
         out.append(item)
     return tuple(out)
+
+
+def _parse_field_spec(spec):
+    """写集字段规格 `CHOICE.options[].consequence` ⇒ `(node_type, 路径模式)`。
+
+    `[]` = 任一 int 列表下标（`_ANY_INDEX`）；路径按前缀匹配（字段及其后代叶子同属该来源）。
+    """
+    if not isinstance(spec, str) or "." not in spec:
+        return None
+    parts = spec.split(".")
+    node_type = parts[0]
+    segments: list = []
+    for part in parts[1:]:
+        if not part:
+            continue
+        count = 0
+        while part.endswith("[]"):
+            part = part[:-2]
+            count += 1
+        segments.append(part)
+        segments.extend([_ANY_INDEX] * count)
+    return node_type, tuple(segments)
+
+
+def _path_matches(path: tuple, pattern: tuple) -> bool:
+    """`path` 是否以 `pattern` 为前缀（`_ANY_INDEX` 匹配任一 int 下标）。"""
+    if len(path) < len(pattern):
+        return False
+    for actual, want in zip(path, pattern):
+        if want is _ANY_INDEX:
+            if not isinstance(actual, int):
+                return False
+        elif actual != want:
+            return False
+    return True
+
+
+def _write_specs_for_role(write_allowlist, role: str) -> tuple[set, tuple]:
+    """本角色写集：`roles[role].node_types` + 字段来源规格 + `conditional_grants[writer==role]`。
+
+    `kernel_only_fields` **不排除**（内核可写 ≠ 角色可写）；`writer == "kernel"` 的条件授权
+    不计入任何角色写集。
+    """
+    roles = (write_allowlist or {}).get("roles") if isinstance(write_allowlist, dict) else None
+    role_spec = roles.get(role) if isinstance(roles, dict) else None
+    if not isinstance(role_spec, dict):
+        role_spec = {}
+    node_types = {t for t in (role_spec.get("node_types") or []) if isinstance(t, str)}
+    field_specs: list = []
+    for raw in role_spec.get("fields") or []:
+        parsed = _parse_field_spec(raw)
+        if parsed is not None:
+            field_specs.append(parsed)
+    grants = (write_allowlist or {}).get("conditional_grants") \
+        if isinstance(write_allowlist, dict) else None
+    for grant in grants or []:
+        if not isinstance(grant, dict) or grant.get("writer") != role:
+            continue
+        for raw in grant.get("fields") or []:
+            parsed = _parse_field_spec(raw)
+            if parsed is not None:
+                field_specs.append(parsed)
+    return node_types, tuple(field_specs)
+
+
+def _source_writable(node_type, path: tuple, node_types: set, field_specs: tuple) -> bool:
+    """候选来源是否被本角色写集覆盖（按节点类型 / 字段来源，**不按值**）。"""
+    if node_type in node_types:
+        return True
+    for spec_type, pattern in field_specs:
+        if spec_type == node_type and _path_matches(path, pattern):
+            return True
+    return False
+
+
+def derive_canary_tokens(role: str, graph: dict, read_allowlist, write_allowlist, *,
+                         schema_enums, corpus: str,
+                         min_len: int = _CANARY_MIN_LEN) -> tuple:
+    """P-7b 域侧越权 canary 串派生（纯函数；ADR-design-013 §2 / AC-R9）。
+
+    - **候选**：`hidden_markers` 的**同一投影来源**（`_project_scope_with_entries`）；
+      排除本角色**写集**覆盖的节点类型 / 字段来源（自写内容不是越权内容）；
+    - **资格规则**：排除公开 id 模式 / schema 枚举取值 / 长度 `< min_len` /
+      与 `corpus` 子串碰撞（`token in corpus`，大小写敏感）；
+    - 返回排序元组；恒为 `project_role_scope(...)["hidden_markers"]` 的子集；
+    - `min_len` 默认取模块常量 `_CANARY_MIN_LEN`（**只许上调、不得下调**：
+      传入更小值抛 `ValueError`）。
+    """
+    if not isinstance(min_len, int) or isinstance(min_len, bool) or min_len < _CANARY_MIN_LEN:
+        raise ValueError(
+            "canary 长度门槛只许上调（>= %d），收到 %r" % (_CANARY_MIN_LEN, min_len))
+    scope, entries = _project_scope_with_entries(role, graph, read_allowlist)
+    hidden = set(scope["hidden_markers"])
+    node_types, field_specs = _write_specs_for_role(write_allowlist, role)
+    enums = {v for v in (schema_enums or ()) if isinstance(v, str)}
+    text = corpus if isinstance(corpus, str) else ""
+    tokens = set()
+    for node_type, path, value in entries:
+        if not isinstance(value, str) or value not in hidden:
+            continue
+        if _source_writable(node_type, path, node_types, field_specs):
+            continue
+        if _CANARY_ID_RE.match(value):
+            continue
+        if value in enums:
+            continue
+        if len(value) < min_len:
+            continue
+        if value in text:
+            continue
+        tokens.add(value)
+    return tuple(sorted(tokens))

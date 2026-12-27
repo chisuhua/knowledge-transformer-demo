@@ -78,7 +78,7 @@ class DomainAttemptFnTests(unittest.TestCase):
             graph_path.write_text(json.dumps(graph), encoding="utf-8")
             calls = []
 
-            def run_one(attempt, k3, scope):
+            def run_one(attempt, k3, scope, graph):
                 calls.append((attempt, tuple(k3)))
 
             def validate_graph(path):
@@ -112,7 +112,7 @@ class DomainAttemptFnTests(unittest.TestCase):
                 graph = {"nodes": [{"id": nid, "type": "REQ", "text": nid} for nid in node_ids]}
                 graph_path.write_text(json.dumps(graph), encoding="utf-8")
 
-            def run_one(attempt, k3, scope):
+            def run_one(attempt, k3, scope, graph):
                 self.assertIn("visible_targets", scope)
 
             def validate_graph(path):
@@ -144,7 +144,7 @@ class DomainAttemptFnTests(unittest.TestCase):
             graph_path = pathlib.Path(d) / "graph.json"
             graph_path.write_text(json.dumps(graph), encoding="utf-8")
 
-            def run_one(attempt, k3, scope):
+            def run_one(attempt, k3, scope, graph):
                 pass
 
             def validate_graph(path):
@@ -174,7 +174,7 @@ class DomainAttemptFnTests(unittest.TestCase):
             graph_path = pathlib.Path(d) / "graph.json"
             graph_path.write_text(json.dumps(graph), encoding="utf-8")
 
-            def run_one(attempt, k3, scope):
+            def run_one(attempt, k3, scope, graph):
                 pass
 
             def validate_graph(path):

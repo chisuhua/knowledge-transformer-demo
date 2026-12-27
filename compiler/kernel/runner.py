@@ -168,8 +168,12 @@ def _find_domain_manifest(domain: str) -> pathlib.Path:
     raise PromptError("unknown domain manifest: " + str(domain), code="PROMPT_RESOLVE")
 
 
-def _prepare_prompt(options: RunOptions):
-    """渲染 prompt 并落快照；任何失败都抛 PromptError（在台账写入/开会话之前调用）。"""
+def render_call(options: RunOptions):
+    """纯渲染一次 prompt 调用，返回 `(RenderResult, prompt_source)`；**不落盘**。
+
+    与 `_prepare_prompt` 同源（后者复用它 + 写 raw 快照）⇒ 接线层构造碰撞语料时
+    得到与 `_prepare_prompt` 逐字节相同的 prompt（ADR-design-013 §2 同函数渲染）。
+    """
     call = options.prompt
     if not isinstance(call, PromptCall):
         raise PromptError("prompt option must be a PromptCall", code="PROMPT_RENDER")
@@ -198,6 +202,13 @@ def _prepare_prompt(options: RunOptions):
     }
     result = render_prompt(entry=entry, call_meta=call_meta, k2=call.k2,
                            k3=call.k3, kernel=kernel, block_texts=block_texts)
+    return result, prompt_source
+
+
+def _prepare_prompt(options: RunOptions):
+    """渲染 prompt 并落快照；任何失败都抛 PromptError（在台账写入/开会话之前调用）。"""
+    result, prompt_source = render_call(options)
+    call = options.prompt
     raw_dir = pathlib.Path(options.ledger_path).parent / "raw"
     raw_dir.mkdir(parents=True, exist_ok=True)
     snapshot = raw_dir / f"{call.role}-{call.attempt}.prompt.txt"
