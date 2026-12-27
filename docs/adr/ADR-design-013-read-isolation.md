@@ -8,8 +8,8 @@
 | Date | 2026-12-23；2026-12-27 增补（§2「P-7b 域侧 canary 串来源」口径） |
 | Author | architect session（本仓库） |
 | Parent | `ADR-design-001`（约束 4「隔离必须可验证」+ 偏离登记 **D29**）、`ADR-design-002`（§4 探测表 / §4.2 探测方法 / §4.4 三段式 / §4.6 三态 / §5 状态矩阵 / §已知限制）、`ADR-design-008`（台账事件形态先例） |
-| 关联 change | `openspec/changes/archive/2026-12-26-design-e2e-read-isolation/`（**已实施并归档** 2026-12-26；impl `222d64f` / verify `187315f` / archive `cd6a6ee`；验收 8/8 pass，报告 `.rddf/reviews/design-e2e-read-isolation-verify.md`）；**后续 change（待 planner 立项；暂名 design-e2e-p7b-canary-wiring）** = 2026-12-27 增补口径的接线 + 端到端证据 |
-| AC 映射 | 本文 Verification **AC-R1–AC-R9**（**前瞻判据形态**，非 change 级验收）↔ change `design-e2e-read-isolation` **AC-R1–AC-R8 1:1 对应**（已逐条取证，见归档 proposal + verify 报告）；**AC-R9**（2026-12-27 增补）待后续 change（暂名 design-e2e-p7b-canary-wiring）取证；⚠️ 与 `ADR-design-002` **AC-B3 / AC-B7** 的关系 = **同源不同严**：二者的 canary 断言面（patch 协议 §5 的四处置）被同步为同一口径，本文另加**事前能力闸（P-7a）**与**逐调用失败分流（P-7b）** |
+| 关联 change | `openspec/changes/archive/2026-12-26-design-e2e-read-isolation/`（**已实施并归档** 2026-12-26；impl `222d64f` / verify `187315f` / archive `cd6a6ee`；验收 8/8 pass，报告 `.rddf/reviews/design-e2e-read-isolation-verify.md`）；`openspec/changes/archive/2026-12-27-design-e2e-p7b-canary-wiring/`（**已实施并归档** 2026-12-27；impl `355febe` / verify `cf8c11b` / archive `26bc034`；验收 10/10 pass，报告 `.rddf/reviews/design-e2e-p7b-canary-wiring-verify.md`）= 2026-12-27 增补口径的接线 + 端到端证据 |
+| AC 映射 | 本文 Verification **AC-R1–AC-R9**（**前瞻判据形态**，非 change 级验收）↔ change `design-e2e-read-isolation` **AC-R1–AC-R8 1:1 对应**（已逐条取证，见归档 proposal + verify 报告）；**AC-R9**（2026-12-27 增补）↔ change `design-e2e-p7b-canary-wiring` **AC-R9-1…AC-R9-10 逐条对应**（已取证 10/10，见归档 proposal + verify 报告）；⚠️ 与 `ADR-design-002` **AC-B3 / AC-B7** 的关系 = **同源不同严**：二者的 canary 断言面（patch 协议 §5 的四处置）被同步为同一口径，本文另加**事前能力闸（P-7a）**与**逐调用失败分流（P-7b）** |
 | 审稿报告 | `.rddf/reviews/ADR-design-013-read-isolation.md`；增补（2026-12-27）见 `.rddf/reviews/ADR-design-013-canary-source.md` |
 | 开放项结案 | `ADR-design-001` 偏离 **D29** ②「读侧隔离的落实载体与判据形态**待另立**」⇒ **由本文结案**（载体与判据形态见 §2 / §3），并新登记偏离 **D32**（见 §5） |
 | 证据来源 | `compiler/kernel/canary.py`（`SentinelDetector` / `detect_forbidden`，**已存在**）、`compiler/domains/design/role_read_allowlist.json`（**上下文**读集真源，**不是**工具能力清单）、`docs/architecture/design-e2e-patch-protocol.md` §5（隔离契约与 canary 四处置的真源）；⚠️ **BL-19 诊断只覆盖写侧**（`.rddf/reviews/ADR-design-002-bl19-evidence.md`）⇒ 对本文的 P-8 载体形态与成本**不构成实测结论** |
@@ -177,7 +177,7 @@
 - **P-8 将长期 `undecidable`**（多数宿主无视图隔离能力）⇒ 非致命 + 强制记录是**代价**，**不是**缓解。
 - **P-8 的载体形态与成本未实测**：视图隔离（只读挂载 / bind mount / mount namespace）的可实现性与实现成本**无实测数据**（BL-19 诊断只覆盖**写侧**）⇒ 本篇对 P-8 的可行性判断属**设计推断**，实现批次须先行验证。
 - **本文只定判据形态与后果，不定实现**：载体构造（视图 / 轨迹采集 / 检测器接线）属 runtime 交付物（由 `openspec/changes/archive/2026-12-26-design-e2e-read-isolation/` 承接并归档）。
-- **实现侧已同步（2026-12-26）**：`compiler/kernel/probe.py::FATAL_PROBES` 已含 `P-7a`（含 `P-1 / P-2 / P-5`），`NON_FATAL_PROBES` 已含 `P-8`；P-7b 四观察面逐调用断言已落地（`compiler/kernel/runner.py` / `canary.py` / `backends/*`）。验收 8/8 pass（`.rddf/reviews/design-e2e-read-isolation-verify.md`）。⚠️ **残余风险结论保留**：P-7a / P-7b / P-8 **全 pass 仍不等于「读侧已隔离」**（不覆盖「读到未复述 / 非逐字改写」）；P-8 非致命 ⇒ run 级残余风险仍在；P-7b 域侧 canary 串来源**口径已定**（见 §2「P-7b 域侧 canary 串来源」）、**接线待后续 change**（暂名 design-e2e-p7b-canary-wiring；`RunOptions.canary_tokens` 载体已在位 ⇒ 未接域侧来源前，「无泄漏」证据**不完备**）。
+- **实现侧已同步（2026-12-26）**：`compiler/kernel/probe.py::FATAL_PROBES` 已含 `P-7a`（含 `P-1 / P-2 / P-5`），`NON_FATAL_PROBES` 已含 `P-8`；P-7b 四观察面逐调用断言已落地（`compiler/kernel/runner.py` / `canary.py` / `backends/*`）。验收 8/8 pass（`.rddf/reviews/design-e2e-read-isolation-verify.md`）。⚠️ **残余风险结论保留**：P-7a / P-7b / P-8 **全 pass 仍不等于「读侧已隔离」**（不覆盖「读到未复述 / 非逐字改写」）；P-8 非致命 ⇒ run 级残余风险仍在；P-7b 域侧 canary 串来源**已接线并验收**（`openspec/changes/archive/2026-12-27-design-e2e-p7b-canary-wiring/`，2026-12-27，10/10 AC pass；口径见 §2「P-7b 域侧 canary 串来源」；`derive_canary_tokens` 每 attempt 供给 `RunOptions.canary_tokens`）。
 - **本文不动写侧**：P-2 的写不可达判据、`ADR-design-002` §4.4 三段式（写侧）与 D29 ① 的载体变更**均不变**。
 - **P-7b 的覆盖边界（2026-12-27 增补）**：canary token 集合经**资格规则**收窄（公开 id / schema 枚举取值 / 短串 / 本角色自写内容一律排除）⇒ 这些形态的泄漏**不在**逐字断言覆盖内；命中口径 = **token 全串连续出现**（部分摘录 / 截断 / 变形不保证命中）。
 - **B 侧只有三处置**：`tool_trace` 面在 B 侧**恒空**（无观测增量）⇒ 生产路径当前（只跑 B）的有效检出集中在**最终输出**与**投影 / 请求体**面；「模型读盘并复述」在当前接线点**不适用**（B 不授予任何工具）⇒ 该预期只在 A 实际准入且具备文件能力时才有意义。
@@ -186,4 +186,4 @@
 
 `openspec/changes/archive/2026-12-26-design-e2e-read-isolation/`（**已实施并归档** 2026-12-26；impl `222d64f` / verify `187315f` / archive `cd6a6ee`；验收 8/8 pass，见 `.rddf/reviews/design-e2e-read-isolation-verify.md`）。本文「关联 change」与 AC 映射已回填；实现侧验收责任已由 builder / verifier 完成（本节不代判）。
 
-**后续 change（待 planner 立项；暂名 design-e2e-p7b-canary-wiring）**：承接 §2「P-7b 域侧 canary 串来源」（2026-12-27 增补）的**域侧接线 + 端到端证据**（AC-R9）；立项与 AC 编号由 planner 阶段补；⚠️ planner 须同步 `.rddf/roadmap.md` BL-20 的当前态表述（口径已定 / 接线待立项）。
+`openspec/changes/archive/2026-12-27-design-e2e-p7b-canary-wiring/`（**已实施并归档** 2026-12-27；impl `355febe` / verify `cf8c11b` / archive `26bc034`；验收 10/10 pass，见 `.rddf/reviews/design-e2e-p7b-canary-wiring-verify.md`）：承接 §2「P-7b 域侧 canary 串来源」（2026-12-27 增补）的**域侧接线 + 端到端证据**（AC-R9）；`.rddf/roadmap.md` 的 BL-20 当前态已由 planner 同步。
