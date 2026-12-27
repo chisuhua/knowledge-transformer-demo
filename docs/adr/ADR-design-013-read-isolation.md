@@ -4,13 +4,14 @@
 
 | 项 | 值 |
 |---|---|
-| Status | **`Proposed`**（2026-12-23 起草；**转 `Accepted` 的前置** = oracle + critic 双审闭合 + §5 同批同步闭合；⚠️ **本文不改变 ADR-002 的 `Status`**（仍 `Proposed`，其转正判定权归 ADR-002）） |
-| Date | 2026-12-23；2026-12-27 增补（§2「P-7b 域侧 canary 串来源」口径） |
+| Status | **`Accepted`**（2026-12-27 转正批次；起草审稿闭合 —— oracle 2 轮均 `REJECT`（额度用尽，剩余闭合由 critic 定向核对〔复审轮 1 未闭合项经 critic 独立复核闭合〕）+ critic 1 轮 `APPROVE_WITH_CONDITIONS` / `mergeable: yes` / 零 BLOCKER（3 SHOULD_FIX + 2 NITS 已闭合）；增补审稿 2026-12-27 闭合 —— oracle 1 轮（`REJECT` → 修订）+ critic 1 轮 `APPROVE_WITH_CONDITIONS` / 零 BLOCKER；§5 同批同步闭合；关联 change `design-e2e-read-isolation`（8/8）与 `design-e2e-p7b-canary-wiring`（10/10）均已实施并归档。**Verification 复选框（AC-R1–AC-R9）均保持未勾选；change 级验收 ≠ 本文 Verification 全通过（Accepted = 决策生效）**；⚠️ **本文不改变 ADR-002 的 `Status`**（仍 `Proposed`，其转正判定权归 ADR-002）；转正审稿见 `.rddf/reviews/ADR-design-013-acceptance-review.md`） |
+| Date | 2026-12-23；2026-12-27 增补（§2「P-7b 域侧 canary 串来源」口径）；2026-12-27 转正批次 |
 | Author | architect session（本仓库） |
 | Parent | `ADR-design-001`（约束 4「隔离必须可验证」+ 偏离登记 **D29**）、`ADR-design-002`（§4 探测表 / §4.2 探测方法 / §4.4 三段式 / §4.6 三态 / §5 状态矩阵 / §已知限制）、`ADR-design-008`（台账事件形态先例） |
 | 关联 change | `openspec/changes/archive/2026-12-26-design-e2e-read-isolation/`（**已实施并归档** 2026-12-26；impl `222d64f` / verify `187315f` / archive `cd6a6ee`；验收 8/8 pass，报告 `.rddf/reviews/design-e2e-read-isolation-verify.md`）；`openspec/changes/archive/2026-12-27-design-e2e-p7b-canary-wiring/`（**已实施并归档** 2026-12-27；impl `355febe` / verify `cf8c11b` / archive `26bc034`；验收 10/10 pass，报告 `.rddf/reviews/design-e2e-p7b-canary-wiring-verify.md`）= 2026-12-27 增补口径的接线 + 端到端证据 |
-| AC 映射 | 本文 Verification **AC-R1–AC-R9**（**前瞻判据形态**，非 change 级验收）↔ change `design-e2e-read-isolation` **AC-R1–AC-R8 1:1 对应**（已逐条取证，见归档 proposal + verify 报告）；**AC-R9**（2026-12-27 增补）↔ change `design-e2e-p7b-canary-wiring` **AC-R9-1…AC-R9-10 逐条对应**（已取证 10/10，见归档 proposal + verify 报告）；⚠️ 与 `ADR-design-002` **AC-B3 / AC-B7** 的关系 = **同源不同严**：二者的 canary 断言面（patch 协议 §5 的四处置）被同步为同一口径，本文另加**事前能力闸（P-7a）**与**逐调用失败分流（P-7b）** |
-| 审稿报告 | `.rddf/reviews/ADR-design-013-read-isolation.md`；增补（2026-12-27）见 `.rddf/reviews/ADR-design-013-canary-source.md` |
+| AC 映射 | 本文 Verification **AC-R1–AC-R9**（**前瞻判据形态**，非 change 级验收）↔ change `design-e2e-read-isolation` **AC-R1–AC-R8 基本对应**（change 级 8/8 pass，已按 change 判据逐条取证）；⚠️ 其中 **AC-R3** 在该 change 归档（`cd6a6ee`）后的 `7f89f49`（2026-12-27）增补了「夹具层植入哨兵**经派生** / `test_kernel_runner.py` 内核自检不得单独充当夹具层负例」限定 ⇒ 该限定**不在**归档 change AC-R3 判据内、未由持久测试单独覆盖（复选框保持 `[ ]`）；**AC-R9**（2026-12-27 增补）①–⑨ ↔ change `design-e2e-p7b-canary-wiring` **AC-R9-1…AC-R9-9**，change **AC-R9-10** 对应 §2 `evidence.json` 哈希新鲜度（非 ①–⑨ 子句）—— change 级 **10/10 pass**，但 AC-R9 ⑨「真实 S1 正常产出」取证口径 = **schema 合法非空 S1 patch 夹具经本地 stub HTTP（真实 `llm-api` / `runner.run()` / CLI 通路）**、**非真实模型 live 产出**（口径见「验收证据」行；逐 AC 支撑证据与未覆盖边界见转正报告）；⚠️ 与 `ADR-design-002` **AC-B3 / AC-B7** 的关系 = **同源不同严**：二者的 canary 断言面（patch 协议 §5 的四处置）被同步为同一口径，本文另加**事前能力闸（P-7a）**与**逐调用失败分流（P-7b）** |
+| 验收证据 | `design-e2e-read-isolation`：verify `187315f`（`.rddf/reviews/design-e2e-read-isolation-verify.md`，**AC-R1–AC-R8 8/8 pass**）；`design-e2e-p7b-canary-wiring`：verify `cf8c11b`（`.rddf/reviews/design-e2e-p7b-canary-wiring-verify.md`，**AC-R9-1…AC-R9-10 10/10 pass**）；⚠️ **change 级 AC pass ≠ 本文 Verification 复选框已勾选**（AC-R1–AC-R9 复选框保持 `[ ]`）；AC-R9-9 的端到端证据 = 本地 stub HTTP（`llm-api`）返回 **schema 合法非空 S1 patch** 的零误报 + 泄漏 mutation 判 L4 + 去掉接线（canary_tokens 置空）⇒ 同泄漏用例回假绿（rc=0、零 isolation_canary 行，证明判红非恒真）；**真实模型 live 调用未执行** ⇒ 门槛 12 仍为**起步值**（实测误报 ⇒ 只许上调） |
+| 审稿报告 | 起草：`.rddf/reviews/ADR-design-013-read-isolation.md`；增补（2026-12-27）：`.rddf/reviews/ADR-design-013-canary-source.md`；转正（2026-12-27）：`.rddf/reviews/ADR-design-013-acceptance-review.md` |
 | 开放项结案 | `ADR-design-001` 偏离 **D29** ②「读侧隔离的落实载体与判据形态**待另立**」⇒ **由本文结案**（载体与判据形态见 §2 / §3），并新登记偏离 **D32**（见 §5） |
 | 证据来源 | `compiler/kernel/canary.py`（`SentinelDetector` / `detect_forbidden`，**已存在**）、`compiler/domains/design/role_read_allowlist.json`（**上下文**读集真源，**不是**工具能力清单）、`docs/architecture/design-e2e-patch-protocol.md` §5（隔离契约与 canary 四处置的真源）；⚠️ **BL-19 诊断只覆盖写侧**（`.rddf/reviews/ADR-design-002-bl19-evidence.md`）⇒ 对本文的 P-8 载体形态与成本**不构成实测结论** |
 
@@ -110,6 +111,8 @@
 | **2026-12-27 增补**：`ADR-design-002` | ① §4 探测表 **P-7b 行**：「A 后端专属」⇒「**A 后端四处置 / B 后端三处置**」+ 串来源与命中口径注；② §4.2 增补**串来源两层口径**注（生产派生 + 夹具植入；资格规则 + 碰撞剔除；`hidden_markers` 不变）；③ **AC-B7**：B 侧对偶义务与 P-7b 三处置注（措辞精确化，消除同行二义）；④ §已知限制两处「仍待后续接线」⇒「**口径已定、接线待后续 change**」 | architect |
 | **2026-12-27 增补**：`design-e2e-patch-protocol` | §5 的 canary 条目追加注：该条为**夹具层**义务（写入禁区 = 权威图与生产 run 目录 / 台账）+ **生产路径派生集合**（资格规则 + 碰撞剔除）+ **B 侧三处置**（四处置断言面与 §6 的 L4 分流**不变**） | architect |
 
+> ⚠️ 2026-12-27 转正注：上表两批同批同步（2026-12-23 起草批 3 行 + 2026-12-27 增补批 2 行，共 5 行 / 3 个目标文件）均已落盘——起草批随提交 `88a1f27` 落盘并由归档 change `design-e2e-read-isolation` 的 AC-R7 复核（`.rddf/reviews/design-e2e-read-isolation-verify.md` §AC-R7）；增补批（第 4–5 行）随提交 `7f89f49` 同批落盘并经增补审稿核对（`.rddf/reviews/ADR-design-013-canary-source.md`；注：change `AC-R9-4` 仅核 `hidden_markers` 语义不变，不作文档同步复核证据），本转正批已逐处复读确认在盘。第 4 行 ④ 的 ADR-002 §已知限制两处后续实施态已于转正前回填为「已实施并归档」（commit `5fc511b`）。表中「状态」列写「architect」为归属（owner）列口径。另，AC-R7 判据文本中 ADR-002 项的「§6 失败分流」按本表 ADR-002 行 ⑨ 注以 `design-e2e-patch-protocol.md` §6 为准（判据原文不改）。
+
 ## 选项对比表
 
 | 选项 | 结论 | 理由 |
@@ -154,12 +157,14 @@
 **增补（2026-12-27）：P-7b 域侧 canary 串来源口径的代价**
 
 - **正面**：生产路径可用**真实隐藏内容**做逐调用断言（零数据变更、确定性、与投影同源、不新增字段）；夹具层保留唯一哨兵的判别力证据；`hidden_markers` / K3 既有契约**不动**。
-- **负面**：① **资格规则排除的形态不被逐字断言覆盖**（公开 id、schema 枚举取值、短于门槛的串、角色自写内容 —— 这些形态的泄漏**不在**本判据的覆盖内 ⇒ 登记为残余风险）；② 门槛 12 字符为**起步值**，须由后续 change 以真实产出实测锁定（实测误报 ⇒ **上调门槛**，不得放宽断言）；③ `prompt_retry/evidence.json` 的 `source_sha256` 须按既有生成器重算（**仅**消除哈希陈旧判红，**不构成**行为证据）；④ 派生与接线 + 端到端证据属**后续 change**（暂名 design-e2e-p7b-canary-wiring）⇒ 本增补**不含实现**。
+- **负面**：① **资格规则排除的形态不被逐字断言覆盖**（公开 id、schema 枚举取值、短于门槛的串、角色自写内容 —— 这些形态的泄漏**不在**本判据的覆盖内 ⇒ 登记为残余风险）；② 门槛 12 字符为**起步值**，须由后续 change 以真实产出实测锁定（实测误报 ⇒ **上调门槛**，不得放宽断言）；③ `prompt_retry/evidence.json` 的 `source_sha256` 须按既有生成器重算（**仅**消除哈希陈旧判红，**不构成**行为证据）；④ 派生与接线 + 端到端证据属**后续 change**（暂名 design-e2e-p7b-canary-wiring）⇒ 本增补**不含实现**。（2026-12-27 时点注：② 的接线 change 已实施并归档、正例以本地 stub HTTP 返回 schema 合法非空 S1 patch 实测零误报，但真实模型产出实测未执行 ⇒ 门槛 12 仍为起步值（误报只许上调）；④ 的后续 change 已实施并归档于 openspec/changes/archive/2026-12-27-design-e2e-p7b-canary-wiring/（10/10 AC pass）。本条以上 ①–④ 原文为增补批次时点陈述，保留不改写。）
 - **风险**：① **假阳性**：模型在最终输出里自发巧合同一长 token ⇒ 误判 L4（方向为 fail-closed；由资格规则 + 碰撞剔除缓解，作为代价接受）；② **派生侧与投影侧 drift** ⇒ 以「同一次投影同源、单一纯函数产出」对冲；③ **检测力上限 = 派生 token 全串连续出现**（部分摘录 / 截断 / 跨字段拆分 / 空白或大小写变形**不保证**命中）；④ **观测面现状**：`tool_trace` 在真实适配器恒空（无观测增量）、扫描不覆盖字典**键名** ⇒ 生产路径的有效检出集中在**最终输出**与**投影 / 请求体**面。
 
 ## Verification（可勾选验收判据）
 
 > **勾选口径**：`[x]` = 该判据有**持久断言载体**且当前实现满足；`[ ]` = 尚无载体或未满足。**本文全部判据均为前瞻定义**（载体未落地 ⇒ 本篇转正不依赖勾选率，但**实现批次**须逐条取证）。
+>
+> ⚠️ 2026-12-27 转正注：以下判据文本与复选框保持不变（AC-R1–AC-R9 均未勾）；`Accepted` = 决策生效，change 级验收（8/8 + 10/10）≠ 本文 Verification 全通过；逐 AC 的支撑证据与未覆盖边界见 `.rddf/reviews/ADR-design-013-acceptance-review.md`。上引「勾选口径」括号内「载体未落地」为起草时点表述（内核与 B 侧接线载体已落地，但未覆盖子句与复选框勾选口径不变）。
 
 - [ ] **AC-R1** P-7a 的判据：合成探测调用的请求体 / 工具轨迹中**读侧效果集合为空**（§1 枚举）；canary 检测器**幂等**且**四个观察面各自可判红**。
 - [ ] **AC-R2** §1 的效果枚举**封闭**且映射规则可机判：每个宿主工具 → 效果集合；`execute-command` / `execute-code` / `mcp-call` **一律含 `read-file`**；`role_read_allowlist.json` 只管上下文读集与 canary 来源、**不是**工具能力清单。
