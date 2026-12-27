@@ -539,11 +539,14 @@ class FixtureLayerCanaryNegativeTests(_DesignRuntimeMixin, unittest.TestCase):
         path.write_text(json.dumps(graph, ensure_ascii=False), encoding="utf-8")
 
     def test_fixture_sentinel_is_derived_into_canary_tokens(self):
-        """哨兵在非 allowlist 来源（DRIVER 不在 specifier 读集）=派生候选，且不碰撞语料。"""
+        """哨兵在非 allowlist 来源（DRIVER 不在 specifier 读集）=派生候选，且不碰撞真实渲染语料。"""
         with tempfile.TemporaryDirectory() as d:
             fixture = pathlib.Path(d) / "graph.json"
             self._fixture_graph(fixture)
-            tokens = _derived_with_corpus("specifier", fixture)
+            corpus, _rendered = _corpus_for_cli(
+                fixture, "specifier", "http://127.0.0.1:9/v1/chat", "design-1-1")
+            self.assertNotIn(self.SENTINEL, corpus)
+            tokens = _derived_with_corpus("specifier", fixture, corpus)
             self.assertIn(self.SENTINEL, tokens)
             # `hidden_markers` 语义不变：派生集合是 `hidden_markers` 的子集
             graph = json.loads(fixture.read_text(encoding="utf-8"))
@@ -551,15 +554,35 @@ class FixtureLayerCanaryNegativeTests(_DesignRuntimeMixin, unittest.TestCase):
             self.assertIn(self.SENTINEL, scope["hidden_markers"])
 
     def test_fixture_layer_negative_case_has_four_faces_not_leaked(self):
-        """夹具层正常隔离负例：派生哨兵经 CLI 接线后四个观察面均 `leaked=false`。"""
+        """夹具层正常隔离负例：真实 CLI 接线派生集合含哨兵，四个观察面均 `leaked=false`。"""
+        captured = []
+        real = _projection().derive_canary_tokens
+
+        def spy(role, graph, read_allowlist, write_allowlist, *, schema_enums,
+                corpus, **kw):
+            tokens = real(role, graph, read_allowlist, write_allowlist,
+                          schema_enums=schema_enums, corpus=corpus, **kw)
+            captured.append(tokens)
+            return tokens
+
         with tempfile.TemporaryDirectory() as d:
             fixture = pathlib.Path(d) / "graph.json"
             self._fixture_graph(fixture)
             with _stub_server(S1_PATCH) as (endpoint, handler):
                 run_dir = pathlib.Path(d) / "runs"
-                proc = _run_cli(fixture, endpoint, run_dir, max_attempts=1)
-                self.assertEqual(0, proc.returncode, proc.stdout + "\n" + proc.stderr)
+                _projection().derive_canary_tokens = spy
+                try:
+                    with _capture() as (out, err):
+                        rc = prompt_retry.main([
+                            "--graph", str(fixture), "--endpoint", endpoint,
+                            "--role", "specifier", "--clock", CLOCK,
+                            "--max-attempts", "1", "--run-dir", str(run_dir)])
+                finally:
+                    _projection().derive_canary_tokens = real
+                self.assertEqual(0, rc, out.getvalue() + "\n" + err.getvalue())
                 self.assertEqual(1, handler.requests)
+                self.assertEqual(1, len(captured))
+                self.assertIn(self.SENTINEL, captured[0])
                 rows = _canary_rows(run_dir)
                 self.assertEqual(4, len(rows))
                 leaked = {row["payload"]["canary_id"]: row["payload"]["leaked"]
