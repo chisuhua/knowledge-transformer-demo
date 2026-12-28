@@ -12,6 +12,7 @@
 | AC 映射 | 待 planner 立项后回填 change AC 编号 |
 | 审稿报告 | 第 1 轮：`.rddf/reviews/ADR-knowledge-002-unified-layer-poc-architecture.md`；**修订轮：`.rddf/reviews/ADR-knowledge-002-unified-layer-poc-architecture-revision-review.md`**（oracle 3 轮，含 1 轮极窄闭合确认 + critic 1 轮；修订轮 BLOCKER 已逐条闭合并经 oracle 复审确认闭合；当前保持 Draft 待用户决定转 Proposed） |
 | 用户裁决 | 2026-12-24：批准把 `poc/unified-layer-stack/` 作为**有界实验根**按本决策五第 2 条登记（沿用本仓「用户裁决」留痕机制，见 `ADR-design-011` 元数据）。**`ADR-design-011` §1 目录唯一清单本轮不修改**（该 ADR 为 Accepted 且审稿预算已尽），扩展留痕落在本行与决策五第 2 条，并以「已知残留」形式记于后果章。**不放宽** `ADR-design-011` 的任何目录禁令、单实现纪律或 `compiler/` / `workflow-transformer/` 职责边界 |
+| 关联 ADR（Extends） | 2026-12-28：批准 `ADR-knowledge-006`（Proposed，用户 2026-12-28 批准）**Extends** 本决策五第 2 条目录清单——**增列 `e2e/`**（第二层真实模型对照的专用实验根），并将本条第 2 条**已列但未落地**的 `prompts/`、`config/`、`fixtures/` 落为具体形态（机制契约见 `docs/architecture/knowledge-e2e-live-contract.md`）。**本决策五第 5 条（持久运行产物只落 `compiler/runs/unified-layer-poc/<run_id>/`）不收窄**——第二层零偏离沿用该落点。**本轮不修改本决策正文**，亦不修改 `ADR-design-011` §1、不放宽其任何禁令 |
 
 ## 背景与问题
 
