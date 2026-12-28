@@ -4,13 +4,14 @@
 
 | 项 | 值 |
 |---|---|
-| Status | Proposed（2026-12-16；oracle → critic 双审完成，零 BLOCKER） |
-| Date | 2026-12-16 |
+| Status | **`Accepted`**（2026-12-28 转正批次；起草审稿闭合 —— oracle 2 轮（第 1 轮 `REJECT`（4 BLOCKER）→ 修订；第 2 次限闭合复审 `REJECT` 仅 BLOCKER 4 残留 1 处直接矛盾，另 3 项确认闭合）⇒ B4 按 oracle 给定最小文本修法完成（未开新审稿轮，未虚标 oracle `APPROVE`）+ critic 3 轮（第 1 轮 `REJECT`（3 BLOCKER）→ 第 2 轮 `REJECT`（B1 残留）→ 第 3 轮 `APPROVE_WITH_CONDITIONS` / `mergeable: yes` / `scope_exceeded: false` / 零 BLOCKER（用户 2026-12-16 批准））⇒ BLOCKER 全闭；关联 change `compiler-prompt-layer`（2026-12-17）与 `compiler-prompt-domain-rollout`（2026-12-18）均已实施并归档。**Verification 复选框（AC1–AC9）均保持未勾选；change 级验收 ≠ 本文 Verification 全通过（Accepted = 决策生效）**；转正审稿见 `.rddf/reviews/ADR-compiler-001-acceptance-review.md`） |
+| Date | 2026-12-16；2026-12-28 转正批次 |
 | Author | architect session（本仓库） |
 | Parent | `ADR-design-001`（确定性 runner / 模型只产语义）、`ADR-design-002`（默认后端；**角色 prompt 组织**留待另立 ADR）、`ADR-design-011`（内核 ↔ 域声明式数据边界） |
-| 关联 change | `compiler-prompt-layer`（已立项 · awaiting rdd-builder P0；improvement `.rddf/improvements/compiler-prompt-layer.md`）+ `compiler-prompt-domain-rollout`（roadmap backlog，依赖前者；承接 AC2 后半 / AC5 剩余 / AC9） |
-| AC 映射 | 本文 Verification 章 AC1–AC9；立项后映射到 change AC |
-| 审稿报告 | `.rddf/reviews/ADR-compiler-001-prompt-artifact-layer.md` |
+| 关联 change | `compiler-prompt-layer`（**已实施并归档** 2026-12-17；归档目录 `openspec/changes/archive/2026-12-17-compiler-prompt-layer/`；实现合入 `5678fc0` / 归档提交 `66693d0`；verifier 验收 AC1–AC11 全 pass `.rddf/reviews/compiler-prompt-layer-verify.md`；critic 第 2 轮 `mergeable: yes` `.rddf/reviews/compiler-prompt-layer-arch-review.md`）+ `compiler-prompt-domain-rollout`（**已实施并归档** 2026-12-18；归档目录 `openspec/changes/archive/2026-12-18-compiler-prompt-domain-rollout/`；实现合入 `93fb124` / 归档提交 `2fa1392`；verifier 验收 R1–R7（AC1–AC7）全 pass `.rddf/reviews/compiler-prompt-domain-rollout-verify.md`；critic 第 2 轮 `mergeable: yes` `.rddf/reviews/compiler-prompt-domain-rollout-p2.5-critic.md`）；后续接续 change（已归档、供 AC5/AC9 补证）：`compiler-prompt-retry-e2e`（2026-12-18；R1–R8 第二轮全 pass，`.rddf/reviews/compiler-prompt-retry-e2e-verify.md`）、`compiler-gate-domain-param`（2026-12-19；G1–G7 全 pass，`.rddf/reviews/compiler-gate-domain-param-verify.md`） |
+| AC 映射 | 本文 Verification 章 AC1–AC9 ⇒ change `compiler-prompt-layer`（AC1–AC11）与 `compiler-prompt-domain-rollout`（R1–R7）：**AC1→layer AC1**；**AC2→layer AC2 前半（manifest 校验/active 唯一）+ rollout R4（后半：新增域不改内核源码）**；**AC3→layer AC3**；**AC4→layer AC4**；**AC5→layer AC5（变量边界/K3 字节归属）+ rollout R1/R2/R3（K2 权威/K3 可见性/读集对齐）**；**AC6→layer AC6**；**AC7→layer AC7 + rollout R7（lockfile 历史基线守卫口径修复）**；**AC8→layer AC8**；**AC9→rollout R5（go-live 门禁）+ R6（真源 §5 #2 登记制同步）+ R1/R2/R3（allowlist/K2/K3 支撑）**；后续 `compiler-prompt-retry-e2e`（R1–R8 第二轮全 pass）承接 AC5/AC9 的 prompt 重试生产接线档、`compiler-gate-domain-param`（`ADR-compiler-002`）承接 AC9 门禁按域参数化；**change 级验收（layer AC1–AC11 / rollout R1–R7 / retry-e2e R1–R8 / gate G1–G7 均通过）≠ 本文 Verification 全通过**；本文复选框保持 `[ ]`；逐项证据/边界见 `.rddf/reviews/ADR-compiler-001-acceptance-review.md`） |
+| 审稿报告 | `.rddf/reviews/ADR-compiler-001-prompt-artifact-layer.md`；转正（2026-12-28）：`.rddf/reviews/ADR-compiler-001-acceptance-review.md` |
+| 验收证据 | `compiler-prompt-layer`：verify `.rddf/reviews/compiler-prompt-layer-verify.md`（**AC1–AC11 全 pass**，1 轮）；`compiler-prompt-domain-rollout`：verify `.rddf/reviews/compiler-prompt-domain-rollout-verify.md`（**R1–R7 全 pass**，1 轮）；后续补证：`compiler-prompt-retry-e2e`（`.rddf/reviews/compiler-prompt-retry-e2e-verify.md`，R1–R8 第二轮全 pass）、`compiler-gate-domain-param`（`.rddf/reviews/compiler-gate-domain-param-verify.md`，G1–G7 全 pass） |
 | 机制真源 | `docs/architecture/prompt-artifact-layer.md`（分层、manifest、渲染、哈希/基线、生命周期、守卫与前置依赖的唯一定义处；本文只作决策与引用，不复制定义） |
 | 用户裁决 | 2026-12-16：批准对 `ADR-design-011` 的窄修订（AC2(iii)/(iv)/AC6、§1 目录清单与职责表）与 critic 第 3 轮定向闭合复审 |
 
@@ -94,6 +95,8 @@
 ## Verification（可勾选验收判据）
 
 定义均以 `docs/architecture/prompt-artifact-layer.md` 为准；以下只列可判定结果。
+
+> ⚠️ 2026-12-28 转正注：以下判据文本与复选框保持不变（AC1–AC9 均未勾）；`Accepted` = 决策生效，change 级验收（`compiler-prompt-layer` AC1–AC11 / `compiler-prompt-domain-rollout` R1–R7 / `compiler-prompt-retry-e2e` R1–R8 / `compiler-gate-domain-param` G1–G7 均通过）≠ 本文 Verification 全通过；逐 AC 的支撑证据与未覆盖边界见 `.rddf/reviews/ADR-compiler-001-acceptance-review.md`。
 
 - [ ] **AC1（语义词表守卫口径可达 + 域为声明数据）** ①既有 `test_single_impl.py::DESIGN_TOKENS` 对既有 `compiler/kernel/**/*.py` 口径不变且现状全绿（`patch_auth.py` 的 `writer=evaluator` 文档串与 `/proc/<pid>/status` 路径不误报）；②新增词表守卫仅扫 `compiler/kernel/prompt/**`（模块 + 内核固定块资产），词表载体在 tests 侧；注入 `CHOICE` 或 `architect` 到该范围样本 ⇒ 红；含 `/proc/<pid>/status` 与 `domains/design/...` 路径字面量的样本 ⇒ 绿；③`compiler/domains/<domain>/` 的 prompt 包只有声明式数据（`.json` + `.md`/`.txt`，无 `.py` 或可执行逻辑）。
 - [ ] **AC2（manifest 校验、active 唯一与新增域不改内核）** 非法 manifest（缺字段 / 未知 `layers` 键 / 未知状态 / 路径含 `..` 或逃出根 / 重复 active 绑定 / 非允许扩展名）被拒；合法 manifest 解析出唯一 active scenario；`test_single_impl.py` 的 AC2(iii)/AC2(iv) 口径同步后仍绿（含反例自检）；以 plan / exec 各一个场景包作为「新增域不改内核源码」实测载体（`git diff --name-only <base>...HEAD -- compiler/kernel/**` 为空；若需新 op 动词则按决策摘要属内核改动，不在此断言内）。
