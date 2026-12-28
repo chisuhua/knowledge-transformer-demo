@@ -39,22 +39,22 @@ graph_hash → answers.json.inputs[].hash → grounding-report.json.inputs[].has
 
 通用裁决见 `design-e2e-projections.md` §3 与 `ADR-design-003` §4：**固定时钟 + 强制注入**（注入名 `PROJECT_CLOCK`，run 级载体为 `events.jsonl` 的 `run_clock` 事件）；代码路径**不得回退**挂钟；既无注入又无 `run_clock` 记录 ⇒ 直接失败。
 
-knowledge 域**沿用** `ADR-design-004` 的裁决（2026-12-21）：规范形式 `YYYY-MM-DDTHH:MM:SSZ`；`resolve_clock()` 归一（注入值）/ `is_canonical_clock()` 严格校验（`run_clock` 写入/恢复/产物检查）；`created_at` 移出内容哈希域（`h` 剔顶层 `created_at`，字段仍在 artifact）；knowledge 域纳入同一规范化/哈希规则。其 `run_clock` 载体偏离（§3.1）保持另案，不影响本域时钟规范化口径。knowledge 域同规范时钟下可声称「同图重放逐字节一致」（旧 run 边界同 `ADR-design-004`）。
+knowledge 域**沿用** `ADR-design-004` 的裁决（2026-12-21）：规范形式 `YYYY-MM-DDTHH:MM:SSZ`；`resolve_clock()` 归一（注入值）/ `is_canonical_clock()` 严格校验（`run_clock` 写入/恢复/产物检查）；`created_at` 移出内容哈希域（`h` 剔顶层 `created_at`，字段仍在 artifact）；knowledge 域纳入同一规范化/哈希规则。其 `run_clock` 载体偏离（§3.1）已由 change `knowledge-run-clock-wiring` 消除（2026-12-28），不影响本域时钟规范化口径（无 `run_clock` 旧台账的恢复边界见 §3.1）。knowledge 域同规范时钟下可声称「同图重放逐字节一致」（旧 run 边界同 `ADR-design-004`）。
 
-### 3.1 偏离登记：knowledge 域不写 `run_clock` 台账事件（登记偏离）
+### 3.1 偏离登记（已消除：knowledge 域已接线 `run_clock`，2026-12-28）
 
 | 项 | 结论 |
 |---|---|
 | 通用口径要求 | run 级时钟载体 = `events.jsonl` 的 `run_clock` 事件（`design-e2e-patch-protocol.md` §4） |
 | 现状内核事实 | `compiler/kernel/ledger.py` 的 `EVENT_NAMES` 自 `design-created-at-normalization`（2026-12-22）起**已含** `run_clock`；design 域 runner 已写/恢复 `run_clock`（`compiler/kernel/runner.py`） |
-| 本轮约束 | `design-created-at-normalization` 按 AC7 保持本域 `run_clock` 载体偏离**另案**（未给 knowledge 域接线），未改 knowledge 时钟载体 |
-| **本域实际口径** | 以 **`PROJECT_CLOCK` 环境变量注入**（`examples/knowledge-e2e/harness.py` 经 `kg_project.resolve_clock()`，无 env ⇒ fail-closed），并在 **`run.json` 内记录时钟值**（`environment.clock`） |
-| **代价** | run 级时钟**没有独立的台账事件载体** ⇒ 「仅凭 `events.jsonl` 重放」不足以恢复时钟，须并读 `run.json` ⇒ 与 design 域的 `run_clock` 载体**不同**（design 域已补齐；knowledge 域仍未接线） |
-| 处置 | 登记为**显式偏离**（不是隐藏缺口）；**不得**声称 knowledge 域满足通用协议 §4 的 `run_clock` 条款 |
+| **本域实际口径（2026-12-28 起）** | `examples/knowledge-e2e/harness.py` 的 `run_case` 在 `events.jsonl` **首行**写恰一条 `run_clock`（`Ledger.append` envelope：`{"run_id","event":"run_clock","payload":{"clock","source":"injected"}}`）；AC-1 所列六类终止路径均含（其余 `_finalize` 分支亦含）；`clock_from_events()` 仅凭 `events.jsonl` 恢复规范时钟串，`resolve_clock(..., restored=...)` 委托 `kg_project.resolve_clock` |
+| **录像重放校验** | `replay_recording` 对含 `run_clock` 的台账校验（恰一条 / canonical / `run_id` 匹配 / 若存在带 `clock` 的 `run_finished` 则须一致），旧 run（无 `run_clock`）保持可重放（legacy，不恢复时钟） |
+| **兼容** | `run.json.environment.clock` 与 `run_finished.clock` **保留**；（`environment` 为 `None` 或含 `clock` 时）三载体同值：`run_clock.payload.clock == run.json.environment.clock == run_finished.clock`；`PROJECT_CLOCK` 注入仍为 `run_case` 的时钟来源（无 env ⇒ fail-closed，`MISSING_CLOCK`） |
+| 历史偏离（已消除） | 2026-12-22 `design-created-at-normalization` 按 AC7 保持本域 `run_clock` 载体偏离另案；此前本域以 `PROJECT_CLOCK` 注入 + `run.json.environment.clock` 记录时钟，「仅凭 `events.jsonl` 重放」须并读 `run.json` ⇒ 与 design 域载体不同。2026-12-28 change `knowledge-run-clock-wiring`（impl `fc4220a`，verify `.rddf/reviews/knowledge-run-clock-wiring-verify.md` 8/8 AC pass，归档 `openspec/changes/archive/2026-12-28-knowledge-run-clock-wiring/`）已接线 ⇒ 偏离消除 |
 
-⚠️ 该偏离的剩余修法 = **knowledge 域接线**（`examples/knowledge-e2e/harness.py` 写 `run_clock` 事件并从台账恢复/校验）；`EVENT_NAMES` 的内核支持已由 `design-created-at-normalization`（ADR-design-004 决策 7）补齐，**不再需要**扩 `EVENT_NAMES`；须另立 change 实施。
+⚠️ 2026-12-28 时点注：原偏离登记「knowledge 域不写 `run_clock` 台账事件 / 须另立 change 实施」已由 change `knowledge-run-clock-wiring` 消除；`EVENT_NAMES` 的内核支持仍来自 `design-created-at-normalization`（ADR-design-004 决策 7），本 change 未改 `compiler/kernel/**`。
 
-⚠️ `ADR-knowledge-001` 中「`EVENT_NAMES` 不含 `run_clock`」的表述为其切片落地前的**历史前提**（该 ADR 冻结的是该切片的 kernel diff，不禁止后续独立 change）；其 ADR 文本同步登记为范围外后续项。
+⚠️ `ADR-knowledge-001` 中「`EVENT_NAMES` 不含 `run_clock`」的表述为其切片落地前的**历史前提**（该 ADR 冻结的是该切片的 kernel diff，不禁止后续独立 change）；其 ADR 文本已在 2026-12-28 时点注中同步（见 `docs/adr/ADR-knowledge-001-deterministic-grounding.md` §已知限制「偏离登记（内核接缝）」）。
 
 ## 4. 三种重放，分别验收
 
