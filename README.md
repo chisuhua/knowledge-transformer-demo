@@ -133,8 +133,8 @@ compiler/tests/           e2e 编排测试 + 落点边界断言（AST）+ 谓词
 | [ADR-design-002](docs/adr/ADR-design-002-execution-backend.md) | 默认执行后端：宿主 OpenCode 会话 | Proposed |
 | [ADR-design-013](docs/adr/ADR-design-013-read-isolation.md) | 读侧隔离：能力面闸门化 + 系统面载体与残余风险指名 | **Accepted** |
 | [ADR-compiler-001](docs/adr/ADR-compiler-001-prompt-artifact-layer.md) | Prompt 统一制品层：域声明式分层模板 + 内核确定性渲染 + 版本锚定 | Proposed |
-| [ADR-compiler-002](docs/adr/ADR-compiler-002-domain-parametrized-golive-gate.md) | go-live 门禁的域登记改为按域参数化 | Proposed |
-| [ADR-knowledge-001](docs/adr/ADR-knowledge-001-deterministic-grounding.md) | knowledge 域的形态与接地判定边界 | Proposed |
+| [ADR-compiler-002](docs/adr/ADR-compiler-002-domain-parametrized-golive-gate.md) | go-live 门禁的域登记改为按域参数化 | **Accepted** |
+| [ADR-knowledge-001](docs/adr/ADR-knowledge-001-deterministic-grounding.md) | knowledge 域的形态与接地判定边界 | **Accepted** |
 | [ADR-design-001](docs/adr/ADR-design-001-e2e-flow.md) | design E2E 执行架构：确定性 runner + 可插拔 RoleExecutor | **Accepted** |
 | [ADR-design-009](docs/adr/ADR-design-009-g2-gate.md) | G2 闸门强度：逐子句激活表 + 有界回退状态机 | **Accepted** |
 | [ADR-knowledge-002](docs/adr/ADR-knowledge-002-unified-layer-poc-architecture.md) | Unified Layer Stack PoC 的融合拓扑与边界 | Draft |
