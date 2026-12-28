@@ -23,7 +23,7 @@ type: feature
 - **ADR-design-010**（选择载体，`Accepted`）：条件 4 / 6 的优先级在图上可判定（**AC8**）；架构选型题代决仅限 `self_approved`。
 - **ADR-design-011**（项目布局，`Accepted`）：`kernel/` 只留通用协议的解释与执行（**跑状态机**）；`domains/design/` 只承载声明式数据；可执行判定留在 `workflow-transformer/design/`。§3.6 白名单已登记 `compiler/kernel/gate_machine.py` 为「可读 `domains/**` 并输出判定」的两个文件之一。
 - **ADR-design-008**（闸门披露，**2026-12-23 已 `Accepted`**，commit `831a99a`）：条件 6(b) 的内容契约；**008 未转 `Accepted` 前只按降级口径**验 `CHOICE.info_snapshot_hash` 非空且等于 `gate_decision` 记录的 `snapshot_hash`（转正后实现仍按降级口径，放宽属 builder 后续实现，见 `.rddf/reviews/ADR-design-008-acceptance-review.md`）。
-- **ADR-design-012**（数据归属，`Proposed`，载体已落地）：条件 1 第三维 `OPTION.data_ownership`；**G2 条件 1 的第三维反例依赖该 change**（已归档）。
+- **ADR-design-012**（数据归属，`Accepted` 2026-12-28 转正 `b246b9a`，载体已落地）：条件 1 第三维 `OPTION.data_ownership`；**G2 条件 1 的第三维反例依赖该 change**（已归档）。
 - **共享真源**：`docs/architecture/design-e2e-predicates.md` P1–P10（判定式**只引用编号，不复制定义**；P10 `Invalidated(c)` = 偏离 D30，commit `f101709`）；`docs/architecture/design-e2e-stage-validation.md` §2（S0–S7 阶段表与回退列）。
 - **上游**：`design-e2e-flow` improvement 的 C 阶段验收 **A3 / A4 / A11 / A12 / A14 / A19 / A20**。
 
