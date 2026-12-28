@@ -488,6 +488,208 @@ class ReplayTests(HarnessTestBase):
         )
 
 
+class RunClockTests(HarnessTestBase):
+    CLOCK = "1970-01-01T00:00:00Z"
+
+    def _events(self, run_dir):
+        return [json.loads(line)
+                for line in (run_dir / "events.jsonl").read_text(encoding="utf-8").splitlines()
+                if line.strip()]
+
+    def _copy_run(self, run_id, sub):
+        dest = pathlib.Path(self._tmp.name) / sub / run_id
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(harness.RUNS_ROOT / run_id, dest)
+        return dest
+
+    def _write_events(self, dest, rows):
+        (dest / "events.jsonl").write_text(
+            "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in rows),
+            encoding="utf-8")
+
+    def test_run_clock_first_event_ok_run(self):
+        run = harness.run_case(self.case("doc-single"), run_id="clock-ok")
+        self.assertEqual("ok", run["classification"])
+        events = self._events(harness.RUNS_ROOT / "clock-ok")
+        self.assertEqual({
+            "run_id": "clock-ok",
+            "event": "run_clock",
+            "payload": {"clock": self.CLOCK, "source": "injected"},
+        }, events[0])
+        self.assertEqual(1, sum(1 for e in events if e.get("event") == "run_clock"))
+        self.assertTrue(harness.kg_project.is_canonical_clock(events[0]["payload"]["clock"]))
+
+    def test_run_clock_on_early_config_error(self):
+        run = harness.run_case(self.case("doc-single"), run_id="clock-cfg",
+                               max_sessions=-1)
+        self.assertEqual("config_error", run["classification"])
+        events = self._events(harness.RUNS_ROOT / "clock-cfg")
+        self.assertEqual("run_clock", events[0]["event"])
+        self.assertEqual(1, sum(1 for e in events if e.get("event") == "run_clock"))
+
+    def test_run_clock_on_budget_exceeded(self):
+        run = harness.run_case(self.case("doc-multi"), run_id="clock-budget",
+                               max_sessions=1)
+        self.assertEqual("budget_exceeded", run["classification"])
+        events = self._events(harness.RUNS_ROOT / "clock-budget")
+        self.assertEqual("run_clock", events[0]["event"])
+        self.assertEqual(1, sum(1 for e in events if e.get("event") == "run_clock"))
+
+    def test_run_clock_on_backend_error(self):
+        def answerer(*, graph, question, attempt, failure_items, prompt):
+            raise harness.LiveBackendError("backend down")
+
+        run = harness.run_case(self.case("doc-single"), answerer=answerer,
+                               run_id="clock-backend", max_attempts=1)
+        self.assertEqual("backend_error", run["classification"])
+        events = self._events(harness.RUNS_ROOT / "clock-backend")
+        self.assertEqual("run_clock", events[0]["event"])
+        self.assertEqual(1, sum(1 for e in events if e.get("event") == "run_clock"))
+
+    def test_run_clock_three_carriers_equal(self):
+        harness.run_case(self.case("doc-single"), run_id="clock-carriers")
+        run_dir = harness.RUNS_ROOT / "clock-carriers"
+        events = self._events(run_dir)
+        row = next(e for e in events if e.get("event") == "run_clock")
+        run_json = _load_json(run_dir / "run.json")
+        finished = [e for e in events if e.get("event") == "run_finished"][-1]
+        self.assertEqual(row["payload"]["clock"], run_json["environment"]["clock"])
+        self.assertEqual(row["payload"]["clock"], finished["clock"])
+
+    def test_environment_clock_mismatch_rejected_before_mkdir(self):
+        before = sorted(p.name for p in harness.RUNS_ROOT.iterdir())
+        with self.assertRaises(harness.ConfigError):
+            harness.run_case(self.case("doc-single"), run_id="clock-mismatch",
+                             environment={"clock": "2000-01-01T00:00:00Z"})
+        self.assertEqual(before, sorted(p.name for p in harness.RUNS_ROOT.iterdir()))
+
+    def test_environment_clock_equal_accepted(self):
+        run = harness.run_case(self.case("doc-single"), run_id="clock-env-ok",
+                               environment={"clock": self.CLOCK, "backend": "llm-api"})
+        self.assertEqual("ok", run["classification"])
+        run_json = _load_json(harness.RUNS_ROOT / "clock-env-ok" / "run.json")
+        self.assertEqual(self.CLOCK, run_json["environment"]["clock"])
+
+    def test_clock_from_events_roundtrip(self):
+        harness.run_case(self.case("doc-single"), run_id="clock-restore")
+        events_path = harness.RUNS_ROOT / "clock-restore" / "events.jsonl"
+        self.assertEqual(self.CLOCK, harness.clock_from_events(events_path))
+        self.assertEqual(self.CLOCK,
+                         harness.clock_from_events(events_path, run_id="clock-restore"))
+
+    def test_clock_from_events_rejects_invalid_ledgers(self):
+        def write(lines):
+            p = pathlib.Path(self._tmp.name) / "events.jsonl"
+            p.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in lines),
+                         encoding="utf-8")
+            return p
+
+        good = {"run_id": "r", "event": "run_clock",
+                "payload": {"clock": self.CLOCK, "source": "injected"}}
+        cases = {
+            "missing": [{"event": "run_finished", "clock": self.CLOCK}],
+            "duplicate": [good, good],
+            "noncanonical": [dict(good, payload={"clock": "1970-01-01T00:00:00+00:00",
+                                                 "source": "injected"})],
+            "bad_payload": [dict(good, payload={})],
+        }
+        for case, lines in cases.items():
+            with self.subTest(case=case):
+                with self.assertRaises(harness.ConfigError):
+                    harness.clock_from_events(write(lines))
+        with self.subTest(case="run_id_mismatch"):
+            with self.assertRaises(harness.ConfigError):
+                harness.clock_from_events(write([good]), run_id="other")
+        # 顶层 clock 兼容形态
+        self.assertEqual(self.CLOCK,
+                         harness.clock_from_events(write([{"event": "run_clock",
+                                                           "clock": self.CLOCK}])))
+
+    def test_resolve_clock_restored_and_conflicts(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("PROJECT_CLOCK", None)
+            self.assertEqual(self.CLOCK, harness.resolve_clock(restored=self.CLOCK))
+        with mock.patch.dict(os.environ, {"PROJECT_CLOCK": self.CLOCK}):
+            self.assertEqual(self.CLOCK, harness.resolve_clock(restored=self.CLOCK))
+        with mock.patch.dict(os.environ, {"PROJECT_CLOCK": "2000-01-01T00:00:00Z"}):
+            with self.assertRaises(harness.kg_project.ProjectionError) as cm:
+                harness.resolve_clock(restored=self.CLOCK)
+            self.assertEqual("INVALID_CLOCK", cm.exception.code)
+        with mock.patch.dict(os.environ, {"PROJECT_CLOCK": ""}):
+            with self.assertRaises(harness.kg_project.ProjectionError) as cm:
+                harness.resolve_clock(restored=self.CLOCK)
+            self.assertEqual("INVALID_CLOCK", cm.exception.code)
+
+    def test_run_case_missing_clock_leaves_no_run_dir(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("PROJECT_CLOCK", None)
+            before = sorted(p.name for p in harness.RUNS_ROOT.iterdir())
+            with self.assertRaises(harness.kg_project.ProjectionError) as cm:
+                harness.run_case(self.case("doc-single"), run_id="clock-missing")
+            self.assertEqual("MISSING_CLOCK", cm.exception.code)
+            self.assertEqual(before, sorted(p.name for p in harness.RUNS_ROOT.iterdir()))
+
+    def test_resolve_clock_normalizes_explicit_before_compare(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("PROJECT_CLOCK", None)
+            self.assertEqual(
+                self.CLOCK,
+                harness.resolve_clock("1970-01-01T00:00:00+00:00", restored=self.CLOCK))
+
+    def test_resolve_clock_rejects_noncanonical_restored(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("PROJECT_CLOCK", None)
+            with self.assertRaises(harness.kg_project.ProjectionError) as cm:
+                harness.resolve_clock(restored="1970-01-01T00:00:00+00:00")
+            self.assertEqual("INVALID_CLOCK", cm.exception.code)
+
+    def test_replay_recording_rejects_tampered_run_clock(self):
+        harness.run_case(self.case("doc-single"), run_id="clock-replay")
+        src = harness.RUNS_ROOT / "clock-replay"
+        events = self._events(src)
+        clock_row = next(e for e in events if e.get("event") == "run_clock")
+
+        dup = self._copy_run("clock-replay", "dup")
+        self._write_events(dup, events + [clock_row])
+        with self.assertRaises(harness.ConfigError):
+            harness.replay_recording(dup)
+
+        noncanon = self._copy_run("clock-replay", "noncanon")
+        rows = [dict(e) for e in events]
+        rows[0] = {**clock_row,
+                   "payload": {"clock": "1970-01-01T00:00:00+00:00", "source": "injected"}}
+        self._write_events(noncanon, rows)
+        with self.assertRaises(harness.ConfigError):
+            harness.replay_recording(noncanon)
+
+        wrong_id = self._copy_run("clock-replay", "wrongid")
+        rows = [dict(e) for e in events]
+        rows[0] = {**clock_row, "run_id": "some-other-run"}
+        self._write_events(wrong_id, rows)
+        with self.assertRaises(harness.ConfigError):
+            harness.replay_recording(wrong_id)
+
+        bad_finished = self._copy_run("clock-replay", "badfinished")
+        rows = [dict(e) for e in events]
+        idx = next(i for i, e in enumerate(rows) if e.get("event") == "run_finished")
+        rows[idx] = {**rows[idx], "clock": "2000-01-01T00:00:00Z"}
+        self._write_events(bad_finished, rows)
+        with self.assertRaises(harness.ConfigError):
+            harness.replay_recording(bad_finished)
+
+    def test_replay_recording_accepts_legacy_without_run_clock(self):
+        harness.run_case(self.case("doc-single"), run_id="clock-legacy")
+        dest = self._copy_run("clock-legacy", "legacy")
+        events = self._events(dest)
+        legacy = [e for e in events if e.get("event") != "run_clock"]
+        self.assertLess(len(legacy), len(events))
+        self._write_events(dest, legacy)
+        replayed = harness.replay_recording(dest)
+        recorded = (dest / "graph.json").read_bytes()
+        replayed_bytes = (json.dumps(replayed, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        self.assertEqual(recorded, replayed_bytes)
+
+
 class LiveEvidenceTests(HarnessTestBase):
     def _cfg(self):
         return {"endpoint": "https://example.invalid/v1/chat/completions",

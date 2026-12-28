@@ -183,9 +183,34 @@ def promote_evidence(run_dir: pathlib.Path, run_id: str,
     )
 
 
-def resolve_clock() -> str:
+def resolve_clock(clock: str | None = None, *, restored: str | None = None) -> str:
     """ADR-design-004：委托域实现（单一规范时钟口径），不再静默回退默认值。"""
-    return kg_project.resolve_clock()
+    return kg_project.resolve_clock(clock, restored=restored)
+
+
+def clock_from_events(events_path: pathlib.Path, *, run_id: str | None = None) -> str:
+    """从 `events.jsonl` 的 `run_clock` 事件恢复规范时钟串（ADR-design-004 D8）。"""
+    events_path = pathlib.Path(events_path)
+    rows = []
+    for line in events_path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ConfigError(f"events.jsonl 坏行：{exc}") from exc
+        if isinstance(ev, dict) and ev.get("event") == "run_clock":
+            rows.append(ev)
+    if len(rows) != 1:
+        raise ConfigError(f"run_clock 事件须恰一条，实际 {len(rows)} 条")
+    row = rows[0]
+    payload = row.get("payload")
+    clock = payload.get("clock") if isinstance(payload, dict) else row.get("clock")
+    if not kg_project.is_canonical_clock(clock):
+        raise ConfigError(f"run_clock 非规范串：{clock!r}")
+    if run_id is not None and row.get("run_id") != run_id:
+        raise ConfigError(f"run_clock run_id 不匹配：{row.get('run_id')!r} != {run_id!r}")
+    return clock
 
 
 def load_case(case_path: pathlib.Path) -> dict:
@@ -340,11 +365,24 @@ def replay_recording(run_dir: pathlib.Path):
     events_path = run_dir / "events.jsonl"
     if not events_path.is_file():
         raise ConfigError("missing events.jsonl")
+    events = []
     for line in events_path.read_text(encoding="utf-8").splitlines():
         if not line.strip():
             continue
-        ev = json.loads(line)
-        if ev.get("event") == "s2_attempt" and ev.get("accepted"):
+        try:
+            events.append(json.loads(line))
+        except json.JSONDecodeError as exc:
+            raise ConfigError(f"events.jsonl 坏行：{exc}") from exc
+    if any(isinstance(ev, dict) and ev.get("event") == "run_clock" for ev in events):
+        clock = clock_from_events(events_path, run_id=run_dir.name)
+        for ev in events:
+            if (isinstance(ev, dict) and ev.get("event") == "run_finished"
+                    and "clock" in ev and ev.get("clock") != clock):
+                raise ConfigError(
+                    f"run_finished.clock 与 run_clock 不一致：{ev.get('clock')!r} != {clock!r}")
+    for ev in events:
+        if (isinstance(ev, dict) and ev.get("event") == "s2_attempt"
+                and ev.get("accepted")):
             graph = apply_ops(graph, ev["ops"], allowed_node_types={"ANSWER"}, allowed_edge_types={"answered_by"})
     return graph
 
@@ -355,13 +393,20 @@ def run_case(case_path: pathlib.Path, *, answerer: Callable[..., dict] | None = 
              ingest_fn: Callable[[list[dict]], dict] | None = None,
              environment: dict | None = None) -> dict:
     clock = resolve_clock()
+    if environment is not None and "clock" in environment and environment["clock"] != clock:
+        raise ConfigError(
+            f"environment.clock 与解析时钟不一致：{environment['clock']!r} != {clock!r}")
     started_at = now_utc()
     if run_id is None:
         run_id = new_run_id(case_path.parent.name)
     run_id = validate_run_id(run_id)
     out_dir = RUNS_ROOT / run_id
     out_dir.mkdir(parents=True, exist_ok=False)
-    events: list[dict] = []
+    events: list[dict] = [{
+        "run_id": run_id,
+        "event": "run_clock",
+        "payload": {"clock": clock, "source": "injected"},
+    }]
 
     def _finish(graph, **kwargs):
         return _finalize(out_dir, graph, environment=environment,

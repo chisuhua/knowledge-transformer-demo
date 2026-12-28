@@ -42,7 +42,7 @@ run_id 会被拒绝（exit 2）。退出码：`0` 全部用例满足期望；`1`
 
 ## 三类重放边界（V9）
 
-- 录像重放：依赖 `events.jsonl` + `raw/` + 输入快照；从 `run_clock` 恢复同一规范时钟串 ⇒ 逐字节一致（`ADR-design-004`）。
+- 录像重放：依赖 `events.jsonl` + `raw/` + 输入快照；`events.jsonl` 首行恰一条 `run_clock`（`{"run_id","event":"run_clock","payload":{"clock","source"}}`，与 `run.json.environment.clock`、`run_finished.clock` 同值）；从 `run_clock` 恢复同一规范时钟串 ⇒ 逐字节一致（`ADR-design-004`）；旧 run 无 `run_clock`（仅 `run_finished.clock`）保持可重放（不重写旧产物）。
 - 投影重放：同一 `graph.json` + 同一规范时钟串重投影 ⇒ 逐字节一致（不同规范时钟仅 `created_at` 字段不同）；旧 run 重投影视为新一代产物（`ADR-design-004`）。
 - live 重跑：仅比较 KG0–KG5 谓词判定结果一致；**不**承诺“答案正确”。
 
