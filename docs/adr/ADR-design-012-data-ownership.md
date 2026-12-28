@@ -4,13 +4,14 @@
 
 | 项 | 值 |
 |---|---|
-| Status | **Proposed**（第 3 版：v1 的「归属层 = `DESIGN` 层」经 oracle 第 1 轮 `REJECT` 推翻重写；v2 经 critic 第 1 轮 `REJECT`（3 BLOCKER）修正；critic 复审 `APPROVE_WITH_CONDITIONS` / `mergeable: yes` / 零 BLOCKER，B1–B3 全闭合）。⚠️ **未转 `Accepted`**：`ADR-001` 规定真实模型垂直切片是转 `Accepted` 的硬前置 |
-| Date | 2026-12-13（**2026-12-22 BL-7 文本同步**：§5 第 5 步 / §后果风险 / §已知限制 与 `ADR-design-011` AC8 第 2 / 6 条对齐） |
+| Status | **`Accepted`**（2026-12-28 转正批次；起草审稿闭合 —— 第 3 版：v1 的「归属层 = `DESIGN` 层」经 oracle 第 1 轮 `REJECT` 推翻重写；v2 经 critic 第 1 轮 `REJECT`（3 BLOCKER）修正；critic 复审 `APPROVE_WITH_CONDITIONS` / `mergeable: yes` / 零 BLOCKER（B1–B3 全闭合）；oracle 未给最终 `APPROVE`（不虚标）；复审后自查 X1–X9 已落盘 / 登记 backlog。原「未转 `Accepted`：`ADR-001` 规定真实模型垂直切片是转 `Accepted` 的硬前置」为口径误记 —— 该条是 `ADR-design-001` 自身签批判据、非全局门槛，且该切片已由 change `design-e2e-vertical-slice` 完成并归档（2026-12-20），见 Verification 转正注。**Accepted = 决策生效，不等于 Verification AC1–AC7 已勾选**（复选框保持 `[ ]`）；转正审稿见 `.rddf/reviews/ADR-design-012-acceptance-review.md`） |
+| Date | 2026-12-13（**2026-12-22 BL-7 文本同步**：§5 第 5 步 / §后果风险 / §已知限制 与 `ADR-design-011` AC8 第 2 / 6 条对齐）；2026-12-28 转正批次 |
 | Author | architect session（本仓库） |
 | Parent | `ADR-design-001`（**D11** 的归属对象；本文新增登记 **D23**）、`ADR-design-009`（决策二条件 1）、`ADR-design-010`（`difference` 派生规则、定义 D） |
-| 关联 change | `design-adr012-data-ownership`（`openspec/changes/archive/2026-12-15-design-adr012-data-ownership/proposal.md`；**已实施并归档** 2026-12-15） |
-| AC 映射 | 本文 Verification 章 AC1–AC7 |
-| 审稿报告 | `.rddf/reviews/ADR-design-012-data-ownership.md`（oracle 第 1 轮 `REJECT` + critic 第 1 轮 `REJECT` + critic **复审** `APPROVE_WITH_CONDITIONS` / `mergeable: yes` / 零 BLOCKER） |
+| 关联 change | `design-adr012-data-ownership`（`openspec/changes/archive/2026-12-15-design-adr012-data-ownership/proposal.md`；**已实施并归档** 2026-12-15；实现 `66befd0` / 归档 `8f3ff10`；change 级 D1–D10 中 **D7 判红**（三份反例图自始 schema 拦截的既存缺陷）→ 由 `design-e2e-counterexample-graphs` 闭合）；`design-e2e-counterexample-graphs`（BL-5：三份反例图重建 + 指定缺陷码断言；**已实施并归档** 2026-12-26；实现 `4c75b80` / 归档 `84f8bf0`；verify `.rddf/reviews/design-e2e-counterexample-graphs-verify.md` 6/6 AC pass）；`design-gate-machine`（AC5/AC7 的 G2 条件 1 三维机判实现；**已实施并归档** 2026-12-21；verify `.rddf/reviews/design-gate-machine-verify.md` 18/18 AC pass） |
+| AC 映射 | 本文 Verification 章 **AC1–AC7**（前瞻判据形态）⇒ 逐 AC 映射（**change 级验收 ≠ 本文 Verification 全通过**；复选框保持 `[ ]`）：**AC1 → `design-adr012-data-ownership` D5/D9 + `compiler/tests/test_landing_order.py`**（提交序 + 冻结路径集 + 级联断言）；**AC2 → 同 change D1–D4 + `compiler/tests/test_data_ownership.py`**；**AC3 → 同 change + `compiler/tests/test_predicate_source.py` G-g 守卫**（P9 只留指针）；**AC4 → 同 change + `ADR-design-001` D23 / D11 行**；**AC5 → `design-gate-machine` AC-1（部分：二维全同第三维不同正例无直接持久测试，见报告）**；**AC6 → 同 change**（I0–I14 集合不变；schema 子集校验同 AC2）；**AC7 → `design-gate-machine` AC-1（部分：写死常量对未落测试，见报告）**；逐项证据 / 边界见 `.rddf/reviews/ADR-design-012-acceptance-review.md` |
+| 审稿报告 | 起草：`.rddf/reviews/ADR-design-012-data-ownership.md`（oracle 第 1 轮 `REJECT` + critic 第 1 轮 `REJECT` + critic **复审** `APPROVE_WITH_CONDITIONS` / `mergeable: yes` / 零 BLOCKER）；转正（2026-12-28）：`.rddf/reviews/ADR-design-012-acceptance-review.md` |
+| 验收证据 | `design-adr012-data-ownership`（`openspec/changes/archive/2026-12-15-design-adr012-data-ownership/proposal.md` D1–D10；实现 `66befd0`；D7 判红 → `design-e2e-counterexample-graphs` 闭合：verify `.rddf/reviews/design-e2e-counterexample-graphs-verify.md` 6/6 AC pass）；`design-gate-machine`（verify `.rddf/reviews/design-gate-machine-verify.md` 18/18 AC pass；AC-1）；**change 级 ≠ 本文 Verification 全通过（AC1–AC7 保持 `[ ]`）** |
 | 谓词真源 | `docs/architecture/design-e2e-predicates.md` — 条件 1 的判据形状提升为 **P9** `structural_difference`；本文与 009 / stage-validation 只引用编号，不重述定义式 |
 
 ## 背景与问题
@@ -175,6 +176,9 @@ A″ 在「用户知情」目标上**优于** B/E/F：差异以**带标签**的�
 - **排序脆弱**：§5 的顺序一旦被打乱 ⇒ 上面三类红各不相同 ⇒ 必须由 roadmap 的「开工门禁」段**显式登记**，并在 builder 批次以**可执行断言**（提交序列检查）兜底。
 
 ## Verification（前瞻判据）
+
+> ⚠️ 2026-12-28 转正注：以下判据文本与复选框保持不变（AC1–AC7 仍全部 `[ ]`）；`Accepted` = 决策生效，change 级验收（`design-adr012-data-ownership` D1–D10〔D7 由 `design-e2e-counterexample-graphs` 闭合〕与 `design-gate-machine` AC-1）≠ 本文 Verification 全通过；逐 AC 的支撑证据与未覆盖边界见 `.rddf/reviews/ADR-design-012-acceptance-review.md`。
+> ⚠️ 口径修正（同一转正批次）：原 `Status` 行的「`ADR-001` 规定真实模型垂直切片是转 `Accepted` 的硬前置」为口径误记 —— 该条是 `ADR-design-001` 自身签批判据（自指判据），不是全局转正门槛（先例 `.rddf/reviews/ADR-design-004-005-007-acceptance-review.md` / `ADR-design-013-acceptance-review.md`）；且真实模型垂直切片已由 change `design-e2e-vertical-slice` 完成并归档（2026-12-20）。本文无独立「签批判据」小节或硬前置行；判据内嵌的「被 change `design-gate-machine` 阻塞」为起草时点表述，该 change 已归档。
 
 - [ ] **AC1** **落地顺序 + 级联可判定**：本 ADR 的落地 change 的提交**早于** change `design-adr010-carrier` 的提交、**早于** change `design-projection-hardening` 的提交；且该提交**同批**含：schema 增量 + 全部 8 份图的 24 处补齐 + `compiler/fixtures/SHA256SUMS` 首次建立 + **下游 plan 夹具的 `design_hash` / `critical_path.computed_from` 重算**（实测：不带则 plan 层回归报「计划的 design_hash 与当前设计不一致，需重算」）。**且**：§5 第 5 步的 **artifact 重投影迁移提交**的提交**晚于** change `design-adr010-carrier` 的提交 —— 载体落地前投影按 ADR-003 AC3 **整次中止、零 artifact 写出** ⇒ 重投影写不出产物（提交会是空的 ⇒ AC8 的「旧 artifact 已刷新」静默不成立）。断言对象 = **提交序列与提交 diff**（`git log` / `git diff --name-status`），**不是 ADR 文本**。
 - [ ] **AC2** **schema 形状 + 取值覆盖**：
