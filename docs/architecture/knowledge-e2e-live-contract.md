@@ -56,7 +56,7 @@ run_result = change_a.run_one_arm(
 | `gate_reason_codes` | Gate 阻断原因码**分列**（与传输失败分开） | `block_reason_distribution` |
 | `native_chain_results` | 每条原生命令 `{command, exit_code, report_sha256}` | `published` 谓词、原生链 rc 全 0 |
 | `release_result` | `{release_present, handoff_path, handoff_sha256, release_manifest_path, loop_stop_reason, post_release_check_handoff_ok, handoff_schema_check_ok, post_materialization_conditions_ok}` | `published` 谓词 |
-| `usage_log_receipts` | run 内 usage 审计收据列表（**实算**，非自报） | `published` 谓词；`usage_log_receipts_complete` 是**由本列表派生的布尔值**（`len(receipts) == 期望收据数`），**非独立字段** |
+| `usage_log_receipts` | run 内 usage 审计收据列表（**实算**，非自报） | `published` 谓词；`usage_log_receipts_complete` 是**由本列表派生的布尔值**，**非独立字段**：`len(receipts) == 期望收据数`，其中 `期望收据数` = 去重的 `(occurrence, world_ref)` 键对数——对**每个已执行 `assess` 的 attempt** 的每个必需命题（`pre_gate` 结果）以及若有物化则 post-materialization 重算结果的 `world_citations` 中每个 `world_ref` 各计一条（`occurrence` = `orchestrator.next_occurrence_slot(run_id, attempt_index, stage, target_id, proposition_id, bundle_hash, certificate_policy_hash)`，`attempt_index` 为该候选 attempt 序号，`stage ∈ {pre_gate, post_materialization}`；全 attempt 审计，同 `(occurrence, world_ref)` 去重） |
 | `ul2_evidence` | UL2 重算证据包：`{expected_view_refs, rendered_context_refs, actual_view_refs, render_block_hashes, request_block_hashes, referenced_context_ids, content_hash_mismatches, quote_verified}`（字段名逐一对应 `unified_layer_poc/ul.py:70-88` 所需输入；由 change-A 组装原始证据） | `citation_closure_rate`；change-B 只调唯一 `evaluate_predicate("UL2", …)` 得判定，**不在 `e2e` 重写 UL2** |
 | `rendered_context_refs` | 该臂各轮 K2 输入快照的条目索引集合（**非模型自报**，来自渲染器输入快照） | UL2 台账；`rendered_context_refs ⊆ expected_view_refs` 核对 |
 | `calls` | 逐次模型调用记录（见 §4.1 `calls[]` 元素结构） | 成本、调用哈希、失败分类 |
@@ -86,7 +86,7 @@ python3 poc/unified-layer-stack/run_poc.py run --scenario live-arms --live \
 - `--live` 是**唯一**开关；**`RDDF_LIVE` 废弃**（不再被读取，置位无作用）。
 - **`--out` 解析后必须等于 `compiler/runs/unified-layer-poc`**（零偏离，ADR-002 §五5）：父目录不存在则创建；已存在**不**报错（可复用）。
 - **拒绝条件**：仅当目标 `<out>/<run_id>` **已存在**时拒绝（rc=2，`BAD_INPUT`）；`--run-id` 可选（缺省自动生成），供测试**确定性构造**碰撞。
-- 产物落 `<out>/<run_id>/`；报告固定 `<out>/<run_id>/live-e2e-report.json`；**所有**相对路径基准为 `<out>/<run_id>/`。
+- 产物落 `<out>/<run_id>/`；报告固定 `<out>/<run_id>/live-e2e-report.json`；**所有**相对路径基准为 `<out>/<run_id>/`（**例外**：`run_one_arm` 返回 DTO 内 `calls[]` 的路径与 `release_result` 路径以其 `work_dir` 参数为基准——见 `docs/architecture/knowledge-e2e-orchestration-driver-contract.md` §2.8 / §5.4）。
 - 报告**原子写**；**不静默覆盖**。
 
 ### 3.2 status → rc 唯一映射（第二层四态内互不相同）
@@ -185,6 +185,7 @@ python3 poc/unified-layer-stack/run_poc.py run --scenario live-arms --live \
 | 与 gold 全匹配（option + 期望引用集合） | `correct` | 是 | 否 | 否 |
 | 可判定但不匹配 | `incorrect` | 是 | 否 | 否 |
 | 响应非空但不可解析 | `unparseable` | **否** | 是 | 是 |
+| 响应可解析但形状非法（`invalid_response_shape`：patch/图 schema 违规、越权字段等） | `unparseable` | **否** | 是 | 是 |
 | 传输/协议层失败（timeout / 429 / 5xx / auth / endpoint / 空响应 / 超长 / 拒绝 / 工具调用） | `error` | **否** | 是 | 是 |
 | 预算前置耗尽或限流致未发起 | （无 verdict） | 否 | 否 | 否（计入 `not_run_samples`） |
 
