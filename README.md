@@ -129,7 +129,7 @@ compiler/tests/           e2e 编排测试 + 落点边界断言（AST）+ 谓词
 | [ADR-design-008](docs/adr/ADR-design-008-gate-disclosure.md) | 闸门披露：载体在台账，绑定按 CHOICE | **Accepted** |
 | [ADR-design-010](docs/adr/ADR-design-010-selection-carrier.md) | 选择与确认的机判载体：内核物化的「架构选型 CHOICE」 | **Accepted** |
 | [ADR-design-011](docs/adr/ADR-design-011-project-layout.md) | 目录边界：E2E 运行时另立 `compiler/` | **Accepted** |
-| [ADR-design-012](docs/adr/ADR-design-012-data-ownership.md) | 「数据归属」维度载体：`OPTION` 层新增 `data_ownership` | Proposed |
+| [ADR-design-012](docs/adr/ADR-design-012-data-ownership.md) | 「数据归属」维度载体：`OPTION` 层新增 `data_ownership` | **Accepted** |
 | [ADR-design-002](docs/adr/ADR-design-002-execution-backend.md) | 默认执行后端：宿主 OpenCode 会话 | Proposed |
 | [ADR-design-013](docs/adr/ADR-design-013-read-isolation.md) | 读侧隔离：能力面闸门化 + 系统面载体与残余风险指名 | **Accepted** |
 | [ADR-compiler-001](docs/adr/ADR-compiler-001-prompt-artifact-layer.md) | Prompt 统一制品层：域声明式分层模板 + 内核确定性渲染 + 版本锚定 | **Accepted** |
