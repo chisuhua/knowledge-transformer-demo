@@ -4,7 +4,7 @@ priority: P1
 phase: phase-1
 category: core-impl
 type: feature
-状态: "已立项，待实施（2026-12-28，planner）"
+状态: "✅ **已完成并归档**（2026-12-28 归档；impl `fc4220a` / verify `a6bdf48` / archive `4d4dbbc`） · 原记录：已立项，待实施（2026-12-28，planner）"
 主题: design-e2e
 依赖: ADR-design-003, ADR-design-004, ADR-knowledge-001
 来源: docs/architecture/knowledge-e2e-projections.md §3.1 偏离登记（剩余修法 = knowledge 域接线）+ .rddf/reviews/ADR-compiler-002-knowledge-001-acceptance-review.md 遗留队列 ②
