@@ -1,26 +1,41 @@
 # unified-layer-orchestration-driver
 
-> **状态：已立项，待实施**（2026-12-29，planner Gate G1 批准）。
-> 来源：`ADR-knowledge-007`（`Proposed`，`b50e22e`）决策 + 用户 2026-12-28 范围裁决 ①–⑧ + 跨边界裁决 (a)–(d) + critic 第 1 轮后全 attempt 审计裁决。
-> 上游依据：`ADR-knowledge-007`（`Proposed`，`b50e22e`）；机制契约真源 = `docs/architecture/knowledge-e2e-orchestration-driver-contract.md`（T1–T14）+ `docs/architecture/knowledge-e2e-live-contract.md` §2.2（返回 DTO，14 键）；`ADR-knowledge-006`（`Proposed`，change-B 真实 LLM 对照）；`ADR-knowledge-002`–`005`（均 `Draft`）；`ADR-design-011`（`Accepted`，**不修改**）。
-> 改进提案：`.rddf/improvements/unified-layer-orchestration-driver.md`（已批准，metis 1 轮 gap 分析已折入）。
-> ⚠️ **生成真源口径**：本文件由已批准的 improvement 逐节抽取生成；`.rddf/improvements/unified-layer-orchestration-driver.md` 是**唯一真源**（含 D1–D12 完整表述与 metis 处置表）。若 rdd-builder P0 由 improvement 重新生成 proposal.md，**以 improvement 为准**；两侧如有差异属正常（生成器不搬运「固定输入」节），**不得**据此改判 D 表。
+**ac_sharing**: full
+**source_improvement**: unified-layer-orchestration-driver
+**siblings**: []
 
 ## Why
 
 - `ADR-knowledge-006`（change-B 真实 LLM 对照）的实跑验收依赖 change-A 提供「需求 → 模型 → 候选图 → 层残差 → `assess` → `GatePolicy` → 原生发布」的可运行驱动；不交付 change-A，change-B 只能记 `not_verified`。
 - 仓内只有零件：`orchestrator.py` 无 run 入口；`LayerRunner.run_layer` 消费预给 delta；`matrices.py` 只加载预构造候选图；`RecompileLoop` 是模拟骨架（伪造 `design_candidate_hash`、空视图过滤反馈、预吃 `failure_sequence`）；`gate.Materializer`、`native_chain.execute_release_flow`、`store.Store` 已有零件但无人装配。
 - 不先冻结「唯一装配 + 唯一接纳器 + 端口协议」，就会写出第二套规则/证书/Gate 副本（撞单实现纪律），或让 stub 直接返回预构造候选图（重演第一层语义空洞），或让驱动自己联网/读凭据/写 raw（撞守卫）。
+…
+
+> 完整 Why 见 `.rddf/improvements/unified-layer-orchestration-driver.md`
 
 ## What Changes
 
-- 新增 `driver.py`：按契约 §6 装配表调用既有公开函数（`bridge.validate_bundle_view`/`validate_bundle`/`build_report`、`layers.compute_effective_gate`/`model_role_activation`/`LayerRunner.run_layer`/`capability_bitmap`/`residual_append`、`rules.evaluate`/`validate_rule_binding`/`can_veto`、`GatePolicy.applicability_pass`/`evaluate_option`/`four_tuple_consistent`/`Materializer.materialize`、`assess.assess`/`snapshot_content_hash`/`compute_assessment_input_hash`/`build_assess_result_entry`、`native_chain.execute_release_flow`（P2）、`recompile.next_reentry_layer`/`failure_fingerprint`/`feedback_packet`/`attempt_chain`/`STOP_REASONS`、`orchestrator.next_occurrence_slot`、`store.Store`）；**不**调 `RecompileLoop.run()`、`gate.build_unified_run_envelope`、`ul.evaluate_predicate`；不得复制 `matrices._knowledge_gate`。
-- 新增 `offline_scenarios.py`：预注册离线场景（正例发布 + `gate-blocked` 等负例）与 `OfflineReplayPort`（队列返回 patch 文本、写请求/响应回执）。
-- `native_chain.py` 纯增可选参数（`official_graph` / `probe_graph` / `draft_stop_reason` / `draft_gate_report_hash` / `post_gate_failure`），默认参数下既有行为与第一层输出逐字节不变；`official/graph.json` 恒存 pre-gate 图，staging 用物化图；`post_gate_failure` 时写空 `native_chain` 结构。
-- `adapters/design.py` 纯增 `validate_structure` 子进程方法；`run_poc.py` 增 `SCENARIO_REGISTRY` + `offline-arms`；新增 `schema/candidate_patch.schema.json`。
-- 测试：AC-A1–AC-A12 + T1–T14 机器载体；不引入 `UL1–UL6` 之外的 `UL[0-9]+` 字面量；遵守 `test_single_impl.py` 语义判定与 `test_guards.py` 守卫（无网络 import、Gate-like 函数不调 `.exists()`、无 `.get(..., 默认值)`）。
+**In Scope**:
 
-## Out of Scope
+- **唯一编排驱动** `unified_layer_poc/driver.py`：`run_one_arm`（per-attempt 状态机：基图按入口 → L0/L2 确定性层 → 按入口调模型 → 模型/内容失败处理 → L4 预检 → L5 `D-AUTH` → L6 全量重评 → 发布判定与终态 → attempt 台账 → 失败归一化）；`apply_candidate_patch`（唯一接纳器：`unparseable_response` / `invalid_response_shape`、R-α 角色允许集、禁写字段、id 槽位绑定、补值、原图 schema + 隔离子进程 `validate_structure`）；每 attempt 重算候选派生 `subject` 与 `frozen_snapshot`（含 `design_snapshot_hash`）；§4.5 确定性补边（`selected_as`/`rejected_in`/`specifies`/`realizes`/`verifies`/`drives`/`serves` 幂等）与 L5 后前置校验；`ul2_evidence` 组装与逐次核对；全 attempt `world_usage_log` 写入与 `usage_log_receipts` 实读；preflight。
+- **离线场景与端口** `unified_layer_poc/offline_scenarios.py`：预注册 `seed_input` / `bundle_view` / 场景端口；`OfflineReplayPort` 返回 patch **文本** + 回执文件（写文件的端口角色，driver 不自建默认端口）。
+- **发布链 P2 窄扩展** `unified_layer_poc/native_chain.py`：纯增 5 个可选参数 + `post_gate_failure` 空 `native_chain` 结构 + `official_candidate_graph_hash` 按 `official_graph` 计算。
+- **结构校验适配** `unified_layer_poc/adapters/design.py`：纯增 `validate_structure` 子进程方法（临时 `graph.json` 写系统临时目录并在 `finally` 删除）。
+- **CLI 接线** `run_poc.py`：独立 `SCENARIO_REGISTRY` + `offline-arms` 分支（`--run-id`/`--case`、`--live` 前置拦截、rc 映射、`--out` 默认值）；`MATRIX_REGISTRY` 不动。
+- **Schema** `poc/unified-layer-stack/schema/candidate_patch.schema.json`（closed object，`patch_version = "candidate-patch/1"`）。
+- **测试** `poc/unified-layer-stack/tests/`：AC-A1–AC-A12 的机器载体 + 契约 §9 T1–T14；`test_guards.py` 的 9 条 `GUARD_IDS` 不动。
+- **文档栏**：本 change 实施窗口不改 `docs/adr/**` 与 `docs/architecture/**`（已在 base 提交）。
+
+### 关键场景
+
+- GIVEN 合法 `seed_input`/`bundle_view` + 注入 stub 端口，WHEN 调用 `run_one_arm`，THEN 返回 DTO 顶层键集恰等于 `knowledge-e2e-live-contract.md` §2.2 且可 JSON 序列化；两独立子进程（不同 `PYTHONHASHSEED`/TZ/LANG）+ 两全新 `work_dir` 的 `{相对路径: sha256}` 字典完全相等且非空。
+- GIVEN Turn 0 规则失败 → Turn 1 修复，WHEN Route C 循环，THEN `release_present=true`；同指纹连续两次 ⇒ `repeated_failure_fingerprint`（`len(records)==2`）；逐 attempt 不同失败 ⇒ `max_attempts_exhausted`（`len(records)==max_candidate_attempts`）；仅 L5 失败 ⇒ 重入 L5 且重跑 L4 precheck。
+- GIVEN 模型返回非法 JSON / 形状非法 / 端口 `failure_class`，WHEN 接纳或失败处理，THEN 失败形态 DTO，spy 断言 `assess.assess` 与 `rules.evaluate` 调用次数 0（不 fail-open）；入参图深比较不变。
+- GIVEN 有合法候选但未发布 / `knowledge_blocked` / `post_gate_failure`，WHEN 发布链，THEN `draft/diagnostics.json` 或 `quarantine/.../QUARANTINE.json`，`release/` 不存在，`native_chain_results=[]`（staging 实跑时才非空）。
+- GIVEN 同 `work_dir` 二次运行，WHEN preflight，THEN 在任何模型调用/文件覆盖前拒绝（二次运行 `calls` 为空、旧 `release/` 字节不变）。
+- GIVEN 合法发布路径（含 world 依赖用例），WHEN 完成 run，THEN `len(native_chain_results)==7` 且全 `exit_code==0`、`len(usage_log_receipts)==期望收据数`（>0）、`evaluate_predicate("UL2", ul2_evidence)["passed"] is True` 且 `referenced_context_ids` 非空。
+
+**Out of Scope**:
 
 - 真实 LLM 通道、provider、凭据、`e2e/provider.py`、`live-e2e-report.json` 报告 schema、`e2e/` 实验根 → change-B（ADR-knowledge-006）
 - 修改 `gate.py` / `assess.py` / `rules.py` / `ul.py`（单实现纪律；相对 base 零 diff）
@@ -31,39 +46,22 @@
 - 诊断 author 旁路（`provisional_draft=true`）
 - 第一层矩阵改造（仍注入预构造候选图）
 
-## 固定输入（D 决策；metis 1 轮折入）
+## Capabilities
 
-> 封闭表，实施方不得自行另选；需改 ADR 判定式者属 `design_drift`，按 `rddf feedback add --kind ac-fail` 停手上报。
+- 确定性离线编排驱动：`run_one_arm` 一次调用完成「种子输入 → 模型 patch → 候选图 → 层残差 → assess → GatePolicy → 原生发布」并返回 §2.2 DTO。
+- 唯一候选 patch 接纳器：schema 封闭校验 + R-α 角色字段白名单 + id 槽位绑定 + 禁写字段整批拒收 + ADR 补值 + 原图 schema 与隔离结构校验。
+- Route C 有界 per-attempt 状态机：每 attempt 重算候选派生 `subject`/`frozen_snapshot`（`design_snapshot_hash`），真实重评、多 attempt 快照、`attempt_chain`、`STOP_REASONS` 停机。
+- `offline-arms` CLI 场景与 `OfflineReplayPort`：patch 文本强制过接纳器；确定性可复算；`--live` 拒绝。
+- 全 attempt `world_usage_log` 审计与 `ul2_evidence` 组装（逐次核对，端口违约向上抛）。
 
-| # | 决策 | 定案 |
-|---|---|---|
-| **D1** | 立项 base SHA | **`b50e22e`**（前置文档基线：ADR-007 + 驱动契约 + `knowledge-e2e-live-contract.md` 3 处勘误 + 审稿报告已提交）。实施窗口内 `gate.py`/`assess.py`/`rules.py`/`ul.py` 相对 base **零 diff**；`docs/adr` 与 `docs/architecture` 零 diff |
-| **D2** | 改动白名单（契约 §8） | 新增 `unified_layer_poc/driver.py`、`unified_layer_poc/offline_scenarios.py`、`schema/candidate_patch.schema.json`、`poc/unified-layer-stack/tests/`（新测试）；纯增 `unified_layer_poc/adapters/design.py`（新增 `validate_structure` 子进程方法，既有 7 命令不变）、`unified_layer_poc/native_chain.py`（P2 纯增 5 个可选参数：`official_graph`/`probe_graph`/`draft_stop_reason`/`draft_gate_report_hash`/`post_gate_failure`，默认参数下既有输出逐字节不变）、`run_poc.py`（`SCENARIO_REGISTRY` 接线）。不新开顶层目录 |
-| **D3** | 入口与接纳器签名 | `run_one_arm(*, seed_input: dict, bundle_view: dict, model_port: object, work_dir: str \| pathlib.Path) -> dict`；`apply_candidate_patch(*, graph: dict, patch_text: str, role: str) -> dict`（返回封闭键 `{ok, graph, failure_class, reject_reason}`）；均仅关键字调用 |
-| **D4** | 确定性派生 | `run_id` = `"run-" + sha256_hex(canonical_json({seed_graph_sha256, requirement_sha256, arm, case_id}))[:16]`；`call_id` = `f"{run_id}:a{attempt}:{layer}:{seq}"`；`mode = protocol.arm`；冻结 `evaluation_time` 时钟；不读 `RDDF_LIVE` |
-| **D5** | CLI 契约 | `python3 poc/unified-layer-stack/run_poc.py run --scenario offline-arms [--out <dir>] [--run-id <id>] [--case <case_id>]`；`offline-arms` 缺 `--out` 默认 `compiler/runs/unified-layer-poc`（其它 scenario 缺 `--out` 仍 rc=2）；`<out>/<run_id>` 已存在 ⇒ rc=2；`offline-arms --live` ⇒ rc=2（在既有 `--live` 分支前拦截）；退出码 published=0 / 未发布=3 / 输入非法=2 / 内部异常=1；**不生成** `live-e2e-report.json`；`MATRIX_REGISTRY` 与显式 `registry=` 注入语义不变 |
-| **D6** | 世界使用审计 | **全 attempt 审计**（ADR-knowledge-002:121 / ADR-knowledge-003 §五）：对每个已执行 `assess` 的 attempt 的 pre-gate 结果（`attempt_index=k`）以及物化后 `post_materialization` 重算结果写 `Store.put_if_absent("world_usage_log", occurrence, world_ref, uses=[{purpose, result}], assessment_input_hash=..., result_hash=...)`；`期望收据数` 按 `live-contract` §2.2 勘误公式对全部 attempt 求和 |
-| **D7** | 已登记窄化 / 已知残留 | `DRIVER` 允许 `D-EVAL` 提交候选（窄化取代 ADR-knowledge-002:93 / ADR-knowledge-004:89 在本驱动路径的适用，第一层不变）；`seed_graph` R-α 读法（预声明 `CHOICE.options[]` 槽位 + `DESIGN`/`ELEM`/`MS` 骨架，`D-EVAL` 只为已声明 `option_id` 建 `OPTION` 并写 `recommendation`）；无合法候选全失败终态为 DTO-only（三落点枚举外）；`quote_verified` 只核到冻结 `Bundle`/`BundleView` 锚点一致性；诊断 author 旁路首版不实现；`reports/guards.json` gitignored |
-| **D8** | 验收分层 | 全部验收为**离线确定性**（stub 或 `OfflineReplayPort`；不需凭据、不触网、不写仓库数据目录）；真实 LLM 通道、凭据、报告 schema、`e2e/` 归 change-B（ADR-knowledge-006） |
-| **D9** | DTO 嵌套元素键集（metis P0，按真源优先级定案） | 顶层键封闭 = `knowledge-e2e-live-contract.md` §2.2 的 14 键；嵌套按该表投影：`constraint_results[]` = §2.2 的 5 键（`recomputed_result` / `target_path` 仅内部失败记录，**不进 DTO**）；`assess_results[]` = `gate.build_assess_result_entry` 输出（`AssessResult` 封闭字段 + `proposition_id` / `target_id` / `result_hash`，不少于 §2.2 所列 7 字段）；`layer_runs[]` = §2.2 的 6 字段；`attempt_chain` = `recompile.attempt_chain(records)` 返回的 `{records, candidate_attempt_chain_hash}`（`parent_attempt_chain_hash` 由该函数注入，`records` 不预注入；record = `AttemptRecord.to_dict()` + `loop_stop_reason`）；`reject_reason` **不进 DTO**（仅接纳器返回值与单测）。契约 §2.6 与 §2.2 的字面冲突按 ADR-007 头部「DTO 以 live-contract §2.2 为准」处理（如需改契约文字属 architect 勘误，不在本 change 写集）；`constraint_results` 排序按 `binding_id` 升序 |
-| **D10** | 终止态与 preflight 判定（metis P0） | 「有合法候选」= 本次 run **存在任一次被接纳的候选**（取最后合法候选图，pre-gate 形态）；attempt 0 有候选而后续 attempt 失败（含 `evaluation_input_error`）⇒ 走 draft 分支（`draft_stop_reason` 为对应 `STOP_REASONS`，如 `evaluation_input_error`）；无合法候选全失败 ⇒ DTO-only。preflight 冲突谓词 = `work_dir/release` 或 `work_dir/derived/candidates/attempt-0` 已存在 ⇒ 返回失败形态 DTO（**不抛异常**、`calls=[]`、旧现场字节完全不变），与 CLI `<out>/<run_id>` 已存在 ⇒ rc=2 是两个判定点 |
-| **D11** | 契约歧义钉死（metis P1/P2） | `store_root` 必填（缺 ⇒ `seed_input_invalid`；离线默认仅由 `offline_scenarios` 构造 `protocol` 时写入）；`refines` 必须由 `D-SPEC` 模型 patch 提交（driver 不补；offline 正例夹具必须含）；`native_chain_results` 只映射 `evidence.get("native_chain")`（缺失/空 ⇒ `[]`，**不得**取 `candidate_native_chain_commands` probe 链）；quarantine / `post_gate_failure` / 原生链失败 ⇒ `loop_stop_reason="publishable_candidate_found"`，draft（`knowledge_blocked=True`）⇒ 非 `publishable_candidate_found` 的 `STOP_REASONS`；`native_inject_failure` 非法值 ⇒ `seed_input_invalid`（同时透传 `inject_failure` 至 probe 链）；`--out` 默认值 `compiler/runs/unified-layer-poc` 解析基准 = 仓库根；`offline-arms` 单次调用跑**单臂单 case**（`--case` 枚举：正例发布（默认）、`gate-blocked` 等；未知 `--case` ⇒ rc=2）；`OfflineReplayPort` 队列耗尽 ⇒ 端口违约（抛异常 ⇒ rc=1）；端口 `failure_class != null` 且 `error_record_path = null` ⇒ 违约；`response_raw_path = null` 时 `response_raw_sha256` 必须 `null` |
-| **D12** | 测试反 slop 约束（metis P1） | 正例 / T12 / T13 必须走**真实** `native_chain`（不得 mock `execute_release_flow` / `DesignAdapter`）；端口返回 patch **文本**，spy 证明 `apply_candidate_patch` 每次被调用；`gate_decision` 必须由 `GatePolicy.evaluate_option` 返回值构造（spy 调用次数 = `len(expected_choice_ids)`）；每用例临时空目录现场构造，断言具体机码/字段/恒等式，禁止共享可变 fixture，禁止 `except Exception: pass` 吞异常；设计文档（design.md）不复制契约字段表/判定式（只指针） |
+## Impact
 
-## metis 结论（1 轮，2026-12-29）
+- 新模块进入 `test_guards.py::_runtime_files()` 扫描面（`scan_hash` 变化属预期；9 条 `GUARD_IDS` 不变且全绿）；`compiler/tests/test_single_impl.py` 必跑。
+- 既有 `gate.py`/`assess.py`/`rules.py`/`ul.py` 零 diff ⇒ 不产生第二套判定；`native_chain.py` 默认参数输出逐字节不变。
+- `seed_input.protocol` 与 `assess_inputs` 显式化大量冻结输入，离线夹具需新造；多 attempt 与全 attempt 审计使测试复杂度上升。
+- 风险缓解：`layered / guard` 正向断言 + 反例；端口违约向上抛（rc=1）不伪装模型失败；`Store` root 限制在 `work_dir` 内或 `<work_dir>.parent/store` 子树；`reports/guards.json` gitignored 不入提交。
 
-> metis 输出为**材料**非判据；以下为已折进本稿的要点（P0 7 条 → D9–D12 + AC 补强；P1 8 条 → D11/AC 补强；P2 4 条 → D9/D11 + 注记）。
-> **批准状态**：planner Gate G1 已于 **2026-12-29** 批准本稿（用户明示「批准」）⇒ 本稿 + D1–D12 固定输入 + AC-A1–AC-A12 为本 change 的**封闭实施合同**；实施方不得自行另选（需改 ADR 判定式者属 `design_drift`，按 `rddf feedback add --kind ac-fail` 停手上报）。
-
-- **隐藏意图**：真正完成标志是 change-B 能「不看 driver 源码、只凭契约」实现 `e2e/provider.py` 并直接消费 DTO；候选必须真实驱动判定（同一 `seed_input`/`bundle_view` 下不同 patch ⇒ 不同规则结果与哈希）；失败现场可审计且不假绿；字节级确定性（产物不得含绝对路径/临时目录名/迭代序/墙钟/随机值）；零破坏（第一层逐字节不变、9 守卫全绿、四文件零 diff）；可原子回滚的单 change；不引入第二真源。
-- **歧义（已钉）**：`constraint_results` 5 vs 7 键 → D9（§2.2 胜出，DTO 5 键）；嵌套元素是否封闭 → D9；有合法候选 vs 无候选判定时刻与 `evaluation_input_error` 归属 → D10；preflight 冲突谓词与返回形态 → D10；`offline-arms` 单臂单 case 与 `--case` 枚举 → D11；`--out` 默认解析基准 = 仓库根 → D11；`reject_reason` 不进 DTO → D9；`native_chain_results` 只读 `evidence["native_chain"]` → D11；`attempt_chain` 结构与 `parent_attempt_chain_hash` 不重复注入 → D9；`store_root` 必填 → D11；`refines` 必须由模型 patch 提供 → D11；quarantine/draft 的 `loop_stop_reason` 拆句 → D11；`native_inject_failure` 非法值 ⇒ `seed_input_invalid` → D11；`OfflineReplayPort` 队列耗尽 ⇒ 端口违约 → D11。
-- **AI slop 风险（已折进 D12/AC）**：假绿（mock 发布链）→ D12 正例/T12/T13 走真实 `native_chain`；stub 直接返回预构造候选图 → D12 patch 文本 + spy `apply_candidate_patch`；`RecompileLoop` 包壳 → AC-A7 指纹/重入/真实 `bundle_view`；第二套判定 → AC-A11 spy `evaluate_option`；范围膨胀 → 契约 §8 白名单；过度设计 → D8/范围；测试 slop → D12；第二真源 → D12 设计文档只指针；吞异常假绿 → AC-A1 端口违约向上抛。
-- **P0 缺失 AC（已补）**：M1 `official/graph.json` vs 物化图分离 + `report_hash` 来源（AC-A5/A11）；M2 `post_materialization_conditions_ok` 正反例（AC-A8）；M3 `ul2_evidence` 单次核对违例必须抛（AC-A2）；M4 端口违约矩阵（AC-A1）；M5 输入非法矩阵 + 异常翻译（AC-A1）；M6 入参不可变/深拷贝（AC-A2）；真实 `native_chain` 与 patch 文本（D12/AC-A11）。
-- **P1 缺失 AC（已补）**：M7 `subject` 逐键公式（AC-A7⑧）；M8 `gate_reason_codes` 纯度（AC-A8）；M9 `usage_log_receipts` 反假绿（AC-A6）；M10 `layer_runs` 完整性（AC-A11）；M11 接纳器顺序/幂等/DRIVER 正例（AC-A3）；M12 L5 后拓扑前置校验反例（AC-A7⑨）；M13 CLI case 级契约（AC-A9）；M14 preflight 覆盖度（AC-A12）；M15 守卫 mutant 自检（AC-A10）。
-- **P2**：`requirement_path` 不读文件（AC-A1）；`RDDF_LIVE`/凭据 env 对照（AC-A2）；`constraint_results` 排序按 `binding_id`（D9）；端口返回路径 sha256 不复算（引用即可，D11 注）。
-- **ADR 状态**：`ADR-knowledge-007` 为 `Proposed`；沿用第一层先例（`unified-layer-stack-poc` 立项时依赖 `ADR-knowledge-002`–`005` 均 `Draft`）⇒ 无需先转 `Accepted`，状态注按 `Proposed` 引用。
-
-## 验收标准
+## Acceptance
 
 > 逐条对应 ADR-knowledge-007「Verification（可勾选验收判据）」的 AC-A1–AC-A12（细节以 ADR 与机制契约为准）；已并入 metis 1 轮 gap 分析的边界断言，仍归入对应 AC 编号。正例 / T12 / T13 走**真实** `native_chain`（见 D12）。
 
@@ -79,3 +77,4 @@
 - [ ] **AC-A10（守卫兼容）**：新模块在 `_runtime_files()` 内且不新增/不改 9 条守卫；`test_single_impl.py` 语义判定实际扫到 `driver.py`；9 条守卫 mutant 自检各自仍红；Gate-like 函数名不调 `.exists()`/`.is_file()`/`.is_dir()`；无 `.get(..., 默认值)` 的未求值字段写法；新测试不引入 `UL1–UL6` 之外的 `UL[0-9]+` 字面量；无域模块同进程 import；`pytest compiler/tests/test_single_impl.py` 与 `poc/unified-layer-stack/tests/test_guards.py` 全绿（`reports/guards.json` 由测试自动重写、不入提交）。
 - [ ] **AC-A11（change-B 消费冒烟）**：按 `knowledge-e2e-live-contract.md` §2.2 字段级对账（无悬空引用，同该契约 §9 T14 口径）；`ul2_evidence` 含 `ul.py:70-88` 所需全部字段；`gate_decision` 的 `per_choice` 非空且 `handoff_publishable` 与 `reason_codes` 按机制契约 §5.7 聚合（spy 证明 `GatePolicy.evaluate_option` 调用次数 = `len(expected_choice_ids)`）；`release_result` 恰 8 键；`native_chain_results` 元素为 `{command, exit_code, report_sha256}`；`layer_runs` 完整（L0–L6 七条、顺序固定、每条含 §2.2 六字段；被激活且产出节点的层 `objects_added` 非空；无候选 ⇒ `[]`）；发布正例断言 `len(native_chain_results)==7` 且全 `exit_code==0`、`evaluate_predicate("UL2", ul2_evidence)["passed"] is True` 且 `referenced_context_ids` 非空；`official/graph.json` 逐字段等于 pre-gate 候选图（CHOICE `pending`/无 `chosen`、ADR `proposed`/`self`），`release/release-manifest.json` 的 `report_hash` = post-materialization 重算值且 `graph_hash` 绑定物化图，`official_candidate_graph_hash` 按 `official_graph` 计算。
 - [ ] **AC-A12（判据自测样例与 preflight）**：机制契约 §9 的 **T1–T14** 全部按期望结论通过；同 `work_dir` 二次运行由 preflight 在任何模型调用/文件覆盖前拒绝（冲突谓词：`work_dir/release` 或 `work_dir/derived/candidates/attempt-0` 已存在 ⇒ 返回失败形态 DTO 非抛异常、二次运行 `calls` 为空、`release/` 旧字节不变；与 CLI `<out>/<run_id>` 已存在 rc=2 为两个判定点）；所有 AC 均以字段/恒等式/反例断言，不单凭 `rc=0` 或文件存在。
+
