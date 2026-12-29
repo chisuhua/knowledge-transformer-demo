@@ -4,14 +4,19 @@ priority: P1
 phase: phase-1
 category: core-impl
 type: feature
-状态: "已立项，待实施（2026-12-29，planner）"
+状态: 已立项，待实施（2026-12-29，planner）
 主题: design-e2e
 依赖: ADR-knowledge-006, ADR-knowledge-005, ADR-knowledge-002, ADR-design-011, ADR-knowledge-007
-来源: ADR-knowledge-006（`Proposed`，用户 2026-12-28 批准，9 条裁决 ①–⑨）+ `docs/architecture/knowledge-e2e-live-contract.md`（机制契约唯一真源）+ metis 1 轮 gap 分析（2026-12-29）
+来源: ADR-knowledge-006（`Proposed`，用户 2026-12-28 批准，9 条裁决 ①–⑨）+ `docs/architecture/knowledge-e2e-live-contract.md`（机制契约唯一真源）+
+  metis 1 轮 gap 分析（2026-12-29）
 生成时间: 2026-12-29
 roadmap_ref:
   project_id: design-e2e
   phase: phase-1
+revision_count: 1
+last_feedback_id: feedback-20261229-001
+last_feedback_at: '2026-12-29T10:02:52+00:00'
+feedback_status: needs-revision
 ---
 
 # unified-layer-live-e2e-harness
@@ -235,3 +240,70 @@ roadmap_ref:
 | 隐藏意图 ④ 真凭据环境零外连 | **采纳** | AC-B3（覆盖所有离线入口） |
 | 隐藏意图 ⑤ 治理留痕最小 + 回执可校验 | **采纳** | D13⑥；AC-B12 |
 | **Gate G1 批准（2026-12-29，planner）** | **批准**（用户明示「继续」推进 change-B 立项） | 本稿 + D1–D17 + AC-B1–AC-B15 / AC-R1–AC-R6 冻结为实施合同；`openspec/changes/unified-layer-live-e2e-harness/proposal.md` 由本稿逐节抽取生成；`.rddf/improvement-approved.md`「已批准提案」段追加记录；roadmap Change 表 + phase-1 状态同步 |
+
+## Feedback
+
+### feedback-20261229-001
+
+- **source**: rdd-builder
+- **kind**: ac-fail
+- **created_at**: 2026-12-29T10:02:52+00:00
+- **ref_change**: unified-layer-live-e2e-harness
+- **resolution**: open
+
+#### Body
+
+① kind：ac-fail（design_drift —— 需改已签批的 D3⑤ 固定输入或 driver 契约 §2.8 越界口径，实施方不得自行另选）
+
+② 阻塞点（契约三方不相容，附判定实现与实测）：
+- `docs/architecture/knowledge-e2e-orchestration-driver-contract.md:172` —— driver 契约 §2.8：
+  `store_root.resolve()` 必须满足 `is_relative_to(work_dir.resolve())` **或**
+  `is_relative_to(work_dir.resolve().parent / "store")`（括号注明「后者承载 change-B 的
+  `<live_run_dir>/work/store/<sample_key>`」）。
+- `docs/architecture/knowledge-e2e-live-contract.md:307-308` —— live-contract §7：
+  「**允许且仅允许**在 `<live_run_dir>/work/store` 实例化隔离 `Store`」，探针判据
+  「所有 `Store` 实例的 `root` 均**解析在 `<live_run_dir>/work/store` 之内**」。
+- `.rddf/improvements/unified-layer-live-e2e-harness.md` §固定输入 **D3⑤**：
+  `work_dir = <live_run_dir>/work/<sample_key>`、`store_root = <live_run_dir>/work/store/<sample_key>`，
+  且 `sample_key` 形如 `<case_id>/<arm>/r<repeat_idx>`（**含斜杠**）。
+- `poc/unified-layer-stack/unified_layer_poc/driver.py:565-573` —— 判定实现。
+- 本 change **Task 7**（`e2e/arms.py` 必须定 `work_dir`/`store_root` 布局并调 change-A `run_one_arm`）。
+
+根因：`pathlib.Path.parent` **只去一层**。当 `sample_key` 含斜杠时
+`work_dir.parent` = `<live_run_dir>/work/<case_id>/<arm>`，故
+`work_dir.parent/"store"` ≠ `<live_run_dir>/work/store` ⇒ D3⑤ 布局被 driver §2.8 判为
+`work_dir_escape` 拒绝。实测三布局（逐字复刻 driver 判定）：
+
+  A. D3⑤ 原样（work_dir=<live>/work/<sample_key>，store=<live>/work/store/<sample_key>）
+     driver §2.8 允许 = **False**   live §7 = True
+  B. store 落在 work_dir 之下（change-A 实际做法：work_dir/"store"）
+     driver §2.8 允许 = True   live §7 = **False**
+  C. work_dir 单层（<live>/work/<case>-<arm>-r<k>），store=<live>/work/store/<sample_key>
+     driver §2.8 允许 = True   live §7 = True
+     ⚠️ 但 C 使所有样本共享同一 `work_dir`，而 driver 产物只落在 `work_dir` 下 ⇒ 混样本，不可行。
+
+⇒ 三者无自洽解。change-A 未受 live §7 约束（它不是第二层）⇒ 该冲突在 change-B 首次显现。
+
+③ 需要什么决策（architect/plan 裁决，三选一）：
+(a) **改 D3⑤**：`work_dir` 改为 `<live_run_dir>/work/<单层 sample 目录名>`（如
+    `<case_id>-<arm>-r<repeat_idx>`），`store_root` 保持 `<live_run_dir>/work/store/<sample_key>`。
+    ⇒ 同时满足 driver §2.8（后者）与 live §7；每样本仍独立 `work_dir`；改动面最小（仅 D3⑤ 一行）。
+(b) **改 driver 契约 §2.8**：越界规则显式允许 `store_root` 落在 `<live_run_dir>/work/store/**`。
+    ⇒ 但判定实现落在 change-A 的 `driver.py`（**不在**本 change 的 D2 白名单内）⇒ 需另案改 change-A。
+(c) **改 live-contract §7**：探针口径放宽为 `Store` 实例 root 解析在 `<live_run_dir>/work/**` 之内。
+    ⇒ 需 architect 勘误另案；且会放宽「隔离 Store 只能在 `work/store` 内实例化」的收紧意图。
+**推荐 (a)**：唯一同时满足两个契约、且不牺牲「每样本独立 work_dir」的改法。
+
+④ 已完成 / 未完成：
+- **已完成并提交**：P0 approve / P1 plan（18 Task，TDD 5 步，`.rddf/plans/unified-layer-live-e2e-harness.md`）/ P1.5（mode=worktree, 0 blockers）/ P2 建树（worktree `.rddf/wt/unified-layer-live-e2e-harness`，分支 `openspec/unified-layer-live-e2e-harness`）/ Task 1–5（commit `281559e` 计划订正、`1c88fe8`、`dbe8c31`、`37db135`）。Task 1–5 覆盖：`e2e/` 包骨架（§8.2.1 唯一引导行）、`config/protocol.json`（协议数值唯一真源）、`prompts/` 制品包（场景集合精确相等 + lockfile + 按实际字节复算哈希）、`provider.py`（D5 渲染链 + 9 类失败分类 + 20 键端口 + 脱敏先于落盘 + 预算事前硬闸 + 存证单点写入）、`cases.py`（配对 fixture + 三臂共享种子 + 授权面严格不同 + 臂名匿名 + gold 哨兵不泄漏）。
+- **未完成**：Task 6–18（`classify.py` / `arms.py` / `report.py` / `exit_codes.py` / `run_poc.py` 接线 / `live_report.py` 退役 / `test_e2e_guards.py` EG1–EG10 + M1–M10 / `test_single_impl.py` 纯增量 / loopback stub 真跑 / 两层隔离 / `receipt.json` / T1–T16 / AC-B1 边界断言）。**Task 7 因本冲突停住**，Task 8+ 的调用面依赖 `arms.py`。
+- 已按「未决状态不留红测试」处理：依赖 `work_dir`/`store_root` 布局的端到端断言（change-A `_validate_inputs` 接受性）**暂时移除**，其余断言保留且全绿；裁决后补回。
+
+⑤ 建议的下一步指令草案：
+请 architect（或由 planner 代 D 表修订）裁决 ③ 的 (a)/(b)/(c)，并在裁决落地后回填：
+- 若选 (a)：`.rddf/improvements/unified-layer-live-e2e-harness.md` §固定输入 **D3⑤** 的 `work_dir` 一行；
+- 若选 (b)：`docs/architecture/knowledge-e2e-orchestration-driver-contract.md` §2.8；
+- 若选 (c)：`docs/architecture/knowledge-e2e-live-contract.md` §7。
+裁决后 builder 侧只需：按修订口径实现 `e2e/arms.py` 的 `work_dir`/`store_root` 布局，并补回
+「change-A 输入校验接受」端到端断言（`driver._validate_inputs`），随后继续 Task 7–18 与 P2.5/P3。
+
