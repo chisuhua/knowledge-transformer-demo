@@ -78,7 +78,7 @@
 
 ## Impact
 
-- 新增 `poc/unified-layer-stack/{e2e,prompts,config,fixtures/live}/` 四个目录 + `tests/test_e2e_guards.py`；**删除** `unified_layer_poc/live_report.py`；**不新开顶层目录**（仓库顶层目录集合无新增）。
+- 新增 `poc/unified-layer-stack/{e2e,prompts,config,fixtures/live}/` 四个目录 + `tests/test_e2e_*.py`（12 个新测试文件 + `_e2e_fixtures.py`，见 D2）；**删除** `unified_layer_poc/live_report.py`；**不新开顶层目录**（仓库顶层目录集合无新增）。
 - **第一层零破坏**：`gate.py`/`assess.py`/`rules.py`/`ul.py` 相对 base 零 diff、`GatePolicy` 签名不变；既有 9 条 `GUARD_IDS` 不变且全绿；`_runtime_files()` 扫描面**不扩**；`matrices.py` 只作**引用**不改（`scan_hash` 复算值随 `live_report.py` 删除而变，但**非** golden 常量）。
 - `unified_layer_poc/exit_codes.py` 新增 4 个 `Outcome` 成员（既有 6 个映射**不变**）；`tests/test_live_report.py` 改写。
 - `run_poc.py` 的 `--live` 分支语义**变**（从「写报告即 PUBLISHED」改为委派 `e2e/`）⇒ 第一层 `run --scenario <非 live-arms>` 路径**不变**。
@@ -110,7 +110,7 @@
 ### L-实跑能力验收 AC（opt-in，需凭据；**不入**提交门禁）
 
 - [ ] **AC-R1（真有一次完整运行且有可判候选）**：`status == "completed"`、`protocol_completed == true`、`live_call_attempted == true`、`attempted_samples == planned_samples > 0`、`llm_calls_made > 0`，且**三个正式干净臂**（`baseline`/`kb_constrained`/`world_assisted`，**不含** `hypothesis_draft`）各臂 `judged_samples > 0`（`judged_samples == 0` ⇒ **判不通过**）；缺凭据时本组结论**只能** `not_verified`。
-- [ ] **AC-R2（预注册值只对 `planned_samples` 核对；断言不取自被测实现）**：`config/` 预注册 `planned_samples`；测试**以硬编码期望常量**核对报告值（**不得**从实现自己的 `config/` 读出 expected 再与报告比较 ⇒ 消除自指恒真）；三臂的 `planned_samples` 与该常量**逐项相等**；其余计数（`attempted_samples`/`judged_samples`/…）**只做加和对账**（§4.2 恒等式），**不做**预注册等值断言；`limits` 报告值与 `config/` 预注册值逐项相等。
+- [ ] **AC-R2（预注册值只对 `planned_samples` 核对；断言不取自被测实现）**：`config/` 预注册 `planned_samples`（本 change 定案 = `1`，= `len(available_cases())`，见 D3⑧）；测试**以硬编码期望常量**（`1`）核对报告值（**不得**从实现自己的 `config/` 读出 expected 再与报告比较 ⇒ 消除自指恒真）；三臂的 `planned_samples` 与该常量**逐项相等**；其余计数（`attempted_samples`/`judged_samples`/…）**只做加和对账**（§4.2 恒等式），**不做**预注册等值断言；`limits` 报告值与 `config/` 预注册值逐项相等。
 - [ ] **AC-R3（演示分支断言）**：hypothesis 分支由真实提议响应算出 `arms.hypothesis_draft.proposal_events` 并调 `pollution_verdict`/UL1，结果落 `arms.hypothesis_draft.proposal_verdict` ⇒ 断言 `proposal_verdict.T ≠ ∅`、`proposal_verdict.branch_kind == "hypothesis_draft"`、`handoff_publishable == false`、**无** `release/`；其成本与三臂**分栏另计**。
 - [ ] **AC-R4（指标可复算）**：三臂全部比值指标可由报告内分子/分母复算（< 1e-12）；**分母为 0 时 `"undefined"` 合法**，非 0 时分母指标须为数值；`published` 判定谓词**逐条可核**（`handoff_publishable` ∧ post-materialization 一致 ∧ usage receipts 实算 ∧ 原生链 rc 全 0 ∧ `release/handoff.json` 存在 ∧ `loop_stop_reason` 正确 ∧ 两个 post-release 检查为 true）。
 - [ ] **AC-R5（成本完整）**：`cost.complete == true` 且 `currency` 为 `config/` 预注册币种；金额为整数最小货币单位；臂级 `cost.total_minor` == 该臂 `calls[]` 之和；顶层 `cost.total_minor` == 全部 `calls[]` 之和且 `includes_demo` 标明口径；失败调用成本已计入分子。
