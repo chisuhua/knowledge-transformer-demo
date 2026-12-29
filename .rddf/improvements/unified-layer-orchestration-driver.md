@@ -4,7 +4,7 @@ priority: P1
 phase: phase-1
 category: core-impl
 type: feature
-状态: "已立项，待实施（2026-12-29，planner）"
+状态: "✅ **已完成并归档**（2026-12-29 归档） · 原记录：已立项，待实施（2026-12-29，planner）"
 主题: design-e2e
 依赖: ADR-knowledge-007, ADR-knowledge-006, ADR-knowledge-002, ADR-knowledge-003, ADR-knowledge-004, ADR-knowledge-005, ADR-design-011
 来源: 用户 2026-12-28 范围裁决 ①–⑧ + 跨边界裁决 (a)–(d) + critic 第 1 轮后全 attempt 审计裁决；ADR-knowledge-007（Proposed，commit `b50e22e`）
