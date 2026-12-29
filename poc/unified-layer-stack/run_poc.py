@@ -30,7 +30,49 @@ def _build_parser() -> argparse.ArgumentParser:
     run.add_argument("--scenario", required=True)
     run.add_argument("--out", default=None)
     run.add_argument("--live", action="store_true")
+    run.add_argument("--run-id", default=None, dest="run_id")
+    run.add_argument("--case", default=None, dest="case")
     return parser
+
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+OFFLINE_ARMS_DEFAULT_OUT = REPO_ROOT / "compiler" / "runs" / "unified-layer-poc"
+
+
+def _run_offline_arms(args) -> "Outcome":
+    """`offline-arms` 场景 handler（§7）：patch 文本强制过唯一接纳器；确定性可复算。"""
+    from unified_layer_poc import driver, offline_scenarios
+    from unified_layer_poc.assess import StructuredInputError
+
+    case_id = args.case or "positive"
+    if case_id not in offline_scenarios.SCENARIOS:
+        return Outcome.BAD_INPUT
+    out_root = pathlib.Path(args.out)
+    seed_input, view = offline_scenarios.build_seed_input(
+        store_root=str(out_root / "_probe_" / "store"), case_id=case_id)
+    run_id = args.run_id or driver.derive_run_id(seed_input)
+    if (not run_id or run_id in (".", "..") or "/" in run_id or "\\" in run_id
+            or ".." in run_id):
+        return Outcome.BAD_INPUT
+    work_dir = out_root / run_id
+    if work_dir.exists():
+        return Outcome.BAD_INPUT
+    work_dir.mkdir(parents=True, exist_ok=True)
+    seed_input, view = offline_scenarios.build_seed_input(
+        store_root=str(work_dir / "store"), case_id=case_id)
+    port = offline_scenarios.make_scenario_port(case_id=case_id, work_dir=work_dir)
+    try:
+        result = driver.run_one_arm(
+            seed_input=seed_input, bundle_view=view, model_port=port, work_dir=work_dir)
+    except StructuredInputError:
+        return Outcome.BAD_INPUT
+    return (Outcome.PUBLISHED if result["release_result"]["release_present"]
+            else Outcome.GATE_BLOCKED)
+
+
+SCENARIO_REGISTRY = {
+    "offline-arms": _run_offline_arms,
+}
 
 
 def main(argv: list[str] | None = None, registry: dict | None = None) -> int:
@@ -51,6 +93,12 @@ def main(argv: list[str] | None = None, registry: dict | None = None) -> int:
 
     if args.command is None:
         return exit_code_for(Outcome.BAD_INPUT)
+
+    if args.command == "run" and args.scenario == "offline-arms":
+        if getattr(args, "live", False):
+            return exit_code_for(Outcome.BAD_INPUT)
+        if not getattr(args, "out", None):
+            args.out = str(OFFLINE_ARMS_DEFAULT_OUT)
     if not getattr(args, "out", None):
         return exit_code_for(Outcome.BAD_INPUT)
 
@@ -61,7 +109,10 @@ def main(argv: list[str] | None = None, registry: dict | None = None) -> int:
 
     if registry is None:
         from unified_layer_poc.matrices import MATRIX_REGISTRY
-        registry = MATRIX_REGISTRY
+        if args.command == "run":
+            registry = dict(MATRIX_REGISTRY, **SCENARIO_REGISTRY)
+        else:
+            registry = MATRIX_REGISTRY
     key = args.matrix if args.command == "verify" else args.scenario
     handler = registry.get(key)
     if handler is None:

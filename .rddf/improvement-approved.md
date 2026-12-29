@@ -29,6 +29,7 @@
 
 | 提案 | 优先级 | 完成时间 |
 |---|---|---|
+| [knowledge-run-clock-wiring](improvements/knowledge-run-clock-wiring.md) | P1 | 2026-12-28 | 已实施 |
 | [design-e2e-flow](improvements/design-e2e-flow.md) | P1 | 2026-12-26（umbrella 收口：7 个 change 全归档，见 `.rddf/roadmap.md` Change 表） |
 | [adr-governance-debt](improvements/adr-governance-debt.md) | P1 | 2026-12-26 |
 | [doc-layer-semantics](improvements/doc-layer-semantics.md) | P2 | 2026-12-26 |

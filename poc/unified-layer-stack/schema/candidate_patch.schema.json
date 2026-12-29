@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://design-compiler.local/schema/candidate_patch.schema.json",
+  "title": "Unified Layer Stack · 候选 patch v1（封闭 object）",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["patch_version", "role", "base_graph_hash", "add_nodes", "update_nodes", "add_edges"],
+  "properties": {
+    "patch_version": {"const": "candidate-patch/1"},
+    "role": {"enum": ["D-SPEC", "D-EVAL", "D-AUTH"]},
+    "base_graph_hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "add_nodes": {"type": "array", "items": {"$ref": "#/$defs/add_node"}},
+    "update_nodes": {"type": "array", "items": {"$ref": "#/$defs/update_node"}},
+    "add_edges": {"type": "array", "items": {"$ref": "#/$defs/add_edge"}}
+  },
+  "$defs": {
+    "add_node": {
+      "oneOf": [
+        {"$ref": "#/$defs/add_need"},
+        {"$ref": "#/$defs/add_req"},
+        {"$ref": "#/$defs/add_option"},
+        {"$ref": "#/$defs/add_driver"},
+        {"$ref": "#/$defs/add_adr"},
+        {"$ref": "#/$defs/add_choice"}
+      ]
+    },
+    "edge_endpoint": {"type": "string", "minLength": 1},
+    "add_need": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "type": {"const": "NEED"},
+        "statement": {"type": "string"},
+        "inference_basis": {"type": "string"},
+        "confidence": {"type": "string"},
+        "falsifier": {"type": "string"},
+        "origin": {"type": "string"},
+        "subject": {"type": "string"}
+      }
+    },
+    "add_req": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "type": {"const": "REQ"},
+        "statement": {"type": "string"},
+        "kind": {"type": "string"},
+        "acceptance": {"type": "array", "items": {"type": "string"}},
+        "strength": {"const": "hard"}
+      }
+    },
+    "add_option": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "type": {"const": "OPTION"},
+        "instance": {"type": "string"},
+        "style": {"type": "string"},
+        "decomposition": {"type": "array", "items": {"type": "string"}},
+        "mechanisms": {"type": "array", "items": {"type": "string"}},
+        "costs": {"type": "array", "items": {"type": "string"}},
+        "data_ownership": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "add_driver": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "type": {"const": "DRIVER"},
+        "kind": {"type": "string"},
+        "metric": {"type": "string"},
+        "target": {"type": "string"},
+        "weight": {"type": "number"},
+        "source_ref": {"type": "string"},
+        "measurement": {"type": "object"}
+      }
+    },
+    "add_adr": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "type": {"const": "ADR"},
+        "context": {"type": "string"},
+        "decision": {"type": "string"},
+        "consequences": {"type": "object"},
+        "supersedes": {"type": "string"}
+      }
+    },
+    "add_choice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "type": {"const": "CHOICE"},
+        "recommendation": {"type": "object"}
+      }
+    },
+    "update_node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "fields"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "fields": {"type": "object", "minProperties": 1}
+      }
+    },
+    "add_edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to", "type"],
+      "properties": {
+        "from": {"type": "string", "minLength": 1},
+        "to": {"type": "string", "minLength": 1},
+        "type": {"type": "string", "minLength": 1},
+        "impact": {"type": "string"},
+        "how": {"type": "string"},
+        "note": {"type": "string"}
+      }
+    }
+  }
+}

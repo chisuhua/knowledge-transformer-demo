@@ -194,6 +194,11 @@ def execute_release_flow(
     knowledge_blocked: bool = False,
     inject_failure: str | None = None,
     domain_dir: str | pathlib.Path | None = None,
+    official_graph: dict | None = None,
+    probe_graph: dict | None = None,
+    draft_stop_reason: str | None = None,
+    draft_gate_report_hash: str | None = None,
+    post_gate_failure: str | None = None,
 ) -> dict:
     """跑一次**完整**发布终态链，返回可核对的证据。
 
@@ -215,11 +220,13 @@ def execute_release_flow(
         path.mkdir(parents=True, exist_ok=True)
 
     graph_hash = sha256_ref(canonical_json(graph))
+    official_content = official_graph if isinstance(official_graph, dict) else graph
+    official_hash = sha256_ref(canonical_json(official_content))
     (official / "graph.json").write_text(
-        json.dumps(graph, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        json.dumps(official_content, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
     evidence: dict[str, Any] = {
-        "official_candidate_graph_hash": graph_hash,
+        "official_candidate_graph_hash": official_hash,
         "candidate_attempt_chain_hash": candidate_attempt_chain_hash,
         "release_present": False,
         "handoff_publishable": False,
@@ -236,6 +243,14 @@ def execute_release_flow(
     }
 
     if knowledge_blocked:
+        from unified_layer_poc.recompile import STOP_REASONS
+
+        if draft_stop_reason is not None:
+            allowed_stop = set(STOP_REASONS) - {"publishable_candidate_found"}
+            if draft_stop_reason not in allowed_stop:
+                raise ValueError(
+                    f"draft_stop_reason 非法（须 ∈ STOP_REASONS 且非 publishable_candidate_found）: "
+                    f"{draft_stop_reason!r}")
         diagnostics = {
             "diagnostic": True,
             "publishable": False,
@@ -249,6 +264,10 @@ def execute_release_flow(
             "loop_stop_reason": "knowledge_gate_blocked",
             "projection_snapshot": {},
         }
+        if draft_stop_reason is not None:
+            diagnostics["loop_stop_reason"] = draft_stop_reason
+        if draft_gate_report_hash is not None:
+            diagnostics["gate_report_hash"] = draft_gate_report_hash
         (draft / "diagnostics.json").write_text(
             json.dumps(diagnostics, ensure_ascii=False, sort_keys=True, indent=1) + "\n",
             encoding="utf-8")
@@ -256,11 +275,39 @@ def execute_release_flow(
         evidence["terminal_evidence"] = "draft/diagnostics.json"
         # 候选本身是否全绿：在 run **外**的临时沙箱里独立跑一次（不写回 run）。
         import tempfile
+        probe_content = probe_graph if isinstance(probe_graph, dict) else graph
         with tempfile.TemporaryDirectory(prefix="ulp-draft-sandbox-") as sandbox:
-            probe = run_native_chain(graph=graph, workdir=sandbox,
+            probe = run_native_chain(graph=probe_content, workdir=sandbox,
                                      inject_failure=inject_failure, domain_dir=domain_dir)
         evidence["candidate_native_chain_green"] = bool(probe["ok"])
         evidence["candidate_native_chain_commands"] = probe["commands"]
+        return evidence
+
+    if post_gate_failure is not None:
+        if not isinstance(post_gate_failure, str) or not post_gate_failure:
+            raise ValueError(f"post_gate_failure 必须是非空机读码: {post_gate_failure!r}")
+        evidence["native_chain"] = {
+            "commands": [],
+            "ok": False,
+            "failed_command": "post-gate",
+            "failure_reason": post_gate_failure,
+        }
+        record = {
+            "candidate_attempt_chain_hash": candidate_attempt_chain_hash,
+            "loop_stop_reason": "publishable_candidate_found",
+            "staging_failure_reason": post_gate_failure,
+            "failed_command": "post-gate",
+            "official_candidate_graph_hash": official_hash,
+            "handoff_publishable": False,
+        }
+        target = quarantine_staging(staging, quarantine_root, record, label="post-gate")
+        evidence["quarantine"] = {
+            "path": target.relative_to(root).as_posix(),
+            "record": record,
+            "quarantine_json_sha256": _file_sha256_ref(target / "QUARANTINE.json"),
+            "files": collect_files(target),
+        }
+        evidence["terminal_evidence"] = f"quarantine/{target.name}/QUARANTINE.json"
         return evidence
 
     chain = run_native_chain(graph=graph, workdir=staging,
@@ -277,7 +324,7 @@ def execute_release_flow(
             "loop_stop_reason": "publishable_candidate_found",
             "staging_failure_reason": chain["failure_reason"] or chain["failed_command"],
             "failed_command": chain["failed_command"],
-            "official_candidate_graph_hash": graph_hash,
+            "official_candidate_graph_hash": official_hash,
             "handoff_publishable": False,
         }
         target = quarantine_staging(staging, quarantine_root, record,

@@ -7,8 +7,10 @@
 """
 from __future__ import annotations
 
+import json
 import pathlib
 import sys
+import tempfile
 
 from unified_layer_poc.adapters import base
 
@@ -76,3 +78,38 @@ class DesignAdapter:
             stderr = stderr.replace(src, dst)
         summary.update(base.output_hashes(stdout, stderr))
         return summary
+
+    def validate_structure(self, graph: dict, *, timeout: float = base.DEFAULT_TIMEOUT) -> dict:
+        """对图做 design 域**结构**校验（schema + 引用完整性/端点类型 + 原话保真）。
+
+        隔离子进程内调 `validate.validate_structure`（既有 7 命令不变；不 import 域模块）；
+        临时 `graph.json` 写系统临时目录并在 `finally` 删除。
+        """
+        code = (
+            "import json, sys\n"
+            "sys.path.insert(0, sys.argv[1])\n"
+            "import validate\n"
+            "rep = validate.validate_structure(sys.argv[2])\n"
+            "fails = int(rep.count('FAIL'))\n"
+            "sys.stdout.write(json.dumps({'fail': fails}, ensure_ascii=False))\n"
+            "sys.exit(1 if fails else 0)\n"
+        )
+        tmp_ctx = tempfile.TemporaryDirectory(prefix="ulp-validate-structure-")
+        try:
+            path = pathlib.Path(tmp_ctx.name) / "graph.json"
+            path.write_text(json.dumps(graph, ensure_ascii=False, indent=1) + "\n",
+                            encoding="utf-8")
+            res = base.run(
+                [sys.executable, "-c", code, str(self.domain_dir), str(path)],
+                timeout=timeout, parse_json=True, env_extra=dict(DEFAULT_DESIGN_ENV),
+            )
+        finally:
+            tmp_ctx.cleanup()
+        payload = res.payload if isinstance(res.payload, dict) else {}
+        return {
+            "command": "validate_structure",
+            "returncode": res.returncode,
+            "failure_code": res.failure_code,
+            "ok": res.returncode == 0 and res.failure_code is None,
+            "fail_count": payload.get("fail"),
+        }
